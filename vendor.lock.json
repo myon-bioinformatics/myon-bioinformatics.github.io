@@ -794,6 +794,15 @@
       "sha256": "8115a3db98e365020b1dd59c9f4eb7aefa3572955e825c644113ec1e65503da0"
     },
     {
+      "repository": "myon-bioinformatics/Aoi",
+      "ref": "main",
+      "commit": "538be44afedbf831fbc1c4bcf8f487fe497de372",
+      "source": "research/pdf_text_coverage.py",
+      "destination": "vendor/aoi_pdf_text_coverage.py",
+      "blob_sha": "a97e3dd7911156beb83230ffe242bb586e71c430",
+      "sha256": "21e9cbc1bf6e5e0d808eb77065530b3d6a923d5c22ee2959e843f9a6166926e9"
+    },
+    {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
       "ref": "main",
       "commit": "eb8e6bbbac54da6830b7ef24a22e61e56e42d9bb",

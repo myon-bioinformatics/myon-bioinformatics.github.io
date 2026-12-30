@@ -3055,6 +3055,12 @@ async function answer(event) {
 // room fails, the page keeps JSON (a PPTX says it failed).
 const toon = event => {
   const {op, input, resolve, reject} = event.detail || {};
+  if (op === "pdf-coverage") {
+    if (!event.target?.matches?.("#pdf-studio-panel") || event.target.ownerDocument !== event.currentTarget) return;
+    event.preventDefault();
+    ironmate("aoi_pdf_text_coverage", "audit_text_coverage", [input?.expected, input?.observed]).then(resolve, reject);
+    return;
+  }
   if (!["dump", "parse", "probe", "pptx"].includes(op)) return;
   event.preventDefault();
   if (op === "probe") return resolve(true);
@@ -3091,6 +3097,7 @@ def save_sources(root: Path = ROOT) -> dict[str, str]:
     saves a page as slides through it."""
     from importlib.resources import files
     return {'makimono_pyodide.py': files('pswlib').joinpath('makimono_pyodide.py').read_text(encoding='utf-8'),
+            'aoi_pdf_text_coverage.py': (root / 'vendor/aoi_pdf_text_coverage.py').read_text(encoding='utf-8'),
             **{f'ironlib/{name}.py': (root / 'vendor/ironlib' / f'{name}.py').read_text(encoding='utf-8')
                for name in ('page_ooxml', 'xlsx_ooxml', 'xlsx_spec', 'xml_structure')},
             **_rich().toon_sources(root)}

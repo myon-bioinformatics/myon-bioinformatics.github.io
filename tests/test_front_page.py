@@ -2396,6 +2396,179 @@ def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reade
         (1, "層の文字", True), (2, "", True)]
 
 
+
+@pytest.mark.parametrize("width", (320, 1280))
+def test_pdf_studio_local_original_review_recovers_missing_horizontal_text(page, width, tmp_path):
+    """Real UI/HTML/print and fixed gate; PDF.js extraction fixture, not live OCR or original PDF."""
+    from btk import check_pdf
+    from tools import rich_markdown as rich
+    import hashlib
+    import runpy
+
+    fixture = b"%PDF-1.4 synthetic local text test\n%%EOF\n"
+    doc = rich.pdf_form_documents()[0]
+    doc["source_sha256"] = hashlib.sha256(fixture).hexdigest()
+    row = doc["pages"][0]["geometry"]["texts"][0]
+    row["text"] = "HEADER A"
+    doc["pages"][0]["geometry"]["texts"] = [row]
+    replacement = rich.pdf_geometry_case(doc)
+
+    def review_fixture(route):
+        response = route.fetch()
+        original = response.text()
+        pattern = r'(<script type="application/json" id="pdf-studio-config">)(.*?)</script>'
+        def replace(match):
+            cfg = json.loads(match.group(2))
+            cfg["geometries"][0] = replacement
+            safe = json.dumps(cfg, ensure_ascii=False).replace("<", r"\u003c")
+            return match.group(1) + safe + "</script>"
+        updated, count = re.subn(pattern, replace, original, flags=re.S)
+        assert count == 1
+        route.fulfill(response=response, body=updated)
+
+    page.route("**/tools/views/pdf-studio.html", review_fixture)
+    page.add_init_script("window.localPdfReads=0;window.localPdfDestroys=0")
+    page.route("**/pdfjs-dist@6.5.438/build/pdf.min.mjs", lambda route: route.fulfill(
+        content_type="text/javascript", headers={"Access-Control-Allow-Origin": "*"}, body=r"""
+        export const GlobalWorkerOptions={workerSrc:""};
+        export const Util={transform:(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],
+          a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]]};
+        export function getDocument({data}) {
+          if(!(data instanceof Uint8Array))throw Error("only private byte input");
+          window.localPdfReads++;
+          return {destroy:async()=>{window.localPdfDestroys++;},promise:Promise.resolve({numPages:2,async getPage(n){
+            return {getViewport:()=>({width:595.32,height:842.04,transform:[1,0,0,-1,0,842.04]}),
+              async getTextContent(){return {items:[{str:n===1?"HEADER A":"MISSING NOTE <&>",
+                transform:[12,0,0,12,20,750],width:105}]};}};
+          }})};
+        }
+        """))
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#pdf-studio")
+    page.wait_for_function("uiViews.current === 'pdf-studio' && document.querySelector('.ui-chrome[data-js]')")
+    gate = runpy.run_path(str(ROOT / "vendor/aoi_pdf_text_coverage.py"))["audit_text_coverage"]
+    def fixture_call(op, value):
+        if op == "pdf-coverage":
+            return gate(value["expected"], value["observed"])
+        if op == "parse":
+            return rich._toon().parse_toon(value)
+        if op == "dump":
+            return rich._toon().dump_toon(value).removesuffix("\n")
+        raise ValueError(op)
+    page.expose_function("pdfReviewFixture", fixture_call)
+    page.evaluate("""document.addEventListener("ui-toon",event=>{
+      if(!["parse","dump","pdf-coverage"].includes(event.detail?.op))return;
+      event.preventDefault();event.stopImmediatePropagation();
+      const {op,input,resolve,reject}=event.detail;window.pdfReviewFixture(op,input).then(resolve,reject);
+    },true)""")
+    expect(page.locator("#pdf-studio-review")).to_be_hidden()
+    choose_library(page, "pdf-studio-case", "geometry")
+    review = page.locator("#pdf-studio-review")
+    review.locator("summary").click()
+    expect(review.locator("#pdf-review-source")).to_have_attribute("href", doc["href"])
+    expect(review.locator("#pdf-review-summary")).to_contain_text("2頁：登録文字 0件")
+    upload = review.locator("#pdf-review-file")
+    badge = review.locator("#pdf-review-status")
+    upload.set_input_files({"name":"wrong.pdf","mimeType":"application/pdf","buffer":b"%PDF-1.4 wrong"})
+    expect(badge).to_contain_text("SHA256と一致しません")
+    assert page.evaluate("window.localPdfReads") == 0
+    upload.set_input_files({"name":"blank.pdf","mimeType":"application/pdf","buffer":fixture})
+    expect(review.locator("#pdf-review-controls")).to_be_visible()
+    page.wait_for_function("window.localPdfDestroys === 1")
+    expect(review.locator("#pdf-review-region")).to_have_value("p1-r1")
+    expect(review.locator("#pdf-review-output")).to_have_value(row["id"])
+    review.locator("#pdf-review-original-checked").check()
+    review.locator("#pdf-review-output-checked").check()
+    review.locator("#pdf-review-page").select_option("2")
+    expect(review.locator("#pdf-review-region")).to_have_value("p2-r1")
+    expect(review.locator("#pdf-review-text")).to_have_value("MISSING NOTE <&>")
+    review.locator("#pdf-review-original-checked").check()
+    review.locator("#pdf-review-output-checked").check()
+    review.locator("#pdf-review-check").click()
+    expect(badge).to_contain_text("1/2件")
+    expect(badge).to_contain_text("未完")
+    review.locator("#pdf-review-add").click()
+    expect(badge).to_contain_text("ロックを解除")
+    frame = page.frame_locator("#pdf-studio-preview")
+    expect(frame.locator("#page-2 [data-pdf-text-id]")).to_have_count(0)
+    editor=page.locator("#pdf-studio-text")
+    editor.locator("summary").click()
+    page.locator("#pdf-studio-text-unlock").check()
+    review.locator("#pdf-review-kind").select_option("instruction")
+    review.locator("#pdf-review-add").click()
+    expect(frame.locator('#page-2 [data-pdf-text-id="p2-t1000"]')).to_have_text("MISSING NOTE <&>")
+    expect(frame.locator('#page-2 svg g[data-pdf-text] script')).to_have_count(0)
+    expect(page.locator('[data-pdf-value-case="geometry"] input[name="applicantName"]')).to_have_value("")
+    # Each output edit invalidates the previous output verification.
+    expect(review.locator("#pdf-review-original-checked")).not_to_be_checked()
+    expect(review.locator("#pdf-review-output-checked")).not_to_be_checked()
+    for number in ("1","2"):
+        review.locator("#pdf-review-page").select_option(number)
+        review.locator("#pdf-review-original-checked").check()
+        review.locator("#pdf-review-output-checked").check()
+    review.locator("#pdf-review-check").click()
+    expect(badge).to_contain_text("2/2件")
+    expect(badge).to_contain_text("実PDFの印刷・提出可否は未確認")
+    assert "MISSING NOTE" not in page.evaluate("localStorage.getItem('pswb-clip') || ''")
+
+    menu=page.locator('.ui-chrome [data-menu="save"]')
+    def save(key):
+        if not menu.evaluate("d=>d.open"):
+            menu.locator("> summary").click()
+        menu.locator(f'[data-chrome-action="{key}"]:visible').click()
+    with page.expect_download() as event:
+        save("geometry-toon")
+    saved=tmp_path/"supplement.toon"
+    event.value.save_as(saved)
+    restored=rich._toon().parse_toon(saved.read_text(encoding="utf-8"))
+    assert restored["source_sha256"]==doc["source_sha256"]
+    assert restored["pages"][1]["geometry"]["texts"][0]["text"]=="MISSING NOTE <&>"
+    with page.expect_download() as event:
+        save("paged-html")
+    target=tmp_path/"reviewed.html";event.value.save_as(target)
+    printed=page.context.new_page()
+    try:
+        printed.goto(target.as_uri());printed.emulate_media(media="print")
+        expect(printed.locator(".markdown-page")).to_have_count(2)
+        expect(printed.locator('#page-2 [data-pdf-text-id="p2-t1000"]')).to_have_text("MISSING NOTE <&>")
+        expect(printed.locator("input,button,nav")).to_have_count(0)
+        pdf=tmp_path/"reviewed.pdf";printed.pdf(path=pdf,prefer_css_page_size=True)
+        check_pdf(pdf.read_bytes())
+        if shutil.which("pdftotext"):
+            text=subprocess.check_output(["pdftotext","-f","2","-l","2",str(pdf),"-"],text=True,timeout=30)
+            assert "MISSINGNOTE<&>" in "".join(text.split())
+    finally:
+        printed.close()
+    # Raster/manual candidates need a confirmed text and human-specified coordinates, never fabricated positions.
+    review.locator("#pdf-review-text").fill("RASTER NOTICE")
+    review.locator("#pdf-review-manual").click()
+    expect(review.locator("#pdf-review-region")).to_have_value("p2-r2")
+    expect(review.locator("#pdf-review-position")).to_be_visible()
+    review.locator("#pdf-review-add").click()
+    expect(badge).to_contain_text("位置を指定")
+    expect(frame.locator("#page-2 [data-pdf-text-id]")).to_have_count(1)
+    for field,value in zip(review.locator("#pdf-review-position input").all(), ("20","140","12","100")):
+        field.fill(value)
+    review.locator("#pdf-review-add").click()
+    expect(frame.locator('#page-2 [data-pdf-text-id="p2-t1001"]')).to_have_text("RASTER NOTICE")
+    expect(review.locator("#pdf-review-original-checked")).not_to_be_checked()
+    review.locator("#pdf-review-remove").click()
+    expect(frame.locator("#page-2 [data-pdf-text-id]")).to_have_count(1)
+    review.locator("#pdf-review-region").select_option("p2-r1")
+    review.locator("#pdf-review-remove").click()
+    expect(frame.locator("#page-2 [data-pdf-text-id]")).to_have_count(0)
+    page.locator("#pdf-studio-text-file").set_input_files(saved)
+    expect(page.locator("#pdf-studio-status")).to_have_text("📂 文字の修正を読み込みました")
+    expect(frame.locator('#page-2 [data-pdf-text-id="p2-t1000"]')).to_have_text("MISSING NOTE <&>")
+    expect(review.locator("#pdf-review-controls")).to_be_hidden()  # no imported claim of verification
+    restored["pages"][1]["geometry"]["texts"][0]["x"]=-1
+    bad=tmp_path/"bad.toon";bad.write_text(rich._toon().dump_toon(restored),encoding="utf-8")
+    page.locator("#pdf-studio-text-file").set_input_files(bad)
+    expect(page.locator("#pdf-studio-status")).to_contain_text("文字データが一致しません")
+    expect(frame.locator('#page-2 [data-pdf-text-id="p2-t1000"]')).to_have_text("MISSING NOTE <&>")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+
 @pytest.mark.parametrize("width", (320, 1280))
 def test_pdf_studio_geometry_remains_selectable_and_exports_same_coordinates(page, width, tmp_path):
     from btk import check_pdf

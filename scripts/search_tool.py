@@ -27,9 +27,7 @@ def manuscript(text):
             or vlm.get('quant') != 'Q8_0' or not all(isinstance(vlm[key], str) and vlm[key] for key in vlm)
             or not all(_https(vlm[key]) for key in ('runtime', 'weights', 'mmproj'))
             or not vlm['weights'].endswith('.gguf') or not vlm['mmproj'].endswith('.gguf')
-            or not isinstance(pdf, dict) or set(pdf) != {'runtime', 'worker'}
-            or not all(isinstance(pdf[key], str) and _https(pdf[key]) for key in pdf)
-            or not pdf['runtime'].endswith('.mjs') or not pdf['worker'].endswith('.mjs')
+            or not _rich.valid_pdf_reader(pdf)
             or not isinstance(judge, dict) or set(judge) != {'keep', 'drop'}
             or not all(isinstance(judge[key], str) and judge[key] for key in judge)):
         raise ValueError(f'{MANUSCRIPT}: words, vlm (Q8_0), pdf and judge in app: judgment')
