@@ -2148,7 +2148,7 @@ def pdf_geometry_case(data):
     title = data["label"] + f'・全{len(pages)}頁の枠線'
     note = "学習用の見本で、提出には使えません。もとは[東京都教育委員会の様式](" + data["href"] + ")。この様式は東京都版の複製で、他県では書式が異なります。"
     if text_rows:
-        note += " 第1頁の横書きの文字は、もとの PDF から読み取りました（別のフォントで代用）。回転した文字と第2頁の文字は入っていません。"
+        note += " 配布時の第1頁の横書きの文字は、もとの PDF から読み取りました（別のフォントで代用）。回転した文字と第2頁の文字は配布時には入っていません。端末内で確認して追記した文字は別の編集済みTOONとして扱い、原本全体との照合は別に行います。"
     else:
         note += " 文字なし。"
     if data["id"] == "geometry":
@@ -2158,6 +2158,11 @@ def pdf_geometry_case(data):
     return {
         "id": data["id"], "label": title + ("・様式" if text_rows else "（文字なし）") + ("（一部図形省略）" if omissions else ""),
         "texts": text_rows, "fields": fields,
+        "official": {"href": data["href"], "sha256": data["source_sha256"],
+                     "pages": [{"number": row["number"], **row["geometry"]["page"],
+                                "texts": len(row["geometry"].get("texts", [])),
+                                "omitted_drawings": row["omitted_drawings"],
+                                "omitted_images": row["omitted_images"]} for row in data["pages"]]},
         "source_note": f"# {title}\n\n{note}\n\n```toon\n",
         "source": f"# {title}\n\n{note}\n\n```toon\n" + toon.rstrip() + "\n```\n",
         "toon": toon,
@@ -2243,6 +2248,84 @@ def document_field_form(fields, *, scope, state, geometry=False, groups=None):
         + '<button class="ui-button" type="reset">入力をクリア</button></form></details>')
 
 
+PDF_LOCAL_REVIEW_HELPERS_JS = r"""
+const pdfReviewText = value => String(value??"").replace(/\r\n?/g,"\n").normalize("NFC");
+const pdfReviewPosition = (item, viewport, dim, Util) => {
+  if (!Array.isArray(item.transform) || item.transform.length!==6 || !item.transform.every(Number.isFinite)
+      || !(viewport.width>0 && viewport.height>0) || typeof item.width!=="number" || !Number.isFinite(item.width)) return null;
+  const m=Util.transform(viewport.transform,item.transform);
+  // This slice supports horizontal native text only, not guessed rotated/image geometry.
+  if (!m.every(Number.isFinite) || Math.abs(m[1])>1e-6 || Math.abs(m[2])>1e-6 || m[0]<=0 || m[3]>=0
+      || Math.abs(viewport.width*100-dim.width)>100 || Math.abs(viewport.height*100-dim.height)>100) return null;
+  const x=Math.round(m[4]*100),y=Math.round(m[5]*100),size=Math.round(-m[3]*100),width=Math.round(item.width*100);
+  if (x<0 || x+width>dim.width || y<size || y>dim.height || width<1 || size<1 || size>10000) return null;
+  return {x,y,size,width,font:"MS-Gothic"};
+};
+const pdfLocalSupplementValid = (row, number, dim) => {
+  if (!row || !dim || Object.keys(row).sort().join(",")!=="font,id,size,source,text,width,x,y"
+      || typeof row.id!=="string" || !new RegExp("^p"+number+"-t[1-9][0-9]{3}$").test(row.id)
+      || row.source!=="edited" || !["MS-Mincho","MS-PGothic","MS-Gothic","MeiryoUI"].includes(row.font)
+      || typeof row.text!=="string" || row.text.length>200 || /[\x00-\x1f\x7f]/.test(row.text)
+      || !["x","y","size","width"].every(k=>Number.isInteger(row[k]))) return false;
+  return row.x>=0 && row.width>0 && row.x+row.width<=dim.width && row.size>0 && row.size<=10000
+    && row.y>=row.size && row.y<=dim.height;
+};
+const pdfLocalSupplementNode = (doc,svg,row) => {
+  const ns="http://www.w3.org/2000/svg";
+  let group=svg.querySelector('g[data-pdf-text]');
+  if (!group) {group=doc.createElementNS(ns,"g"); group.setAttribute("data-pdf-text","true");
+    svg.insertBefore(group,svg.querySelector('g[data-pdf-values]'));}
+  const node=doc.createElementNS(ns,"text");
+  for (const [key,value] of Object.entries({
+    x:row.x,y:row.y,"font-size":row.size,
+    "font-family":row.font==="MS-Mincho"?"MS Mincho, Noto Serif CJK JP, Hiragino Mincho ProN, serif":
+      "MS Gothic, Noto Sans CJK JP, Meiryo, sans-serif",
+    fill:"#000000",textLength:row.width,lengthAdjust:"spacingAndGlyphs","data-pdf-text-id":row.id,
+  })) node.setAttribute(key,String(value));
+  node.setAttributeNS("http://www.w3.org/XML/1998/namespace","xml:space","preserve");
+  node.textContent=row.text;group.append(node);
+};
+const pdfReviewInputs = (item,review,outputs) => {
+  const expected={source_sha256:item.official.sha256,pages:[]},observed={source_sha256:item.official.sha256,pages:[]};
+  for (const page of review.pages) {
+    const rows=outputs.get(page.number);
+    expected.pages.push({number:page.number,inventory_verified:page.inventoryVerified,regions:
+      page.regions.map(r=>({id:r.id,kind:r.kind,text:r.expected}))});
+    if (!rows) continue;
+    const mapped=new Set(),regions=[];
+    for (const region of page.regions) {
+      const id=region.mappedId;
+      if (id && mapped.has(id)) throw new Error("一つの出力文字に二つの原本領域を対応できません");
+      if(id) mapped.add(id);
+      regions.push({id:region.id,native:region.native,ocr_candidates:region.ocr,reviewed_text:region.reviewed,
+                    rendered:id&&rows.has(id)?rows.get(id):null});
+    }
+    let extra=0;
+    for (const [id,text] of rows) if(!mapped.has(id))
+      regions.push({id:"extra-"+(++extra),native:null,ocr_candidates:[],reviewed_text:null,rendered:text});
+    observed.pages.push({number:page.number,inventory_checked:page.outputChecked,regions});
+  }
+  for (const [number,rows] of outputs) if(!review.pages.some(p=>p.number===number))
+    observed.pages.push({number,inventory_checked:false,regions:[]});
+  return {expected,observed};
+};
+const pdfReviewAutoMap = (page,rows) => {
+  if(!rows)return;
+  const rowCounts=new Map(),nativeCounts=new Map();
+  for(const region of page.regions){const k=pdfReviewText(region.expected);nativeCounts.set(k,(nativeCounts.get(k)||0)+1);}
+  for(const [id,text] of rows){const k=pdfReviewText(text);const group=rowCounts.get(k)||[];group.push(id);rowCounts.set(k,group);}
+  const used=new Set(page.regions.map(r=>r.mappedId).filter(Boolean));
+  for(const region of page.regions) {
+    if(region.mappedId)continue;
+    const key=pdfReviewText(region.expected),matches=rowCounts.get(key)||[];
+    if(nativeCounts.get(key)===1&&matches.length===1&&!used.has(matches[0])){
+      region.mappedId=matches[0];used.add(matches[0]);
+    }
+  }
+};
+"""
+
+
 PDF_STUDIO_JS = r"""
 const panel = document.getElementById('pdf-studio-panel');
 const config = JSON.parse(panel.querySelector('#pdf-studio-config').textContent);
@@ -2259,9 +2342,13 @@ const valuePanels = [...panel.querySelectorAll("[data-pdf-value-case]")];
 const valuesPanelFor = item => valuePanels.find(node=>node.dataset.pdfValueCase===item.id);
 const valuesFor = item => new Map([...(valuesPanelFor(item)?.querySelectorAll("input[name]")||[])].map(input=>[input.name,input.value]));
 const textEdits = new Map(); // only in this view; no storage or network access
+const localSupplements = new Map(); // verified additions to the local draft; never modify the shipped original
+const supplementsFor = item=>localSupplements.get(item.id)||new Map();
+const allTextRows = item=>[...item.texts,...Array.from(supplementsFor(item),([page,rows])=>
+  rows.map(r=>({id:r.id,text:r.text,page}))).flat()];
 let editRevision = 0; // no persistence; prevents an older async import replacing newer edits
 const editsFor = item => textEdits.get(item.id) || new Map();
-const currentText = () => geometryCase()?.texts.find(row => row.id === textChoice.value);
+const currentText = () => geometryCase() ? allTextRows(geometryCase()).find(row => row.id === textChoice.value) : undefined;
 const readText = () => {
   const row = currentText(), item = geometryCase();
   const edits = row ? editsFor(item) : null;
@@ -2271,6 +2358,11 @@ const readText = () => {
 const geometryProjection = item => {
   const template = document.createElement('template');
   template.innerHTML = item.paged;
+  if(textVisible.checked) for(const [page,rows] of supplementsFor(item)) {
+    const svg=template.content.querySelector("#page-"+page+" svg");
+    if(!svg)throw new Error("追記する頁が一致しません");
+    for(const row of rows)pdfLocalSupplementNode(template.content.ownerDocument,svg,row);
+  }
   if (!textVisible.checked) template.content.querySelectorAll('[data-pdf-text],[data-pdf-values]').forEach(node => node.remove());
   else for (const node of template.content.querySelectorAll('[data-pdf-text-id]')) {
     const value = editsFor(item).get(node.dataset.pdfTextId);
@@ -2301,8 +2393,12 @@ const askToon = (op,input) => new Promise((resolve,reject)=>{
 async function editedToon(item) {
   const edits = new Map(editsFor(item));
   const values = valuesFor(item);
-  if (!edits.size && !item.fields.some(row=>values.get(row.name)!==row.value)) return item.toon;
+  if (!edits.size && !Array.from(supplementsFor(item).values()).some(rows=>rows.length) && !item.fields.some(row=>values.get(row.name)!==row.value)) return item.toon;
   const doc = await askToon("parse",item.toon);
+  for(const page of doc.pages){
+    const rows=supplementsFor(item).get(page.number)||[];
+    if(rows.length)page.geometry.texts=[...(page.geometry.texts||[]),...rows.map(row=>({...row}))];
+  }
   for (const page of doc.pages) for (const row of page.geometry.texts || []) {
     if (edits.has(row.id)) {
       row.text = edits.get(row.id);
@@ -2320,15 +2416,15 @@ const update = () => {
   const geometry = item !== config;
   fieldsPanel.hidden = geometry;
   mode.hidden = !geometry;
-  textPanel.hidden = !geometry || !item.texts.length || !textVisible.checked;
+  textPanel.hidden = !geometry || !allTextRows(item).length || !textVisible.checked;
   for (const node of valuePanels) node.hidden = !geometry || node.dataset.pdfValueCase!==item.id || !textVisible.checked;
   textValue.disabled = !unlock.checked;
   textChoice.disabled = !unlock.checked;
   textPanel.querySelector("[data-pdf-text-reset]").disabled = !unlock.checked;
   if (!textPanel.hidden) {
     const before = textChoice.value;
-    textChoice.replaceChildren(...item.texts.map(row => new Option(row.page + "頁 " + row.id + " " + row.text.slice(0,24),row.id)));
-    if (item.texts.some(row=>row.id===before)) textChoice.value=before;
+    textChoice.replaceChildren(...allTextRows(item).map(row => new Option(row.page + "頁 " + row.id + " " + row.text.slice(0,24),row.id)));
+    if (allTextRows(item).some(row=>row.id===before)) textChoice.value=before;
     readText();
   }
   panel.querySelector("#pdf-studio-edit-library").hidden = geometry;
@@ -2336,7 +2432,7 @@ const update = () => {
   preview.srcdoc = projection(false);
 };
 textChoice.addEventListener("change",()=>{++editRevision;readText();});
-for (const choice of [viewFrames, textVisible]) choice.addEventListener("change",()=>{++editRevision;update();});
+for (const choice of [viewFrames, textVisible]) choice.addEventListener("change",()=>{++editRevision;reviewInvalidateOutput();update();});
 unlock.addEventListener("change",()=>{++editRevision;update();});
 for (const node of valuePanels) {
   const form = node.querySelector("form");
@@ -2353,7 +2449,7 @@ textValue.addEventListener("input",()=>{
   if (textValue.value===row.text) edits.delete(row.id);else edits.set(row.id,textValue.value);
   textValue.placeholder = edits.has(row.id) && textValue.value === "" ? "（空文字に修正済み）" : row.text;
   // Avoid resetting the selector, input focus or original on each edit.
-  preview.srcdoc=projection(false);
+  reviewInvalidateOutput();preview.srcdoc=projection(false);
 });
 textPanel.querySelector("[data-pdf-text-reset]").addEventListener("click",()=>{
   const row=currentText(),item=geometryCase();if(!unlock.checked||!row||!item)return;
@@ -2361,7 +2457,7 @@ textPanel.querySelector("[data-pdf-text-reset]").addEventListener("click",()=>{
   const edits=editsFor(item);
   edits.delete(row.id);
   if(!edits.size)textEdits.delete(item.id);
-  readText();preview.srcdoc=projection(false);
+  readText();reviewInvalidateOutput();preview.srcdoc=projection(false);
 });
 picker.addEventListener('change', () => {++editRevision;unlock.checked=false;update();});
 // A geometry-only manual action is an explicit request to see that control.
@@ -2411,16 +2507,33 @@ textFile.addEventListener("change",async()=>{
     const incoming=await askToon("parse",await file.text());
     const item=config.geometries.find(row=>row.id===incoming?.id);
     if (!item || !item.texts.length) throw new Error("文字編集に対応する様式ではありません");
-    const original=await askToon("parse",item.toon), edits=new Map(), values=new Map();
+    const original=await askToon("parse",item.toon), edits=new Map(), values=new Map(), supplements=new Map();
     // Only the text values and their provenance may differ from the selected library original.
     // Reject changed coordinates/pages, missing/unknown text IDs or any arbitrary SVG/HTML payload.
     const base=new Map(original.pages.flatMap(page=>page.geometry.texts||[]).map(row=>[row.id,row]));
-    for (const page of incoming.pages) for (const row of page.geometry.texts||[]) {
-      const prior=base.get(row.id);
-      if (!prior || typeof row.text!=="string" || row.text.length>200 || !["pdf-text","edited"].includes(row.source))
-        throw new Error("文字データが一致しません");
-      if (row.text!==prior.text) edits.set(row.id,row.text);
-      row.text=prior.text;row.source=prior.source;
+    const ids=new Set();
+    for (const page of incoming.pages) {
+      const originalPage=original.pages.find(p=>p.number===page.number);
+      const retained=[],added=[];
+      for(const row of page.geometry.texts||[]){
+        if(!row||ids.has(row.id))throw new Error("文字IDが重複しています");ids.add(row.id);
+        const prior=base.get(row.id);
+        if(!prior){
+          if(!pdfLocalSupplementValid(row,page.number,originalPage?.geometry?.page)||added.length>=128)
+            throw new Error("文字データが一致しません");
+          added.push({...row});continue;
+        }
+        if(typeof row.text!=="string"||row.text.length>200||!["pdf-text","edited"].includes(row.source))
+          throw new Error("文字データが一致しません");
+        if(row.text!==prior.text)edits.set(row.id,row.text);
+        row.text=prior.text;row.source=prior.source;retained.push(row);
+      }
+      if(added.length){
+        supplements.set(page.number,added);
+        if(originalPage&&Object.hasOwn(originalPage.geometry,"texts"))page.geometry.texts=retained;
+        else if(retained.length)throw new Error("文字データが一致しません");
+        else delete page.geometry.texts;
+      }
     }
     for (const field of incoming.fields || []) {
       const prior=(original.fields||[]).find(row=>row.name===field.name);
@@ -2433,9 +2546,10 @@ textFile.addEventListener("change",async()=>{
       return;
     }
     ++editRevision;
-    textEdits.set(item.id,edits);
+    textEdits.set(item.id,edits);localSupplements.set(item.id,supplements);
+    reviewReset();
     for (const input of valuesPanelFor(item)?.querySelectorAll("input[name]")||[]) input.value=values.get(input.name)??"";
-    picker.value=item.id;unlock.checked=false;update(); // keep the chosen PDF/HTML projection
+    picker.value=item.id;unlock.checked=false;update();reviewSync(); // keep the chosen PDF/HTML projection
     status.textContent="📂 文字の修正を読み込みました";
   } catch(error) {status.textContent="⚠️ "+String(error?.message??error);}
   finally {busy=false;}
@@ -2470,6 +2584,195 @@ document.addEventListener('ui-chrome-action', async event => {
   } catch (error) { status.textContent = '⚠️ ' + error.message; }
   finally { busy = false; }
 });
+
+const reviewPanel=panel.querySelector("#pdf-studio-review"), reviewSource=panel.querySelector("#pdf-review-source");
+const reviewHash=panel.querySelector("#pdf-review-hash"), reviewSummary=panel.querySelector("#pdf-review-summary");
+const reviewFile=panel.querySelector("#pdf-review-file"), reviewStatus=panel.querySelector("#pdf-review-status");
+const reviewControls=panel.querySelector("#pdf-review-controls"), reviewPage=panel.querySelector("#pdf-review-page");
+const reviewRegion=panel.querySelector("#pdf-review-region"), reviewText=panel.querySelector("#pdf-review-text");
+const reviewKind=panel.querySelector("#pdf-review-kind"), reviewOutput=panel.querySelector("#pdf-review-output");
+const reviewOriginal=panel.querySelector("#pdf-review-original-checked"), reviewFinal=panel.querySelector("#pdf-review-output-checked");
+let localReview=null, reviewEpoch=0, reviewLoad=null;
+const activeReviewPage=()=>localReview?.pages.find(p=>p.number===Number(reviewPage.value));
+const activeReviewRegion=()=>activeReviewPage()?.regions.find(r=>r.id===reviewRegion.value);
+const reviewRows=item=>{
+  // These are the exact paged-HTML export source nodes, excluding applicant values and placeholders.
+  const parsed=new DOMParser().parseFromString(projection(false),"text/html"), pages=new Map();
+  for(const section of parsed.querySelectorAll(".markdown-page")) {
+    const m=/^page-([1-9][0-9]*)$/.exec(section.id);
+    if(!m)continue;
+    if(pages.has(Number(m[1]))) throw new Error("出力頁IDが重複しています");
+    const rows=new Map();
+    for(const node of section.querySelectorAll("[data-pdf-text-id]")) {
+      const id=node.dataset.pdfTextId;
+      if(rows.has(id)) throw new Error("出力文字IDが重複しています");
+      rows.set(id,node.textContent);
+    }
+    pages.set(Number(m[1]),rows);
+  }
+  return pages;
+};
+const reviewReset=()=>{++reviewEpoch;localReview=null;reviewFile.value="";reviewControls.hidden=true;
+  reviewStatus.textContent="";reviewText.value="";reviewRegion.replaceChildren();reviewOutput.replaceChildren();
+  if(reviewLoad)void reviewLoad.destroy().catch(()=>{});};
+const reviewSync=()=>{
+  reviewReset();
+  const item=geometryCase();reviewPanel.hidden=!item;
+  if(!item){reviewSource.removeAttribute("href");return;}
+  reviewSource.href=item.official.href;reviewHash.textContent=item.official.sha256;
+  reviewSummary.replaceChildren(...item.official.pages.map(p=>{
+    const li=document.createElement("li");
+    li.textContent=p.number+"頁：登録文字 "+p.texts+"件、未対応図形 "+p.omitted_drawings+"件・画像 "+p.omitted_images+"件"
+      +(p.texts===0?"（原本の文字未照合）":"（完全性未照合）");return li;
+  }));
+};
+const showReviewRegion=()=>{
+  const r=activeReviewRegion();
+  reviewText.value=r?.expected??"";reviewKind.value=r?.kind??"other";
+  const p=activeReviewPage(),item=geometryCase();
+  reviewOutput.replaceChildren(new Option("出力文字と対応づけない",""),
+    ...Array.from(reviewRows(item).get(p?.number)||[], ([id,t])=>new Option(id+" "+t.slice(0,40),id)));
+  if(r?.mappedId)reviewOutput.value=r.mappedId;
+};
+const showReviewPage=()=>{
+  const p=activeReviewPage();if(!p)return;
+  reviewRegion.replaceChildren(...p.regions.map(r=>new Option(r.id+" "+r.expected.slice(0,40),r.id)));
+  reviewOriginal.checked=p.inventoryVerified;reviewFinal.checked=p.outputChecked;
+  showReviewRegion();
+  reviewStatus.textContent=p.number+"頁：原本候補 "+p.regions.length+"件、出力対応 "+p.regions.filter(r=>r.mappedId).length+"件。"
+    +(p.regions.length?"原本を目視して、未収録・重複・誤読も確認してください。":"文字層がありません。原本を目視し、OCR候補・手動転記が必要です。");
+};
+const reviewInvalidateOutput=()=>{
+  if(!localReview)return;
+  ++reviewEpoch;
+  for(const p of localReview.pages)p.outputChecked=false;
+  reviewFinal.checked=false;
+  reviewStatus.textContent="出力を変更しました。再照合してください。";
+};
+reviewFile.addEventListener("change",async()=>{
+  const file=reviewFile.files[0],item=geometryCase();
+  reviewReset();
+  if(!file||!item)return;
+  if(file.size>16*1024*1024||!file.size) {reviewStatus.textContent="PDFは16MBまでです。";return;}
+  const epoch=reviewEpoch;
+  const live=()=>reviewEpoch===epoch&&geometryCase()===item&&panel.isConnected;
+  let task;
+  reviewStatus.textContent="原本照合中（端末内のみ）";
+  try {
+    const data=new Uint8Array(await file.arrayBuffer());
+    const sha=[...new Uint8Array(await crypto.subtle.digest("SHA-256",data))].map(n=>n.toString(16).padStart(2,"0")).join("");
+    if(!live())return;
+    if(sha!==item.official.sha256)throw new Error("登録した原本のSHA256と一致しません。公式リンクから版を確認してください。");
+    const pdfjs=await import(config.pdf.runtime);if(!live())return;
+    pdfjs.GlobalWorkerOptions.workerSrc=config.pdf.worker;
+    task=reviewLoad=pdfjs.getDocument({data});
+    const pdf=await task.promise;if(!live())return;
+    if(pdf.numPages!==item.official.pages.length)throw new Error("原本の頁数が一致しません");
+    const pages=[];
+    for(let number=1;number<=pdf.numPages;number++){
+      const page=await pdf.getPage(number);if(!live())return;
+      const content=await page.getTextContent();if(!live())return;
+      const viewport=page.getViewport({scale:1}),dim=item.official.pages[number-1];
+      const regions=[];
+      for(const native of content.items||[]) {
+        if(typeof native.str!=="string"||!native.str.trim())continue;
+        if(regions.length>=1024)throw new Error("1頁の文字領域が多いため、原本を確認してください");
+        regions.push({id:"p"+number+"-r"+(regions.length+1),native:native.str,expected:native.str,ocr:[],reviewed:null,kind:"other",
+                      mappedId:null,position:pdfReviewPosition(native,viewport,dim,pdfjs.Util)});
+      }
+      pages.push({number,inventoryVerified:false,outputChecked:false,regions});
+    }
+    if(!live())return;
+    localReview={pages};const outputs=reviewRows(item);
+    for(const p of pages)pdfReviewAutoMap(p,outputs.get(p.number));
+    reviewPage.replaceChildren(...pages.map(p=>new Option(p.number+"頁",p.number)));
+    reviewControls.hidden=false;showReviewPage();
+  }catch(error){if(live())reviewStatus.textContent="⚠️ "+String(error?.message??error);}
+  finally{if(task){if(reviewLoad===task)reviewLoad=null;try{await task.destroy();}catch{}}}
+});
+reviewPage.addEventListener("change",()=>{++reviewEpoch;showReviewPage();});
+reviewRegion.addEventListener("change",()=>{++reviewEpoch;showReviewRegion();});
+reviewOriginal.addEventListener("change",()=>{const p=activeReviewPage();if(p){++reviewEpoch;p.inventoryVerified=reviewOriginal.checked;}});
+reviewFinal.addEventListener("change",()=>{const p=activeReviewPage();if(p){++reviewEpoch;p.outputChecked=reviewFinal.checked;}});
+const reviewPendingCorrection=()=>{++reviewEpoch;const p=activeReviewPage();
+  if(p){p.inventoryVerified=false;reviewOriginal.checked=false;}
+  reviewStatus.textContent="候補の変更は未確定です。原本を確認してから記録してください。";};
+reviewText.addEventListener("input",reviewPendingCorrection);
+reviewKind.addEventListener("change",reviewPendingCorrection);
+reviewOutput.addEventListener("change",reviewPendingCorrection);
+const reviewCorrect=(add=false)=>{
+  const item=geometryCase(),p=activeReviewPage(),r=activeReviewRegion();
+  if(!item||!p||!r||!unlock.checked||!textVisible.checked){reviewStatus.textContent="枠＋様式で項目名のロックを解除し、確認する原文を選んでください。";return;}
+  const value=reviewText.value;
+  if(!value.trim()||value.length>200||/[\x00-\x1f\x7f\ufffd]/.test(value)){reviewStatus.textContent="原本を確認した1〜200文字を入力してください。";return;}
+  let mapped=reviewOutput.value;
+  const output=reviewRows(item).get(p.number);
+  if(add){
+    if(!r.position){reviewStatus.textContent="横書き座標を確認できません。公式の原本を参照するか、既存文字に対応づけてください。";return;}
+    if(r.mappedId||mapped){reviewStatus.textContent="対応を外すか、追記せず既存文字を修正してください。";return;}
+    const dim=item.official.pages[p.number-1],rows=localSupplements.get(item.id)||new Map();
+    const pageRows=rows.get(p.number)||[];
+    let n=1000;const used=new Set([...item.texts.map(x=>x.id),...pageRows.map(x=>x.id)]);
+    while(used.has("p"+p.number+"-t"+n))n++;
+    const row={id:"p"+p.number+"-t"+n,text:value,...r.position,source:"edited"};
+    if(pageRows.length>=128||!pdfLocalSupplementValid(row,p.number,dim)) {
+      reviewStatus.textContent="文字の座標・数が対応範囲外です。";return;
+    }
+    mapped=row.id;rows.set(p.number,[...pageRows,row]);localSupplements.set(item.id,rows);
+  }else if(mapped){
+    if(!output?.has(mapped)){reviewStatus.textContent="対応する出力文字がありません。枠＋様式で確認してください。";return;}
+    if(p.regions.some(q=>q!==r&&q.mappedId===mapped)){reviewStatus.textContent="その出力文字には別の原文を対応済みです。";return;}
+    const prior=allTextRows(item).find(q=>q.id===mapped);
+    if(!prior){reviewStatus.textContent="対応する文字がありません。";return;}
+    if(!textEdits.has(item.id))textEdits.set(item.id,new Map());
+    if(prior.text===value)editsFor(item).delete(mapped);else editsFor(item).set(mapped,value);
+  }
+  r.expected=value;r.reviewed=value;r.kind=reviewKind.value;r.mappedId=mapped||null;
+  ++editRevision;reviewInvalidateOutput();p.inventoryVerified=false;update();
+  showReviewPage();reviewRegion.value=r.id;showReviewRegion();
+  reviewStatus.textContent=add?"端末内の確認済み文字を同じ頁の印刷/HTML/TOONに追記しました（原本との全領域照合は未完）。":
+    "原文の確認を記録しました。出力・原本の領域を再確認してください。";
+};
+reviewPanel.querySelector("#pdf-review-apply").addEventListener("click",()=>reviewCorrect(false));
+reviewPanel.querySelector("#pdf-review-add").addEventListener("click",()=>reviewCorrect(true));
+reviewPanel.querySelector("#pdf-review-remove").addEventListener("click",()=>{
+  const item=geometryCase(),p=activeReviewPage(),r=activeReviewRegion();
+  if(!item||!p||!r||!unlock.checked||!r.mappedId)return;
+  const rows=localSupplements.get(item.id),pageRows=rows?.get(p.number)||[];
+  if(!pageRows.some(q=>q.id===r.mappedId)){reviewStatus.textContent="端末で追記した文字だけを取り消せます。";return;}
+  rows.set(p.number,pageRows.filter(q=>q.id!==r.mappedId));
+  editsFor(item).delete(r.mappedId);r.mappedId=null;
+  ++editRevision;reviewInvalidateOutput();update();showReviewPage();reviewRegion.value=r.id;showReviewRegion();
+  reviewStatus.textContent="選択した追記文字だけを取り消しました。";
+});
+reviewPanel.querySelector("#pdf-review-manual").addEventListener("click",()=>{
+  const p=activeReviewPage();if(!p)return;
+  const value=reviewText.value;
+  if(!value.trim()||value.length>200||p.regions.length>=1024)return;
+  const newRegion={id:"p"+p.number+"-r"+(p.regions.length+1),native:null,ocr:[value],expected:value,
+    reviewed:null,kind:reviewKind.value,mappedId:null,position:null};
+  // Pasted OCR is not automatically accepted and has no invented position.
+  p.regions.push(newRegion);p.inventoryVerified=false;reviewInvalidateOutput();
+  showReviewPage();reviewRegion.value=newRegion.id;showReviewRegion();reviewStatus.textContent="OCRまたは手動転記の候補です。原本で確認するまでは未確定です。";
+});
+reviewPanel.querySelector("#pdf-review-check").addEventListener("click",async()=>{
+  const item=geometryCase();if(!item||!localReview)return;
+  const epoch=++reviewEpoch,revision=editRevision;
+  if(!textVisible.checked){reviewStatus.textContent="枠＋様式で文字を照合してください。";return;}
+  reviewStatus.textContent="文字の完全性を照合中（端末内のみ）";
+  try{
+    const input=pdfReviewInputs(item,localReview,reviewRows(item));
+    const receipt=await askToon("pdf-coverage",input);
+    if(epoch!==reviewEpoch||revision!==editRevision||item!==geometryCase()||!panel.isConnected)return;
+    const totals=Object.values(receipt.counts_by_kind).reduce((a,b)=>[a[0]+b.expected,a[1]+b.covered],[0,0]);
+    reviewStatus.textContent="原本とHTML出力の文字照合 "+totals[1]+"/"+totals[0]+"件。"+
+      (receipt.coverage_complete?"確認済み領域の文字一致。実PDFの印刷・提出可否は未確認です。":"未完：不足・余分な文字・未確認頁を確認してください。")+
+      " "+receipt.pages.map(p=>p.number+"頁 "+(p.complete?"文字一致":"未完")).join("／");
+  }catch(error){if(epoch===reviewEpoch&&revision===editRevision)reviewStatus.textContent="⚠️ "+String(error?.message??error);}
+});
+picker.addEventListener("change",reviewSync);
+reviewSync();
+
 update();
 """
 
@@ -2490,8 +2793,11 @@ def pdf_panel(ui):
     css = market.fragment_css(paged, ascii_artist=aa) + notation_css(paged, md, typed=True)
     geometries = pdf_form_cases()
     geometry = geometries[0]
+    # Share the already registered PDF.js runtime/worker declaration (no OCR/model dependencies here).
+    pdf_runtime = app_data(read(f"{SITE}#judgment"), "judgment")["pdf"]
     config = _psw_shared.script_json({"fields": fields, "paged": paged, "source": source,
-                             "geometries": geometries, "css": css + PREVIEW_CSS + PAGED_CSS})
+                             "geometries": geometries, "css": css + PREVIEW_CSS + PAGED_CSS,
+                             "pdf": pdf_runtime})
     manuscript = read(f"{SITE}#pdf-studio")
     layout = app_layout(manuscript, "pdf-studio", "page", "workspace")
     design = app_design(ui, manuscript, "pdf-studio", layout["workspace"], movable=(), variables=("--ui-document-gap","--ui-document-preview"))
@@ -2524,6 +2830,29 @@ def pdf_panel(ui):
         '<button type="button" class="ui-button" data-pdf-text-reset>元の文字に戻す</button>'
         '<p>直した文字はこの端末内だけで使います。💾 の「座標・文字TOON」に保存すると、📂 で続きから直せます。</p></details>'
         '<input class="ui-input" type="file" id="pdf-studio-text-file" data-chrome-io="座標・文字TOON（修正を開く）" aria-label="座標・文字TOONを開く" accept=".toon">'
+        + f'<details id="pdf-studio-review" data-chrome-private{geometry_hidden}><summary>📋 原本の文字照合・補足（端末内）</summary>'
+        '<p>公式の原本を開き、登録版を確認してください。原本PDFはこの端末から送信しません。原本の文字層を読み取り、必要ならOCR候補を貼り付けて目視確認します。</p>'
+        '<p><a id="pdf-review-source" target="_blank" rel="noopener noreferrer">公式の原本PDF</a><br><small id="pdf-review-hash"></small></p>'
+        '<ul id="pdf-review-summary"></ul>'
+        '<label for="pdf-review-file">同じ版の原本PDFを開く</label><input id="pdf-review-file" type="file" accept="application/pdf,.pdf" class="ui-input" data-chrome-private>'
+        '<p id="pdf-review-status" role="status" aria-live="polite"></p>'
+        '<div id="pdf-review-controls" hidden>'
+        '<label for="pdf-review-page">原本の頁</label><select id="pdf-review-page" class="ui-input"></select>'
+        '<label for="pdf-review-region">原文候補</label><select id="pdf-review-region" class="ui-input"></select>'
+        '<label for="pdf-review-text">原本で確認した文字／OCR候補</label><textarea id="pdf-review-text" class="ui-input" maxlength="200" autocomplete="off" data-chrome-private></textarea>'
+        '<label for="pdf-review-kind">文字の種類</label><select id="pdf-review-kind" class="ui-input">'
+        '<option value="other">その他・未分類</option><option value="heading">見出し</option>'
+        '<option value="field-label">項目名</option><option value="instruction">注意書き</option></select>'
+        '<button id="pdf-review-manual" type="button" class="ui-button">OCR・手動転記を候補にする</button>'
+        '<label for="pdf-review-output">対応する出力文字</label><select id="pdf-review-output" class="ui-input"></select>'
+        '<p>ロック解除後、原文を目視確認してから反映します。横書きの座標が確認できる未収録文字だけを追記できます。画像・回転文字の位置は推定しません。</p>'
+        '<button id="pdf-review-apply" type="button" class="ui-button">原本で確認して記録・修正</button>'
+        '<button id="pdf-review-add" type="button" class="ui-button">原本で確認して同じ頁に追記</button>'
+        '<button id="pdf-review-remove" type="button" class="ui-button">対応する追記文字を取り消す</button>'
+        '<label><input id="pdf-review-original-checked" type="checkbox"> この頁の原本全領域を目視確認（文字のない頁も含む）</label>'
+        '<label><input id="pdf-review-output-checked" type="checkbox"> この頁の出力全領域を確認</label>'
+        '<button id="pdf-review-check" type="button" class="ui-button">文字の完全性を照合</button>'
+        '<p>文字照合は記入欄・提出可否・実PDFの印刷精度を保証しません。追記は座標・文字TOONに保存できます。再読込み後は未照合です。</p></div></details>'
     )
     preview_region = (
         '<p id="pdf-studio-status" class="ui-studio-status" role="status" aria-live="polite"></p>'
@@ -2568,6 +2897,9 @@ def pdf_panel(ui):
                               "#pdf-studio-workspace h2{margin:0}#pdf-studio-status{margin:0}"
                               "#pdf-studio-page-toc ol{display:flex;gap:8px;list-style:none;margin:8px 0;padding:0 0 8px;overflow-x:auto}#pdf-studio-page-toc li{flex:none}"
                               "#pdf-studio-text-file{min-width:0;max-width:100%;box-sizing:border-box}"
+                              "#pdf-studio-review{min-width:0;max-width:100%;overflow-wrap:anywhere}"
+                              "#pdf-studio-review :is(select,textarea,input[type=file]){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
+                              "#pdf-review-controls:not([hidden]){display:grid;gap:8px}"
                               "#pdf-studio-preview{display:block;width:100%;box-sizing:border-box;border:1px solid var(--ui-border);min-height:320px;max-height:640px;overflow:auto}"
                               "#pdf-studio-mode [role=radiogroup]{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}"
                               "#pdf-studio-mode [role=radiogroup] label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--ui-border);border-radius:8px}"
@@ -2580,7 +2912,7 @@ def pdf_panel(ui):
                               "@media(max-width:900px){#pdf-studio-page-toc ol{flex-wrap:wrap;overflow-x:visible}"
                               "#pdf-studio-page-toc li{min-width:0;max-width:100%}"
                               "#pdf-studio-page-toc button{display:block;min-width:0;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;text-align:start}}")
-    return psw_page.add_part(page, {"js": PDF_FORM_JS + PDF_STUDIO_JS + document_design_js(design, "pdf-studio-panel")})
+    return psw_page.add_part(page, {"js": PDF_FORM_JS + PDF_LOCAL_REVIEW_HELPERS_JS + PDF_STUDIO_JS + document_design_js(design, "pdf-studio-panel")})
 
 
 def ffss_files(*modules):
