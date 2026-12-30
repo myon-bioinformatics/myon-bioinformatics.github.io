@@ -8410,9 +8410,28 @@ def test_the_source_monitor_keeps_previous_evidence_when_pdf_crypto_is_unavailab
     assert public["seen"] == "" and public["observation"] == "unread"
 
 
+def test_the_answers_are_kept_only_as_a_file_and_open_again(guide):
+    """💾 📂 What was answered comes back as it was; what the tables no longer take is asked again; another file changes nothing."""
+    tool, ready = guide
+    state = tool.step(ready, tool.start(), {"kind": "consult", "text": "父が亡くなった。病院代が30万円", "events": []})
+    state = tool.step(ready, state, {"kind": "answer", "fact": "taxed", "value": "yes"})
+    wide = next(option[1] for option in ready.facts["salary"]["options"] if isinstance(option[1], list))
+    state = tool.step(ready, state, {"kind": "answer", "fact": "salary", "value": wide})
+    state = tool.step(ready, state, {"kind": "skip", "fact": "nontax"})
+    text = tool.kept(state)
+    assert tool.opened(ready, text) == state and "30万円" not in text and "父" not in text                    # the answers, never the sentence
+    old = tool.kept({**state, "facts": {**state["facts"], "taxed": "maybe", "gone_question": "yes"}, "skipped": ["nontax", "gone_question"]})
+    again = tool.opened(ready, old)
+    assert "taxed" not in again["facts"] and "gone_question" not in again["facts"] and again["skipped"] == ["nontax"]
+    for other in ("", "a: 1", "procedure-guide: 1", "procedure-guide:\n  facts[1]: x", "{"):
+        with pytest.raises(ValueError):
+            tool.opened(ready, other)
+
+
 def test_the_guide_s_room_answers_as_the_repository_does(guide, tmp_path):
     tool, _ = guide
     for name, source in tool.python_sources(ROOT).items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(source, encoding="utf-8")
     assert "quotes" not in (tmp_path / "procedures.json").read_text(encoding="utf-8")
     published = json.loads((tmp_path / "procedures.json").read_text(encoding="utf-8"))
@@ -8438,3 +8457,10 @@ def test_the_guide_s_room_answers_as_the_repository_does(guide, tmp_path):
     code = f"import makimono_pyodide as room; print(room.invoke_json('procedure_guide', 'act', {asked!r}))"
     got = json.loads(subprocess.run([sys.executable, "-c", code], cwd=tmp_path, capture_output=True, text=True, check=True).stdout)
     assert got["events"] == ["ev_left_job"] and "雇用保険の基本手当" in got["shown"]["cards"] and got["state"]["facts"]["leave_reason"] == "company"
+    code = f"""import json, makimono_pyodide as room
+text = json.loads(room.invoke_json('procedure_guide', 'kept', {json.dumps({"args": [got["state"]]})!r}))
+for one in (text, 'a: 1'):
+    print(room.invoke_json('procedure_guide', 'act', json.dumps({{'args': [{tool.start()!r}, {{'kind': 'open', 'text': one}}, {words!r}]}})))"""
+    back, other = map(json.loads, subprocess.run([sys.executable, "-c", code], cwd=tmp_path, capture_output=True, text=True, check=True).stdout.splitlines())
+    assert back["state"] == got["state"] and back["said"] == words["answers_opened"]
+    assert other["state"] == tool.start() and other["said"] == words["answers_not_opened"]
