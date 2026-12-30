@@ -1589,6 +1589,21 @@ def _file_name(title):
     return re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", title).strip() or "文書"
 
 
+def csv_inert(text):
+    """🧮 CSV whose cells a spreadsheet never runs as a formula: a cell led by = + - @ (or a tab / CR) gets a leading ',
+    unless it is a plain number such as -5 or +1.5e3 (#1049)."""
+    import csv
+    import io
+
+    if not text:
+        return text
+    out = io.StringIO(newline="")
+    csv.writer(out, lineterminator="\n").writerows(
+        ["'" + cell if re.match(r"[=+\-@\t\r]", cell) and not re.fullmatch(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?", cell) else cell
+         for cell in row] for row in csv.reader(io.StringIO(text, newline="")))
+    return out.getvalue()
+
+
 def saved(kind, text, when):
     """Save the original, first table/JSON fence, or Office blocks through their existing owners."""
     import markdown as md
@@ -1606,7 +1621,7 @@ def saved(kind, text, when):
             "base64": ("md.b64", "text/plain"),      # 🧬 the manuscript's bytes as Base64; 📂 opens it as the .md it names
         }[kind]
         if kind == "csv":
-            text = md.markdown_table_to_csv(text)
+            text = csv_inert(md.markdown_table_to_csv(text))
             if not text:
                 raise ValueError("CSVにする表がありません")
         elif kind == "json":

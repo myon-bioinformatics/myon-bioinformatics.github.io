@@ -20,8 +20,8 @@ PARENT_HANDOFF_PIN = "main"  # 🔁 own sources follow main
 PARENT_SUITE_SELECTION_PIN = "main"  # 🔁 own sources follow main
 PARENT_PARITY_PIN = "main"  # 🔁 own sources follow main
 PARENT_CHROMIUM_PIN = "main"  # 🔁 own sources follow main
-PARENT_EVIDENCE_COMMIT_PIN = "f90b444383dd8c2570d36f949285f28020bba322"  # 🔒 reviewed write-capable provider (waits out a late read-back)
-PARENT_PAGES_EVIDENCE_COMMIT_PIN = "ecde26b2cee596f9161ac72702f0329e207e0825"  # 🔒 source-guarded Pages evidence (#875)
+# 🔒 reviewed write-capable provider (waits out a late read-back; source-guarded when artifact_source_sha is given, #875): one pin (#1049)
+PARENT_EVIDENCE_COMMIT_PIN = "ecde26b2cee596f9161ac72702f0329e207e0825"
 PARENT_JS_ADOPTION_PIN = "3387c52996e65bc8919a8f9015b790625b592f79 # 📌 canonical JS adoption retry (#837)"  # 📌 reviewed diagnostics provider
 
 
@@ -35,7 +35,7 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
 
 def test_parent_workflow_references_use_reviewed_rollout_commit():
     pins = fleet.parent_refs(ROOT, skip=(".vendor-sync-tools",))
-    assert set(pins) == {"main", PARENT_EVIDENCE_COMMIT_PIN, PARENT_PAGES_EVIDENCE_COMMIT_PIN,
+    assert set(pins) == {"main", PARENT_EVIDENCE_COMMIT_PIN,
                          PARENT_JS_ADOPTION_PIN}, pins  # 🔁 normal providers follow main; write-capable evidence is immutable
     assert f"uses: {fleet.PARENT}/.github/workflows/reusable-actionlint.yml@{PARENT_ACTIONLINT_PIN}" in fleet.workflow_job(ROOT, "actionlint", "ci.yml")
     for job, workflow in (("static", "ci.yml"), ("build", "pages.yml")):
@@ -54,7 +54,7 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
     pages_build = fleet.workflow_job(ROOT, "build", "pages.yml")
     pages_evidence = fleet.workflow_job(ROOT, "evidence", "pages.yml")
     assert "staged_checkout: ${{ steps.checkout.outputs.commit }}" in pages_build
-    assert f"uses: {fleet.PARENT}/.github/workflows/reusable-evidence-commit.yml@{PARENT_PAGES_EVIDENCE_COMMIT_PIN}" in pages_evidence
+    assert f"uses: {fleet.PARENT}/.github/workflows/reusable-evidence-commit.yml@{PARENT_EVIDENCE_COMMIT_PIN}" in pages_evidence
     assert "artifact_source_sha: ${{ needs.build.outputs.staged_checkout }}" in pages_evidence
     assert "needs.build.outputs.staged_checkout != \'\'" in pages_evidence
 

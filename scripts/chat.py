@@ -62,7 +62,8 @@ MODULES = ('markdown', 'ascii_artist', 'cli_args', 'ontautology', 'olnm', 'errli
 # and the GGUF /ask loads once (then the browser keeps it): GitHub Pages sends no COOP/COEP, so the CPU runs one thread
 RUNTIME = {'pyodide': 'https://cdn.jsdelivr.net/npm/pyodide@314.0.8/',
            'wllama': 'https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/',
-           'model': 'https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_0.gguf',
+           # 563036064 B; fixed upstream revision (#1049), like lite below.
+           'model': 'https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/resolve/1c0b5292de5ccd62235595d1557c0d70d46c3d9d/Qwen3.5-0.8B-Q4_0.gguf',
            # MAKIMONO fixtures/budget_compression/models.json qwen-0.5b, 491400032 B; fixed upstream revision.
            'lite': 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q4_k_m.gguf'}
 SHOW_MAX = 2 * 1024 ** 2   # 👀 bytes /show reads
