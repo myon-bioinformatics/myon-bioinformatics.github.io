@@ -3731,15 +3731,20 @@ def test_workshop_startup_trace(page, capsys, record_property, scenario, attempt
         picker.click()
         expect(page.locator("#overworld-map .ui-world-pick")).to_be_hidden()
         marks["first_action"] = now()
-        pause = page.locator("#overworld-map .ui-world-pause")
-        expect(pause).to_have_attribute("aria-pressed", "false")
-        pause.click()
-        expect(pause).to_have_attribute("aria-pressed", "true")
+        # Pause is inside a deliberately closed settings menu; use the primary
+        # visible world lift instead and verify the actual selected floor.
+        lift = page.locator("#overworld-map .ui-world-goto")
+        expect(lift).to_be_visible(timeout=30000)
+        expect(lift).to_have_value("meadow")
+        lift.select_option("forest")
+        expect(page.locator("#overworld-floor-forest")).to_be_checked()
+        expect(lift).to_have_value("forest")
         marks["post_gate_action"] = now()
         route = "#world-design-panel"
         wanted = ["/tools/views/worlds.html"]
     else:
-        page.wait_for_function("uiViews.current === 'examples' && !document.documentElement.dataset.uiViewLoading", timeout=30000)
+        # Navigation at commit precedes module initialization on cold routes.
+        page.wait_for_function("typeof uiViews !== 'undefined' && uiViews.current === 'examples' && !document.documentElement.dataset.uiViewLoading", timeout=30000)
         expect(page.locator("#examples-panel h1")).to_be_visible(timeout=30000)
         marks["route_visible"] = now()
         if scenario == "nested-example":
