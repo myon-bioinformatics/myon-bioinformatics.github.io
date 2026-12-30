@@ -8180,14 +8180,28 @@ def guide():
 
 def test_every_procedure_decides_and_estimates_as_its_own_samples_say(guide):
     tool, ready = guide
+    public = tool.Guide(tool.published(tool.tables(ROOT), {}))
+    assert len(ready.programs) == len(public.programs) == 103
+    assert sum(len(program["tests"]) for program in ready.programs.values()) == 387
     for name, program in ready.programs.items():
         said = {sample["truth"] for sample in program["tests"]}
         assert {"true", "false"} <= said, name                                             # each has a sample that fits and one that does not
         for sample in program["tests"]:
             assert ready.truth(sample["facts"])[name] == sample["truth"], (name, sample)
             if sample.get("amount") is not None:
-                got, _ = tool.estimate(program["amounts"][0]["expr"], sample["facts"], ready.cuts)
-                assert abs(got[0] - sample["amount"]) <= 1 and got[0] == got[1], (name, sample, got)
+                res = tool.results(public, {**tool.start(), "facts": sample["facts"]})
+                card = next(((row, sure) for sure, rows in ((True, res["likely"]), (False, res["confirm"]))
+                             for row in rows if row["id"] == name), None)
+                assert card is not None, (name, sample, "no visible card")
+                row, sure = card
+                got = next((one["range"] for one in row["amounts"]
+                            if one["range"] is not None and (sure or one["range"][1] > 0)), None)
+                assert got is not None and abs(got[0] - sample["amount"]) <= 1 and got[0] == got[1], (name, sample, got)
+            if sample.get("formula_amount") is not None:
+                # Historical arithmetic evidence, never a fallback for the first visible estimate.
+                got = next((amount for row in ready.amounts(program, sample["facts"])
+                            if (amount := tool.estimate(row["expr"], sample["facts"], ready.cuts)[0]) is not None), None)
+                assert got is not None and abs(got[0] - sample["formula_amount"]) <= 1 and got[0] == got[1], (name, sample, got)
 
 
 def test_procedures_carry_their_official_source_and_ask_only_what_they_use(guide):
@@ -8198,6 +8212,9 @@ def test_procedures_carry_their_official_source_and_ask_only_what_they_use(guide
         assert all(tool.condition(atom)[0] in ready.events for atom in ready._atoms(program["needs"][0])), name    # what happened comes first
         assert all(one["with"] in ready.programs and one["kind"] in ("either", "first") for one in program["relations"]), name
         assert program["sources"] and all(re.fullmatch(r"\d{4}-\d\d-\d\d", one["checked"]) and one["quotes"] for one in program["sources"]), name
+        for place in program.get("places", ()):                                               # 📍 each city's own row, with its own evidence
+            assert place["id"] in {option[1] for option in ready.facts["city"]["options"]} and place["until"] and place["copay"] and place["limit"] and place["apply"], place
+            assert place["sources"] and all(one["quotes"] and one["url"].startswith("https://") for one in (*place["sources"],)) and place["form"]["url"].startswith("https://"), place
         for link in (program["form"], program.get("online"), *program["sources"]):
             assert link is None or urlparse(link["url"]).scheme == "https", (name, link)
         for row in program["amounts"]:
@@ -8236,6 +8253,37 @@ def test_an_exception_keeps_a_procedure_open_and_an_estimate_is_the_person_s_own
                            ({"ev_child": "yes", "single_parent": "no", "yoikusha": "yes", "kids": 1, "salary": 2000000}, "jido-fuyo"),
                            ({"ev_death": "yes", "dead_living": "yes", "dead_relation": "child", "dead_kousei": "no", "kids18": 1}, "izoku-nenkin")):
         assert ready.truth(eligible)[name] == "true", name
+
+
+def test_a_city_s_own_row_takes_the_place_of_the_general_one(guide):
+    tool, ready = guide
+    from scripts.cli_support import rich_markdown as rich
+    words = tool.guide_words()
+    state = tool.step(ready, tool.start(), {"kind": "consult", "text": "横浜市で子どもの病院代がかかる", "events": []})
+    assert state["facts"]["city"] == "yokohama"
+    cards = lambda city: tool.view(ready, {**state, "facts": {**state["facts"], "youngest_age": 6, "city": city}}, words)["cards"]
+    row = next(row for row in ready.programs["kodomo-iryohi"]["places"] if row["id"] == "yokohama")
+    assert "📍 横浜市" in cards("yokohama") and row["form"]["url"] in cards("yokohama") and row["sources"][0]["url"] in cards("yokohama")
+    assert "📍" not in cards("other") and "市区町村で違う" in cards("other")
+    # City information remains provisional until its full date/age/insurance/income rule is modeled.
+    assert 'data-program="kodomo-iryohi" data-truth="unknown"' in cards("yokohama")
+    assert "自治体の窓口で確認" in cards("yokohama")
+    source = row["sources"][0]
+    data = tool.tables(ROOT)
+    now = tool.published(data, {tool.address(source): {"state": "same", "on": "2026-12-30", "found": []}})
+    local = next(p for p in now["programs"] if p["id"] == "kodomo-iryohi")
+    chosen = next(p for p in local["places"] if p["id"] == "yokohama")
+    assert chosen["sources"][0]["observation"] == "unverified" and "quotes" not in chosen["sources"][0]
+    now = tool.published(data, {tool.address(source): {"state": "changed", "on": "2026-12-30", "found": [], "missing": source["quotes"]}})
+    facts = {**state["facts"], "youngest_age": 6, "city": "yokohama"}
+    state2 = {**state, "facts": facts}
+    results = tool.results(tool.Guide(now), state2)
+    candidate = next(p for p in results["confirm"] if p["id"] == "kodomo-iryohi")
+    assert candidate["held"] and candidate["amounts"] == []
+    assert "確認未完了" in tool.view(tool.Guide(now), state2, words)["cards"]
+    unknown = {**state2, "facts": {**facts, "city": "other"}}
+    assert not next(p for p in tool.results(tool.Guide(now), unknown)["confirm"] if p["id"] == "kodomo-iryohi")["held"]
+
 
 
 def test_the_guide_goes_from_words_to_the_next_question_and_never_stops_at_unknown(guide):
@@ -8317,7 +8365,17 @@ def test_the_guide_s_room_answers_as_the_repository_does(guide, tmp_path):
     assert "quotes" not in (tmp_path / "procedures.json").read_text(encoding="utf-8")
     published = json.loads((tmp_path / "procedures.json").read_text(encoding="utf-8"))
     held = {row["id"] for row in published["programs"] if row.get("estimate_review") and not row["amounts"]}
-    assert {"kogaku-ryoyohi", "jido-fuyo"} <= held
+    assert {"kogaku-ryoyohi", "jido-fuyo", "konenrei-keizoku"} <= held
+    public = tool.Guide(published)
+    for ident in held:
+        raw = tool.Guide(tool.tables(ROOT)).programs[ident]
+        state = {**tool.start(), "facts": next(one["facts"] for one in raw["tests"] if one["truth"] == "true")}
+        out = tool.results(public, state)
+        row = next(one for one in out["confirm"] if one["id"] == ident)
+        assert not row["amounts"] and public.programs[ident]["form"] and public.programs[ident]["estimate_review"]
+        card = tool.view(public, state, tool.guide_words())["cards"]
+        block = card.split(f'data-program="{ident}"', 1)[1].split("</article>", 1)[0]
+        assert 'data-truth="unknown"' in block and 'class="guide-amount"' not in block
     from scripts.cli_support import rich_markdown as rich
     words = tool.guide_words()
     asked = json.dumps({"args": [tool.start(), {"kind": "consult", "text": "会社をクビになった", "events": []}, words]})

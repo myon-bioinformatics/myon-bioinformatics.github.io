@@ -5813,6 +5813,8 @@ def test_procedure_guide_leads_from_words_to_a_likely_procedure(staged_chromium,
         question, card = guide.locator("#procedure-guide-question"), guide.locator('[data-program="iryohi-kojo"]')
         expect(card).to_have_attribute("data-truth", "unknown", timeout=PYODIDE_BOOT_TIMEOUT_MS)
         expect(guide.locator('[data-guide-event][value="ev_medical"]')).to_be_checked()
+        expect(guide.locator('[data-guide-samples]')).to_be_hidden()
+        assert set(guide.locator(".guide-links a").evaluate_all("links => links.map(link => link.getClientRects().length)")) == {1}
         expect(question.locator("h2")).to_be_visible()
 
         def answer(program, fact, value):                                    # a card's own question, then its answer
@@ -5848,6 +5850,16 @@ def test_procedure_guide_leads_from_words_to_a_likely_procedure(staged_chromium,
         assert "入院" not in kept and not [url for url in sent if "入院" in url or "%E5%85%A5%E9%99%A2" in url]
         guide.locator("#procedure-guide-reset").click()
         expect(question).to_be_hidden(timeout=WARM_PYODIDE_TIMEOUT_MS)
+        expect(guide.locator('[data-guide-samples]')).to_be_visible()
+        guide.locator("#procedure-guide-text").fill("横浜市で子どもの病院代がかかる")
+        guide.locator("#procedure-guide-go").click()
+        local = guide.locator('[data-program="kodomo-iryohi"]')
+        expect(local).to_have_attribute("data-truth", "unknown", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        expect(local).to_contain_text("📍 横浜市")
+        expect(local).to_contain_text("自治体の窓口で確認")
+        expect(local.locator('.guide-links a[href^="https://pamatoco.city.yokohama.lg.jp/"]')).to_have_count(1)
+        expect(local.locator(".guide-amount")).to_have_count(0)
+        assert set(guide.locator(".guide-links a").evaluate_all("links => links.map(link => link.getClientRects().length)")) == {1}
         assert not errors, errors
 
 

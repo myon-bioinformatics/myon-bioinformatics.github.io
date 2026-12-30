@@ -16,7 +16,7 @@ class Prototype:
 
 class ObservableChoice:
     def __init__(self, prototypes, width, node_budget=4095, leaf_size=2):
-        if type(width) is not int or not 1 <= width <= 256 or node_budget < 1 or leaf_size < 1:
+        if type(width) is not int or not 1 <= width <= 1024 or node_budget < 1 or leaf_size < 1:
             raise ValueError('invalid index limits')
         self.width, self.universe = width, (1 << width)-1
         self.prototypes = tuple(prototypes)
