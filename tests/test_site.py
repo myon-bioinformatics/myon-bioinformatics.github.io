@@ -3161,7 +3161,7 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page.locator('.ui-door-foot [data-door-select]').select_option(label='🏠 Tools')
                 page.wait_for_url(base + 'index.html#tools')
                 cam.hold(700)
-                assert page.evaluate("[Object.keys(localStorage).filter(k => !k.startsWith('ui-world-rpg:')), sessionStorage.length]") == [[], 0]   # the door keeps nothing (🧙 the worlds walked through keep their adventure)
+                assert page.evaluate("[Object.keys(localStorage).filter(k => !k.startsWith('ui-world-rpg:')).map(k => [k, Object.keys(JSON.parse(localStorage.getItem(k)))]), sessionStorage.length]") == [[['ui-world:school-map', ['avatar']]], 0]   # the door keeps nothing (🧙 the worlds walked through keep their adventure, 🙂 the school the emoji chosen there, #848)
                 gif = gif_recorder.encode_gif(cam.shots, width=392)
                 page = browser.new_page(viewport={'width': 392, 'height': 848})   # 🌐 in another language (🌐 keeps the choice, so apart from the above):
                 page.on('pageerror', lambda error: errors.append(str(error)))
