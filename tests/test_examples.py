@@ -1663,7 +1663,8 @@ def test_pdf_examples_name_every_form_and_every_field_and_fit_them() -> None:
 @needs_node
 def test_pdf_toon_examples_open_or_are_refused_as_the_page_does_it() -> None:
     body = cut(rich_markdown.PDF_STUDIO_JS, 'const incoming=await askToon("parse",await file.text());', "if (picker.value!==selectedBefore")
-    script = ('const cut=' + json.dumps(body) + ';const Run=Object.getPrototypeOf(async()=>{}).constructor;'
+    helper = cut(rich_markdown.PDF_LOCAL_REVIEW_HELPERS_JS, "const pdfLocalSupplementValid = ", "const pdfLocalSupplementNode = ")
+    script = ('const cut=' + json.dumps(helper + body) + ';const Run=Object.getPrototypeOf(async()=>{}).constructor;'
               'const main=({cases,files})=>Promise.all(files.map(async parsed=>{try{return await new Run("config","file","askToon",cut+'
               '"return {id:item.id,edits:[...edits],values:[...values]}")({geometries:cases},{text:async()=>"file"},'
               'async(op,text)=>structuredClone(text==="file"?parsed:JSON.parse(text)))}catch(error){return error.message}}))')
@@ -1674,6 +1675,10 @@ def test_pdf_toon_examples_open_or_are_refused_as_the_page_does_it() -> None:
     assert results[0] == {"id": "jusho", "edits": [], "values": [["applicantName", ""], ["address", ""]]}
     said = re.findall(r"「([^」]+)」と出ます", example_section("pdf-studio", gathered=True))
     assert results[len(good):] == said and set(said) == set(re.findall(r'throw new Error\("([^"]+)"\)', body))
+    duplicate = json.loads(cases[0]["toon"])
+    page = next(page for page in duplicate["pages"] if page["geometry"].get("texts"))
+    page["geometry"]["texts"].append(dict(page["geometry"]["texts"][0]))
+    assert node(script, {"cases": cases, "files": [duplicate]}) == ["文字データが一致しません"]
 
 
 def test_pdf_toon_reading_examples_are_drawn_and_hold_every_key() -> None:
