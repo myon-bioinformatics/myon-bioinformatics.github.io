@@ -2731,6 +2731,62 @@ def test_pdf_studio_geometry_remains_selectable_and_exports_same_coordinates(pag
     expect(page.locator("#pdf-studio-status")).to_have_text("📄 印刷")
 
 
+@pytest.mark.parametrize("width", (320, 390))
+@pytest.mark.parametrize("theme", ("terminal", "github-like"))
+def test_pdf_studio_default_casebook_controls_are_reachable(page, width, theme, tmp_path):
+    """Page navigation is host UI, not part of the fixed-width print geometry."""
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#pdf-studio")
+    page.wait_for_function("uiViews.current === 'pdf-studio' && document.querySelector('.ui-chrome[data-js]')")
+    choose(page, COLOURS, theme)
+    expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+    settings = page.locator('.ui-chrome [data-menu="settings"]')
+    if settings.evaluate("d => d.open"):
+        settings.locator("> summary").click()
+    expect(page.locator("#pdf-studio-case")).to_have_value("library")
+    frame = page.frame_locator("#pdf-studio-preview")
+    expect(frame.locator(".markdown-page")).to_have_count(2)
+    nav = page.locator("#pdf-studio-page-toc")
+    buttons = nav.locator("button")
+    expect(buttons).to_have_count(2)
+    # Before any locator click/scrollIntoView can pan the list, measure its clipping.
+    # Move vertically only to clear the fixed footer, keeping the original x positions.
+    initial = nav.evaluate("""nav => {
+      const list=nav.querySelector('ol'), rect=e=>{const r=e.getBoundingClientRect();
+        return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}};
+      return {hostX:scrollX, listX:list.scrollLeft, client:list.clientWidth, scroll:list.scrollWidth,
+        viewport:innerWidth, list:rect(list), buttons:[...list.querySelectorAll('button')].map(b=>({
+          name:b.textContent, page:b.dataset.pdfPage, ...rect(b)}))};
+    }""")
+    assert initial["hostX"] == 0 and initial["listX"] == 0, initial
+    assert [button["page"] for button in initial["buttons"]] == ["page-1", "page-2"]
+    # Give the controls the same vertical space as a visitor scrolling down; do not pan.
+    nav.evaluate("""nav => window.scrollTo({left:scrollX,
+      top:scrollY+nav.getBoundingClientRect().top-(innerHeight-nav.clientHeight)/2,behavior:'instant'})""")
+    assert nav.evaluate("nav => nav.querySelector('ol').scrollLeft") == initial["listX"]
+    page.screenshot(path=tmp_path / f"pdf-controls-before-{width}-{theme}.png")
+    assert initial["scroll"] <= initial["client"] + 1, initial
+    for button in initial["buttons"]:
+        assert button["left"] >= max(0, initial["list"]["left"]) - 1, initial
+        assert button["right"] <= min(initial["viewport"], initial["list"]["right"]) + 1, initial
+    # A box inside the viewport can still be obscured by shared chrome. Check real hit targets.
+    hit = buttons.evaluate_all("""buttons => buttons.map(b=>{
+      const r=b.getBoundingClientRect(), x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;
+      const e=document.elementFromPoint(x,y);
+      return {page:b.dataset.pdfPage,x,y,hit:!!e&&(e===b||b.contains(e)),target:e?.outerHTML.slice(0,120)};
+    })""")
+    assert all(row["hit"] for row in hit), hit
+    before = page.evaluate("""[scrollX, scrollY, document.querySelector('#pdf-studio-page-toc ol').scrollLeft,
+      document.querySelector('#pdf-studio-preview').contentWindow.scrollY]""")
+    page.mouse.click(hit[1]["x"], hit[1]["y"])
+    page.wait_for_function("""target => document.getElementById('pdf-studio-preview').contentWindow.scrollY > target""",
+                           arg=before[3])
+    after = page.evaluate("""[scrollX, scrollY, document.querySelector('#pdf-studio-page-toc ol').scrollLeft,
+      document.querySelector('#pdf-studio-preview').contentWindow.scrollY]""")
+    assert after[:3] == before[:3], (before, after)
+    assert frame.locator("#page-2").evaluate("el => el.getBoundingClientRect().top < innerHeight")
+
+
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("terminal", "github-like"))
 def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp_path):
