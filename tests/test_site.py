@@ -5984,6 +5984,53 @@ def test_discovery_pdf_receipt_uses_semantic_schema_and_rejects_malformed_forms(
 
 
 
+DISCOVERY_SHARED_SOURCE_REPORT = '''
+## 住宅の収入再認定
+```toon
+schema: tokyo-pdf-source-intake-v1
+source_index: https://example.test/housing-index
+forms[1]{id,name,url,source_sha256}:
+  housing-income,住宅収入再認定請求書,https://example.test/income.pdf,"4444444444444444444444444444444444444444444444444444444444444444"
+```
+## 住宅の長期不在
+```toon
+schema: tokyo-pdf-source-intake-v1
+source_index: https://example.test/housing-index
+source_title: 都営住宅居住者関係
+forms[1]{id,name,url,source_sha256}:
+  housing-absence,住宅長期不在届,https://example.test/absence.pdf,"5555555555555555555555555555555555555555555555555555555555555555"
+```
+'''.encode()
+
+
+def test_discovery_shared_source_title_is_authoritative_not_first_batch():
+    from scripts import discovery
+
+    report = DISCOVERY_SHARED_SOURCE_REPORT.decode()
+    commit = "b" * 40
+    rows = discovery.pdf_rows(report, commit, CHAT.toon.parse_toon)
+    assert len(rows) == 3
+    topic, income, absence = rows
+    assert topic["label"] == "都営住宅居住者関係"
+    assert income["parent"] == absence["parent"] == topic["id"]
+    assert income["about"] == "住宅の収入再認定"
+    assert absence["about"] == "住宅の長期不在"
+    old = discovery.pdf_rows(report.replace("source_title: 都営住宅居住者関係\n", ""), commit, CHAT.toon.parse_toon)
+    assert old[0]["label"] == "住宅の収入再認定"
+    assert old[0]["id"] == topic["id"] and old[1:] == rows[1:]
+    first, second = report.split("## 住宅の長期不在", 1)
+    reversed_rows = discovery.pdf_rows("## 住宅の長期不在" + second + first, commit, CHAT.toon.parse_toon)
+    assert {row["id"]: row for row in reversed_rows} == {row["id"]: row for row in rows}
+    conflicting = first.replace("source_index: https://example.test/housing-index\n",
+                                "source_index: https://example.test/housing-index\nsource_title: 別の分類\n")
+    with pytest.raises(ValueError, match="conflicting PDF source titles"):
+        discovery.pdf_rows(conflicting + "## 住宅の長期不在" + second, commit, CHAT.toon.parse_toon)
+    for invalid in ("true", '""'):
+        with pytest.raises(ValueError, match="invalid PDF source title"):
+            discovery.pdf_rows(report.replace("source_title: 都営住宅居住者関係", "source_title: " + invalid), commit, CHAT.toon.parse_toon)
+
+
+
 def test_discovery_self_parent_is_reserved_for_actual_tool_routes():
     from scripts import discovery
 
@@ -6339,7 +6386,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
         if name == 'index.json':
             from scripts import discovery
             index = CHAT_INDEX | {'scan_errors': {'onto': 'truncated_tree', 'Broken': 'unavailable'},
-                                  'pdf_discovery': discovery.pdf_receipt(DISCOVERY_TEST_REPORT, CHAT_INDEX['commits']['Aoi'], CHAT.toon.parse_toon)}
+                                  'pdf_discovery': discovery.pdf_receipt(DISCOVERY_TEST_REPORT + DISCOVERY_SHARED_SOURCE_REPORT, CHAT_INDEX['commits']['Aoi'], CHAT.toon.parse_toon)}
             return r.fulfill(body=json.dumps(index), content_type='application/json')
         if mirror and name.startswith('talkcompress/') and (mirror / name).is_file():
             return r.fulfill(path=str(mirror / name))
@@ -6393,6 +6440,19 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             page.wait_for_function("() => document.querySelector('#discovery-results li a')?.href.includes('/Aoi/blob/')", timeout=180_000)
             assert '設立認証申請書' in page.locator('#discovery-results').inner_text()
             assert '提出可否未確認' in page.locator('#discovery-results').inner_text()
+            assert not model_requests
+            # One official source group must be discoverable by its shared title,
+            # and both batch-specific forms must remain selectable within it.
+            topic = page.locator('#discovery-topic')
+            assert topic.locator('option', has_text='都営住宅居住者関係').count() == 1
+            assert topic.locator('option', has_text='住宅の収入再認定').count() == 0
+            topic.select_option(label='都営住宅居住者関係')
+            for term, expected in (('収入再認定', '住宅収入再認定請求書'),
+                                   ('長期不在', '住宅長期不在届')):
+                page.fill('#discovery-query', term)
+                form.locator('button[type=submit]').click()
+                page.locator('#discovery-results li a', has_text=expected).wait_for(timeout=180_000)
+                assert topic.locator('option:checked').inner_text() == '都営住宅居住者関係'
             assert not model_requests
             page.set_viewport_size({'width': 640, 'height': 800})
             page.goto(base + 'tools/#chat')                                   # 🧰 the one screen's chat panel
