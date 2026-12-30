@@ -1733,7 +1733,8 @@ class WorldPageTests(unittest.TestCase):
 
     def test_world_script_caches_only_display_preferences_favorites_and_item_ids_and_requests_only_for_the_opt_in_shared_section(self):
         # What a visitor writes stays in the page: no cookies, beacons or sockets, no place names. The one thing kept is a small cache of the
-        # chosen language, name-layer preference, starred places and collected item IDs in this browser (localStorage, key "ui-world:<id>"; the emoji and board messages are never written).
+        # chosen language, name-layer preference, starred places, collected item IDs and the chosen emoji (#848: a reload does not ask again) in this browser
+        # (localStorage, key "ui-world:<id>"; board messages are never written).
         # The one network call is the shared section's refresh button (opt in with shared_issue): an anonymous GET without credentials, cache or referrer.
         # The board may read the browser zone for its clock display. Allow only the shared
         # observation expression. The persistence and network checks below cover the full script.
@@ -1752,7 +1753,7 @@ class WorldPageTests(unittest.TestCase):
         keep = re.search(r"function keeper\(key\)\{.*?\]\}", W.WORLD_JS, re.S)   # 💾 only through PSWB's keeper (one copy of it)
         self.assertEqual(len(re.findall(r"function keeper\(key\)", W.WORLD_JS)), 1)
         self.assertFalse(re.search(r"localStorage\.|\b(?:get|set|remove)Item\(", W.WORLD_JS.replace(keep[0], "").replace(W.WORLD_RPG_JS, "")))
-        self.assertEqual(sorted(set(re.findall(r"save\(\{(\w+)", W.WORLD_JS))), ["alpha", "bag", "fav", "lang", "names"])  # only these five fields are written
+        self.assertEqual(sorted(set(re.findall(r"save\(\{(\w+)", W.WORLD_JS))), ["alpha", "avatar", "bag", "fav", "lang", "names"])  # only these six fields are written
         self.assertIn("'ui-world:'+el.id", W.WORLD_JS)
         self.assertEqual(W.WORLD_JS.count("fetch("), 1)
         for needle in ('method:"GET"', 'credentials:"omit"', 'cache:"no-store"', 'referrerPolicy:"no-referrer"'):

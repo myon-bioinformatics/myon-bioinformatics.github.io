@@ -363,8 +363,8 @@ agree on every input (a Node test compares them on random points). The recorder'
 With `avatars`, the world opens with a picker (a plain `div` in the map, shown by the script, not a modal): choose one of the
 listed characters or type your own: an emoji, a short text such as an initial or a name, or both (`🐱たろう`), 1..16 characters.
 In `avatars` and the `player` the same rule holds: control and line-separator characters, bidirectional overrides and spaces at either end are
-refused; the label is set as text, never as markup. (`actors` and catalog pages keep the stricter emoji-only rule.) The player stays hidden until then. **🙂✏️** (⚙️ menu) reopens it. The emoji and the board messages are never stored; a reload
-asks again. Without JavaScript the picker, the pad and the player controls stay hidden and the static map and spots still work.
+refused; the label is set as text, never as markup. (`actors` and catalog pages keep the stricter emoji-only rule.) The player stays hidden until then. **🙂✏️** (⚙️ menu) reopens it. The chosen emoji is kept in this browser with the
+world's other choices (⭐ 🌐 🏷️), so a reload does not ask again; the board messages are never stored. Without JavaScript the picker, the pad and the player controls stay hidden and the static map and spots still work.
 
 ## RPG & Gamification (`rpg`)
 

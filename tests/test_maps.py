@@ -665,5 +665,14 @@ def test_village_names_picker_and_relic_header_are_readable(site, browser, width
           return seen.boxes.length === 4 && !seen.hits.length; }}""", arg=world.element_handle(), timeout=5000)
         overlap = world.locator('.ui-floor[data-floor="meadow"] .ui-spot').evaluate_all(overlapping)
         assert len(overlap["boxes"]) == 4 and not overlap["hits"], overlap
+        # 🙂 #848: once an emoji is chosen a reload keeps it and does not ask again; 🙂✏️ in ⚙️ still reopens the picker.
+        page.reload()
+        expect(world).to_have_attribute("data-js", "")
+        expect(avatar).to_have_text("🐱")
+        expect(picker).to_be_hidden()
+        reopen()
+        picker.locator("[data-pick-close]").click()
+        expect(picker).to_be_hidden()
+        expect(avatar).to_have_text("🐱")
     finally:
         page.close()

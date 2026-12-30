@@ -3109,8 +3109,8 @@ const aim=p=>{near(p);for(const a of el.querySelectorAll(rows)){if(!a.offsetPare
 const lift=()=>sheetInset()/(2*z);
 let follow=false,lx,ly;const walk=bindPlayer(el,floor,p=>{if(follow&&(p[0]!==lx||p[1]!==ly)){lx=p[0];ly=p[1];go(p[0],p[1]+lift(),z)}aim(p)});
 view.addEventListener('pointerdown',shut);
-// ⭐ favourites, 🌐 language and 🏷️ the name layer are all a world's map keeps, as a small cache in this browser (one key per world; a world's
-// 🧙 adventure keeps its own, ui-world-rpg:): the emoji you pick and the board messages you post stay in the page.
+// ⭐ favourites, 🌐 language, 🏷️ the name layer and 🙂 the emoji you pick are all a world's map keeps, as a small cache in this browser
+// (one key per world; a world's 🧙 adventure keeps its own, ui-world-rpg:): the board messages you post stay in the page.
 const slot='ui-world:'+el.id,[loadLocal,saveLocal]=stored(slot),unified=el.closest('[data-world-shell]');
 const [readStars,saveStars]=stored('portfolio-world:favorites/1');
 const load=()=>{const state=loadLocal(),all=unified&&readStars();
@@ -3157,10 +3157,12 @@ if(typeof kept.names==='string')setNames(kept.names);
 if(typeof kept.alpha==='number')setAlpha(kept.alpha);
 namesPick?.addEventListener('change',()=>{setNames(namesPick.value);save({names:namesPick.value})});
 goto?.addEventListener('change',()=>setFloor(goto.value,true));
-// Emoji picker: shown first (JS only); the choice replaces every floor's player emoji. Dragging the map stops the camera following.
+// Emoji picker: shown first (JS only) until one is chosen; the choice replaces every floor's player emoji and is kept, so a reload
+// does not ask again (🙂✏️ in ⚙️ still does). Dragging the map stops the camera following.
 const pick=el.querySelector('.ui-world-pick'),showPick=on=>{pick.hidden=!on;el.toggleAttribute('data-pick',on)},
- closePick=()=>{showPick(false);follow=true;view.focus({preventScroll:true})},choose=g=>{for(const s of el.querySelectorAll('.ui-player span'))s.textContent=g;closePick()};
-if(pick){const box=pick.querySelector('input');showPick(true);pick.addEventListener('click',e=>{const b=e.target.closest('[data-emoji]');if(b)choose(b.dataset.emoji)});
+ wear=g=>{for(const s of el.querySelectorAll('.ui-player span'))s.textContent=g},
+ closePick=()=>{showPick(false);follow=true;view.focus({preventScroll:true})},choose=g=>{wear(g);save({avatar:g});closePick()};
+if(pick){const box=pick.querySelector('input'),worn=typeof kept.avatar==='string'&&cleanAvatar(kept.avatar);if(worn)wear(worn);showPick(!worn);pick.addEventListener('click',e=>{const b=e.target.closest('[data-emoji]');if(b)choose(b.dataset.emoji)});
  pick.querySelector('[data-pick-close]')?.addEventListener('click',closePick);pick.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closePick()}});
  pick.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const g=cleanAvatar(box.value);if(g)choose(g);else if(!box.value.trim())closePick();else{box.setCustomValidity(chromeWord(lang,'invalid'));box.reportValidity()}});
  box.addEventListener('input',()=>box.setCustomValidity(''));el.querySelector('[data-pick-open]')?.addEventListener('click',()=>{box.value='';box.setCustomValidity('');showPick(true)})}
