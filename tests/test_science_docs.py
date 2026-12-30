@@ -1184,7 +1184,10 @@ def test_science_editor_mock_designs_preserve_topology_and_synthetic_observation
     assert len(chooser["items"]) == 9
     for row in chooser["items"]:                                   # each row opens a document the editor holds, by its own name
         view, _, key = row["href"].partition("?edit=")
-        assert view == "#better-than-word" and row["text"] in documents[key], row
+        if row["href"] == "#pdf-studio":
+            assert row["text"] in documents["document-library"]
+        else:
+            assert view == "#better-than-word" and row["text"] in documents[key], row
     terminal = rich_markdown.render_terminal(section, color=False, width=80)
     for label in ("共通輝度波形", "供給槽", "観測槽", "回収槽", "流入 6台/秒", "28台", "約67%", "🔬 科学"):
         assert label in terminal and label in unmarked(html)

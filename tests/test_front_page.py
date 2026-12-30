@@ -430,7 +430,7 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     expect(page.locator("#rich-markdown-document")).to_be_visible()
     expect(box).to_be_hidden()
     assert notes.evaluate_all("nodes => nodes.map(node => [node.value, node.textContent])") == [
-        [rich.page_key(path), label] for path, label in rich.preset_entries()]
+        [rich.page_key(path), label] for path, label in rich.editable_preset_entries()]
     expect(page.locator("#rich-markdown-case")).to_have_value("handbook")
     assert not any(url.endswith("/rich-markdown/python.json") for url in requests)
     choose(page, COLOURS, theme)
@@ -443,7 +443,7 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
         if path not in rich.site_edits()} | {
         rich.SOURCE: page.locator("#rich-markdown-document").inner_html()}
     documents = rich.preset_documents()                              # 🧲 the handbook opens gathered
-    for path, _ in rich.preset_entries():
+    for path, _ in rich.editable_preset_entries():
         if path not in fragments:                                    # 🗂️ the whole site is drawn by the room: its own test
             continue
         source = documents[path]
@@ -459,10 +459,6 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
         expect(article.locator("code.language-pswb-blocks")).to_have_count(0)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), path
         assert article.evaluate("e => e.ownerDocument.documentElement.scrollWidth <= e.ownerDocument.documentElement.clientWidth + 1"), path
-        if path == "docs/site.md#document-library":
-            expect(article.locator("h2")).to_have_count(2)
-            expect(article.locator("h2").first).to_contain_text("教員免許")
-            expect(page.locator("#rich-markdown-case")).to_have_value("document-library")
         if path == "docs/chemistry-physics-formulas.md":
             expect(article.locator("math").first).to_be_visible()
             assert article.locator("[style*='line-through'], s, del").count() >= 1 or "line-through" in article.inner_html()
@@ -1698,11 +1694,13 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
     page.set_viewport_size({"width": width, "height": 848})
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
-    open_document(page, rich.DOCUMENT_LIBRARY)
     expect(page.locator("#rich-markdown-fields")).to_have_count(0)
+    expect(page.locator('#rich-markdown-case option[value="document-library"]')).to_have_count(0)
     source = rich.read(rich.DOCUMENT_LIBRARY)
-    expect(page.locator("#rich-markdown-source")).to_have_value(source)
-    page.locator("#rich-markdown-application-link a").click()
+    page.goto("/tools/#better-than-word?edit=document-library")
+    page.wait_for_function("uiViews.current === 'pdf-studio'")
+    expect(page.locator("#pdf-studio-original-edit")).to_have_attribute("open", "")
+    page.goto("/tools/#pdf-studio")
     page.wait_for_function("uiViews.current === 'pdf-studio'")
     requests = []
     page.on("request", lambda request: requests.append(request.url))
@@ -3763,8 +3761,8 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     cam.hold(1200)
     from tools import rich_markdown as rich
     page.goto("/tools/#better-than-word")
-    open_document(page, rich.DOCUMENT_LIBRARY)
-    expect(page.locator("#rich-markdown-source")).to_have_value(rich.preset_documents()[rich.DOCUMENT_LIBRARY])
+    open_document(page, "docs/agent-terms-glossary.md")
+    expect(page.locator("#rich-markdown-source")).to_have_value(rich.preset_documents()["docs/agent-terms-glossary.md"])
     open_document(page, rich.SOURCE)
     expect(page.locator("#rich-markdown-source")).to_have_value(rich.preset_documents()[rich.SOURCE])
     frame = page.frame_locator("#rich-markdown-live")

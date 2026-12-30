@@ -369,9 +369,8 @@ app: better-than-word
 layout:
   page[5]: library,workspace,inspector,conversion,equation
   workspace[2]: editor,preview
-library[11]{case,note}:
+library[10]{case,note}:
   handbook,原稿の書き方が一通り分かり、どのページも直せる
-  document-library,帳票の原稿を編集する。項目の記入・印刷は申請・PDF工房
   site-pages,サイト全ページの原稿を1つで見渡せる
   ui-mock-screens,よく見る画面の型を写して、すぐ自分の画面にできる
   chemistry-physics-formulas,式と成立条件を数式の表示で確かめる
@@ -20191,7 +20190,7 @@ design[3]{id,label,labels,document-gap,document-preview}:
 | 枠線のみ / 枠＋様式 | 枠だけを出すか、項目名と記入値も出すかを選ぶ（東京都の様式だけ）。「枠線のみ」でも、💾 の TOON・Markdown には記入値が残る |
 | 📝 項目名の修正（任意） | ロックを外し、読み取った文字を直す（東京都の様式だけ） |
 | 💾 | PDF（印刷）か HTML で保存する。「座標・文字TOON」は直した文字と記入値を残し、📂 で続きから開ける |
-| 📋 Markdown 原稿 | 原稿をコピーする。文章を直すときは 📝 文書生成工房で開く |
+| ⋯ 原稿（Markdown＋TOON）の編集 | この工房内で現在の原稿を開き、検査・反映して印刷または保存する。様式の識別子と記入欄は維持 |
 | ⚙️ 画面デザイン | 標準・ゆったり・カード操作を選ぶ。記入値は変わらない |
 
 ### 枠線と様式の切替

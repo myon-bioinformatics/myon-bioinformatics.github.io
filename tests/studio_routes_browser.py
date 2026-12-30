@@ -2247,7 +2247,7 @@ def test_switching_tools_takes_better_than_word_out_and_brings_its_preview_back(
             'rich-markdown-appearance-color', 'rich-markdown-reset-appearance', 'rich-markdown-appearance-add', 'rich-markdown-layer']
             .map(id => [id, Math.round(document.getElementById(id).getBoundingClientRect().height)])""")
         assert all(height == 48 for _, height in heights), heights
-        choose_library(page, "rich-markdown-case", "document-library")  # 📚 a shipped note with one article, shown in the live frame
+        choose_library(page, "rich-markdown-case", "agent-terms-glossary")  # 📚 a shipped note with one article, shown in the live frame
         live = page.locator("#rich-markdown-live")
         expect(live).to_be_visible(timeout=60000)
         shown = page.frame_locator("#rich-markdown-live").locator("article")
@@ -2307,7 +2307,7 @@ def test_switching_tools_parked_map_initializes_once_after_module_arrives(staged
             'rich-markdown-appearance-color', 'rich-markdown-reset-appearance', 'rich-markdown-appearance-add', 'rich-markdown-layer']
             .map(id => [id, Math.round(document.getElementById(id).getBoundingClientRect().height)])""")
         assert all(height == 48 for _, height in heights), heights
-        choose_library(page, "rich-markdown-case", "document-library")  # 📚 a shipped note with one article, shown in the live frame
+        choose_library(page, "rich-markdown-case", "agent-terms-glossary")  # 📚 a shipped note with one article, shown in the live frame
         live = page.locator("#rich-markdown-live")
         expect(live).to_be_visible(timeout=60000)
         shown = page.frame_locator("#rich-markdown-live").locator("article")
@@ -3907,7 +3907,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         draft = "## unsaved preset draft\n"
         box.fill(draft)
         page.once("dialog", lambda dialog: dialog.dismiss())
-        open_document(page, "docs/site.md#document-library")
+        open_document(page, "docs/agent-terms-glossary.md")
         expect(box).to_have_value(draft)
         expect(preset).to_have_value("")   # ✏️ the draft came from no document of the library
         page.evaluate("""() => {
@@ -5583,3 +5583,60 @@ def test_pdf_studio_application_assistance(staged_chromium, request, width, them
         root.locator("[data-assist-clear]").click()
         expect(control("year")).to_have_value("")
         expect(output).to_be_empty()
+
+@pytest.mark.parametrize("width,theme", [(320,"modern"), (1280,"github-like")])
+def test_pdf_studio_application_assistance_manuscript_editor(staged_chromium, request, width, theme):
+    """Edit both canonical source kinds in PDF, with lossless protected fields and failed-edit retention."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width":width,"height":900}, accept_downloads=True) as context:
+        page = context.new_page()
+        assert page.goto(f"{origin}/tools/#pdf-studio").ok
+        settings=page.locator('#tools-chrome [data-menu="settings"]')
+        settings.locator(":scope > summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        settings.locator(":scope > summary").click()
+        page.locator('#pdf-studio .manuscript-edit a[href="#pdf-studio-original-edit"]').click()
+        edit=page.locator("#pdf-studio-original-edit")
+        expect(edit).to_have_attribute("open","")
+        draft=edit.locator("#pdf-studio-original-draft")
+        opened=edit.locator("#pdf-studio-original-load")
+        apply=edit.locator("#pdf-studio-original-apply")
+        state=edit.locator("#pdf-studio-original-status")
+        current=edit.locator("#pdf-studio-source")
+        page.locator("#pdf-studio-field-form [name=licenseType]").fill("DEMO-PDF")
+        opened.click()
+        before=draft.input_value()
+        edited=before.replace("文化財資料：登録台帳のレイアウト見本","文化財資料：編集後の台帳")
+        assert edited!=before
+        draft.fill(edited);apply.click()
+        expect(state).to_contain_text("原稿を反映しました",timeout=120000)
+        expect(current).to_have_value(edited)
+        frame=page.frame_locator("#pdf-studio-preview")
+        expect(frame.locator("h2",has_text="文化財資料：編集後の台帳")).to_be_visible()
+        expect(frame.locator('[data-document-field="licenseType"]')).to_have_text("DEMO-PDF")
+        menu=page.locator('.ui-chrome [data-menu="save"]')
+        if not menu.evaluate("node=>node.open"):menu.locator("> summary").click()
+        with page.expect_download() as download:
+            menu.locator('[data-chrome-action="markdown"]:visible').click()
+        assert download.value.path().read_text(encoding="utf-8")==edited
+        draft.fill(edited.replace("［licenseType］","［unknown］"));apply.click()
+        expect(state).to_contain_text("⚠️",timeout=120000)
+        expect(current).to_have_value(edited)
+        expect(frame.locator('[data-document-field="licenseType"]')).to_have_text("DEMO-PDF")
+        # Raw geometry TOON is editable in this very panel; use the same import validator as a file.
+        choose_library(page,"pdf-studio-case","geometry")
+        page.once("dialog",lambda d:d.accept())
+        opened.click()
+        expect(state).to_contain_text("座標・頁は固定",timeout=120000)
+        raw=draft.input_value()
+        label="教育職員免許状授与申請書"
+        assert label in raw
+        changed=raw.replace(label,label+"（編集）",1)
+        draft.fill(changed);apply.click()
+        expect(state).to_contain_text("原稿を反映しました",timeout=120000)
+        expect(frame.locator("svg text").filter(has_text=label+"（編集）")).to_have_count(1,timeout=120000)
+        # A stale raw edit cannot overwrite another case or a later field edit.
+        choose_library(page,"pdf-studio-case","library")
+        apply.click()
+        expect(state).to_contain_text("様式または記入値が変わっています")
+        expect(frame.locator('[data-document-field="licenseType"]')).to_have_text("DEMO-PDF")

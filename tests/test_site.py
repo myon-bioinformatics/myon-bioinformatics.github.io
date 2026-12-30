@@ -286,7 +286,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     open_slot, save_slot = (re.search(rf'<div data-chrome-slot="{slot}">(.*?)</div>', own, re.S)[1] for slot in ("open", "save"))
     assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', save_slot) == list(rich.SAVES.items())   # 💾 the same order as 📂
     # 📚 the page's own pull-down at its top (as 📄 PDF工房) opens every document on 📗 the handbook; 🗂️ the whole site is also a row of 📂
-    notes = [(rich.page_key(path), label) for path, label in rich.preset_entries()]
+    notes = [(rich.page_key(path), label) for path, label in rich.editable_preset_entries()]
     picker = re.search(r'<p class="library-picker"><label for="rich-markdown-case">📚 ライブラリから選択</label> <select class="ui-input" '
                        r'id="rich-markdown-case" name="rich-markdown-case">(.*?)</select></p>', panel)[1]
     assert re.findall(r'<option value="([a-z0-9-]+)"(?: selected)?(?: title="[^"]*")?>([^<]+)</option>', picker) == notes
@@ -298,7 +298,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     # the registered grammars, not just the languages in the sample document.
     module_root = ROOT / '.test-deps/makimono/modules'
     languages = ['latex', *json.loads((module_root / 'shiki.build.json').read_text(encoding='utf-8'))['languages']] if summoned else []
-    presets = _front()._rich_markdown().preset_documents()                  # 🧲 the handbook gathered, as shown
+    presets = {path:text for path,text in rich.preset_documents().items() if path in dict(rich.editable_preset_entries())} # only editable notes
     assert len(presets) >= 2 and presets['docs/site.md#handbook'] == source
     assert 'id="rich-markdown-preset"' not in panel                          # 📂 in the header opens them
     paged_css = config.pop('paged_css')
@@ -306,8 +306,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert 'font-family:Meiryo,メイリオ,sans-serif' in paged_css
     assert 'document_library' not in config
     assert 'id="rich-markdown-fields"' not in panel and 'const fillDocumentFields' not in panel
-    assert 'id="rich-markdown-application-link" hidden' in panel and 'href="#pdf-studio"' in panel
-    assert config['note_paths']['document-library'] == rich.DOCUMENT_LIBRARY
+    assert 'document-library' not in config['note_paths'] and rich.DOCUMENT_LIBRARY not in config['presets']
     fragments = config.pop('preset_fragments')
     far = config.pop('far')                                                # 🧺 heavier than the opened handbook: fetched when chosen
     assert far == {'docs/ui-mock-screens.md': 'rich-markdown/ui-mock-screens.json', 'docs/site.md#examples': 'rich-markdown/examples.json'}
@@ -1143,6 +1142,14 @@ def test_document_library_keeps_paged_cases_in_one_editable_original(monkeypatch
     assert 'class="rich-fence-error"' not in rendered
     assert 'class="language-toon"' not in rendered
     assert rich.saved('markdown', source, None)['base64'] == __import__('base64').b64encode(source.encode()).decode()
+    # The PDF workshop's raw editor uses the same preview renderer with its exact 17 declared cells.
+    fields = rich.document_fields()
+    edited = source.replace("文化財資料：登録台帳のレイアウト見本", "文化財資料：編集後の台帳")
+    marked = rich.prepare_application_manuscript(edited, fields)
+    assert marked.count('data-document-field=') == len(fields) and '文化財資料：編集後の台帳' in marked
+    for invalid in (edited.replace('［licenseType］','［missing］'), edited.replace('［licenseType］','［applicantName］'), "x"*262145):
+        with pytest.raises(ValueError):
+            rich.prepare_application_manuscript(invalid, fields)
 
 
 def test_a_saved_page_shows_a_search_as_the_link_its_form_would_open(monkeypatch):
@@ -1339,7 +1346,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     rich = _front()._rich_markdown()
     shell = PAGES.whole_screen(SITE)
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', shell)[1])
-    catalogue = [path for path, _ in rich.preset_entries()]
+    catalogue = [path for path, _ in rich.editable_preset_entries()]
     # 📗 the opened manuscript is the textarea's own text (the script puts it first among the presets), so it ships once
     opened = html.unescape(re.search(r'<textarea id="rich-markdown-source"[^>]*>(.*?)</textarea>', shell, re.S)[1])
     assert catalogue[0] == rich.SOURCE == config['source'] and rich.SOURCE not in config['presets']
@@ -3086,8 +3093,8 @@ def test_door_to_door_in_chromium_with_a_gif():
                         menu = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator('summary', has_text="📚"))
                         menu.locator("> summary").click()
                         library = menu.locator('[data-library-source="rich-markdown-case"]')   # 📚 its rows, one press each
-                        library.locator('input[value="document-library"]').click()
-                        page.wait_for_function("document.querySelector('#rich-markdown-source').value.startsWith('# 📚 文書ライブラリ')")
+                        library.locator('input[value="agent-terms-glossary"]').click()
+                        page.wait_for_function("document.querySelector('#rich-markdown-case').value === 'agent-terms-glossary'")
                         menu.locator("> summary").click()
                         library.locator('input[value="handbook"]').click()
                         page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('#rich-markdown-source').value.startsWith('# 📗 書き方の手引き')")

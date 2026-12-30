@@ -74,7 +74,8 @@ def test_pdf_studio_opens_the_shared_casebook_before_view_script_runs():
     assert '<details id="pdf-studio-fields" open>' in panel
     assert '<div id="pdf-studio-mode" hidden>' in panel
     assert '<details id="pdf-studio-text" hidden>' in panel
-    assert '<p id="pdf-studio-edit-library">' in panel
+    assert 'id="pdf-studio-original-load"' in panel and 'id="pdf-studio-original-apply"' in panel
+    assert "better-than-word?edit=document-library" not in panel
 
 
 def test_pdf_studio_puts_the_page_preview_first_on_narrow_screens():

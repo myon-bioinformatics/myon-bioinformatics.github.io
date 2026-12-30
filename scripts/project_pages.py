@@ -2625,6 +2625,8 @@ def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = Non
     notes = {rich.page_key(path): (label, text) for (path, label), text in zip(rich.preset_entries(), presets.values(), strict=True)}
     notes |= {key: (label, text) for key, label, text in rich.simulation_cases()}
     documents = {key: {'id': key, 'title': label} for key, (label, _) in notes.items()}
+    if 'document-library' in documents:
+        documents['document-library']['tool'] = 'pdf-studio'
     for row in tools:
         tool, page = row['id'], rich.read(f"{rich.SITE}#{row['id']}")
         data = rich.app_data(page, tool) if tool in rich.app_named(page) else {}
