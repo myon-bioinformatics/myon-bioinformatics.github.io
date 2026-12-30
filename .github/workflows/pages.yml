@@ -37,8 +37,9 @@ permissions:
 
 # Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
 # Cancel obsolete PR previews while production deployments run to completion.
+# 🗂 A catalog refresh that failed or committed nothing builds nothing, so it queues alone and never replaces a pending deploy.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('pages-preview-{0}', github.event.pull_request.number) || 'pages' }}
+  group: ${{ github.event_name == 'pull_request' && format('pages-preview-{0}', github.event.pull_request.number) || (github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.head_sha == github.sha)) && format('pages-noop-{0}', github.run_id) || 'pages' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
