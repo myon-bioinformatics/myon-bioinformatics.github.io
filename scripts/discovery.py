@@ -79,11 +79,12 @@ def catalog(graph, tool_ids, report="", aoi_commit="", *, parse_toon=None, featu
         n=nodes[ident]; typ=n["type"]
         # A parent group maps to the first actual routed child, rather than an invented hash.
         route=ident if ident in tools else next((i for i in nodes if i in tools and ident in by[i,"partOf"]),None) if typ=="Tool" else next((i for i in by[ident,"partOf"] if i in tools),None)
-        if route and typ in ("Tool","Document","Topic","Sample"):
+        if route and typ in ("Tool","Document","Topic","Sample","Procedure"):
             label=_clean(n.get("name") or n.get("case") or ident)
             if typ=="Sample": label=_clean(n.get("note")) or label
             parent=nodes[route]
             about=_clean(" ".join(_clean(n.get(f)) for f in ("text","text_en","note","case")))
+            if typ=="Procedure":about=_clean(about+" "+" ".join(n.get("keywords", [])))
             if typ!="Tool":about=_clean(about+" "+parent["name"])
             result.append(dict(id=ident,kind="workshop" if typ=="Tool" else "topic",label=label,about=about,
                                parent=route,href=SITE+"tools/#"+route.split(":",1)[1]))

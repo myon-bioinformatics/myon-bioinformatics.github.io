@@ -1085,7 +1085,7 @@ def test_document_workshop_manual_rows_open_the_field_they_name(page, site, tool
         expect(slides.nth(1)).to_have_attribute("open", "")
     if tool == "pdf-studio":
         expect(page.locator("#pdf-studio-case")).to_have_value("library")
-        expect(page.locator("#pdf-studio-panel > h1")).to_have_text("📄 PDF工房")
+        expect(page.locator("#pdf-studio-panel > h1")).to_have_text("📄 申請・PDF工房")
         expect(page.frame_locator("#pdf-studio-preview").locator("h1").first).to_have_text("📚 文書ライブラリ")
         expect(page.locator("#pdf-studio-mode")).to_be_hidden()
         draft = page.locator('#pdf-studio-field-form input[name="applicantName"]')
@@ -1401,7 +1401,7 @@ def test_a_search_and_page_links_act_in_the_page_and_in_the_frame(page):
                 press()
             assert opened.value.url == "https://github.com/search?" + urllib.parse.urlencode({"q": words, "type": "repositories"})
             opened.value.close()
-        article.get_by_role("link", name="📄 PDF工房").first.click()
+        article.get_by_role("link", name="📄 申請・PDF工房").first.click()
         page.wait_for_function("uiViews.current === 'pdf-studio'")
 
 

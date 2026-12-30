@@ -828,6 +828,24 @@
       "destination": "docs/ui-mock-screens.md",
       "blob_sha": "4120add80fdf706a9a093eb82fab586f5ce4be28",
       "sha256": "700eedb0506bb63521e65cf6f8ce66939432376e20b1eec8798fd3e62bbdc85c"
+    },
+    {
+      "repository": "myon-bioinformatics/Aoi",
+      "ref": "main",
+      "commit": "313902d889b4f7376d35db7808e49639763a7457",
+      "source": "research/application_assistance.py",
+      "destination": "vendor/aoi_application_assistance.py",
+      "blob_sha": "02e016ddce63605767eda574ae2f9f40268acc2f",
+      "sha256": "a8ae47d5063655931ca826346e442d5fd3d461e7edd29b37051e75b463f2f6e5"
+    },
+    {
+      "repository": "myon-bioinformatics/Aoi",
+      "ref": "main",
+      "commit": "313902d889b4f7376d35db7808e49639763a7457",
+      "source": "research/application_assistance.md",
+      "destination": "vendor/aoi_application_assistance.md",
+      "blob_sha": "da06f9523be742ef78cc24bb36526652e24d2566",
+      "sha256": "4b5c313f0ab5989c318a508916815b4ccaa6bf3f0e52b5f4737b2a0d0a9c43a7"
     }
   ]
 }

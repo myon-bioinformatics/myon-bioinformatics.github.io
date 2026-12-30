@@ -1622,8 +1622,18 @@ def test_the_catalogue_s_tables_meet_in_the_graph_only_on_a_declared_key():
         assert (node.get("description"), node.get("desc"), node.get("label")) == (repo["description"] or None, own.get("desc"), short.get(repo["name"]))
         assert set(edges[node["id"], "about"]) == {f"Keyword:{topic}" for topic in {*(repo["topics"] or ()), *own.get("topics", ())}}
         assert node["key"] == [*["projects.name"] * bool(own), *["project_labels.name"] * (repo["name"] in short), "repos.name"]
-    described = {"Tool", "Repository", "Document"}   # nothing points at a tool, a repository or a note that no table describes
-    assert not [node["id"] for node in nodes.values() if node["type"] in described and "key" not in node]
+    described = {"Tool", "Repository", "Document"}   # nothing points at a tool, repository or note that no table describes
+    # Required documents are scoped rows of the procedure, not links to a named site manuscript.
+    # Allow exactly the authored Aoi rows, proving their scope, label and evidence, not arbitrary unkeyed documents.
+    from scripts.application_assistance_ui import definition
+    procedure, _, _ = definition()
+    scope = "pdf-studio/" + procedure["procedure"]
+    required = {f"{scope}/{row['id']}": row for row in procedure["forms"]}
+    assert {node["id"] for node in nodes.values() if node["type"] in described and "key" not in node} == set(required)
+    for ident, row in required.items():
+        assert nodes[ident]["type"] == "Document" and nodes[ident]["name"] == row["label"]
+        assert edges[ident, "partOf"] == [scope] and edges[ident, "derivedFrom"] == [f"{scope}/{row['source']}"]
+    assert edges[scope, "partOf"] == ["Tool:pdf-studio"]
     assert nodes["Unit:mg/min"]["names"] and edges["Unit:mg/min", "hasDimension"] == ["Dimension:kg·s⁻¹"]
     assert edges["agent-terms-glossary/Callback", "tagged"] == ["Tag:呼ぶ", "Tag:出来事"] and edges["Feeling:笑顔", "shownBy"]
     signs, vocabulary = rich._emoji_signs()   # 🪧 every sign, and the emoji it shares with a repository, a tool or a face
