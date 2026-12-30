@@ -23014,7 +23014,7 @@ words:
   links: 候補線（推定した相互作用）を出す・消す
   status: 📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）
   view: 分子の 3D 表示
-  preview_idle: PDB ID を入れて ⬇️ RCSB を押すか、メニューの 📂 でファイルを開いてください。
+  preview_idle: PDB ID を入れて ⬇️ RCSB を押すか、📂 開く でファイルを選んでください。
   viewer_load_failed: 3D 表示の部品を読み込めませんでした。通信を確認して、もう一度お試しください。
   summary: 元のファイルと構成元素
   composition: 構成元素
