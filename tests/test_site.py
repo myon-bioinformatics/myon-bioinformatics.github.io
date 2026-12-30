@@ -8505,6 +8505,9 @@ def test_the_source_monitor_keeps_previous_evidence_when_pdf_crypto_is_unavailab
     assert evidence == {"state": "unread", "on": "2027-01-08", "found": ["対象条件"], "missing": [], "error": "ModuleNotFoundError"}
     public = tool.published(data, result)["programs"][0]["sources"][0]
     assert public["seen"] == "" and public["observation"] == "unread"
+    monkeypatch.setitem(sys.modules, "pypdf", SimpleNamespace(PdfReader=lambda _: SimpleNamespace(pages=[SimpleNamespace(extract_text=lambda: "Ո଒ͷհޢΛ")])))
+    garbled = tool.observe(data, previous, lambda _: tool.page_text(b"%PDF-letters without a map"), "2027-01-08")[source["url"]]
+    assert garbled["state"] == "unread" and garbled["found"] == ["対象条件"]                                # 🔡 not an amendment
 
 
 def test_the_answers_are_kept_only_as_a_file_and_open_again(guide):

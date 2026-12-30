@@ -676,8 +676,8 @@ def page_text(raw: bytes, content_type: str = "") -> str:
         import io
         from pypdf import PdfReader
         text = plain("".join(page.extract_text() for page in PdfReader(io.BytesIO(raw)).pages))
-        if not text:
-            raise ValueError("📄 文字の無いPDF")                            # a scan says nothing about the rule
+        if not re.search("[ぁ-ん]", text):
+            raise ValueError("📄 文字を読み取れないPDF")                    # a scan, or a font that keeps its letters to itself, says nothing about the rule
         return text
     named = re.search(r"charset=[\"']?([\w-]+)", content_type + raw[:2048].decode("ascii", "ignore"), re.I)
     try:
