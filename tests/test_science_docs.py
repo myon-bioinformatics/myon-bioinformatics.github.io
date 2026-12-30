@@ -1296,11 +1296,11 @@ def test_the_catalogue_shows_each_sketch_part_as_a_real_block_or_says_it_stays_a
 
 
 def test_handbook_text_art_cell_font_keeps_literal_text() -> None:
-    """The provider's optional font aligns mixed cells without changing the copied text."""
+    """Mixed boxes default to fixed cells; tables keep explicit font selection, without changing copied text."""
     from html import unescape
 
     source = rich_markdown.catalogue()
-    assert "`font`（`mono`・`cell-mono`、省略は従来表示）" in source
+    assert "`font`（`mono`・`cell-mono`、非ASCIIの箱は省略時も固定セル）" in source
     fixed, = [body for body in rich_markdown.TOON_FENCE.findall(source)
               if body.startswith("text-art:\n  art: table\n") and "font: cell-mono" in body]
     baseline = fixed.replace("  font: cell-mono\n", "")
@@ -1315,6 +1315,43 @@ def test_handbook_text_art_cell_font_keeps_literal_text() -> None:
     assert "display:inline-block;width:" not in pre[0]
     assert "display:inline-block;width:" in pre[2]
     assert all("rich-fence-error" not in rendered for rendered in variants)
+
+    for text in ("本日は休館です", "左に寄せる\\nleft"):
+        body = 'text-art:\n  art: box\n  text: "' + text + '"\n'
+        boxes = [rich_markdown.render_fragment(f"```toon\n{body}{font}```\n", build_time={})
+                 for font in ("", "  font: cell-mono\n", "  font: mono\n")]
+        box_pre = [re.search(r"<pre\b[^>]*>(.*?)</pre>", rendered, re.S)[1] for rendered in boxes]
+        assert literal(box_pre[0]) == literal(box_pre[1]) == literal(box_pre[2])
+        assert "display:inline-block;width:" in box_pre[0] and "display:inline-block;width:" in box_pre[1]
+        assert "display:inline-block;width:" not in box_pre[2]
+        assert all("rich-fence-error" not in rendered for rendered in boxes)
+
+
+def test_examples_json_tree_uses_direct_toon_in_html_and_terminal():
+    import ascii_artist as aa
+    from html import unescape
+
+    source = rich_markdown.read("docs/site.md#examples")
+    bodies = [body for body in rich_markdown.TOON_FENCE.findall(source)
+              if body.startswith("text-art:\n  art: json-tree\n")]
+    expected = [
+        {"名前": "りんご", "色": ["赤", "緑"]},
+        {"本": {"題": "星の地図", "ページ": 240, "貸出中": False, "返却日": None},
+         "棚": ["A-3", "B-1"]},
+    ]
+    assert len(bodies) == len(expected)
+    for body, value in zip(bodies, expected, strict=True):
+        data = rich_markdown._toon().parse_toon(body)["text-art"]
+        assert "source" not in data and json.dumps(data["data"], ensure_ascii=False) == json.dumps(value, ensure_ascii=False)
+        shown = aa.json_tree(json.dumps(value, ensure_ascii=False), charset=data.get("charset", "unicode"))
+        fence = f"```toon\n{body}\n```\n"
+        rendered = rich_markdown.render_fragment(fence, build_time={})
+        pre = re.search(r"<pre\b[^>]*>(.*?)</pre>", rendered, re.S)
+        assert pre and unescape(re.sub(r"<[^>]+>", "", pre[1])) == shown
+        assert "rich-fence-error" not in rendered
+        terminal = rich_markdown.render_terminal(fence, color=False, width=160)
+        assert shown in terminal
+
 
 
 def test_the_catalogue_lists_every_field_a_figure_takes() -> None:

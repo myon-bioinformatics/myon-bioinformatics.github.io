@@ -6256,7 +6256,7 @@ blocks[4]:
 
 ### `text-art`：文字だけで描く図（バナー・箱・表・図形・JSON の木・分かれ道）
 
-`art` で描き方を選び、その描き方の項目を続けて書きます。HTML でもターミナルでも、同じ文字がそのまま出ます。数字は 0〜80、できあがりは 200 行までです。 `font: cell-mono` は日本語・半角・絵文字が混ざる図を固定セル幅で表示する共通フォント設定です。`font: mono` または省略は従来表示で、どちらでもコピーする文字は変わりません。
+`art` で描き方を選び、その描き方の項目を続けて書きます。HTML でもターミナルでも、同じ文字がそのまま出ます。数字は 0〜80、できあがりは 200 行までです。 `font: cell-mono` は日本語・半角・絵文字が混ざる図を固定セル幅で表示する共通フォント設定です。`box` の本文・箱題に日本語など半角ASCII以外の文字があるときは、省略しても固定セル幅になります。`font: mono` で従来表示に戻せます（ほかの図の省略時は従来通り）。どちらでもコピーする文字は変わりません。
 
 `banner` は大きな文字です（英数字と一部の記号）。`char` で点にする文字、`spacing` で字間を変えられます。
 
@@ -6334,12 +6334,14 @@ text-art:
   caption: height は段の数
 ```
 ---
-`json-tree` は JSON の文字列を木にします。`charset` は罫線の文字で、`unicode`（既定）か `ascii` です。
+`json-tree` は `data` の TOON をそのまま木にします。`charset` は罫線の文字で、`unicode`（既定）か `ascii` です。
 
 ```toon
 text-art:
   art: json-tree
-  source: "{\"名前\": \"りんご\", \"色\": [\"赤\", \"緑\"]}"
+  data:
+    名前: りんご
+    色[2]: 赤,緑
   charset: ascii
   title: JSON の木
   caption: 値の型と並びの番号も出る
@@ -6452,14 +6454,20 @@ text-art:
   caption: 5段目は char を5回くり返す
 ```
 ---
-`json-tree` の `source` は、入れ子の JSON でも書けます。`charset` を省くと罫線（`unicode`）で描き、数・真偽・`null` もそのまま出ます。
+`json-tree` の `data` には、入れ子の TOON も書けます。`charset` を省くと罫線（`unicode`）で描き、数・真偽・`null` もそのまま出ます。
 
 ```toon
 text-art:
   art: json-tree
   title: 入れ子の JSON
-  source: "{\"本\": {\"題\": \"星の地図\", \"ページ\": 240, \"貸出中\": false, \"返却日\": null}, \"棚\": [\"A-3\", \"B-1\"]}"
-  caption: 引用符は \" と書く
+  data:
+    本:
+      題: 星の地図
+      ページ: 240
+      貸出中: false
+      返却日: null
+    棚[2]: A-3,B-1
+  caption: 値は TOON で直接書く
 ```
 ---
 `branch` は `target` を省くと、分かれるだけの形になります。`charset: ascii` で半角の記号だけになります。`branches` が1つなら、まっすぐな線です。線の位置は文字の幅（全角は半角2つぶん）で決まるので、名前が全角でも半角でもそろいます。
@@ -11543,7 +11551,7 @@ slides[2]:
 | └ `cards` の1件 | `id`・`label` | `tone`、`col_span`（1〜`columns`）、`row_span`（1〜3）、`body`（`checklist`・`ui-mock`・`bits`・`layout: strip` の `diagram` のどれか1つ） |
 | `bento`（`layout: hub`） | `title`・`cards`（2〜24）・`layout`・`center`（`terminal`・`tree`・`ui-mock`・`layout: strip` の `diagram` のどれか1つ） | （`columns`・`narrow` は書けない） |
 | └ `cards` の1件 | `id`・`label` | `number`（3字まで）、`tag`、`tone`、`done`、`href` |
-| `text-art` | `art`（`banner`・`box`・`table`・`square`・`triangle`・`diamond`・`json-tree`・`branch`）と、その描き方の項目（下の表） | `title`、`caption`、`font`（`mono`・`cell-mono`、省略は従来表示） |
+| `text-art` | `art`（`banner`・`box`・`table`・`square`・`triangle`・`diamond`・`json-tree`・`branch`）と、その描き方の項目（下の表） | `title`、`caption`、`font`（`mono`・`cell-mono`、非ASCIIの箱は省略時も固定セル） |
 | `diagram-diff` | `before`・`after`（どちらも `layout: cards` の `diagram`） | `title`（既定 `図の比較`）、`before_label`（既定 `変更前`）、`after_label`（既定 `変更後`） |
 :::
 
@@ -11624,7 +11632,7 @@ panel:
 | `square` | `size` | `char`（既定 `*`） |
 | `triangle` | `height` | `char`（既定 `*`） |
 | `diamond` | `half_height` | `char`（既定 `*`） |
-| `json-tree` | `source`（JSON の文字列） | `charset`（`unicode`・`ascii`、既定 `unicode`） |
+| `json-tree` | `data`（TOON の入れ子・配列・値） | `charset`（`unicode`・`ascii`、既定 `unicode`） |
 | `branch` | `root`・`branches` | `target`、`charset`（`unicode`・`ascii`、既定 `unicode`。線は文字の幅でそろう） |
 :::
 
