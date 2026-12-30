@@ -116,6 +116,7 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     # exemption to all of docs/, which includes rendered introductions.
     assert "docs/ssot.md" in mapping["smoke"] and "docs/" not in mapping["smoke"]
     assert mapping["ci-plan"] == [".github/scripts/test-plan.py"]
+    assert "tests/test_route_hold.py" in mapping["studio"]  # route tests require the levels lane's Ironmate frame
     assert "docs/site.md" not in mapping["smoke"] and "docs/intro.ja.md" not in mapping["smoke"]
     static = fleet.workflow_job(ROOT, "static", setup="astral-sh/setup-uv@", inputs=('python-version: "3.15"',))
     assert "needs: changes" in static and "if: ${{ !cancelled() }}" in static
@@ -235,6 +236,9 @@ def test_browser_lane_installs_locked_python_playwright():
     front = 'python -m pytest -p nagoyaction -p no:cacheprovider tests/test_front_page.py'
     assert install in browser
     assert browser.index(install) < browser.index(front)
+    route_check, = [step for step in browser.split("\n          - ") if "tests/test_route_hold.py" in step]
+    assert "matrix.lane == 'levels' && needs.changes.outputs.studio == 'true'" in route_check
+    assert "tests/studio_routes_browser.py tests/test_route_hold.py -q -rs --durations=10" in route_check
     assert 'npx ' not in browser
     # Node world parity belongs to the static plan, including a world-only change.
     static = fleet.workflow_job(ROOT, "static")
@@ -299,7 +303,8 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
         ["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/test_site.py", "tests/test_rich_markdown_notation_css.py",
          "tests/test_rich_markdown_tone_contrast.py", "-q", "-rs", "-k", "home_screen_in_chromium or chat_in_chromium or (in_chromium and not test_site.py)"],
         ["python", "-m", "scripts.ci_checks", "browser-evidence"],
-        ["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/studio_routes_browser.py", "-q"]] + commands
+        ["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/studio_routes_browser.py", "tests/test_route_hold.py",
+         "-q", "-rs", "--durations=10"]] + commands
     assert pair.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction") == 3
     # 🎭 The parent's shared sentinel action gates that observation right after the group and keeps it (PythDRagoras judges
     # each condition from the checkout the locale propositions already use); its failure fails the lane, and it only runs
