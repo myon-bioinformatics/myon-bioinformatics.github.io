@@ -1309,6 +1309,76 @@ def test_restore_spell_code_flushes_live_song_and_opt_in_input(engine, playwrigh
 
 
 @pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["terminal", "github-like"])
+def test_text_art_box_cells_are_aligned_and_all_styles_reachable(engine, playwright, request, width, theme):
+    """The shipped Examples cards, including a no-newline box, keep their border cells in every row."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    browser = getattr(playwright, engine).launch()
+    try:
+        page = browser.new_page(viewport={"width": width, "height": 800},
+                                has_touch=width == 320, is_mobile=width == 320 and engine != "firefox")
+        assert page.goto(origin + "/tools/#examples").ok
+        page.wait_for_function("uiViews.current === 'examples'")
+        link = page.locator('#examples a[href^="#examples-text-art"]').first
+        href = link.get_attribute("href")
+        assert href
+        page.goto(origin + "/tools/" + href)
+        section = page.locator('#examples details:has(h3[id^="examples-text-art"])').last
+        panel = section.locator("figure.ascii-artist-panel").filter(has=page.locator("figcaption", has_text="box の style"))
+        expect(panel).to_be_visible(timeout=60000)
+        page.locator("[data-ui-theme-switch]").first.evaluate(
+            "(select, theme) => { select.value = theme; select.dispatchEvent(new Event('change')); }", theme)
+        figures = panel.locator("figure.aa-text-art")
+        expect(figures).to_have_count(4)
+        expect(figures.locator("figcaption")).to_have_text(
+            ["single（細い線）", "double（二重線）", "ascii（半角の記号）", "heavy（太い線）"])
+        def check(pre):
+            pre.scroll_into_view_if_needed()
+            result = pre.evaluate("""box => {
+              // Direct spans use the generator's cells; newline text nodes still separate the rows.
+              const rows = [[]];
+              for (const child of box.childNodes) {
+                if (child.nodeType === Node.TEXT_NODE) {
+                  for (const c of child.textContent) if (c === '\n') rows.push([]);
+                } else if (child.tagName === 'SPAN') rows.at(-1).push(child);
+              }
+              const endpoint = (span, last) => {
+                const node = span.firstChild, range = document.createRange();
+                const i = last ? node.length - 1 : 0;
+                range.setStart(node, i); range.setEnd(node, i + 1);
+                const r = range.getBoundingClientRect();
+                return last ? r.right : r.left;
+              };
+              const ends = rows.map(row => row.length
+                ? [endpoint(row[0], false), endpoint(row.at(-1), true), row[0].getBoundingClientRect().top]
+                : null);
+              const spread = axis => Math.max(...axis) - Math.min(...axis);
+              const card = box.closest('.markdown-card').getBoundingClientRect(), r = box.getBoundingClientRect();
+              return {rows: ends.length, complete: ends.every(Boolean),
+                left: ends.every(Boolean) ? spread(ends.map(x => x[0])) : null,
+                right: ends.every(Boolean) ? spread(ends.map(x => x[1])) : null,
+                pitch: ends.every(Boolean) ? ends.slice(1).map((x, i) => x[2] - ends[i][2]) : [],
+                lineHeight: parseFloat(getComputedStyle(box).lineHeight),
+                visible: Math.min(r.bottom, card.bottom, innerHeight) > Math.max(r.top, card.top, 0)
+                  && Math.min(r.right, card.right, innerWidth) > Math.max(r.left, card.left, 0)};
+            }""")
+            assert result["complete"] and result["visible"], result
+            # Range edges measure the actual terminal glyphs; span row pitch is a
+            # separate assertion so surrounding fallback text cannot push a border down.
+            assert result["left"] <= 1 and result["right"] <= 1, result
+            assert all(abs(p - result["lineHeight"]) <= 1 for p in result["pitch"]), result
+            return result
+        for index in range(4):
+            assert check(figures.nth(index).locator("pre"))["rows"] == 4
+        one_line = section.locator("figure.aa-text-art pre").filter(has_text="本日は休館です")
+        assert check(one_line)["rows"] == 3
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    finally:
+        browser.close()
+
+
+@pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
 def test_a_site_that_takes_the_clipboard_draws_its_figures_in_the_pages_colours(engine, playwright, request):
     """🌗 On the same three engines: with a light device on the site's dark default, then on a light theme, a handbook figure's
     words are the page's text colour and a line dark paper would hide takes the shade written for the side it is on (WebKit

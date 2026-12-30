@@ -6256,7 +6256,7 @@ blocks[4]:
 
 ### `text-art`：文字だけで描く図（バナー・箱・表・図形・JSON の木・分かれ道）
 
-`art` で描き方を選び、その描き方の項目を続けて書きます。HTML でもターミナルでも、同じ文字がそのまま出ます。数字は 0〜80、できあがりは 200 行までです。 `font: cell-mono` は日本語・半角・絵文字が混ざる図を固定セル幅で表示する共通フォント設定です。`font: mono` または省略は従来表示で、どちらでもコピーする文字は変わりません。
+`art` で描き方を選び、その描き方の項目を続けて書きます。HTML でもターミナルでも、同じ文字がそのまま出ます。数字は 0〜80、できあがりは 200 行までです。 `font: cell-mono` は日本語・半角・絵文字が混ざる図を固定セル幅で表示する共通フォント設定です。`box` の本文・箱題に日本語など半角ASCII以外の文字があるときは、省略しても固定セル幅になります。`font: mono` で従来表示に戻せます（ほかの図の省略時は従来通り）。どちらでもコピーする文字は変わりません。
 
 `banner` は大きな文字です（英数字と一部の記号）。`char` で点にする文字、`spacing` で字間を変えられます。
 
@@ -11543,7 +11543,7 @@ slides[2]:
 | └ `cards` の1件 | `id`・`label` | `tone`、`col_span`（1〜`columns`）、`row_span`（1〜3）、`body`（`checklist`・`ui-mock`・`bits`・`layout: strip` の `diagram` のどれか1つ） |
 | `bento`（`layout: hub`） | `title`・`cards`（2〜24）・`layout`・`center`（`terminal`・`tree`・`ui-mock`・`layout: strip` の `diagram` のどれか1つ） | （`columns`・`narrow` は書けない） |
 | └ `cards` の1件 | `id`・`label` | `number`（3字まで）、`tag`、`tone`、`done`、`href` |
-| `text-art` | `art`（`banner`・`box`・`table`・`square`・`triangle`・`diamond`・`json-tree`・`branch`）と、その描き方の項目（下の表） | `title`、`caption`、`font`（`mono`・`cell-mono`、省略は従来表示） |
+| `text-art` | `art`（`banner`・`box`・`table`・`square`・`triangle`・`diamond`・`json-tree`・`branch`）と、その描き方の項目（下の表） | `title`、`caption`、`font`（`mono`・`cell-mono`、非ASCIIの箱は省略時も固定セル） |
 | `diagram-diff` | `before`・`after`（どちらも `layout: cards` の `diagram`） | `title`（既定 `図の比較`）、`before_label`（既定 `変更前`）、`after_label`（既定 `変更後`） |
 :::
 
