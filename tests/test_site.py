@@ -1652,6 +1652,18 @@ def test_hair_specimen_retains_roots_faces_and_unaffected_bundles():
             hair_mesh(bad)
 
 
+def test_header_csv_save_never_writes_a_formula():
+    """🧮 The 💾 CSV row (SAVE_JS sheet): a cell led by = + - @ gets a leading ', a plain number stays (#1049)."""
+    import shutil
+    if not shutil.which("node"):
+        pytest.skip("node is not installed")
+    start = PAGES.SAVE_JS.index("const inert = ")
+    js = PAGES.SAVE_JS[start:PAGES.SAVE_JS.index("const rowsOf = ")] + (
+        'console.log(JSON.stringify(sheet([["=1+1", "-5", "@x"], ["+cmd", "a,\\"b", "-2+3"], [".5", "plain", "\\t=x"]])));')
+    run = subprocess.run(["node", "-e", js], text=True, capture_output=True, check=True)
+    assert json.loads(run.stdout) == "'=1+1,-5,'@x\r\n'+cmd,\"a,\"\"b\",'-2+3\r\n.5,plain,'\t=x\r\n"
+
+
 def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
     import shutil
     if not shutil.which("node"):
@@ -4008,6 +4020,8 @@ def test_chat_lite_prompt_and_receipt_never_use_grounding(monkeypatch):
     assert CHAT.RUNTIME["lite"].rsplit("/", 1)[-1] in result
     assert CHAT.RUNTIME["model"].rsplit("/", 1)[-1] not in result and "OLD" not in result
     assert "根拠取得・道具呼出なし" in result
+    for key in ("model", "lite"):                                  # 📌 both GGUFs come from a fixed upstream revision (#1049)
+        assert re.fullmatch(r"https://huggingface\.co/[^/]+/[^/]+/resolve/[0-9a-f]{40}/.+\.gguf", CHAT.RUNTIME[key]), key
 
 
 def test_chat_toon_questions_use_current_handbook_and_named_recorded_files(monkeypatch):
@@ -6967,6 +6981,8 @@ def test_rich_markdown_text_formats_reuse_markdown_provider(monkeypatch):
         return base64.b64decode(rich.saved(kind, text, "2026-12-10T00:00:00Z")["base64"]).decode()
     assert read("txt", original) == original
     assert read("csv", table) == csv_source
+    formulas = "| a | b |\n| --- | --- |\n| =1+1 | -5 |\n| @SUM(A1) | +cmd |\n| -2+3 | 1.5e3 |\n"   # 🧮 no cell runs as a formula (#1049)
+    assert read("csv", formulas) == "a,b\n'=1+1,-5\n'@SUM(A1),'+cmd\n'-2+3,1.5e3\n"
     assert json.loads(read("json", fenced)) == json.loads(data)
     for kind, source in (("csv", original), ("json", original)):
         with pytest.raises(ValueError):

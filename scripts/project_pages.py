@@ -2917,7 +2917,8 @@ const said = (text, show = true) => { const out = document.querySelector(".ui-ch
                                                                          // a tool's own TOON ask (ui-toon) only writes, it never opens 💾 (#808)
 const named = (title, kind) => ((title || "").replace(/[\\/:*?"<>|\u0000-\u001f\s]+/g, " ").trim().slice(0, 80).trim() || "page") + "." + kind;
 const keep = (name, held, type) => { downloadText(name, held, type); said("💾 " + name); };
-const cell = value => /[",\r\n]/.test(value) ? '"' + value.replaceAll('"', '""') + '"' : value;
+const inert = value => /^[=+\-@\t\r]/.test(value) && !/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(value) ? "'" + value : value;   // 🧮 no formula: =+-@ lead with ' (a number stays)
+const cell = raw => { const value = inert(raw); return /[",\r\n]/.test(value) ? '"' + value.replaceAll('"', '""') + '"' : value; };
 const sheet = rows => rows.map(row => row.map(cell).join(",")).join("\r\n") + "\r\n";
 const rowsOf = csv => { const rows = [[""]]; let quoted = false;                     // RFC 4180, as a spreadsheet writes it
   for (let i = 0; i < csv.length; i++) { const c = csv[i], row = rows[rows.length - 1];
