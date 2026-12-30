@@ -20213,11 +20213,12 @@ blocks[1]:
 blocks[1]:
   - type: accordion
     one: true
-    items[4]{text,note}:
+    items[5]{text,note}:
       ⚠️ 提出には使えません,この工房の様式は東京都版の複製です。銃砲刀剣類の登録は都道府県ごとに行い、他県では書式が異なります。文字は別のフォントで代用しています。
       🔲 画面に出ないもの,東京都の様式では、回転した文字、2頁目の文字、画像、一部の図形は出しません。記入例の頁も枠線だけです。
       📄 もとの様式,"教員免許の様式は[東京都教育委員会の PDF](https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404)をもとにしています。枠線の位置を確かめた[記録](https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md)もあります。"
       📄 建設局の様式（参照のみ）,"[道路占用の公式申請書・届出書一覧](https://www.kensetsu.metro.tokyo.lg.jp/jimusho/ichiken/doro-kasen-kanri/senyo)。[出典・照合ハッシュ・圧縮の観測記録](https://github.com/myon-bioinformatics/Aoi/blob/main/research/tokyo_pdf_text_layer.md)に追加資料をまとめています。参照資料はこの工房の編集・印刷の対象には含みません。"
+      🏛️ NPO法人の設立認証（公式手続き・参照のみ）,"[公式の申請方法（オンライン・郵送・窓口）](https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/establishment/0000001148.html)と[公式様式（PDF・Word・Excel）](https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/0000001161.html)。活動予算書には[計算式付きExcel・書式9（その他の事業なし）](https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/files/0000001161/011-shoshiki9-keisan.xlsx)と[書式10（その他の事業あり）](https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/files/0000001161/012-shoshiki10-keisan.xlsx)があります。8資料は設立認証に関する参照で、工房で編集・印刷する様式には含まれません。Excelの計算内容は未検証です。"
 ```
 
 ## 💡 ヒント
