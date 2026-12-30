@@ -3237,7 +3237,7 @@ def discovery_form() -> str:
             f'<p>{ui_text("Keyword matches first; similar text is only a candidate. PDF references lead to the source record, not a completed official form.", "キーワード一致を優先し、ベクトルで近い候補も表示します。PDF参照は出典記録への案内であり、公式提出用の完成様式ではありません。")}</p>'
             '<form id="portfolio-discovery-form" class="ui-panel">'
             f'<label for="discovery-query">{ui_text("Search terms", "検索語")}</label>'
-            '<input type="search" class="ui-input" id="discovery-query" name="query" maxlength="160" autocomplete="off" enterkeyhint="search">'
+            '<input type="search" class="ui-input" id="discovery-query" name="query" maxlength="160" autocomplete="off" enterkeyhint="search" placeholder="工房・トピック・様式">'
             f'<label for="discovery-kind">{ui_text("Content type", "種類")}</label>'
             '<select class="ui-input" id="discovery-kind" name="kind">'
             + option('', 'All types', 'すべて') + option('workshop', 'Workshops', '工房')
