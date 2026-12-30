@@ -5840,6 +5840,7 @@ def test_procedure_guide_leads_from_words_to_a_likely_procedure(staged_chromium,
         expect(detail.locator("[data-assist-result]")).to_contain_text("150,000")
         expect(card.locator(".guide-amount strong")).to_have_count(0)
         expect(card.locator('.guide-links a[href^="https://www.nta.go.jp/"]')).to_have_count(1)
+        assert set(guide.locator(".guide-links a").evaluate_all("links => links.map(link => link.getClientRects().length)")) == {1}      # 📄💻 one box each, none over another
         before = question.locator("h2").inner_text()
         question.get_by_role("button", name="わからない", exact=True).click()                 # it goes on
         expect(question.locator("h2")).not_to_have_text(before, timeout=WARM_PYODIDE_TIMEOUT_MS)

@@ -6002,6 +6002,10 @@ def test_discovery_uses_actual_graph_routes_and_pinned_reference_metadata(monkey
         assert row["label"] == programs[ident]["name"]
         assert row["href"] == discovery.SITE + "tools/#pdf-studio"
         assert row["parent"] == "Tool:pdf-studio"
+        if programs[ident].get("estimate_review"):
+            assert programs[ident]["plain"] in row["about"]
+            assert not re.search(r"[0-9０-９][0-9０-９,万千百.]*円", row["about"]), row
+            assert "月最大約4万8千円" not in row["about"]
     assert "Tool:procedure-guide" not in rows
 
     assert {row['label'] for row in rows.values() if row['kind'] == 'repository'} == {
@@ -8358,6 +8362,23 @@ def test_a_source_that_loses_its_sentence_holds_the_estimate(guide):
     assert "data-guide-detail" not in tool.view(held, state, tool.guide_words())["cards"]
 
 
+def test_the_source_monitor_keeps_previous_evidence_when_pdf_crypto_is_unavailable(guide, monkeypatch):
+    from types import SimpleNamespace
+    tool, _ = guide
+    row = next(row for row in tool.tables(ROOT)["programs"] if row["id"] == "iryohi-kojo")
+    source = {"url": "https://example.test/protected.pdf", "title": "official", "checked": "2026-12-30", "as_of": "", "quotes": ["対象条件"]}
+    data = {"programs": [{**row, "sources": [source]}]}
+    previous = {source["url"]: {"state": "same", "on": "2026-12-30", "found": ["対象条件"], "missing": []}}
+    def inaccessible(*args, **kwargs):
+        raise ModuleNotFoundError("crypto backend unavailable")
+    monkeypatch.setitem(sys.modules, "pypdf", SimpleNamespace(PdfReader=inaccessible))
+    result = tool.observe(data, previous, lambda _: tool.page_text(b"%PDF-encrypted fixture"), "2027-01-08")
+    evidence = result[source["url"]]
+    assert evidence == {"state": "unread", "on": "2027-01-08", "found": ["対象条件"], "missing": [], "error": "ModuleNotFoundError"}
+    public = tool.published(data, result)["programs"][0]["sources"][0]
+    assert public["seen"] == "" and public["observation"] == "unread"
+
+
 def test_the_guide_s_room_answers_as_the_repository_does(guide, tmp_path):
     tool, _ = guide
     for name, source in tool.python_sources(ROOT).items():
@@ -8376,6 +8397,10 @@ def test_the_guide_s_room_answers_as_the_repository_does(guide, tmp_path):
         card = tool.view(public, state, tool.guide_words())["cards"]
         block = card.split(f'data-program="{ident}"', 1)[1].split("</article>", 1)[0]
         assert 'data-truth="unknown"' in block and 'class="guide-amount"' not in block
+        assert raw["plain"] in block and not re.search(r"[0-9０-９][0-9０-９,万千百.]*円", raw["plain"])
+        assert "月最大約4万8千円" not in block
+        summary = tool.summary(public, state, tool.guide_words())
+        assert raw["estimate_review"] in summary and raw["form"]["url"] in summary
     from scripts.cli_support import rich_markdown as rich
     words = tool.guide_words()
     asked = json.dumps({"args": [tool.start(), {"kind": "consult", "text": "会社をクビになった", "events": []}, words]})
