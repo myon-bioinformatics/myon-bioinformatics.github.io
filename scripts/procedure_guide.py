@@ -198,7 +198,7 @@ class Guide:
         wanted = {}
         for name, said in truth.items():
             if said == "true":
-                for row in self.programs[name]["amounts"][:1]:
+                for row in [] if self.programs[name].get("held") else self.programs[name]["amounts"][:1]:
                     for fact in estimate(row["expr"], facts, self.cuts)[1]:
                         if fact not in skipped:
                             wanted[fact] = wanted.get(fact, 0) + 1
@@ -301,7 +301,7 @@ def results(guide: Guide, state: dict) -> dict:
             why = next(need for need in program["needs"] if not any(holds(atom, facts) is not False for atom in guide._atoms(need)))
             away.append({"id": name, "fact": condition(guide._atoms(why)[0])[0]})
             continue
-        amounts = [{**row, **dict(zip(("range", "lacks"), estimate(row["expr"], facts, guide.cuts)))} for row in program["amounts"]]
+        amounts = [] if program.get("held") else [{**row, **dict(zip(("range", "lacks"), estimate(row["expr"], facts, guide.cuts)))} for row in program["amounts"]]
         zero = bool(amounts) and amounts[0]["range"] is not None and amounts[0]["range"][1] <= 0
         row = {"id": name, "amounts": amounts, "zero": zero, "open": guide.open_facts(program, facts)}
         started = guide.started(program, facts)
@@ -309,7 +309,7 @@ def results(guide: Guide, state: dict) -> dict:
             likely.append(row)
         elif started:
             confirm.append(row)
-    likely.sort(key=lambda row: (row["zero"], guide.programs[row["id"]]["kind"] != "duty", -(row["amounts"][0]["range"] or (0,))[0] if row["amounts"] else 0))
+    likely.sort(key=lambda row: (bool(guide.programs[row["id"]].get("held")), row["zero"], guide.programs[row["id"]]["kind"] != "duty", -(row["amounts"][0]["range"] or (0,))[0] if row["amounts"] else 0))
     confirm.sort(key=lambda row: (len(row["open"]), row["zero"]))
     asked = state["asked"]
     question = {"fact": asked, "for": "picked", "count": 0} if asked in guide.facts else guide.next_question(facts, state["skipped"], truth)
@@ -331,11 +331,12 @@ def view(guide: Guide, state: dict, words: dict) -> dict:
         money = "".join(f'<p class="guide-amount"><small>{e(one["label"])}</small> <strong>{e(amount_text(one["range"], one["unit"]))}</strong></p>'
                         for one in row["amounts"] if one["range"] is not None and (sure or one["range"][1] > 0))
         ask = [fact for fact in (row["open"] or (row["amounts"][0]["lacks"] if row["amounts"] else [])) if fact in guide.facts][:3]
-        mark = words["zero"] if row["zero"] else words["likely"] if sure else words["confirm"]
+        mark = words["held"] if program.get("held") else words["zero"] if row["zero"] else words["likely"] if sure else words["confirm"]
         related = "".join(f'<li>{e({"either": words["either"], "first": words["first"]}[one["kind"]])}: {e(guide.programs[one["with"]]["name"])}。{e(one["note"])}</li>'
                           for one in program["relations"] if one["with"] in guide.programs)
         sources = "".join(f'<li><a target="_blank" rel="noopener noreferrer" href="{e(one["url"])}">{e(one["title"])}</a><br><small>'
-                          + (f'{e(words["as_of"])}: {e(one["as_of"])}・' if one["as_of"] else "") + f'{e(words["checked"])}: {e(one["checked"])}</small></li>' for one in program["sources"])
+                          + (f'{e(words["as_of"])}: {e(one["as_of"])}・' if one["as_of"] else "") + f'{e(words["checked"])}: {e(one.get("seen") or one["checked"])}'
+                          + (f'・{e(words["changed"])}' if one.get("changed") else "") + "</small></li>" for one in program["sources"])
         return (f'<article class="ui-card guide-card" data-program="{e(row["id"])}" data-truth="{"true" if sure else "unknown"}"><p class="guide-mark">{e(mark)}</p>'
                 f'<h3>{e(program["emoji"])} {e(program["name"])}</h3><p>{KINDS[program["kind"]]} {e(program["plain"])}</p>{money}'
                 f'<p><small>⏰ {e(program["deadline"])}</small></p>'
@@ -489,10 +490,77 @@ def tables(root: Path = ROOT) -> dict:
     return data
 
 
-def published(data: dict) -> dict:
-    """What the page needs of the tables: the samples and the sentences to look for in the sources stay in the repository."""
-    return {**data, "programs": [{**{key: value for key, value in row.items() if key != "tests"},
-                                  "sources": [{key: value for key, value in one.items() if key != "quotes"} for one in row["sources"]]} for row in data["programs"]]}
+def published(data: dict, observed: dict) -> dict:
+    """What the page needs of the tables: the samples and the sentences to look for in the sources stay in the repository. ``observed``
+    (api/procedures.json) dates each source, and a procedure whose rule may have changed since is ``held``: its estimate waits."""
+    def source(one):
+        seen = observed.get(address(one), {})
+        return {**{key: value for key, value in one.items() if key != "quotes"}, "seen": seen.get("on", "") if seen.get("state") == "same" else "",
+                "changed": seen.get("state") == "changed"}
+    rows = [{**{key: value for key, value in row.items() if key != "tests"}, "sources": list(map(source, row["sources"]))} for row in data["programs"]]
+    return {**data, "programs": [{**row, "held": any(one["changed"] for one in row["sources"])} for row in rows]}
+
+
+# ── 🔁 is the rule still the one that was read? (the daily "Update repos API" run) ─────────────────────────────────────
+
+def address(source: dict) -> str:
+    return source["url"].partition("#")[0]
+
+
+def plain(text: str) -> str:
+    """Text to look a sentence up in: full and half width, spaces and line breaks do not count."""
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text))
+
+
+def page_text(raw: bytes, content_type: str = "") -> str:
+    if raw.startswith(b"%PDF"):
+        import io
+        from pypdf import PdfReader
+        return plain("".join(page.extract_text() for page in PdfReader(io.BytesIO(raw)).pages))
+    named = re.search(r"charset=[\"']?([\w-]+)", content_type + raw[:2048].decode("ascii", "ignore"), re.I)
+    text = raw.decode(named[1] if named else "utf-8", "replace")
+    return plain(html.unescape(re.sub(r"<[^>]*>", "", re.sub(r"(?is)<(script|style)\b.*?</\1>|<!--.*?-->", "", text))))
+
+
+def observe(data: dict, before: dict, fetch, today: str, limit: int = 60, days: int = 7) -> dict:
+    """Read each official page again and look for the sentences the rules rest on. ``same``: all are there. ``changed``: one that a run had
+    found before is gone, so the rule may have been amended. ``unmatched``: one was never found (the wording or the page's form, not an
+    amendment). ``unread``: the page did not answer, which keeps what the last run found. The oldest are read first, ``limit`` at a time, and a
+    page read within ``days`` waits, so the file changes only where there is something to say."""
+    from datetime import date
+    wanted = {}
+    for row in data["programs"]:
+        for one in row["sources"]:
+            wanted.setdefault(address(one), set()).update(one["quotes"])
+    after = {url: before[url] for url in wanted if url in before}
+    due = sorted((after.get(url, {}).get("on", ""), url) for url in wanted
+                 if set(after.get(url, {}).get("found", [])) | set(after.get(url, {}).get("missing", [])) != wanted[url]
+                 or (date.fromisoformat(today) - date.fromisoformat(after[url]["on"])).days >= days)
+    for _, url in due[:limit]:
+        had = after.get(url, {})
+        try:
+            text = fetch(url)
+        except Exception as error:   # a page that does not answer today says nothing about the rule
+            after[url] = {"state": "changed" if had.get("state") == "changed" else "unread", "on": today, "found": sorted(set(had.get("found", [])) & wanted[url]),
+                          "missing": sorted(wanted[url] - set(had.get("found", []))), "error": type(error).__name__}
+            continue
+        found = {quote for quote in wanted[url] if plain(quote) in text}
+        missing = wanted[url] - found
+        gone = missing & (set(had.get("found", [])) | (set(had.get("missing", [])) if had.get("state") == "changed" else set()))
+        after[url] = {"state": "changed" if gone else "unmatched" if missing else "same", "on": today, "found": sorted(found), "missing": sorted(missing)}
+    return dict(sorted(after.items()))
+
+
+def refresh_sources(output: Path) -> dict:
+    """🔁 What the daily run calls: QueRyu fetches politely, ``observe`` compares, and the file is what the page reads at the next build."""
+    from datetime import datetime, timedelta, timezone
+    from scripts.cli_support import load_module
+    fetcher = load_module("queryu", "vendor/queryu.py").PoliteFetcher(None, 2.0)
+    before = json.loads(output.read_text(encoding="utf-8")) if output.is_file() else {}
+    got = observe(tables(), before, lambda url: page_text(fetcher.get_bytes(url, url, "procedures", max_bytes=16 * 1024 * 1024)),
+                  datetime.now(timezone(timedelta(hours=9))).date().isoformat())
+    output.write_text(json.dumps(got, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return got
 
 
 def python_sources(root: Path = ROOT) -> dict[str, str]:
@@ -500,7 +568,7 @@ def python_sources(root: Path = ROOT) -> dict[str, str]:
     return {"makimono_pyodide.py": files("pswlib").joinpath("makimono_pyodide.py").read_text(encoding="utf-8"),
             "procedure_guide.py": Path(__file__).read_text(encoding="utf-8"),
             **{name: (root / "vendor" / name).read_text(encoding="utf-8") for name in ("pythdragoras_conditions.py", "pythdragoras_observable_choice.py")},
-            "procedures.json": json.dumps(published(tables(root)), ensure_ascii=False, separators=(",", ":"))}
+            "procedures.json": json.dumps(published(tables(root), json.loads((root / "api/procedures.json").read_text(encoding="utf-8"))), ensure_ascii=False, separators=(",", ":"))}
 
 
 def guide_panel(ui) -> dict[str, str]:

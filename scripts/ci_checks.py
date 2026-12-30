@@ -82,7 +82,7 @@ def _record_catalog_refresh(base_sha: str, target_sha: str, api_changed: str) ->
 
 
 def _cmd_commit_repos_api(_args: argparse.Namespace) -> int:
-    files = ["api/repos.json", "api/honesty.json", ".nojekyll"]
+    files = ["api/repos.json", "api/honesty.json", "api/procedures.json", ".nojekyll"]
     base_sha = _run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture=True).stdout.strip()
     if base_sha != os.environ["GITHUB_SHA"]:
         raise ValueError("catalog checkout differs from its triggering SHA")
@@ -90,7 +90,7 @@ def _cmd_commit_repos_api(_args: argparse.Namespace) -> int:
     if not status_res.stdout.strip():
         _record_catalog_refresh(base_sha, base_sha, "false")
         return 0
-    diff_res = _run(["git", "diff", "--quiet", "--", "api/repos.json", "api/honesty.json"], cwd=ROOT, check=False)
+    diff_res = _run(["git", "diff", "--quiet", "--", "api/repos.json", "api/honesty.json", "api/procedures.json"], cwd=ROOT, check=False)
     api_changed = "true" if diff_res.returncode != 0 else "false"
     _run(["git", "config", "user.name", "github-actions[bot]"], cwd=ROOT)
     _run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], cwd=ROOT)
