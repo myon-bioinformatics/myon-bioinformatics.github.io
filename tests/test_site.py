@@ -8185,6 +8185,9 @@ def test_procedures_carry_their_official_source_and_ask_only_what_they_use(guide
         assert all(tool.condition(atom)[0] in ready.events for atom in ready._atoms(program["needs"][0])), name    # what happened comes first
         assert all(one["with"] in ready.programs and one["kind"] in ("either", "first") for one in program["relations"]), name
         assert program["sources"] and all(re.fullmatch(r"\d{4}-\d\d-\d\d", one["checked"]) and one["quotes"] for one in program["sources"]), name
+        for place in program.get("places", ()):                                               # 📍 each city's own row, with its own evidence
+            assert place["id"] in {option[1] for option in ready.facts["city"]["options"]} and place["until"] and place["copay"] and place["limit"] and place["apply"], place
+            assert place["sources"] and all(one["quotes"] and one["url"].startswith("https://") for one in (*place["sources"],)) and place["form"]["url"].startswith("https://"), place
         for link in (program["form"], program.get("online"), *program["sources"]):
             assert link is None or urlparse(link["url"]).scheme == "https", (name, link)
         for row in program["amounts"]:
@@ -8223,6 +8226,37 @@ def test_an_exception_keeps_a_procedure_open_and_an_estimate_is_the_person_s_own
                            ({"ev_child": "yes", "single_parent": "no", "yoikusha": "yes", "kids": 1, "salary": 2000000}, "jido-fuyo"),
                            ({"ev_death": "yes", "dead_living": "yes", "dead_relation": "child", "dead_kousei": "no", "kids18": 1}, "izoku-nenkin")):
         assert ready.truth(eligible)[name] == "true", name
+
+
+def test_a_city_s_own_row_takes_the_place_of_the_general_one(guide):
+    tool, ready = guide
+    from scripts.cli_support import rich_markdown as rich
+    words = tool.guide_words()
+    state = tool.step(ready, tool.start(), {"kind": "consult", "text": "横浜市で子どもの病院代がかかる", "events": []})
+    assert state["facts"]["city"] == "yokohama"
+    cards = lambda city: tool.view(ready, {**state, "facts": {**state["facts"], "youngest_age": 6, "city": city}}, words)["cards"]
+    row = next(row for row in ready.programs["kodomo-iryohi"]["places"] if row["id"] == "yokohama")
+    assert "📍 横浜市" in cards("yokohama") and row["form"]["url"] in cards("yokohama") and row["sources"][0]["url"] in cards("yokohama")
+    assert "📍" not in cards("other") and "市区町村で違う" in cards("other")
+    # City information remains provisional until its full date/age/insurance/income rule is modeled.
+    assert 'data-program="kodomo-iryohi" data-truth="unknown"' in cards("yokohama")
+    assert "自治体の窓口で確認" in cards("yokohama")
+    source = row["sources"][0]
+    data = tool.tables(ROOT)
+    now = tool.published(data, {tool.address(source): {"state": "same", "on": "2026-12-30", "found": []}})
+    local = next(p for p in now["programs"] if p["id"] == "kodomo-iryohi")
+    chosen = next(p for p in local["places"] if p["id"] == "yokohama")
+    assert chosen["sources"][0]["observation"] == "unverified" and "quotes" not in chosen["sources"][0]
+    now = tool.published(data, {tool.address(source): {"state": "changed", "on": "2026-12-30", "found": [], "missing": source["quotes"]}})
+    facts = {**state["facts"], "youngest_age": 6, "city": "yokohama"}
+    state2 = {**state, "facts": facts}
+    results = tool.results(tool.Guide(now), state2)
+    candidate = next(p for p in results["confirm"] if p["id"] == "kodomo-iryohi")
+    assert candidate["held"] and candidate["amounts"] == []
+    assert "確認未完了" in tool.view(tool.Guide(now), state2, words)["cards"]
+    unknown = {**state2, "facts": {**facts, "city": "other"}}
+    assert not next(p for p in tool.results(tool.Guide(now), unknown)["confirm"] if p["id"] == "kodomo-iryohi")["held"]
+
 
 
 def test_the_guide_goes_from_words_to_the_next_question_and_never_stops_at_unknown(guide):
