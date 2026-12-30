@@ -693,6 +693,8 @@ def test_molecule_way_in_and_out_are_header_rows():
     assert 'id="molecule-file" data-chrome-io="⚛️ 分子構造" hidden accept="' in page
     assert '<button type="button" class="ui-button" id="molecule-open">📂 開く</button>' in page
     assert '$("open")?.addEventListener("click", () => $("file")?.click());' in page
+    # 🔰 #848: the empty viewer points at the 📂 開く beside the ID box, not only at the menu's 📂
+    assert '📂 開く でファイルを選んでください' in page and 'メニューの 📂 でファイルを開いて' not in page
     assert 'id="molecule-png" data-chrome-io="📷 PNG">📷 PNG' in page
     assert ('id="molecule-fetch">⬇️ <abbr title="Research Collaboratory for Structural Bioinformatics">'
             'RCSB</abbr></button>') in page                         # 🔎 a fetch by ID stays in the bar: it is not a file
