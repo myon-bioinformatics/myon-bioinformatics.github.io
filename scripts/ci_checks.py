@@ -47,12 +47,49 @@ def _append_file(env_name: str, text: str) -> None:
             fh.write(text)
 
 
+def _record_catalog_refresh(base_sha: str, target_sha: str, api_changed: str) -> None:
+    """Record this producer attempt, not the default branch at a later event."""
+    state = "unchanged" if base_sha == target_sha else "changed"
+    if state == "unchanged" and api_changed != "false":
+        raise ValueError("catalog changed without a committed target")
+    receipt = {
+        "schema": "repos-api-refresh/1",
+        "repository": os.environ["GITHUB_REPOSITORY"],
+        "run_id": os.environ["GITHUB_RUN_ID"],
+        "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+        "producer_head_sha": os.environ["GITHUB_SHA"],
+        "base_sha": base_sha,
+        "target_sha": target_sha,
+        "state": state,
+        "api_changed": api_changed == "true",
+    }
+    if receipt["producer_head_sha"] != base_sha:
+        raise ValueError("catalog checkout differs from its triggering SHA")
+    _append_file("GITHUB_OUTPUT", f"api_changed={api_changed}\nbase_sha={base_sha}\ntarget_sha={target_sha}\n")
+    path = Path(os.environ["RUNNER_TEMP"]) / "repos-api-refresh.json"
+    try:
+        with path.open("x", encoding="utf-8") as fh:
+            json.dump(receipt, fh, indent=2)
+            fh.write("\n")
+    except OSError:
+        # A successful push must still reach the existing Pages trigger. Do not
+        # upload an incomplete or pre-existing receipt as proof of this attempt.
+        print("::warning::Catalog refresh receipt unavailable", flush=True)
+        return
+    _append_file("GITHUB_OUTPUT", "receipt_available=true\n")
+    _append_file("GITHUB_STEP_SUMMARY", f"Catalog refresh {state}: {base_sha} → {target_sha} "
+                 f"(run {receipt['run_id']}/{receipt['run_attempt']})\n")
+
+
 def _cmd_commit_repos_api(_args: argparse.Namespace) -> int:
     files = ["api/repos.json", "api/honesty.json", ".nojekyll"]
+    base_sha = _run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture=True).stdout.strip()
+    if base_sha != os.environ["GITHUB_SHA"]:
+        raise ValueError("catalog checkout differs from its triggering SHA")
     status_res = _run(["git", "status", "--porcelain", "--", *files], cwd=ROOT, capture=True)
     if not status_res.stdout.strip():
+        _record_catalog_refresh(base_sha, base_sha, "false")
         return 0
-    base_sha = _run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture=True).stdout.strip()
     diff_res = _run(["git", "diff", "--quiet", "--", "api/repos.json", "api/honesty.json"], cwd=ROOT, check=False)
     api_changed = "true" if diff_res.returncode != 0 else "false"
     _run(["git", "config", "user.name", "github-actions[bot]"], cwd=ROOT)
@@ -73,7 +110,7 @@ def _cmd_commit_repos_api(_args: argparse.Namespace) -> int:
     env["GIT_CONFIG_COUNT"] = str(index + 1)
     _run(["git", "push", url, "HEAD:main"], cwd=ROOT, env=env)
     target_sha = _run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture=True).stdout.strip()
-    _append_file("GITHUB_OUTPUT", f"api_changed={api_changed}\nbase_sha={base_sha}\ntarget_sha={target_sha}\n")
+    _record_catalog_refresh(base_sha, target_sha, api_changed)
     return 0
 
 

@@ -59,6 +59,20 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python -S -m scripts.ci_checks commit-repos-api
 
+      # Exact run/attempt receipt, including a successful byte-for-byte no-op.
+      # This is independent of the optional transport delta and does not change the deployment gate.
+      - name: Preserve catalog refresh receipt
+        if: steps.refresh.outputs.receipt_available == 'true'
+        # Receipt acquisition failure must not hide a successful catalog push.
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: repos-api-refresh-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/repos-api-refresh.json
+          if-no-files-found: error
+          retention-days: 14
+
       # Optional cached-consumer transport. The published full catalog is unchanged.
       - name: Prepare TalkCompress public entry (main)
         id: talkcompress
