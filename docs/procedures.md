@@ -1874,7 +1874,7 @@ programs[21]:
         title: 高等教育の修学支援新制度（文部科学省）
         as_of: 令和8年11月5日
         checked: 2026-12-30
-        quotes[2]: 多子世帯の学生は所得制限なく授業料等の減免の対象,高3の春から
+        quotes[1]: 多子世帯の学生は所得制限なく授業料等の減免の対象
       - url: "https://www.mext.go.jp/content/20260904-mxt_gakushi01-100001505_6.pdf"
         title: 多子世帯の大学等の授業料等減免に係るFAQ（文部科学省）
         as_of: 令和8年9月
