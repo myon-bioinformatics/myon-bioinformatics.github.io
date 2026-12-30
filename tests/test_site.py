@@ -5906,6 +5906,40 @@ forms[1]{id,url,sha256}:
 '''.encode()
 
 
+def test_discovery_self_parent_is_reserved_for_actual_tool_routes():
+    from scripts import discovery
+
+    href = discovery.SITE + "tools/#unit-studio"
+    tool = dict(id="Tool:unit-studio", kind="workshop", label="Calculator",
+                parent="Tool:unit-studio", href=href)
+    group = dict(id="Tool:group", kind="workshop", label="Group", parent=tool["id"], href=href)
+    topic = dict(id="Feature:unit-studio:1", kind="topic", label="Example", parent=tool["id"], href=href)
+    digest = "a" * 64
+    form = dict(id="PdfReference:demo:" + digest, kind="form", label="Reference",
+                parent=topic["id"], href=discovery.A0 + "b" * 40 + "/" + discovery.PDF_REPORT,
+                reference_only=True, reference_id="demo", source_sha256=digest,
+                workshop=discovery.SITE + "tools/#pdf-studio")
+    repo = dict(id="Repository:Aoi", kind="repository", label="Aoi",
+                href="https://github.com/myon-bioinformatics/Aoi")
+    baseline = [tool, group, topic, form, repo]
+    data = {"schema": discovery.SCHEMA, "rows": baseline}
+    assert discovery.validate_catalog(data) == {row["id"]: row for row in baseline}
+
+    mutations = [
+        (row, {"parent": row["id"]}, "invalid discovery self-parent")
+        for row in (group, topic, form, repo)
+    ] + [
+        (tool, {"href": discovery.SITE + "tools/#other"}, "invalid discovery self-parent"),
+        (topic, {"parent": "missing"}, "unknown discovery parent"),
+        (topic, {"parent": form["id"]}, "cyclic discovery parent"),
+    ]
+    for target, changes, message in mutations:
+        rows = [{**row, **changes} if row["id"] == target["id"] else row for row in baseline]
+        with pytest.raises(ValueError, match=message):
+            discovery.validate_catalog({**data, "rows": rows})
+    assert discovery.validate_catalog(data) == {row["id"]: row for row in baseline}
+
+
 def test_discovery_uses_actual_graph_routes_and_pinned_reference_metadata(monkeypatch, tmp_path):
     from scripts import discovery
 

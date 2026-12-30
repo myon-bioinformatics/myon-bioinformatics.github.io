@@ -157,6 +157,11 @@ def validate_catalog(data):
         if parent and parent not in rows:
             raise ValueError("unknown discovery parent")
         # Cycles other than the self-parent of an actual tool are invalid.
+        if parent == row["id"] and not (
+            row["kind"] == "workshop" and row["id"].startswith("Tool:")
+            and row["href"] == SITE + "tools/#" + row["id"].split(":", 1)[1]
+        ):
+            raise ValueError("invalid discovery self-parent")
         seen = {row["id"]}
         while parent and parent != row["id"]:
             if parent in seen:
