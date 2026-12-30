@@ -237,7 +237,7 @@ def test_the_editing_page_styles_typed_notation_and_keeps_it_inside_the_screen_i
             tab.evaluate("html => { document.getElementById('f').srcdoc = html; }", document)
             frame = tab.wait_for_function("() => document.getElementById('f').contentDocument.readyState === 'complete' && document.getElementById('f').contentDocument.querySelector('figure>img')?.complete")
             inner = next(f for f in tab.frames if f != tab.main_frame)
-            tab.wait_for_timeout(300)
+            inner.evaluate("async () => { await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }")   # ⏳ its fonts and two frames, not a fixed pause
             result = inner.evaluate(MEASURE)
             tab.close()
             return result
