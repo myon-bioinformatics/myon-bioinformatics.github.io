@@ -2495,10 +2495,11 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
                 control = demo.locator("[data-psw-speed]")
                 control.evaluate("el=>{el.value=64;el.dispatchEvent(new Event('input',{bubbles:true}))}")
                 algorithm = demo.locator("[data-psw-algo]")
-                algorithm.select_option(index=algorithm.locator("option").count() - 1)
+                bogo = algorithm.locator("option", has_text="Bogo Sort").get_attribute("value")
+                algorithm.select_option(bogo)
                 expect(demo.locator("[data-psw-status]")).to_have_text(re.compile("回で打ち切り"), timeout=30000)
                 state = demo.locator("[data-psw-ops]")
-                expected_ops = demo.locator("[data-psw-traces]").evaluate("el=>JSON.parse(el.textContent).at(-1).operations")
+                expected_ops = demo.locator("[data-psw-traces]").evaluate('el=>JSON.parse(el.textContent).find(t=>t.name==="Bogo Sort").operations')
                 assert int(re.sub(r"[^0-9]", "", state.inner_text())) == expected_ops
                 checked_control = control
             elif app == "tetris-board":
@@ -2537,7 +2538,7 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
             if settings.evaluate("el=>el.open"):
                 settings.locator("> summary").click()
             if app == "pyramid-sort-wave":
-                expect(algorithm).to_have_value(str(algorithm.locator("option").count() - 1))
+                expect(algorithm).to_have_value(bogo)
                 # Native graph disclosure and existing Markdown cards: the sort remains mounted.
                 graph = root.locator("#pyramid-graph-replay")
                 cards = graph.locator(".markdown-card")
@@ -2569,7 +2570,10 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
                 math.locator("> summary").click()
                 expect(canvas).to_be_visible()
                 assert canvas.evaluate("el=>el===window.demoDesignCanvas")
-                expect(algorithm).to_have_value(str(algorithm.locator("option").count() - 1))
+                expect(algorithm).to_have_value(bogo)
+                demo.locator("[data-psw-next]").click()
+                expect(algorithm).to_have_value(str(int(bogo) + 1))
+                algorithm.select_option(index=algorithm.locator("option").count() - 1)
                 demo.locator("[data-psw-next]").click()
                 expect(algorithm).to_have_value("0")
                 expect(control).to_have_value("64")
@@ -2579,6 +2583,64 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
             else:
                 demo.locator(".es-shake").click()
                 assert canvas.evaluate("el=>el.toDataURL()!==window.demoDesignPixels")
+            assert not errors, errors
+
+
+@pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_standard_sort_replay(engine, playwright, request, width, scheme):
+    """Same public entry and neutral chart for all methods, including bounded Bogo; no decorative wave."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    own = {"channel": "chromium"} if engine == "chromium" else {}
+    if engine == "chromium" and os.environ.get("STUDIO_CHROME"):
+        own = {"executable_path": os.environ["STUDIO_CHROME"]}
+    with getattr(playwright, engine).launch(**own) as browser:
+        with browser.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme,
+                                 reduced_motion="reduce") as context:
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            assert page.goto(origin + "/tools/#algorithm-visualizer").ok
+            demo = page.locator("#pyramid-sort-wave-demo")
+            canvas = demo.locator("canvas")
+            expect(canvas).to_be_visible()
+            assert canvas.get_attribute("width") == "420" and canvas.get_attribute("height") == "240"
+            expect(demo.locator("[data-psw-wave]")).to_have_count(0)
+            options = demo.locator("[data-psw-algo]")
+            expect(options.locator("option")).to_have_count(18)
+            traces = json.loads(demo.locator("[data-psw-traces]").text_content())
+            assert [trace["name"] for trace in traces] == [
+                "Pancake Sort", "Tim Sort", "Odd-Even Sort", "Merge Sort", "Patience Sort", "Comb Sort",
+                "PDQ Sort", "Selection Sort", "Bogo Sort", "Bubble Sort", "Insertion Sort", "Heap Sort",
+                "Quick Sort", "Shell Sort", "Counting Sort", "Radix Sort", "Cocktail Sort", "Gnome Sort",
+            ]
+            start = traces[0]["checkpoints"][0][1]
+            assert len(start) == 48 and start != sorted(start)
+            for trace in traces:
+                assert trace["checkpoints"][0][1] == start
+                assert all(sorted(order) == sorted(start) for _, order in trace["checkpoints"])
+            demo.locator("[data-psw-speed]").evaluate("el=>{el.value=64;el.dispatchEvent(new Event('input'))}")
+            for name in ("Bubble Sort", "Heap Sort", "Radix Sort", "Bogo Sort"):
+                i = next(i for i, trace in enumerate(traces) if trace["name"] == name)
+                options.select_option(index=i)
+                end = traces[i]
+                expect(demo.locator("[data-psw-title]")).to_have_text(name)
+                expect(demo.locator("[data-psw-status]")).to_contain_text(
+                    "回で打ち切り" if end["status"] == "capped" else "完了", timeout=30000)
+                assert int(re.sub(r"[^0-9]", "", demo.locator("[data-psw-ops]").inner_text())) == end["operations"]
+                # The final chart uses actual pixels, not merely a metadata claim.
+                assert canvas.evaluate("""el=>{
+                    const pixels=el.getContext('2d').getImageData(0,0,el.width,el.height).data;
+                    let bright=0;
+                    for(let i=0;i<pixels.length;i+=4){
+                      const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+                      if(Math.max(r,g,b)-Math.min(r,g,b)>32) return false;
+                      if(r>=120&&g>=120&&b>=120) bright++;
+                    }
+                    return bright>100;
+                }""")
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
             assert not errors, errors
 
 

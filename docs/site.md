@@ -214,7 +214,7 @@ tools[24]{id,in,title,text,text_en,from}:
   simulation,"",🪄 推定・推移工房,物理・化学・生命から資格試験の計算まで35題材。条件を動かすと、図と計算（式・途中の値・結果）が一緒に変わる。,"35 topics from physics to exam arithmetic: move a condition and the figure and its worked calculation change together.",FluidFullSpeedSimulation DRAgoWing MAKIMONO PySaiyanWeBoo SciSeqInfSuites Aoi
   listen-compose,"",🎵 音楽工房,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF.",SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   molecule,"",⚛️ 分子ビューア,分子のファイルか PDB ID を開いて立体を回し、📏 原子の距離を図に。ファイルは端末内だけ。,"Open a molecule file or PDB ID, rotate it, and chart atomic distances. Files stay on your device.",MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
-  pyramid-sort-wave,"",🔺 アルゴリズム可視化工房,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave.",PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing ONTO Aoi
+  pyramid-sort-wave,"",🔺 アルゴリズム可視化工房,48本の棒を18種のソートで並べ替え、同じ表示で途中の状態と操作回数を確認する。,"Sort 48 bars using 18 algorithms and inspect states and operation counts in the same display.",PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing ONTO Aoi
   virtual-toys,"",🧸 バーチャル玩具,マジックスケッチ・盤面の再生・一期一会のパズルを気軽に楽しむ。,"Play with a magic sketch, a falling-block replay and matching puzzles.",""
   etch-sketch,virtual-toys,✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,Two dials draw X and Y lines; shake to recoat the powder and erase.,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
   tetris-board,virtual-toys,🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start.",PySaiyanWeBoo FluidFullSpeedSimulation
@@ -239,7 +239,7 @@ names[24]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   simulation,Estimate and change studio,"Atelier d'estimation et d'évolution",Taller de estimación y evolución,Estúdio de estimativa e evolução,استوديو التقدير والتطور,估算与变化工坊,Студия оценок и динамики,Studio estimasi dan perubahan,Studio für Schätzung und Verlauf,Studio ya makadirio na mabadiliko
   listen-compose,Music studio,Studio de musique,Estudio de música,Estúdio de música,استوديو الموسيقى,音乐工作室,Музыкальная студия,Studio musik,Musikstudio,Studio ya muziki
   molecule,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
-  pyramid-sort-wave,Algorithm visualization studio,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,موجة فرز الهرم,金字塔排序波,Волна пирамидальной сортировки,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave
+  pyramid-sort-wave,Algorithm visualization studio,Algorithm visualization studio,Algorithm visualization studio,Algorithm visualization studio,استوديو تصور الخوارزميات,算法可视化工坊,Студия визуализации алгоритмов,Algorithm visualization studio,Algorithm visualization studio,Algorithm visualization studio
   tetris-board,Tetris-style board,Plateau façon Tetris,Tablero tipo Tetris,Tabuleiro tipo Tetris,لوحة شبيهة بتتريس,俄罗斯方块式棋盘,Поле в духе тетриса,Papan ala Tetris,Tetris-artiges Feld,Ubao kama Tetris
   etch-sketch,Virtual Etch A Sketch,Etch A Sketch virtuel,Etch A Sketch virtual,Etch A Sketch virtual,لوحة الرسم السحرية الافتراضية,虚拟神奇画板,Виртуальный волшебный экран,Etch A Sketch virtual,Virtuelle Zaubertafel,Etch A Sketch pepe
   virtual-toys,Virtual toys,Jouets virtuels,Juguetes virtuales,Brinquedos virtuais,ألعاب افتراضية,虚拟玩具,Виртуальные игрушки,Mainan virtual,Virtuelles Spielzeug,Vichezeo pepe
@@ -18663,13 +18663,13 @@ kinds[3]{id,label,color}:
 
 ## 🔺 アルゴリズム可視化工房
 
-並べ方の番号（0〜8）と、再生の速さを入れます。🕸️ グラフ探索の図は、原稿の `graph_replay:` に書いた点と矢印から作ります。
+並べ方の番号（0〜17）と、再生の速さを入れます。🕸️ グラフ探索の図は、原稿の `graph_replay:` に書いた点と矢印から作ります。
 
 ```toon
 examples:
   tool: pyramid-sort-wave
   into: "[data-psw-algo]"
-  groups[2]:
+  groups[4]:
     - title: 🔀 並べ方 1
       rows[5]{write,shows,note}:
         "0",Pancake Sort,先頭からまとめてひっくり返す
@@ -18683,6 +18683,19 @@ examples:
         "6",PDQ Sort,並び方を見て、方法を切り替える
         "7",Selection Sort,残りの最小を選んで前へ
         "8",Bogo Sort,"並ぶまでまぜ直す（1,000回で打ち切り）"
+    - title: 🔀 並べ方 3
+      rows[5]{write,shows,note}:
+        "9",Bubble Sort,隣を比べて大きい値を右へ
+        "10",Insertion Sort,整列済みの範囲へ1つずつ挿入
+        "11",Heap Sort,ヒープで最大を選ぶ
+        "12",Quick Sort,基準値で分割する
+        "13",Shell Sort,間隔を狭めて挿入する
+    - title: 🔀 並べ方 4
+      rows[4]{write,shows,note}:
+        "14",Counting Sort,値ごとに個数を数える
+        "15",Radix Sort,桁ごとに順序を確定する
+        "16",Cocktail Sort,左右交互に隣を比べる
+        "17",Gnome Sort,隣と比べて前へ戻る
 ```
 
 ```toon
@@ -18913,7 +18926,7 @@ design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size
 :::details 🧭 操作の例
 | 例 | 入力・条件 | 操作 | 確認できること |
 | --- | --- | --- | --- |
-| ソート | 9種の中から1つを選ぶ | ▶ → 速さを変更 | 並び替えの途中と完了波を確認する |
+| ソート | 18種の中から1つを選ぶ | ▶ → 速さを変更 | 並び替えの途中と操作回数を確認する |
 | 最短経路 | 🕸️ グラフ探索のA*を選ぶ | 横に1ステップずつ進む | 探索の順と最終距離を確認する |
 | 最小全域木 | 最小全域木の見本を選ぶ | 辺を選ぶ手順を進める | 重みの合計・成分を比較する |
 :::
@@ -23149,7 +23162,7 @@ hints[3]{target,title,text}:
 
 # 🔺 アルゴリズム可視化工房
 
-280本の虹色のバーが、9種のソートで長さ順のピラミッドに並ぶ様子を見られます。グラフ探索と数学の例題もあります。
+48本の棒を18種のソートで並べ替える途中と操作回数を、同じ標準表示で見られます。グラフ探索と数学の例題もあります。
 
 ```toon
 app: pyramid-sort-wave
@@ -23160,14 +23173,11 @@ design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size
 words:
   play: ▶️ 再生
   next: ⏭️ 次へ
-  wave: 🌊 波を流す
   speed: ⏩ 速さ
   algorithm: 🔀 アルゴリズム
   controls: 🎛️ 操作
   ops: 🔢 {n} 回
-  status: 🔺 ピラミッド · {n} 本 · シャッフルから
-  sorted: 🌊 並んだ · 白い波が流れる
-  sweep: 🌊 完了の波
+  status: 🔺 {n} 本 · 記録 {frame}/{frames}
   done: ✅ 完了
   capped: ⏹️ {n} 回で打ち切り（{name} は終わらない）
   graph_open: 🕸️ 最短経路（Dijkstra）
@@ -23285,12 +23295,11 @@ graph_replay:
 
 | 操作 | できること |
 | --- | --- |
-| 🔀 アルゴリズム | 9種のソートから選んで、シャッフルから並べ直す |
+| 🔀 アルゴリズム | 18種のソートから選んで、同じ初期状態から並べ直す |
 | ▶️ 再生 | いまのアルゴリズムの記録を最初から再生する |
 | ⏭️ 次へ | 次のアルゴリズムへ進む |
-| 🌊 波を流す | 並んだピラミッドに、白い完了波だけを流す |
 | ⏩ 速さ | 再生の速さを変える |
-| 🕸️ グラフ探索・🧮 数学 | ピラミッドの下の札を押して開き、↔️ 横に送って1コマずつ見る |
+| 🕸️ グラフ探索・🧮 数学 | ソートの下の札を押して開き、↔️ 横に送って1コマずつ見る |
 | ⚙️ 画面デザイン | 標準か、文字のボタンで間隔のせまいコンパクトを選ぶ |
 
 ### 📼 しくみと決まり
@@ -23300,19 +23309,17 @@ blocks[1]:
   - type: accordion
     one: true
     items[3]{text,note}:
-      🔀 9種のソート,Pancake・Tim・Odd-Even・Merge・Patience・Comb・PDQ・Selection・Bogo の9つです。Bogo Sort は終わらないので、1000回で打ち切ります。
-      📼 再生のしくみ,並べ替えはその場では計算しません。同じ並びから始めた9種の記録を再生します。
+      🔀 18種のソート,Pancake・Tim・Odd-Even・Merge・Patience・Comb・PDQ・Selection・Bogo・Bubble・Insertion・Heap・Quick・Shell・Counting・Radix・Cocktail・Gnome。Bogo Sort は1000回で打ち切ります。
+      📼 再生のしくみ,同じ並びから始めた18種の実記録を再生します。棒の高さは値、白は直前の記録から値が変わった位置です。操作回数は方式が記録した比較・移動・分配などの回数で、実行時間とは異なります。
       🕸️ グラフ探索の決まり,同じ2点を結ぶ矢印が複数あるときは、いちばん小さいコストを使います。コストが同じなら、先に見つけた道を残します。つながっていない点は「未到達」のままです。A* は見積りを使い、Kruskal は無向辺の採否を見ます。
 ```
-
-着想：[Pyramid Sort Wave の動画](https://www.youtube.com/shorts/wfWsA1MeCyM)
 
 ## 💡 ヒント
 
 ```toon
 hints[2]{target,title,text}:
-  "#pyramid-sort-wave-demo",🔺 ピラミッド,長さ順に並ぶとピラミッドになり、白い波が流れます。
-  "#pyramid-sort-wave-demo .psw-controls",🎛️ 操作,アルゴリズム・再生・次・波・速さはこの列で切り替えます。
+  "#pyramid-sort-wave-demo",🔺 ソート,棒の高さが値を表し、完了すると小さい順に並びます。
+  "#pyramid-sort-wave-demo .psw-controls",🎛️ 操作,アルゴリズム・再生・次・速さはこの列で切り替えます。
 ```
 
 ---
