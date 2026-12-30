@@ -690,8 +690,10 @@ def page_text(raw: bytes, content_type: str = "") -> str:
 def observe(data: dict, before: dict, fetch, today: str, limit: int = 150, days: int = 7) -> dict:
     """Read each official page again and look for the sentences the rules rest on. ``same``: all are there. ``changed``: one that a run had
     found before is gone, so the rule may have been amended. ``unmatched``: one was never found (the wording or the page's form, not an
-    amendment). ``unread``: the page did not answer, which keeps what the last run found. The oldest are read first, ``limit`` at a time, and a
-    page read within ``days`` waits (one that did not answer, only until the next day), so the file changes only where there is something to say."""
+    amendment). ``unread``: the page did not answer, which keeps what the last run found. ``now`` is what the page says where a missing sentence
+    began (or how the page begins), so the next reader sees the amendment or the misreading. The oldest are read first, ``limit`` at a time, and a
+    page read within ``days`` waits (one that did not answer or match, only until the next day), so the file changes only where there is
+    something to say."""
     from datetime import date
     wanted = {}
     for row in data["programs"]:
@@ -700,7 +702,7 @@ def observe(data: dict, before: dict, fetch, today: str, limit: int = 150, days:
     after = {url: before[url] for url in wanted if url in before}
     due = sorted((after.get(url, {}).get("on", ""), url) for url in wanted
                  if set(after.get(url, {}).get("found", [])) | set(after.get(url, {}).get("missing", [])) != wanted[url]
-                 or (date.fromisoformat(today) - date.fromisoformat(after[url]["on"])).days >= (1 if after[url]["state"] == "unread" else days))
+                 or (date.fromisoformat(today) - date.fromisoformat(after[url]["on"])).days >= (days if after[url]["state"] == "same" else 1))
     for _, url in due[:limit]:
         had = after.get(url, {})
         try:
@@ -712,8 +714,16 @@ def observe(data: dict, before: dict, fetch, today: str, limit: int = 150, days:
         found = {quote for quote in wanted[url] if plain(quote) in text}
         missing = wanted[url] - found
         gone = missing & (set(had.get("found", [])) | (set(had.get("missing", [])) if had.get("state") == "changed" else set()))
-        after[url] = {"state": "changed" if gone else "unmatched" if missing else "same", "on": today, "found": sorted(found), "missing": sorted(missing)}
+        after[url] = {"state": "changed" if gone else "unmatched" if missing else "same", "on": today, "found": sorted(found), "missing": sorted(missing),
+                      **({"now": {quote: beside(quote, text) for quote in sorted(missing)}} if missing else {})}
     return dict(sorted(after.items()))
+
+
+def beside(quote: str, text: str) -> str:
+    """The page's own words from where the longest beginning of ``quote`` (4 letters or more) stands, or the page's beginning."""
+    wanted = plain(quote)
+    at = next((at for size in range(len(wanted) - 1, 3, -1) if (at := text.find(wanted[:size])) >= 0), 0)
+    return text[at:at + len(wanted) + 40]
 
 
 def refresh_sources(output: Path) -> dict:
