@@ -611,6 +611,36 @@ def test_pages_clipboard_reuses_build_attempt_artifacts_and_checkout():
     assert "run: python3 -S -m scripts.ci_checks pages-clipboard" in clipboard
 
 
+def test_pages_deploys_only_the_checked_sha_with_least_privilege(tmp_path, monkeypatch):
+    # 📌 One SHA a run (github.sha, also after the catalog refresh), checked by clipboard before deploy; 🔒 only deploy writes Pages.
+    workflow = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+    top = workflow.split("\njobs:", 1)[0]
+    build, clipboard, deploy = (fleet.workflow_job(ROOT, job, "pages.yml") for job in ("build", "clipboard", "deploy"))
+    assert "\npermissions:\n  contents: read\n\n" in top and "pages: write" not in top and "id-token: write" not in top
+    assert "pages: write" not in build + clipboard and "id-token" not in build + clipboard
+    assert "pages: write" in deploy and "id-token: write" in deploy
+    assert "ref: ${{ github.sha }}" in build and "'main'" not in build
+    assert "github.event.workflow_run.head_sha != github.sha" in build   # 🗂 an unchanged catalog commits nothing: no rebuild
+    assert "workflow_run" not in clipboard.split("steps:", 1)[0]
+    assert "needs.clipboard.result == 'success' }}" in deploy and "workflow_run" not in deploy
+    assert "persist-credentials: false" in build.split("- name: Setup Pages", 1)[0]
+    assert "persist-credentials: false" in clipboard.split("- uses:", 1)[0]
+
+    from scripts import ci_checks
+    (tmp_path / "_site/evidence/latest").mkdir(parents=True)
+    summary = tmp_path / "summary.md"
+    monkeypatch.setattr(ci_checks, "ROOT", tmp_path)
+    for key, value in {"PUBLISHED_SHA": "b" * 40, "GITHUB_RUN_ID": "7", "GITHUB_RUN_ATTEMPT": "2", "TRIGGER_EVENT": "workflow_run",
+                       "TRIGGER_SHA": "a" * 40, "TRIGGER_RUN": "https://github.com/o/r/actions/runs/1",
+                       "GITHUB_STEP_SUMMARY": str(summary)}.items():
+        monkeypatch.setenv(key, value)
+    assert ci_checks.cmd_pages_evidence_meta(None) == 0
+    meta = json.loads((tmp_path / "_site/evidence/latest/meta.json").read_text(encoding="utf-8"))
+    assert meta["sha"] == "b" * 40 and meta["build_run"] == "7/2"
+    assert meta["trigger"] == {"event": "workflow_run", "sha": "a" * 40, "run": "https://github.com/o/r/actions/runs/1"}
+    assert "b" * 40 in summary.read_text(encoding="utf-8") and "a" * 40 in summary.read_text(encoding="utf-8")
+
+
 def test_pages_narration_dictionary_scopes(tmp_path):
     from unittest.mock import patch
     from scripts import ci_checks
