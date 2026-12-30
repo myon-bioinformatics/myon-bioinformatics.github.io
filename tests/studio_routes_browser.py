@@ -36,6 +36,22 @@ def open_document(page, path):
     choose_library(page, "rich-markdown-case", path.partition('#')[2] or Path(path).stem)
 
 
+def scroll_strip(strip, step):
+    """🎚️ Scroll a DRAgoWing strip to its ``step``-th card and wait until its scroll position and its CSS scroll-timeline
+    cursor stay put for two frames in a row (snap and the timeline update a frame later): a condition, not a fixed pause.
+    The frames are counted on the page itself, since the preview's sandbox runs no script of its own (no rAF inside it)."""
+    read = "s => s.scrollLeft + ' ' + s.closest('.dw-scrub').querySelector('.dw-cursor').getBoundingClientRect().left"
+    strip.evaluate("(s, n) => { s.scrollLeft = n * s.clientWidth }", step)
+    last, same = strip.evaluate(read), 0
+    for _ in range(600):
+        if same >= 2:
+            break
+        strip.page.evaluate("() => new Promise(r => requestAnimationFrame(r))")
+        now = strip.evaluate(read)
+        same, last = (same + 1 if now == last else 0), now
+    assert same >= 2, f"the strip's scroll and cursor never settled at {last}"
+
+
 def motion_fold(page, inside):
     """🗂️ 🎬 Press the button of the fold that holds ``inside`` (📝 🔊 🎞 🎨 ➕ GIF: one is open at a time)."""
     fold = page.locator(f'details[name="motion-tracks"]:has({inside})')
@@ -3827,8 +3843,7 @@ def test_rich_markdown_line_chart_time_moves_by_scrolling_its_strip(staged_chrom
         steps = (0, last // 2, last)
         seen = []
         for step in steps:
-            strip.evaluate("(s, n) => { s.scrollLeft = n * s.clientWidth }", step)
-            page.wait_for_timeout(300)
+            scroll_strip(strip, step)
             seen.append(strip.evaluate("""s => {
               const figure = s.closest('.dw-scrub'), plot = figure.querySelector('.dw-plot').getBoundingClientRect();
               const x = e => e.getBoundingClientRect().left + e.getBoundingClientRect().width / 2 - plot.left;
@@ -3864,8 +3879,7 @@ def test_spectral_readouts_are_local_and_independent(staged_chromium, width, hei
 
         def inspect(strip, step):
             strip.scroll_into_view_if_needed()
-            strip.evaluate("(e, n) => { e.scrollLeft = e.clientWidth * n }", step)
-            page.wait_for_timeout(300)
+            scroll_strip(strip, step)
             return strip.evaluate("""e => {
                 const f = e.closest('.dw-scrub'), p = f.querySelector('.dw-plot').getBoundingClientRect();
                 const x = el => { const r = el.getBoundingClientRect(); return r.left + r.width/2 - p.left; };
@@ -4094,7 +4108,9 @@ def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium, request)
         expect(appearance.locator('input[type="color"]')).to_have_value("#aa0000")
         add.click()
         assert tracks.evaluate_all("boxes => boxes.map(box => box.dataset.trackId)")[-3:] == ["track-6", "track-8", "track-9"]
-        page.wait_for_timeout(600)   # 📝 the song is kept as one draft a moment after the last edit
+        # 📝 the song is kept as one draft a moment after the last edit: wait for that draft to hold the last track, not a fixed pause
+        page.wait_for_function("""() => JSON.parse(localStorage.getItem("portfolio-song") || '{"tracks": []}')
+            .tracks.map(track => track.id).slice(-3).join() === 'track-6,track-8,track-9'""")
         page.reload()
         expect(tracks).to_have_count(7)
         expect(track6.locator("[data-note-index]")).to_have_text(["II♪"])
