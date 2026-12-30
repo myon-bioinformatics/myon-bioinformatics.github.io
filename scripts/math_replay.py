@@ -19,11 +19,34 @@ def _cards(title, cards):
     return ":::cards " + title + "\n" + "\n---\n".join(cards) + "\n:::"
 
 
-def _series(rows, x, y, title, x_title, y_title, *, scale=1):
-    return rich.toon_fence("series", {"title": title, "x": [r[x] for r in rows],
-                                     "y": [r[y]/scale if scale != 1 else r[y] for r in rows],
-                                     "x_title": x_title, "y_title": y_title,
-                                     "mode": "lines+markers"})
+def _series(rows, x, y, title, x_title, y_title, *, scale=1, reference=None, compact=False):
+    args = {"title": title, "x": [r[x] for r in rows],
+            "y": [r[y]/scale if scale != 1 else r[y] for r in rows],
+            "x_title": x_title, "y_title": y_title, "mode": "lines+markers"}
+    if reference is not None:
+        # One dashed reference through DRAW's existing coincident-guide contract.
+        args.update(name=y_title, y_guides=[reference] * 3)
+    source = rich.toon_fence("series", args)
+    # A private rendering fence: it takes exactly the same TOON series, not a
+    # second data definition. It only chooses a smaller native DRAW layout.
+    return source.replace("```toon", "```math-limit-series", 1) if compact else source
+
+
+def _compact_series_html(body):
+    draw = rich._dragowing()
+    spec = draw.series_figure(**rich._toon().parse_toon(body)["series"])
+    layout = spec["layout"]
+    layout.update(width=300, height=260, margin={"l": 70, "r": 14, "t": 44, "b": 54})
+    layout["font"]["size"] = 16
+    raw = draw.figure_svg(spec)
+    image = draw.figure_themed_svg(spec, label=draw.figure_fence_alt(spec)).replace(
+        "<svg ", '<svg style="max-width:100%;height:auto" ', 1)
+    # DRAW's interpolated cursor, exact readings and responsive SVG all use
+    # this same native geometry; no second plot or re-computation of values.
+    frame = draw._series_scrub(spec, raw, image)
+    if not frame:
+        raise ValueError("expected a numerical series with unique x for the limit replay")
+    return frame.replace('class="dragowing-figure"', 'class="dragowing-figure compact-math-series"', 1)
 
 
 def _spin(values):
@@ -34,7 +57,7 @@ def _spin(values):
 
 def _section(identifier, title, help_text, source, sha, href, other_id, other_label, *, case="", note=""):
     """A fold of its own, or with ``case`` one of 推定・推移工房's library entries: a card like the topics', shown when it is picked."""
-    fragment = rich.figure_strips(rich.figure_css_once(rich.render_fragment(source, build_time={})))
+    fragment = rich.figure_strips(rich.figure_css_once(rich.render_fragment(source, build_time={"math-limit-series": _compact_series_html})))
     opened, closed = (f'<details id="{identifier}" name="pyramid-replays" data-math-source-sha="{sha}"><summary>{html.escape(title)}</summary>', "</details>") if not case else (
         f'<article id="{identifier}" class="ui-card" data-math-source-sha="{sha}" data-library-of="simulation-case" data-library-case="{case}" hidden>'
         f'<h2>{html.escape(title)}</h2><p class="pocket-note">{html.escape(note)}</p>', "</article>")
@@ -43,10 +66,16 @@ def _section(identifier, title, help_text, source, sha, href, other_id, other_la
         fragment = before + '<div class="fold-tabs">' + "".join(
             f'<details name="{identifier}-topic"{"" if at else " open"}><summary>{title}</summary>{body}</details>'
             for at, (title, body) in enumerate(zip(topics[::2], topics[1::2]))) + "</div>"
+    # 📱 The fixed-size DRAW SVG shrinks as a whole, not as a clipped
+    # viewport. The scrub's reading strip keeps its own horizontal control.
+    fit = ("#pyramid-math-replay .dragowing-figure{min-width:0;max-width:100%;margin-inline:0}"
+           "#pyramid-math-replay .dw-plot{min-width:0;max-width:100%}"
+           "#pyramid-math-replay .dw-plot>svg{width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important}"
+           "#pyramid-math-replay .compact-math-series .dw-plot{width:min(100%,560px)}") if not case else ""
     return (f'{opened}<p>{html.escape(help_text)}</p>'
             f'<p><a href="#{other_id}">{html.escape(other_label)}</a> · '
             f'<a href="{html.escape(href, quote=True)}">📄 元の記録</a></p>'
-            f'<style>{rich.notation_css(fragment, markdown)}</style>{fragment}{closed}')
+            f'<style>{rich.notation_css(fragment, markdown)}{fit}</style>{fragment}{closed}')
 
 
 def algorithm_replay(words):
@@ -79,10 +108,19 @@ def algorithm_replay(words):
     portions.append(f"### {words['math_matrix']}\n\n" + _cards(words["math_matrix"], matrices))
     limit = data["limit"]
     rows = limit["rows"]
-    cards = [f"**n = {r['n']}**\n\n{words['math_value']}：{r['value']:.10g} / "
+    cards = [f"**n = {r['n']:,}**\n\n"
+             f"{words['math_limit_log_value']}：{r['scaled_natural_log']:.12g}\n\n"
+             f"{words['math_limit_exp_value']}：{r['value']:.12g}\n\n"
+             f"{words['math_limit_log_error']}：{r['natural_log_error']:.6g} / "
              f"{words['math_limit_error']}：{r['absolute_error']:.6g}" for r in rows]
     portions.append(f"### {words['math_limit']}\n\n{words['math_limit_note']}\n\n"
-                    + _series(rows, "n", "absolute_error", words["math_limit"], "n", words["math_limit_error"])
+                    + words["math_limit_log_reference"].format(reference=limit["natural_log_reference"]) + "\n\n"
+                    + _series(rows, "natural_log_n", "scaled_natural_log", words["math_limit_log"], "ln n",
+                              words["math_limit_log_value"], reference=limit["natural_log_reference"], compact=True)
+                    # Keep the two figures vertically separate, not a clipped strip.
+                    + "\n\n" + words["math_limit_exp_reference"].format(reference=limit["reference"]) + "\n\n"
+                    + _series(rows, "natural_log_n", "value", words["math_limit_exp"], "ln n",
+                              words["math_limit_exp_value"], reference=limit["reference"], compact=True)
                     + "\n\n" + _cards(words["math_limit"], cards))
     ising = data["ising"]
     partition = ising["finite_partition"]

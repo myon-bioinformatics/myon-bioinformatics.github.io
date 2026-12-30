@@ -121,7 +121,7 @@ class Guide:
             self.of.setdefault(condition(atom)[0], []).append(atom)
         self.choice = ObservableChoice([Prototype(row["id"], must=sum(bits[need] for need in row["needs"] if isinstance(need, str)),
                                                   clauses=tuple(sum((self.soft if self._soft(need) else bits)[atom] for atom in need["any"]) for need in row["needs"] if not isinstance(need, str)))
-                                        for row in data["programs"]], max(1, len(self.atoms) + len(soft)), node_budget=1)   # evaluate only: no index to build
+                                        for row in data["programs"]], max(1, len(self.atoms) + len(soft)), node_budget=1)
         self.bits = bits
 
     @staticmethod
@@ -319,22 +319,24 @@ def results(guide: Guide, state: dict) -> dict:
             why = next(need for need in program["needs"] if not guide._soft(need) and all(holds(atom, facts) is False for atom in guide._atoms(need)))
             away.append({"id": name, "fact": condition(guide._atoms(why)[0])[0]})
             continue
-        amounts = [] if program.get("held") else [{**row, **dict(zip(("range", "lacks"), estimate(row["expr"], facts, guide.cuts)))} for row in guide.amounts(program, facts)]
+        place = next((one for one in program.get("places", ()) if one["id"] == facts.get("city")), None)
+        held = bool(program.get("held") or (place and any(one.get("changed") for one in place["sources"])))
+        amounts = [] if held or program.get("estimate_review") else [{**row, **dict(zip(("range", "lacks"), estimate(row["expr"], facts, guide.cuts)))} for row in guide.amounts(program, facts)]
         zero = bool(amounts) and all(one["range"] is not None and one["range"][1] <= 0 for one in amounts)
-        row = {"id": name, "amounts": amounts, "zero": zero, "open": guide.open_facts(program, facts), "exceptions": guide.exceptions(program, facts)}
+        row = {"id": name, "amounts": amounts, "zero": zero, "open": guide.open_facts(program, facts), "exceptions": guide.exceptions(program, facts), "held": held}
         started = guide.started(program, facts)
-        if said == "true":
+        if said == "true" and not program.get("places") and not program.get("estimate_review"):
             likely.append(row)
         elif started:
             confirm.append(row)
-    likely.sort(key=lambda row: (bool(guide.programs[row["id"]].get("held")), row["zero"], guide.programs[row["id"]]["kind"] != "duty", -(row["amounts"][0]["range"] or (0,))[0] if row["amounts"] else 0))
+    likely.sort(key=lambda row: (row["held"], row["zero"], guide.programs[row["id"]]["kind"] != "duty", -(row["amounts"][0]["range"] or (0,))[0] if row["amounts"] else 0))
     confirm.sort(key=lambda row: (len(row["exceptions"]), len(row["open"]), row["zero"]))
     asked = state["asked"]
     question = {"fact": asked, "for": "picked", "count": 0} if asked in guide.facts else guide.next_question(facts, state["skipped"], truth)
     if not any(facts.get(name) for name in guide.events):
         question = None
     return {"likely": likely, "confirm": confirm, "away": away, "question": question,
-            "waiting": sum(said == "unknown" for said in truth.values()) - len(confirm)}
+            "waiting": sum(said == "unknown" for said in truth.values()) - sum(truth[row["id"]] == "unknown" for row in confirm)}
 
 
 def view(guide: Guide, state: dict, words: dict) -> dict:
@@ -349,19 +351,29 @@ def view(guide: Guide, state: dict, words: dict) -> dict:
         money = "".join(f'<p class="guide-amount"><small>{e(one["label"])}</small> <strong>{e(amount_text(one["range"], one["unit"]))}</strong></p>'
                         for one in row["amounts"] if one["range"] is not None and (sure or one["range"][1] > 0))
         ask = [fact for fact in (row["open"] or (row["amounts"][0]["lacks"] if row["amounts"] else [])) if fact in guide.facts][:3]
-        mark = words["held"] if program.get("held") else words["zero"] if row["zero"] else words["likely"] if sure else words["confirm"]
+        mark = words["held"] if row["held"] else words["zero"] if row["zero"] else words["likely"] if sure else words["confirm"]
         related = "".join(f'<li>{e({"either": words["either"], "first": words["first"]}[one["kind"]])}: {e(guide.programs[one["with"]]["name"])}。{e(one["note"])}</li>'
                           for one in program["relations"] if one["with"] in guide.programs)
         place = next((one for one in program.get("places", ()) if one["id"] == state["facts"].get("city")), None)
         there = (f'<p class="guide-mark">📍 {e(said_value(guide, "city", place["id"]))}</p><ul>'
                  + "".join(f"<li>{e(words[key])}: {e(place[key])}</li>" for key in ("until", "copay", "limit", "apply", "change") if place[key]) + "</ul>") if place else ""
+        if program.get("places"):
+            there += f'<p class="guide-mark">{e(words["local_confirm"])}</p>'
+        source_rows = [*program["sources"], *(place["sources"] if place else [])]
         sources = "".join(f'<li><a target="_blank" rel="noopener noreferrer" href="{e(one["url"])}">{e(one["title"])}</a><br><small>'
                           + (f'{e(words["as_of"])}: {e(one["as_of"])}・' if one["as_of"] else "") + f'{e(words["checked"])}: {e(one.get("seen") or one["checked"])}'
-                          + (f'・{e(words["changed"])}' if one.get("changed") else "") + "</small></li>" for one in (place or program)["sources"])
+                          + (f'・{e(words[one.get("observation", "unverified")])}' if one.get("observation", "unverified") != "same" else "")
+                          + (f'・{e(words["observed"])}: {e(one["observed_on"])}' if one.get("observed_on") and not one.get("seen") else "")
+                          + "</small></li>" for one in source_rows)
         return (f'<article class="ui-card guide-card" data-program="{e(row["id"])}" data-truth="{"true" if sure else "unknown"}"><p class="guide-mark">{e(mark)}</p>'
                 f'<h3>{e(program["emoji"])} {e(program["name"])}</h3><p>{KINDS[program["kind"]]} {e(program["plain"])}</p>'
-                + "".join(f'<p class="guide-exception">❗ {e(one)}</p>' for one in row["exceptions"]) + f'{there}{money}'
-                f'<p><small>⏰ {e(program["deadline"])}</small></p>'
+                 + "".join(f'<p class="guide-exception">❗ {e(one)}</p>' for one in row["exceptions"]) + f'{there}{money}'
+                + ("".join(f'<p class="guide-mark" data-guide-source-state="{e(status)}">{e(words[status])}</p>'
+                           for status in sorted({source.get("observation", "unverified") for source in source_rows} - {"same", "changed"})))
+                + (f'<p class="guide-mark">{e(program["estimate_review"])}</p>' if program.get("estimate_review") else "")
+                + (f'<button type="button" class="ui-button" data-guide-detail>{e(words["medical_detail"])}</button>'
+                   if program.get("amount_owner") == "application-assistance" and not row["held"] else "")
+                + f'<p><small>⏰ {e(program["deadline"])}</small></p>'
                 + (f'<p class="guide-ask"><small>{e(words["ask_open"] if row["open"] else words["ask_amount"])}</small> '
                    + "".join(act(guide.facts[fact]["ask"], kind="ask", fact=fact) for fact in ask) + "</p>" if ask else "")
                 + f'<p class="guide-links">{link((place or program)["form"], "📄")}' + (link(program["online"], "💻") if program.get("online") else "") + "</p>"
@@ -415,8 +427,14 @@ def summary(guide: Guide, state: dict, words: dict) -> str:
     for mark, rows in ((words["likely"], got["likely"]), (words["confirm"], got["confirm"])):
         for row in rows:
             program = guide.programs[row["id"]]
-            lines += [f'{mark} {program["name"]}', *(f'  ❗ {one}' for one in row["exceptions"]), *(f'  {one["label"]}: {amount_text(one["range"], one["unit"])}' for one in row["amounts"] if one["range"] is not None),
-                      f'  ⏰ {program["deadline"]}', f'  🏛️ {program["where"]}', f'  📎 {"、".join(program["docs"])}', f'  📄 {program["form"]["url"]}']
+            place = next((one for one in program.get("places", ()) if one["id"] == state["facts"].get("city")), None)
+            details = [program["estimate_review"]] if program.get("estimate_review") else []
+            if program.get("places"):
+                details.append(words["local_confirm"])
+            if place:
+                details.append(f'📍 {said_value(guide, "city", place["id"])}')
+            lines += [f'{words["held"] if row["held"] else mark} {program["name"]}', *(f'  ❗ {one}' for one in (*row["exceptions"], *details)), *(f'  {one["label"]}: {amount_text(one["range"], one["unit"])}' for one in row["amounts"] if one["range"] is not None and (mark == words["likely"] or one["range"][1] > 0)),
+                      f'  ⏰ {program["deadline"]}', f'  🏛️ {program["where"]}', f'  📎 {"、".join(program["docs"])}', f'  📄 {(place or program)["form"]["url"]}']
     return "\n".join([*lines, words["premise"]])
 
 
@@ -468,6 +486,11 @@ root.addEventListener("submit", event => {
 root.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
+  if (button.hasAttribute("data-guide-detail")) {
+    const detail = document.getElementById("application-assistance");
+    if (detail) {detail.open = true; detail.querySelector("summary")?.focus({preventScroll: true}); detail.scrollIntoView({block: "start"});}
+    return;
+  }
   if (button.dataset.guide) return act(JSON.parse(button.dataset.guide));
   if (button.dataset.guideSample !== undefined) { $("text").value = button.textContent; return $("form").requestSubmit(); }
   if (button === $("back") && past.length) return act(null, {from: past.pop(), keep: false});
@@ -519,10 +542,21 @@ def published(data: dict, observed: dict) -> dict:
     (api/procedures.json) dates each source, and a procedure whose rule may have changed since is ``held``: its estimate waits."""
     def source(one):
         seen = observed.get(address(one), {})
-        return {**{key: value for key, value in one.items() if key != "quotes"}, "seen": seen.get("on", "") if seen.get("state") == "same" else "",
-                "changed": seen.get("state") == "changed"}
+        state = seen.get("state", "unverified")
+        if state == "same" and not set(one.get("quotes", ())) <= set(seen.get("found", ())):
+            state = "unverified"
+        return {**{key: value for key, value in one.items() if key != "quotes"},
+                "seen": seen.get("on", "") if state == "same" else "", "observed_on": seen.get("on", ""),
+                "observation": state, "changed": state == "changed"}
     rows = [{**{key: value for key, value in row.items() if key != "tests"}, "sources": list(map(source, row["sources"])),
-             **({"places": [{**one, "sources": list(map(source, one["sources"]))} for one in row["places"]]} if row.get("places") else {})} for row in data["programs"]]
+             **({"places": [{**place, "sources": list(map(source, place["sources"]))} for place in row["places"]]} if row.get("places") else {})} for row in data["programs"]]
+    # The nearby Aoi panel is the only published detailed medical deduction calculator.
+    for row in rows:
+        if row.get("estimate_review"):
+            row["amounts"] = []
+        if row["id"] == "iryohi-kojo":
+            row["amounts"] = []
+            row["amount_owner"] = "application-assistance"
     return {**data, "programs": [{**row, "held": any(one["changed"] for one in row["sources"])} for row in rows]}
 
 
@@ -596,20 +630,24 @@ def python_sources(root: Path = ROOT) -> dict[str, str]:
             "procedures.json": json.dumps(published(tables(root), json.loads((root / "api/procedures.json").read_text(encoding="utf-8"))), ensure_ascii=False, separators=(",", ":"))}
 
 
-def guide_panel(ui) -> dict[str, str]:
-    """🧰 The card's maker: its #panel of the one screen and the room's files."""
-    from pswlib import page as psw_page
-    from pswlib import shared as _psw_shared
-    from pswlib import sources as psw_sources
+def guide_words() -> dict:
+    """The questions and labels live in the single application workshop's manuscript."""
     from scripts.cli_support import rich_markdown as rich
-    title, words, _ = rich.app_words(rich.read("docs/site.md#" + TOOL), TOOL)
+    return rich.app_words(rich.read("docs/site.md#pdf-studio"), "pdf-studio")[1]
+
+
+def guide_parts() -> tuple[str, str, dict]:
+    """The reusable private navigation region and its lazy room, not another tool page."""
+    from pswlib import shared as _psw_shared
+    from scripts.cli_support import rich_markdown as rich
+    title, words = "🧭 行政手続きナビ", guide_words()
     data = tables()
     e = lambda value: html.escape(str(value), quote=True)
     w = lambda key: e(words[key].replace("{0}", str(len(data["programs"]))))
     button = lambda name, more="": f'<button type="button" class="ui-button" id="{TOOL}-{name}"{more}>{w(name)}</button>'
     events = "".join(f'<label><input type="checkbox" data-guide-event data-chrome-private value="{e(row["id"])}"> {e(row["emoji"])} {e(row["label"])}</label>' for row in data["events"])
     samples = "".join(f'<button type="button" class="ui-button" data-guide-sample>{e(one)}</button>' for one in words["samples"].split(" / "))
-    body = (f'<main class="ui-page" id="{TOOL}-panel" data-started="false" data-chrome-private><h1>{e(title)}</h1>'
+    body = (f'<section class="ui-panel" id="{TOOL}-panel" data-started="false" data-chrome-private><h2>{e(title)}</h2>'
             f'<form id="{TOOL}-form"><label for="{TOOL}-text">{w("consult")}</label>'
             f'<textarea class="ui-input" id="{TOOL}-text" rows="2" maxlength="2000" autocomplete="off" data-chrome-private placeholder="{w("placeholder")}"></textarea>'
             f'<div class="guide-row" data-guide-samples role="group" aria-label="{w("samples_label")}">{samples}</div>'
@@ -622,10 +660,9 @@ def guide_panel(ui) -> dict[str, str]:
             f'<div class="guide-row">{button("copy")}</div>'
             f'<details><summary>{w("answered")}</summary><div id="{TOOL}-answers"></div></details>'
             f'<details><summary>{w("gone")}</summary><div id="{TOOL}-away"></div></details></section>'
-            f'<noscript>{w("noscript")}</noscript></main>')
+            f'<noscript>{w("noscript")}</noscript></section>')
     rooms = rich.room_bundles(python_sources(), ROOM)
     config = json.dumps({"initial": start(), "words": words, "sources": ["./" + path.removeprefix("tools/") for path in rooms],
                          "pyodide": rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]}, ensure_ascii=False).replace("</", "<\\/")
-    page = psw_page.render_document(title=title, css=psw_sources.bundled_css() + CSS,
-                                    trusted_html=body + f'<script type="application/json" id="{TOOL}-config">{config}</script>' + _psw_shared.module_script(SCRIPT))
-    return {f"tools/#{TOOL}": page, **rich.room_files(rooms)}
+    return (body + f'<script type="application/json" id="{TOOL}-config">{config}</script>' + _psw_shared.module_script(SCRIPT),
+            CSS + "#pdf-studio-panel #procedure-guide-text{min-height:4rem}", rich.room_files(rooms))

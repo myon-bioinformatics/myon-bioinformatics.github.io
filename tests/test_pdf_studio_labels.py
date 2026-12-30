@@ -19,8 +19,9 @@ def test_pdf_studio_fields_hide_variable_names_and_urns():
     assert "氏名・読み" in pdf
     assert 'placeholder="氏名・読み"' in pdf and 'value=""' in pdf
     assert "概念ID" not in pdf + RICH["document_field_form"](fields, scope="pdf-studio", state="open")
-    library = RICH["document_field_form"](fields, scope="rich-markdown", state="hidden")
-    assert "<small>applicantName · urn:portfolio:document-field:applicantName</small>" in library
+    import pytest
+    with pytest.raises(ValueError, match="PDF workshop"):
+        RICH["document_field_form"](fields, scope="rich-markdown", state="hidden")
 
 
 def test_pdf_studio_says_the_tokyo_limits_once_above_and_folds_the_details_in_its_manual():
@@ -37,14 +38,14 @@ def test_pdf_studio_says_the_tokyo_limits_once_above_and_folds_the_details_in_it
     # In ❓: the whole note, closed.
     assert page.count("この工房の様式は東京都版の複製です。") == 1 and "この工房の様式は東京都版の複製です。" in manual and "他県では書式が異なります。" in manual
     assert "銃砲刀剣類の登録は都道府県ごとに行い" in manual and "m_shinsei_11_r0404" in manual
-    assert manual.count("<details") == 5 and not re.search(r"<details[^>]*\sopen", manual)
+    assert manual.count("<details") == 9 and not re.search(r"<details[^>]*\sopen", manual)
     assert "https://www.kensetsu.metro.tokyo.lg.jp/jimusho/ichiken/doro-kasen-kanri/senyo" in manual
     assert "research/tokyo_pdf_text_layer.md" in manual and "編集・印刷の対象には含みません" in manual
 
     # A procedure group is not a ninth printable case. The official navigation
     # contains only static, exact public links, never values from the form.
     # Isolate the actual last accordion item independently of markup around it.
-    npo_item = re.findall(r'<details\b[^>]*>.*?</details>', manual, re.S)[-1]
+    npo_item, = [item for item in re.findall(r'<details\b[^>]*>.*?</details>', manual, re.S) if "NPO法人の設立認証（公式手続き・参照のみ）" in item]
     assert "NPO法人の設立認証（公式手続き・参照のみ）" in npo_item
     prefix = "https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/"
     expected = [prefix + path for path in (
@@ -73,7 +74,9 @@ def test_pdf_studio_opens_the_shared_casebook_before_view_script_runs():
     assert '<details id="pdf-studio-fields" open>' in panel
     assert '<div id="pdf-studio-mode" hidden>' in panel
     assert '<details id="pdf-studio-text" hidden>' in panel
-    assert '<p id="pdf-studio-edit-library">' in panel
+    assert 'id="pdf-studio-original-load"' in panel and 'id="pdf-studio-original-apply"' in panel
+    assert '<input id="pdf-studio-original-file" class="ui-input" type="file" accept=".md,.markdown,.toon" data-chrome-private>' in panel
+    assert "better-than-word?edit=document-library" not in panel
 
 
 def test_pdf_studio_puts_the_page_preview_first_on_narrow_screens():
@@ -144,3 +147,65 @@ assert assess(base,dict(rule,source_state="changed"))["status"]=="source-needs-r
 """
     done=subprocess.run([sys.executable,"-I","-c",code,str(tmp_path)],capture_output=True,text=True,timeout=120)
     assert done.returncode == 0, done.stderr
+
+
+
+def test_pdf_original_file_draft_handler_reopens_without_applying_or_losing_edits():
+    """Exercise the actual file handler and explicit Apply wiring, with a synthetic local File."""
+    import shutil
+    import subprocess
+    import pytest
+
+    if not shutil.which("node"):
+        pytest.skip("Node is unavailable")
+    js = RICH["PDF_STUDIO_JS"]
+    handler = js[js.index("const readOriginalManuscript ="):js.index('originalApply.addEventListener("click"')]
+    script = r"""
+const assert=require("node:assert/strict");
+const item={id:"geometry",source_note:"# Geometry\n\nRegistered note\n\n```toon\n"};
+const config={source:"# Canonical library\n",geometries:[item]};
+let picker={value:"library"},editRevision=0,busy=false,originalLoadTicket=0,originalDraftPending=false,originalDraftCase,originalDraftRevision;
+let confirm=false,asked=0;
+const panel={isConnected:true},window={confirm(){asked++;return confirm}};
+let originalEdit={value:"",defaultValue:"",disabled:true},originalState={textContent:""},originalApply={disabled:true};
+const originalOpen={addEventListener(event,fn){this.click=fn}}, originalFile={files:[],value:"",addEventListener(event,fn){this.change=fn}};
+const geometryCase=()=>picker.value==="geometry"?item:undefined;
+const editedToon=async()=> "id: geometry\ntext: original\n";
+""" + handler + r"""
+const open=async(name,text)=>{originalFile.files=[new File([text],name)];originalFile.value=name;await originalFile.change();
+assert.equal(originalFile.value,"");};
+(async()=>{
+ await open("library.md","# Edited library\n");
+ assert.equal(originalEdit.value,"# Edited library\n");assert.equal(originalDraftPending,true);
+ assert.equal(config.source,"# Canonical library\n");assert.equal(originalApply.disabled,false);
+ // An unopened file is pending even before the textarea is touched.
+ await open("another.md","replace");assert.equal(asked,1);assert.equal(originalEdit.value,"# Edited library\n");
+ confirm=true;
+ await open("geometry.toon","id: geometry\n");assert.match(originalState.textContent,/対応する様式/);assert.equal(originalEdit.value,"# Edited library\n");
+ await open("geometry.md",item.source_note+"id: geometry\n```\n");assert.match(originalState.textContent,/対応する様式/);
+ picker.value="geometry";editRevision++;
+ await open("geometry.toon","id: geometry\ntext: edited\n");assert.equal(originalEdit.value,"id: geometry\ntext: edited\n");
+ const saved=item.source_note+originalEdit.value.trimEnd()+"\n```\n";
+ await open("geometry.md",saved);assert.equal(originalEdit.value,"id: geometry\ntext: edited\n");
+ await open("wrong.md","# Not the registered geometry\n");assert.match(originalState.textContent,/Markdown原稿ではありません/);
+ await open("wrong.txt","bad");assert.match(originalState.textContent,/選択してください/);
+ await open("invalid.toon",new Uint8Array([0xff]));assert.match(originalState.textContent,/⚠️/);
+ await open("large.toon","x".repeat(256*1024+1));assert.match(originalState.textContent,/256KB/);
+ assert.equal(originalEdit.value,"id: geometry\ntext: edited\n");
+ // A slower file read cannot replace a newly typed draft or a changed case.
+ let finish; const old=loadOriginalDraft(()=>new Promise(resolve=>{finish=resolve}),true);
+ originalEdit.value="newer keystroke";finish("old file");await old;
+ assert.equal(originalEdit.value,"newer keystroke");assert.match(originalState.textContent,/置き換えませんでした/);
+ let finish2;const old2=loadOriginalDraft(()=>new Promise(resolve=>{finish2=resolve}),true);
+ picker.value="library";editRevision++;finish2("old geometry");await old2;
+ assert.equal(originalEdit.value,"newer keystroke");
+ assert.equal(config.source,"# Canonical library\n");
+ await originalOpen.click();assert.equal(originalEdit.value,config.source);assert.equal(originalDraftPending,false);
+ console.log("local file draft checks passed");
+})().catch(error=>{console.error(error);process.exitCode=1});
+"""
+    done = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+    assert done.returncode == 0, done.stderr
+    assert "local file draft checks passed" in done.stdout
+    apply = js[js.index('originalApply.addEventListener("click"'):js.index("document.addEventListener('ui-chrome-action', async event => {", js.index('originalApply.addEventListener("click"'))]
+    assert "applyGeometrySource(" in apply and "prepareManuscript(text)" in apply and "originalDraftPending=false" in apply

@@ -377,6 +377,23 @@ def test_decay_chain_retains_precision_at_slider_boundaries_and_equal_rates() ->
 
 
 
+def test_simulation_csv_uses_standard_escaping_without_changing_numeric_output(monkeypatch):
+    from csv import reader
+    from io import StringIO
+
+    lab, _ = _estimates()
+    spec = {"x": {"key": "t", "label": '時刻,"観測"', "unit": "s"},
+            "lines": [{"key": "y", "label": "値\r\n続き", "unit": ""}]}
+    rows = [{"t": 0, "y": -0.0}, {"t": 1.5, "y": math.nan}, {"t": 2, "y": math.inf}]
+    run = lab.Run("t", rows, {})
+    monkeypatch.setattr(lab, "worked", lambda *_: ({}, run))
+    text = lab.csv_text(spec)
+    assert text == '"時刻,""観測"" (s)","値\r\n続き"\r\n0,-0.0\r\n1.5,nan\r\n2,inf\r\n'
+    assert list(reader(StringIO(text, newline=""))) == [
+        ['時刻,"観測" (s)', "値\r\n続き"], ["0", "-0.0"], ["1.5", "nan"], ["2", "inf"]]
+
+
+
 def test_serial_transfer_analytic_peaks_and_curves_are_continuous_at_equal_rates() -> None:
     """SSIS divided differences, FFSS RK4 and the manuscript agree with an independent 80-digit reference."""
     from decimal import Decimal, localcontext
@@ -1184,7 +1201,10 @@ def test_science_editor_mock_designs_preserve_topology_and_synthetic_observation
     assert len(chooser["items"]) == 9
     for row in chooser["items"]:                                   # each row opens a document the editor holds, by its own name
         view, _, key = row["href"].partition("?edit=")
-        assert view == "#better-than-word" and row["text"] in documents[key], row
+        if row["href"] == "#pdf-studio":
+            assert row["text"] in documents["document-library"]
+        else:
+            assert view == "#better-than-word" and row["text"] in documents[key], row
     terminal = rich_markdown.render_terminal(section, color=False, width=80)
     for label in ("共通輝度波形", "供給槽", "観測槽", "回収槽", "流入 6台/秒", "28台", "約67%", "🔬 科学"):
         assert label in terminal and label in unmarked(html)
@@ -1296,11 +1316,11 @@ def test_the_catalogue_shows_each_sketch_part_as_a_real_block_or_says_it_stays_a
 
 
 def test_handbook_text_art_cell_font_keeps_literal_text() -> None:
-    """The provider's optional font aligns mixed cells without changing the copied text."""
+    """Mixed boxes default to fixed cells; tables keep explicit font selection, without changing copied text."""
     from html import unescape
 
     source = rich_markdown.catalogue()
-    assert "`font`（`mono`・`cell-mono`、省略は従来表示）" in source
+    assert "`font`（`mono`・`cell-mono`、非ASCIIの箱は省略時も固定セル）" in source
     fixed, = [body for body in rich_markdown.TOON_FENCE.findall(source)
               if body.startswith("text-art:\n  art: table\n") and "font: cell-mono" in body]
     baseline = fixed.replace("  font: cell-mono\n", "")
@@ -1315,6 +1335,43 @@ def test_handbook_text_art_cell_font_keeps_literal_text() -> None:
     assert "display:inline-block;width:" not in pre[0]
     assert "display:inline-block;width:" in pre[2]
     assert all("rich-fence-error" not in rendered for rendered in variants)
+
+    for text in ("本日は休館です", "左に寄せる\\nleft"):
+        body = 'text-art:\n  art: box\n  text: "' + text + '"\n'
+        boxes = [rich_markdown.render_fragment(f"```toon\n{body}{font}```\n", build_time={})
+                 for font in ("", "  font: cell-mono\n", "  font: mono\n")]
+        box_pre = [re.search(r"<pre\b[^>]*>(.*?)</pre>", rendered, re.S)[1] for rendered in boxes]
+        assert literal(box_pre[0]) == literal(box_pre[1]) == literal(box_pre[2])
+        assert "display:inline-block;width:" in box_pre[0] and "display:inline-block;width:" in box_pre[1]
+        assert "display:inline-block;width:" not in box_pre[2]
+        assert all("rich-fence-error" not in rendered for rendered in boxes)
+
+
+def test_examples_json_tree_uses_direct_toon_in_html_and_terminal():
+    import ascii_artist as aa
+    from html import unescape
+
+    source = rich_markdown.read("docs/site.md#examples")
+    bodies = [body for body in rich_markdown.TOON_FENCE.findall(source)
+              if body.startswith("text-art:\n  art: json-tree\n")]
+    expected = [
+        {"名前": "りんご", "色": ["赤", "緑"]},
+        {"本": {"題": "星の地図", "ページ": 240, "貸出中": False, "返却日": None},
+         "棚": ["A-3", "B-1"]},
+    ]
+    assert len(bodies) == len(expected)
+    for body, value in zip(bodies, expected, strict=True):
+        data = rich_markdown._toon().parse_toon(body)["text-art"]
+        assert "source" not in data and json.dumps(data["data"], ensure_ascii=False) == json.dumps(value, ensure_ascii=False)
+        shown = aa.json_tree(json.dumps(value, ensure_ascii=False), charset=data.get("charset", "unicode"))
+        fence = f"```toon\n{body}\n```\n"
+        rendered = rich_markdown.render_fragment(fence, build_time={})
+        pre = re.search(r"<pre\b[^>]*>(.*?)</pre>", rendered, re.S)
+        assert pre and unescape(re.sub(r"<[^>]+>", "", pre[1])) == shown
+        assert "rich-fence-error" not in rendered
+        terminal = rich_markdown.render_terminal(fence, color=False, width=160)
+        assert shown in terminal
+
 
 
 def test_the_catalogue_lists_every_field_a_figure_takes() -> None:

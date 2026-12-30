@@ -3,7 +3,7 @@
 
 Responsibility (RFP):
 - Deterministic shuffled input generation (280 bars by default)
-- State transitions & operation counts for 9 sorting algorithms
+- State transitions & operation counts for sorting algorithms (standard shared replays)
 - Clean bounded stop (status="capped") for Bogo Sort
 - Emit `pyramid-sort-wave/v1` JSON/JSONL checkpoint records
 No frame timing, plotting, or HTML/Canvas rendering lives here.
@@ -45,6 +45,8 @@ def _is_sorted(arr: list[int]) -> bool:
 
 
 def _sample_due(cps: list[dict[str, object]], op: int, every: int) -> bool:
+    if type(every) is not int or every < 1:
+        raise ValueError("checkpoint_every must be a positive integer")
     # Some algorithms reach a valid snapshot only after a swap or a block
     # of writes. A crossed interval still warrants one real snapshot.
     return not cps or op // every > int(cps[-1]["op"]) // every
@@ -207,6 +209,214 @@ def merge_sort(arr: list[int], checkpoint_every: int = 1000) -> tuple[int, str, 
     return ops, "sorted", cps
 
 
+def _insertion_range(a, lo, hi, cps, ops, every, gap=1):
+    """Insertion on [lo,hi), also used by Tim, PDQ and gapped Shell passes."""
+    for i in range(lo + gap, hi):
+        key, j = a[i], i - gap
+        while j >= lo:
+            ops += 1
+            if a[j] <= key:
+                break
+            a[j + gap] = a[j]
+            j -= gap
+            ops += 1
+        a[j + gap] = key
+        _record(cps, ops, a, every)
+    return ops
+
+
+def _finish(a, ops, cps):
+    cps.append({"op": ops, "order": a.copy()})
+    return ops, "sorted", cps
+
+
+def insertion_sort(arr, checkpoint_every=1000):
+    a, cps = arr.copy(), []
+    _record(cps, 0, a, checkpoint_every)
+    ops = _insertion_range(a, 0, len(a), cps, 0, checkpoint_every)
+    return _finish(a, ops, cps)
+
+
+def shell_sort(arr, checkpoint_every=1000):
+    a, cps, ops = arr.copy(), [], 0
+    _record(cps, 0, a, checkpoint_every)
+    gap = len(a) // 2
+    while gap:
+        ops = _insertion_range(a, 0, len(a), cps, ops, checkpoint_every, gap)
+        gap //= 2
+    return _finish(a, ops, cps)
+
+
+def bubble_sort(arr, checkpoint_every=1000):
+    a, cps, ops = arr.copy(), [], 0
+    _record(cps, 0, a, checkpoint_every)
+    for end in range(len(a) - 1, 0, -1):
+        changed = False
+        for i in range(end):
+            ops += 1
+            if a[i] > a[i + 1]:
+                a[i], a[i + 1] = a[i + 1], a[i]
+                ops += 1
+                changed = True
+                _record(cps, ops, a, checkpoint_every)
+        if not changed:
+            break
+    return _finish(a, ops, cps)
+
+
+def cocktail_sort(arr, checkpoint_every=1000):
+    a, cps, ops = arr.copy(), [], 0
+    _record(cps, 0, a, checkpoint_every)
+    lo, hi = 0, len(a) - 1
+    while lo < hi:
+        changed = False
+        for i in range(lo, hi):
+            ops += 1
+            if a[i] > a[i + 1]:
+                a[i], a[i + 1] = a[i + 1], a[i]
+                ops += 1
+                changed = True
+                _record(cps, ops, a, checkpoint_every)
+        hi -= 1
+        if not changed:
+            break
+        changed = False
+        for i in range(hi, lo, -1):
+            ops += 1
+            if a[i - 1] > a[i]:
+                a[i - 1], a[i] = a[i], a[i - 1]
+                ops += 1
+                changed = True
+                _record(cps, ops, a, checkpoint_every)
+        lo += 1
+        if not changed:
+            break
+    return _finish(a, ops, cps)
+
+
+def gnome_sort(arr, checkpoint_every=1000):
+    a, cps, ops = arr.copy(), [], 0
+    _record(cps, 0, a, checkpoint_every)
+    i = 1
+    while i < len(a):
+        if i == 0:
+            i = 1
+            continue
+        ops += 1
+        if a[i - 1] <= a[i]:
+            i += 1
+        else:
+            a[i - 1], a[i] = a[i], a[i - 1]
+            ops += 1
+            i -= 1
+            _record(cps, ops, a, checkpoint_every)
+    return _finish(a, ops, cps)
+
+
+def heap_sort(arr, checkpoint_every=1000):
+    a, cps, ops = arr.copy(), [], 0
+    _record(cps, 0, a, checkpoint_every)
+
+    def sift(root, end):
+        nonlocal ops
+        while (child := 2 * root + 1) < end:
+            if child + 1 < end:
+                ops += 1
+                if a[child] < a[child + 1]:
+                    child += 1
+            ops += 1
+            if a[root] >= a[child]:
+                return
+            a[root], a[child] = a[child], a[root]
+            ops += 1
+            _record(cps, ops, a, checkpoint_every)
+            root = child
+
+    for root in range(len(a) // 2 - 1, -1, -1):
+        sift(root, len(a))
+    for end in range(len(a) - 1, 0, -1):
+        a[0], a[end] = a[end], a[0]
+        ops += 1
+        _record(cps, ops, a, checkpoint_every)
+        sift(0, end)
+    return _finish(a, ops, cps)
+
+
+def quick_sort(arr, checkpoint_every=1000):
+    """Iterative Lomuto partition (last element pivot), distinct from PDQ's hybrid."""
+    a, cps, ops = arr.copy(), [], 0
+    _record(cps, 0, a, checkpoint_every)
+    pending = [(0, len(a) - 1)]
+    while pending:
+        lo, hi = pending.pop()
+        if lo >= hi:
+            continue
+        pivot, i = a[hi], lo
+        for j in range(lo, hi):
+            ops += 1
+            if a[j] <= pivot:
+                if i != j:
+                    a[i], a[j] = a[j], a[i]
+                    ops += 1
+                    _record(cps, ops, a, checkpoint_every)
+                i += 1
+        if i != hi:
+            a[i], a[hi] = a[hi], a[i]
+            ops += 1
+            _record(cps, ops, a, checkpoint_every)
+        pending.extend(((i + 1, hi), (lo, i - 1)))
+    return _finish(a, ops, cps)
+
+
+def _integer_bounds(arr):
+    if any(not isinstance(v, int) or isinstance(v, bool) for v in arr):
+        raise ValueError("counting and radix sort require integers")
+    return (min(arr), max(arr)) if arr else (0, 0)
+
+
+def _bucket_pass(a, key, count, cps, ops, every):
+    """Stable distribution, then gather; snapshots retain all unconsumed input."""
+    buckets = [None] * count
+    for i, value in enumerate(a):
+        k = key(value)
+        if buckets[k] is None:
+            buckets[k] = []
+        buckets[k].append(value)
+        ops += 1
+        if _sample_due(cps, ops, every):
+            partial = [v for bucket in buckets if bucket for v in bucket]
+            cps.append({"op": ops, "order": partial + a[i + 1:]})
+    ordered = [v for bucket in buckets if bucket for v in bucket]
+    ops += len(ordered)
+    _record(cps, ops, ordered, every)
+    return ordered, ops
+
+
+def counting_sort(arr, checkpoint_every=1000):
+    """Stable direct-index counting buckets, with an explicit bounded value range."""
+    a, cps = arr.copy(), []
+    _record(cps, 0, a, checkpoint_every)
+    low, high = _integer_bounds(a)
+    span = high - low + 1
+    if span > 65_536:
+        raise ValueError("counting sort range exceeds 65536 values")
+    a, ops = _bucket_pass(a, lambda value: value - low, span, cps, 0, checkpoint_every)
+    return _finish(a, ops, cps)
+
+
+def radix_sort(arr, checkpoint_every=1000):
+    """Stable LSD base-10 buckets; offset exactly handles negative integers."""
+    a, cps, ops = arr.copy(), [], 0
+    _record(cps, 0, a, checkpoint_every)
+    low, high = _integer_bounds(a)
+    place = 1
+    while high - low >= place:
+        a, ops = _bucket_pass(a, lambda value: ((value - low) // place) % 10, 10,
+                              cps, ops, checkpoint_every)
+        place *= 10
+    return _finish(a, ops, cps)
+
+
 def tim_sort(arr: list[int], checkpoint_every: int = 1000) -> tuple[int, str, list[dict[str, object]]]:
     a = arr.copy()
     n = len(a)
@@ -217,19 +427,7 @@ def tim_sort(arr: list[int], checkpoint_every: int = 1000) -> tuple[int, str, li
 
     for start in range(0, n, min_run):
         end = min(start + min_run, n)
-        for i in range(start + 1, end):
-            key = a[i]
-            j = i - 1
-            while j >= start:
-                ops += 1
-                if a[j] > key:
-                    a[j + 1] = a[j]
-                    j -= 1
-                    ops += 1
-                else:
-                    break
-            a[j + 1] = key
-            _record(cps, ops, a, checkpoint_every)
+        ops = _insertion_range(a, start, end, cps, ops, checkpoint_every)
 
     size = min_run
     while size < n:
@@ -306,27 +504,11 @@ def pdq_sort(arr: list[int], checkpoint_every: int = 1000) -> tuple[int, str, li
     cps: list[dict[str, object]] = []
     _record(cps, ops, a, checkpoint_every)
 
-    def insertion(lo: int, hi: int) -> None:
-        nonlocal ops
-        for i in range(lo + 1, hi + 1):
-            key = a[i]
-            j = i - 1
-            while j >= lo:
-                ops += 1
-                if a[j] > key:
-                    a[j + 1] = a[j]
-                    j -= 1
-                    ops += 1
-                else:
-                    break
-            a[j + 1] = key
-            _record(cps, ops, a, checkpoint_every)
-
     def qsort(lo: int, hi: int) -> None:
         nonlocal ops
         while lo < hi:
             if hi - lo < 24:
-                insertion(lo, hi)
+                ops = _insertion_range(a, lo, hi + 1, cps, ops, checkpoint_every)
                 return
             mid = (lo + hi) // 2
             if a[mid] < a[lo]:
@@ -389,20 +571,33 @@ ALGORITHMS: dict[str, Callable[..., tuple[int, str, list[dict[str, object]]]]] =
     "pdq_sort": pdq_sort,
     "selection_sort": selection_sort,
     "bogo_sort": bogo_sort,
+    "bubble_sort": bubble_sort,
+    "insertion_sort": insertion_sort,
+    "heap_sort": heap_sort,
+    "quick_sort": quick_sort,
+    "shell_sort": shell_sort,
+    "counting_sort": counting_sort,
+    "radix_sort": radix_sort,
+    "cocktail_sort": cocktail_sort,
+    "gnome_sort": gnome_sort,
 }
 
 
-def run_experiment(n: int = 280, seed: int = 42, bogo_cap: int = 1000) -> list[SortTrace]:
+def run_experiment(n: int = 280, seed: int = 42, bogo_cap: int = 1000, *,
+                   checkpoint_every: int | None = None) -> list[SortTrace]:
+    if type(n) is not int or n < 0 or type(bogo_cap) is not int or bogo_cap < 0:
+        raise ValueError("n and bogo_cap must be non-negative integers")
+    if checkpoint_every is not None and (type(checkpoint_every) is not int or checkpoint_every < 1):
+        raise ValueError("checkpoint_every must be a positive integer")
     base = make_shuffled(n=n, seed=seed)
     traces: list[SortTrace] = []
     for name, fn in ALGORITHMS.items():
         if name == "bogo_sort":
-            ops, status, cps = fn(base, checkpoint_every=250, step_cap=bogo_cap, seed=seed)
+            ops, status, cps = fn(base, checkpoint_every=checkpoint_every or 250, step_cap=bogo_cap, seed=seed)
             cap: int | None = bogo_cap
         else:
-            # Patience places one value per operation during its output phase.
-            # Its entire run is 2*n operations, so use a smaller interval.
-            every = max(1, n // 2 if name == "patience_sort" else n * 4)
+            # Short or linear passes need closer real snapshots by default.
+            every = checkpoint_every or max(1, n // 2 if name in ("patience_sort", "counting_sort", "radix_sort") else n * 4)
             ops, status, cps = fn(base, checkpoint_every=every)
             cap = None
         traces.append(
@@ -425,10 +620,11 @@ def main() -> None:
     p.add_argument("--bars", type=int, default=280)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--bogo-cap", type=int, default=1000)
+    p.add_argument("--checkpoint-every", type=int, help="Sample this many operations apart")
     p.add_argument("--out", help="Write JSONL output to file path")
     args = p.parse_args()
 
-    traces = run_experiment(n=args.bars, seed=args.seed, bogo_cap=args.bogo_cap)
+    traces = run_experiment(n=args.bars, seed=args.seed, bogo_cap=args.bogo_cap, checkpoint_every=args.checkpoint_every)
     lines = [json.dumps(asdict(t), ensure_ascii=False) for t in traces]
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:

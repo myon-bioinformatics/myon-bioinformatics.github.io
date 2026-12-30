@@ -430,7 +430,7 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     expect(page.locator("#rich-markdown-document")).to_be_visible()
     expect(box).to_be_hidden()
     assert notes.evaluate_all("nodes => nodes.map(node => [node.value, node.textContent])") == [
-        [rich.page_key(path), label] for path, label in rich.preset_entries()]
+        [rich.page_key(path), label] for path, label in rich.editable_preset_entries()]
     expect(page.locator("#rich-markdown-case")).to_have_value("handbook")
     assert not any(url.endswith("/rich-markdown/python.json") for url in requests)
     choose(page, COLOURS, theme)
@@ -443,7 +443,7 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
         if path not in rich.site_edits()} | {
         rich.SOURCE: page.locator("#rich-markdown-document").inner_html()}
     documents = rich.preset_documents()                              # 🧲 the handbook opens gathered
-    for path, _ in rich.preset_entries():
+    for path, _ in rich.editable_preset_entries():
         if path not in fragments:                                    # 🗂️ the whole site is drawn by the room: its own test
             continue
         source = documents[path]
@@ -459,10 +459,6 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
         expect(article.locator("code.language-pswb-blocks")).to_have_count(0)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), path
         assert article.evaluate("e => e.ownerDocument.documentElement.scrollWidth <= e.ownerDocument.documentElement.clientWidth + 1"), path
-        if path == "docs/site.md#document-library":
-            expect(article.locator("h2")).to_have_count(2)
-            expect(article.locator("h2").first).to_contain_text("教員免許")
-            expect(page.locator("#rich-markdown-case")).to_have_value("document-library")
         if path == "docs/chemistry-physics-formulas.md":
             expect(article.locator("math").first).to_be_visible()
             assert article.locator("[style*='line-through'], s, del").count() >= 1 or "line-through" in article.inner_html()
@@ -1698,17 +1694,22 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
     page.set_viewport_size({"width": width, "height": 848})
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
+    expect(page.locator("#rich-markdown-fields")).to_have_count(0)
+    expect(page.locator('#rich-markdown-case option[value="document-library"]')).to_have_count(0)
+    source = rich.read(rich.DOCUMENT_LIBRARY)
+    page.goto("/tools/#better-than-word?edit=document-library")
+    page.wait_for_function("uiViews.current === 'pdf-studio'")
+    expect(page.locator("#pdf-studio-original-edit")).to_have_attribute("open", "")
+    page.goto("/tools/#pdf-studio")
+    page.wait_for_function("uiViews.current === 'pdf-studio'")
     requests = []
     page.on("request", lambda request: requests.append(request.url))
     choose(page, COLOURS, theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
-    fields = page.locator("#rich-markdown-fields")
-    expect(fields).to_be_hidden()
-    open_document(page, rich.DOCUMENT_LIBRARY)
+    fields = page.locator("#pdf-studio-fields")
     expect(fields).to_be_visible()
     expect(fields.locator("input")).to_have_count(17)
-    source = rich.read(rich.DOCUMENT_LIBRARY)
-    expect(page.locator("#rich-markdown-source")).to_have_value(source)
+    expect(page.locator("#pdf-studio-source")).to_have_value(source)
     menu = page.locator('.ui-chrome [data-menu="save"]')
 
     def save_action(key):
@@ -1718,7 +1719,7 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
 
     # Missing required values must not silently produce a filled document.
     save_action("paged-html")
-    expect(page.locator("#rich-markdown-status")).to_contain_text("免許状の区分")
+    expect(page.locator("#pdf-studio-status")).to_contain_text("免許状の区分")
     fields.locator('[name="licenseType"]').fill("DEMO-LIC")
     fields.locator('[data-ontology="urn:portfolio:document-field:applicantName"]').fill("架空 花子")
     fields.locator('[name="address"]').fill("架空市 TEST-ADDR")
@@ -1734,10 +1735,10 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
 
     # Leaving the document screen must park, not reset, the field form.
     page.evaluate("location.hash = 'maps'")
-    page.wait_for_function("() => uiViews.current === 'maps' && !document.getElementById('better-than-word').childNodes.length")
-    page.evaluate("location.hash = 'better-than-word'")
+    page.wait_for_function("() => uiViews.current === 'maps' && !document.getElementById('pdf-studio').childNodes.length")
+    page.evaluate("location.hash = 'pdf-studio'")
     expect(fields).to_be_visible()
-    expect(page.locator("#rich-markdown-source")).to_have_value(source)
+    expect(page.locator("#pdf-studio-source")).to_have_value(source)
     expect(fields.locator('[name="applicantName"]')).to_have_value("架空 花子")
     expect(fields.locator('[name="catalogNote"]')).to_have_value("［applicantName］")
 
@@ -1745,7 +1746,7 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
         save_action("paged-html")
     target = tmp_path / "filled.html"
     event.value.save_as(target)
-    expect(page.locator("#rich-markdown-source")).to_have_value(source)
+    expect(page.locator("#pdf-studio-source")).to_have_value(source)
     expect(fields.locator('[name="applicantName"]')).to_have_value("架空 花子")
     assert not any("/pyodide@" in url or url.endswith("/rich-markdown/python.json") for url in requests)
     pdf = tmp_path / "filled.pdf"
@@ -1774,32 +1775,22 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
     # Headless Chromium completes the same native print request. The OS's
     # Save-as-PDF dialog itself is deliberately not automated.
     save_action("pdf-print")
-    expect(page.locator("#rich-markdown-status")).to_have_text("📄 印刷")
-    expect(page.locator("#rich-markdown-source")).to_have_value(source)
+    expect(page.locator("#pdf-studio-status")).to_have_text("📄 印刷")
+    expect(page.locator("#pdf-studio-source")).to_have_value(source)
     expect(fields.locator('[name="applicantName"]')).to_have_value("架空 花子")
 
-    # Only an accepted case change clears values; merely cancelling does not.
-    dialogs = []
-
-    def cancel_switch(dialog):
-        dialogs.append(dialog.type)
-        dialog.dismiss()
-
-    page.once("dialog", cancel_switch)
-    open_document(page, rich.SOURCE)
-    assert dialogs == ["confirm"]
-    expect(fields).to_be_visible()
-    expect(fields.locator('[name="applicantName"]')).to_have_value("架空 花子")
-    page.once("dialog", lambda dialog: dialog.accept())
-    open_document(page, rich.SOURCE)
+    # Switching case previews does not clear the independently retained application values.
+    choose_library(page, "pdf-studio-case", "geometry")
     expect(fields).to_be_hidden()
-    open_document(page, rich.DOCUMENT_LIBRARY)
+    choose_library(page, "pdf-studio-case", "library")
     expect(fields).to_be_visible()
+    expect(fields.locator('[name="applicantName"]')).to_have_value("架空 花子")
+    expect(fields.locator('[name="catalogNote"]')).to_have_value("［applicantName］")
+    fields.locator('button[type="reset"]').click()
     for input_ in fields.locator("input").all():
         expect(input_).to_have_value("")
     save_action("paged-html")
-    expect(page.locator("#rich-markdown-status")).to_contain_text("免許状の区分")
-
+    expect(page.locator("#pdf-studio-status")).to_contain_text("免許状の区分")
     fields.locator('[name="applicantName"]').fill("TEST-RESET")
     fields.locator('button[type="reset"]').click()
     expect(fields.locator('[name="applicantName"]')).to_have_value("")
@@ -2117,18 +2108,28 @@ def test_judgment_workshop_keeps_text_html_images_and_pdf_locally(page, width):
     """⚖️ Text, HTML, images and PDF stay as cards; placing them loads no model, PDF reader or search page."""
     page.add_init_script(r"""
       window.captureStops = 0; window.copied = []; window.heard = [];
+      window.failRich = false; window.failPlain = false; window.allowLegacy = true; window.legacyCopies = [];
       Object.defineProperty(navigator, 'deviceMemory', {value: 1});
       Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', {value: async () => ({
         getTracks: () => [{stop: () => window.captureStops++}],
       })});
       Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', {set() { throw new Error('synthetic capture failure'); }});
       Object.defineProperty(Clipboard.prototype, 'write', {value: async items => {
+        if (window.failRich) throw new Error('synthetic rich clipboard failure');
         for (const item of items) {
           const got = {};
           for (const type of item.types) { const blob = await item.getType(type); got[type] = type.startsWith('text/') ? await blob.text() : blob.size; }
           window.copied.push(got);
         }
       }});
+      Object.defineProperty(Clipboard.prototype, 'writeText', {value: async text => {
+        if (window.failPlain) throw new Error('synthetic plain clipboard failure');
+        window.copied.push({'text/plain': text});
+      }});
+      document.execCommand = command => {
+        window.legacyCopies.push({command, text: document.activeElement.value});
+        return window.allowLegacy;
+      };
       document.addEventListener('pswb-copied', event => window.heard.push(event.detail.text));
       document.addEventListener('ui-toon', event => {
         if (event.detail?.op !== 'dump' || !Object.hasOwn(event.detail.input ?? {}, 'entries')) return;
@@ -2177,6 +2178,25 @@ def test_judgment_workshop_keeps_text_html_images_and_pdf_locally(page, width):
     assert copied["text/plain"] == "two.png" and copied["image/png"] > 0
     assert 'src="data:image/png;base64,' in copied["text/html"]
     assert page.evaluate("window.heard") == ["two.png"]
+    # Rich copies preserve their formats. On a denied API, the normal PSWB
+    # text copy (including its native fallback) records exactly one event.
+    page.evaluate("window.failRich = true")
+    cards.nth(4).get_by_role("button", name="コピー").click()
+    page.wait_for_function("window.heard.length === 2")
+    assert page.evaluate("window.copied.at(-1)") == {"text/plain": "置いた本文"}
+    assert page.evaluate("window.heard") == ["two.png", "置いた本文"]
+    existing_readonly = page.locator("textarea[readonly]").count()
+    page.evaluate("window.failPlain = true")
+    cards.nth(4).get_by_role("button", name="コピー").click()
+    page.wait_for_function("window.heard.length === 3")
+    assert page.evaluate("window.legacyCopies") == [{"command": "copy", "text": "置いた本文"}]
+    assert page.evaluate("window.heard") == ["two.png", "置いた本文", "置いた本文"]
+    expect(page.locator("textarea[readonly]")).to_have_count(existing_readonly)
+    page.evaluate("window.allowLegacy = false")
+    cards.nth(4).get_by_role("button", name="コピー").click()
+    expect(page.locator("#search-status")).to_contain_text("synthetic plain clipboard failure")
+    assert page.evaluate("window.heard.length") == 3
+    expect(page.locator("textarea[readonly]")).to_have_count(existing_readonly)
     cards.first.get_by_role("button", name="消す").click()
     expect(cards).to_have_count(4)
     page.wait_for_function("JSON.parse(document.querySelector('#search-toon').textContent).entries.length === 4")
@@ -2667,6 +2687,8 @@ def test_pdf_studio_geometry_remains_selectable_and_exports_same_coordinates(pag
     page.locator("#pdf-studio-text-unlock").check()
     choice = page.locator("#pdf-studio-text-choice")
     value = page.locator("#pdf-studio-text-value")
+    # Closed guide must have no visible or geometrically laid-out controls (even with native details behavior).
+    assert page.locator("#procedure-guide-fold").evaluate("d => !d.open && [...d.querySelectorAll('input,select')].every(el => el.getClientRects().length === 0)")
     # Long native-select options may inflate its intrinsic width even when a short row is selected.
     # Retain full option text, but both controls must fit the open editor at the mobile viewport.
     def assert_page_fits():
@@ -3770,8 +3792,8 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     cam.hold(1200)
     from tools import rich_markdown as rich
     page.goto("/tools/#better-than-word")
-    open_document(page, rich.DOCUMENT_LIBRARY)
-    expect(page.locator("#rich-markdown-source")).to_have_value(rich.preset_documents()[rich.DOCUMENT_LIBRARY])
+    open_document(page, "docs/agent-terms-glossary.md")
+    expect(page.locator("#rich-markdown-source")).to_have_value(rich.preset_documents()["docs/agent-terms-glossary.md"])
     open_document(page, rich.SOURCE)
     expect(page.locator("#rich-markdown-source")).to_have_value(rich.preset_documents()[rich.SOURCE])
     frame = page.frame_locator("#rich-markdown-live")
@@ -3850,30 +3872,63 @@ def test_motion_draws_its_manuscript_into_speech_clips_and_a_gif_with_a_gif(page
     target = gif_recorder.gif_targets(ROOT / "test-results" / "tools", ["tools-motion-manuscript-to-gif"], run_details=["timestamp"])
     target["tools-motion-manuscript-to-gif"].write_bytes(gif)
 
-def test_each_tool_page_s_pencil_opens_its_own_manuscript_in_better_than_word_with_a_gif(page):
-    """✏️ Above every 🧰 page is a ✏️ that opens that page's own part of docs/site.md in 📝 Better than Word, where it is
-    previewed and 💾 saved like any manuscript. Frames go to test-results/tools/tools-pencil-opens-its-manuscript-<UTC>.gif."""
-    import pysaiyanweboo as ui
+def test_each_tool_page_s_pencil_opens_its_own_manuscript_with_a_gif(page):
+    """The original pencil now opens the local explanation editor, without importing the generic editor or touching app data."""
     from tools import rich_markdown as rich
-    page.set_viewport_size({"width": 560, "height": 720})
-    errors = []
+    errors, requests = [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("request", lambda request: requests.append(request.url))
     cam = gif_recorder.GifCamera(page)
-    for tool in ("listen-compose", "motion"):
+    for tool, input_id, width, theme in (("listen-compose", "#song-octave", 320, "terminal"),
+                                        ("motion", "#motion-script", 1280, "github-like")):
+        page.goto("about:blank")
+        page.set_viewport_size({"width": width, "height": 800})
+        requests.clear()
         page.goto(f"/tools/#{tool}")
-        pencil = page.locator(f'#{tool} .manuscript-edit a').first
+        pencil = page.locator(f'#{tool} .manuscript-edit a[data-local-manuscript]')
         expect(pencil).to_be_visible()
-        cam.hold(600)
+        choose(page, COLOURS, theme)
+        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+        assert not any("/rich-markdown/local-manuscript.mjs" in url or f"/rich-markdown/{tool}.json" in url for url in requests)
+        initial = page.locator(input_id).input_value()
+        cam.hold(300)
         pencil.click()
-        page.wait_for_function("uiViews.current === 'better-than-word'")
-        expect(page.locator("#rich-markdown-source")).to_have_value(rich.read(f"docs/site.md#{tool}"), timeout=60000)
-        expect(page.locator("#rich-markdown-document")).to_contain_text(rich.read(f"docs/site.md#{tool}").partition("\n")[0][2:].strip(), timeout=60000)
-        cam.hold(1200)
+        dialog = page.locator(".local-manuscript-dialog")
+        box = dialog.locator("#local-manuscript-source")
+        expect(dialog).to_be_visible()
+        assert dialog.bounding_box()["width"] <= width
+        expect(box).to_have_value(rich.read(f"docs/site.md#{tool}"), timeout=60000)
+        assert page.evaluate("uiViews.current") == tool
+        assert page.locator("#rich-markdown-panel").count() == 0
+        assert not any("/rich-markdown/python.json" in url for url in requests)
+        text = "# Local draft\n\nTOON manuscript preview only.\n"
+        box.fill(text)
+        dialog.get_by_role("button", name="プレビュー", exact=True).click()
+        expect(dialog.frame_locator("iframe").locator("h1")).to_have_text("Local draft", timeout=60000)
+        assert dialog.locator("iframe").get_attribute("sandbox") == ""
+        with page.expect_download() as download:
+            dialog.get_by_role("button", name="Markdownを保存", exact=True).click()
+        assert Path(download.value.path()).read_text() == text
+        assert download.value.suggested_filename == tool + "-manuscript.md"
+        cam.hold(600)
+        dialog.get_by_role("button", name="閉じる", exact=True).click()
+        expect(dialog).to_be_hidden()
+        assert page.locator(input_id).input_value() == initial
+        pencil.click()
+        expect(box).to_have_value(text)
+        dialog.get_by_role("button", name="閉じる", exact=True).click()
+    # A saved old pencil link still leads to the owner. It must not load the
+    # generic editor's duplicate source or replace the private current draft.
+    page.goto("about:blank")
+    page.goto("/tools/#better-than-word?edit=motion")
+    page.wait_for_function("uiViews.current === 'motion'")
+    expect(page.locator("#local-manuscript-source")).to_have_value(rich.read("docs/site.md#motion"), timeout=60000)
     assert errors == []
     gif = gif_recorder.encode_gif(cam.shots, width=392)
     assert gif[:6] == b"GIF89a"
     target = gif_recorder.gif_targets(ROOT / "test-results" / "tools", ["tools-pencil-opens-its-manuscript"], run_details=["timestamp"])
     target["tools-pencil-opens-its-manuscript"].write_bytes(gif)
+
 
 @pytest.mark.parametrize(("scenario", "attempt"), (
     ("cold-examples", 1), ("cold-worlds", 1),

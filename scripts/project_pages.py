@@ -2627,6 +2627,8 @@ def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = Non
     notes = {rich.page_key(path): (label, text) for (path, label), text in zip(rich.preset_entries(), presets.values(), strict=True)}
     notes |= {key: (label, text) for key, label, text in rich.simulation_cases()}
     documents = {key: {'id': key, 'title': label} for key, (label, _) in notes.items()}
+    if 'document-library' in documents:
+        documents['document-library']['tool'] = 'pdf-studio'
     for row in tools:
         tool, page = row['id'], rich.read(f"{rich.SITE}#{row['id']}")
         data = rich.app_data(page, tool) if tool in rich.app_named(page) else {}
@@ -2654,6 +2656,16 @@ def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = Non
             from scripts.application_assistance_ui import definition
             procedure, _, _ = definition()
             keep(graphs.table_graph(procedure, scope=f'{tool}/{procedure["procedure"]}'), f'Tool:{tool}')
+            # The same canonical procedure manuscript supplies the guide and the global index.
+            # Aoi's detailed medical rule above owns its existing node; do not add a second one.
+            from scripts.procedure_guide import tables
+            rows = [row for row in tables(root)["programs"] if row["id"] != "iryohi-kojo"]
+            nodes = [{"id": f"{tool}/procedure/{row['id']}", "type": "Procedure",
+                      "name": row["name"], "text": row["plain"], "keywords": row["words"]}
+                     for row in rows]
+            keep({"nodes": nodes, "edges": [{"source": node["id"], "relation": "partOf",
+                   "target": f"Tool:{tool}"} for node in nodes]})
+
     read({'documents': list(documents.values())}, shapes['documents'])
     for key, (_, text) in notes.items():
         values = rich.toon_values(text, 'calculation')
@@ -3336,7 +3348,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     # ⚙ A closed <details> hides its panel, but the shared sheet's display:flex on .ui-world-tools .ui-world-panel
     # overrides that, so the hosted 画面デザイン select stayed on screen inside a panel squeezed to its padding (#836).
     css = screen['css'] + ('\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}'
-                           '\n#tools-chrome .ui-world-menu:not([open]) > .ui-world-panel{display:none}') + TOOL_WORLD_RAIL_CSS
+                           '\n#tools-chrome .ui-world-menu:not([open]) > .ui-world-panel{display:none}') + TOOL_WORLD_RAIL_CSS + _rich().LOCAL_MANUSCRIPT_CSS
     address = _site_url().rstrip('/') + '/' + posixpath.dirname(SHELL_PAGE) + '/'
     page = psw_page.render_document(title=SHELL_TITLE, theme='modern', trusted_html=mark, css=css, url=address)   # 🔗 canonical + og:url (#735 C)
     # 📱 Share and browser-chrome meta, as the front page's head_html writes them (#621).
@@ -3368,6 +3380,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     # header's 🧾 and the slide editor's 📤 TOON ask it over ui-toon even where no tool declares a format. The room starts on a press.
     config = psw_shared.script_json({'saves': saves, 'pyodide': _chat().RUNTIME['pyodide'], 'sources': [posixpath.relpath(room, posixpath.dirname(SHELL_PAGE)) for room in _rich().room_bundles(save_sources(), SAVE_SOURCES)]})
     page = psw_page.add_part(page, {'html': f'<script type="application/json" id="save-config">{config}</script>', 'js': SAVE_JS})
+    page = psw_page.add_part(page, {'js': _rich().local_manuscript_open_js()})
     page = psw_page.add_part(page, {'js': FRAME_JS})                             # 🖼 after 💾: a frame that loads hears both
     page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples, doors=doors, oss=oss_doors('{documents}', '{assets}')).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
     page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box

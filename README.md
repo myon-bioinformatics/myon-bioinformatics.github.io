@@ -113,8 +113,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | --- | --- | --- | --- | --- |
 | 🗃️ 例の工房 | 工房ごとに、書けるものの例を原稿と出来上がりで並べる。写すか、その工房で開ける。 | このサイト | markdown · ascii_artist · DRAgoWing · PySaiyanWeBoo · Ironmate · Aoi | [開く](https://myon-bioinformatics.github.io/tools/#examples) |
 | 📝 文書生成工房 | 文章・表・図・数式を Markdown＋TOON で書き、Word・HTML などに保存。 | このサイト | markdown · ascii_artist · DRAgoWing · Ironmate · PySaiyanWeBoo · myon-bioinformatics · SciSeqInfSuites · FluidFullSpeedSimulation · ONTO | [📝 文書生成工房](https://myon-bioinformatics.github.io/tools/#better-than-word) |
-| 📄 申請・PDF工房 | 行政手続の概算・必要書類と様式の記入・印刷。提出用の公式書式は出典から。 | このサイト | markdown · ascii_artist · DRAgoWing · PySaiyanWeBoo · Ironmate · Aoi | [開く](https://myon-bioinformatics.github.io/tools/#pdf-studio) |
-| 🧭 行政手続きナビ | 困りごとを話し言葉で書くと、使えそうな手続き・概算・必要書類・公式の入口が出る。 | このサイト | PythDRagoras · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#procedure-guide) |
+| 📄 申請・PDF工房 | 日常語から行政手続を探す。概算・必要書類・公式様式から記入・印刷へ。 | このサイト | markdown · ascii_artist · DRAgoWing · PySaiyanWeBoo · Ironmate · Aoi · PythDRagoras | [開く](https://myon-bioinformatics.github.io/tools/#pdf-studio) |
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。 | このサイト | PySaiyanWeBoo · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🧮 表作成工房 | セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。 | DRAgoWing | DRAgoWing · Ironmate · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#simplex-cells) |
 | 📐 単位付き算出工房 | 単位つきの式をそのまま計算し、単位の合わない式は止める。 | このサイト | Aoi · SciSeqInfSuites · FluidFullSpeedSimulation · MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#unit-studio) |
@@ -126,7 +125,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 🪄 推定・推移工房 | 物理・化学・生命から資格試験の計算まで35題材。条件を動かすと、図と計算（式・途中の値・結果）が一緒に変わる。 | このサイト | FluidFullSpeedSimulation · DRAgoWing · MAKIMONO · PySaiyanWeBoo · SciSeqInfSuites · Aoi | [開く](https://myon-bioinformatics.github.io/tools/#simulation) |
 | 🎵 音楽工房 | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#listen-compose) |
 | ⚛️ 分子ビューア | 分子のファイルか PDB ID を開いて立体を回し、📏 原子の距離を図に。ファイルは端末内だけ。 | このサイト | MAKIMONO · SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#molecule) |
-| 🔺 アルゴリズム可視化工房 | 280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。 | このサイト | PySaiyanWeBoo · FluidFullSpeedSimulation · DRAgoWing · ONTO · Aoi | [開く](https://myon-bioinformatics.github.io/tools/#pyramid-sort-wave) |
+| 🔺 アルゴリズム可視化工房 | 48本の棒を18種のソートで並べ替え、同じ表示で途中の状態と操作回数を確認する。 | このサイト | PySaiyanWeBoo · FluidFullSpeedSimulation · DRAgoWing · ONTO · Aoi | [開く](https://myon-bioinformatics.github.io/tools/#pyramid-sort-wave) |
 | 🧸 バーチャル玩具 | マジックスケッチ・盤面の再生・一期一会のパズルを気軽に楽しむ。 | このサイト | PySaiyanWeBoo · FluidFullSpeedSimulation · DRAgoWing · SciSeqInfSuites | [✏️ バーチャル・マジックスケッチ](https://myon-bioinformatics.github.io/tools/#etch-sketch) · [🧱 テトリス風盤面](https://myon-bioinformatics.github.io/tools/#tetris-board) · [🧩 バーチャルパズル](https://myon-bioinformatics.github.io/tools/#pixel-toy) |
 | 🧍 棒人間工房 | 演者・観客・進行係の位置と目線を変えて舞台の合図と見聞きの違いを練習する。姿勢と五感の模式図も見比べる。 | このサイト | Aoi · SciSeqInfSuites · DRAgoWing · MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#stick-studio) |
 | 🌀 回転工房 | 鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。 | このサイト | Aoi · SciSeqInfSuites · FluidFullSpeedSimulation · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#rotation-studio) |

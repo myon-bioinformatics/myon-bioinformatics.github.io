@@ -1662,19 +1662,23 @@ def test_pdf_examples_name_every_form_and_every_field_and_fit_them() -> None:
 
 @needs_node
 def test_pdf_toon_examples_open_or_are_refused_as_the_page_does_it() -> None:
-    body = cut(rich_markdown.PDF_STUDIO_JS, 'const incoming=await askToon("parse",await file.text());', "if (picker.value!==selectedBefore")
+    body = cut(rich_markdown.PDF_STUDIO_JS, 'const text = await getText();', "if (picker.value!==selectedBefore")
     helper = cut(rich_markdown.PDF_LOCAL_REVIEW_HELPERS_JS, "const pdfLocalSupplementValid = ", "const pdfLocalSupplementNode = ")
     script = ('const cut=' + json.dumps(helper + body) + ';const Run=Object.getPrototypeOf(async()=>{}).constructor;'
-              'const main=({cases,files})=>Promise.all(files.map(async parsed=>{try{return await new Run("config","file","askToon",cut+'
-              '"return {id:item.id,edits:[...edits],values:[...values]}")({geometries:cases},{text:async()=>"file"},'
-              'async(op,text)=>structuredClone(text==="file"?parsed:JSON.parse(text)))}catch(error){return error.message}}))')
+              'const main=({cases,files,selectedOnly=false,selectedBefore=cases[0].id})=>Promise.all(files.map(async parsed=>{try{return await new Run("config","getText","askToon","selectedOnly","selectedBefore",cut+'
+              '"return {id:item.id,edits:[...edits],values:[...values]}")({geometries:cases},async()=>"file",'
+              'async(op,text)=>structuredClone(text==="file"?parsed:JSON.parse(text)),selectedOnly,selectedBefore)}catch(error){return error.message}}))')
     cases = [{"id": doc["id"], "toon": json.dumps(doc), "texts": [1]} for doc in rich_markdown.pdf_form_documents()]
     good, bad = example_entries("pdf-studio", "開ける TOON"), example_entries("pdf-studio", "断られる TOON")
     assert {entry["into"] for entry in good + bad} == {"#pdf-studio-text-file"} and all(entry["file"].endswith(".toon") for entry in good + bad)
     results = node(script, {"cases": cases, "files": [TOON.parse_toon(entry["write"]) for entry in good + bad]})
     assert results[0] == {"id": "jusho", "edits": [], "values": [["applicantName", ""], ["address", ""]]}
     said = re.findall(r"「([^」]+)」と出ます", example_section("pdf-studio", gathered=True))
-    assert results[len(good):] == said and set(said) == set(re.findall(r'throw new Error\("([^"]+)"\)', body))
+    assert results[len(good):] == said
+    errors = set(re.findall(r'throw new Error\("([^"]+)"\)', body))
+    assert errors == set(said) | {"TOONは256KBまでです", "編集中の様式IDが一致しません"}
+    assert node(script, {"cases": cases, "files": [TOON.parse_toon(good[0]["write"])],
+                         "selectedOnly": True, "selectedBefore": cases[-1]["id"]}) == ["編集中の様式IDが一致しません"]
     duplicate = json.loads(cases[0]["toon"])
     page = next(page for page in duplicate["pages"] if page["geometry"].get("texts"))
     page["geometry"]["texts"].append(dict(page["geometry"]["texts"][0]))
@@ -1912,7 +1916,7 @@ def test_judgment_judge_example_fits_its_page() -> None:
 
 # ── ▶ ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("tool, make", [("pdf-studio", rich_markdown.pdf_panel), ("judgment", search_tool.search_panel),
+@pytest.mark.parametrize("tool, make", [("pdf-studio", lambda ui: rich_markdown.pdf_panel_with_guide(ui)["tools/#pdf-studio"]), ("judgment", search_tool.search_panel),
                                         ("model-studio", lambda ui: model_studio.model_panel(ui)["tools/#model-studio"])])
 def test_examples_go_where_the_tool_has_a_field(tool, make) -> None:
     import pysaiyanweboo as ui

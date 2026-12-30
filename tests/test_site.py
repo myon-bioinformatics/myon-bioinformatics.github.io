@@ -286,7 +286,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     open_slot, save_slot = (re.search(rf'<div data-chrome-slot="{slot}">(.*?)</div>', own, re.S)[1] for slot in ("open", "save"))
     assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', save_slot) == list(rich.SAVES.items())   # 💾 the same order as 📂
     # 📚 the page's own pull-down at its top (as 📄 PDF工房) opens every document on 📗 the handbook; 🗂️ the whole site is also a row of 📂
-    notes = [(rich.page_key(path), label) for path, label in rich.preset_entries()]
+    notes = [(rich.page_key(path), label) for path, label in rich.editable_preset_entries()]
     picker = re.search(r'<p class="library-picker"><label for="rich-markdown-case">📚 ライブラリから選択</label> <select class="ui-input" '
                        r'id="rich-markdown-case" name="rich-markdown-case">(.*?)</select></p>', panel)[1]
     assert re.findall(r'<option value="([a-z0-9-]+)"(?: selected)?(?: title="[^"]*")?>([^<]+)</option>', picker) == notes
@@ -298,19 +298,33 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     # the registered grammars, not just the languages in the sample document.
     module_root = ROOT / '.test-deps/makimono/modules'
     languages = ['latex', *json.loads((module_root / 'shiki.build.json').read_text(encoding='utf-8'))['languages']] if summoned else []
-    presets = _front()._rich_markdown().preset_documents()                  # 🧲 the handbook gathered, as shown
+    presets = {path:text for path,text in rich.preset_documents().items() if path in dict(rich.editable_preset_entries())} # only editable notes
     assert len(presets) >= 2 and presets['docs/site.md#handbook'] == source
     assert 'id="rich-markdown-preset"' not in panel                          # 📂 in the header opens them
     paged_css = config.pop('paged_css')
     assert 'break-before:page' in paged_css
     assert 'font-family:Meiryo,メイリオ,sans-serif' in paged_css
-    library = config.pop('document_library')
-    assert library['path'] == rich.DOCUMENT_LIBRARY
-    assert library['fields'] == rich.document_fields()
-    assert library['paged'].count('data-document-field=') == len(library['fields'])
+    assert 'document_library' not in config
+    assert 'id="rich-markdown-fields"' not in panel and 'const fillDocumentFields' not in panel
+    assert 'document-library' not in config['note_paths'] and rich.DOCUMENT_LIBRARY not in config['presets']
     fragments = config.pop('preset_fragments')
     far = config.pop('far')                                                # 🧺 heavier than the opened handbook: fetched when chosen
-    assert far == {'docs/ui-mock-screens.md': 'rich-markdown/ui-mock-screens.json', 'docs/site.md#examples': 'rich-markdown/examples.json'}
+    assert far == {'docs/ui-mock-screens.md': 'rich-markdown/ui-mock-screens.json'}
+    local = {path: text for path, text in rich.site_edits().items()
+             if rich.page_key(path) not in {"pdf-studio", "better-than-word"}}
+    assert len(local) == 20 and local == rich.local_manuscript_edits()
+    for path, local_source in local.items():
+        key = rich.page_key(path)
+        assert json.loads((SITE / 'tools/rich-markdown' / f'{key}.json').read_text()) == {'text': local_source}
+        assert path not in config['presets'] and path not in far
+        assert f'data-local-manuscript="{key}"' in rich.edit_link(path)
+        assert f'href="#{key}?edit=manuscript"' in rich.edit_link(path)
+    assert 'data-local-manuscript=' not in rich.edit_link('docs/site.md#pdf-studio')
+    assert 'data-local-manuscript=' not in rich.edit_link('docs/site.md#better-than-word')
+    local_editor = (SITE / 'tools/rich-markdown/local-manuscript.mjs').read_text()
+    local_config = json.JSONDecoder().raw_decode(local_editor.removeprefix('const CONFIG='))[0]
+    assert local_config['sources'] == rich.room_addresses()
+    assert local_config['files'] == {rich.page_key(path): f'rich-markdown/{rich.page_key(path)}.json' for path in local}
     for path, address in far.items():
         taken = json.loads((SITE / 'tools' / address).read_text(encoding='utf-8'))
         if path in rich.site_edits():                                      # ✏️ a page's own manuscript, drawn when it is opened
@@ -325,7 +339,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
                       # 📗 the opened manuscript ships once, as the textarea's text (checked above); the script puts it back
                       'presets': {path: text for path, text in {**rich.site_edits(), **presets}.items()
-                                  if path != 'docs/site.md#handbook' and path not in far},
+                                  if path != 'docs/site.md#handbook' and path != 'docs/site.md#pdf-studio'
+                                  and path not in local and path not in far},
                       'source': 'docs/site.md#handbook',
                       'note_paths': {rich.page_key(path): path for path in presets}}
     assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
@@ -1125,7 +1140,8 @@ def test_document_design_presets_are_fixed_and_keep_print_and_private_payloads()
             payload = json.loads(re.search(r'<script type="application/json" id="pdf-studio-config">(.*?)</script>', page, re.S)[1])
             assert "data-ui-design" not in payload["paged"] and "data-ui-design" not in payload["css"]
             # 🗂️ one card per heading of the casebook, holding the fields whose cells stand under it, each field once
-            groups = re.findall(r"<fieldset><legend>(.*?)</legend>(.*?)</fieldset>", page, re.S)
+            field_form = re.search(r'id="pdf-studio-field-form".*?</form>', page, re.S)[0]
+            groups = re.findall(r"<fieldset><legend>(.*?)</legend>(.*?)</fieldset>", field_form, re.S)
             assert [title for title, _ in groups] == ["申請する免許状", "申請者の連絡先", "受付側の記録欄", "文化財資料：登録台帳のレイアウト見本"]
             assert [name for _, inputs in groups for name in re.findall(r' name="(\w+)"', inputs)] == [row["name"] for row in rich.document_fields()]
             assert 'id="pdf-studio-field-form" data-chrome-private' in page
@@ -1143,6 +1159,14 @@ def test_document_library_keeps_paged_cases_in_one_editable_original(monkeypatch
     assert 'class="rich-fence-error"' not in rendered
     assert 'class="language-toon"' not in rendered
     assert rich.saved('markdown', source, None)['base64'] == __import__('base64').b64encode(source.encode()).decode()
+    # The PDF workshop's raw editor uses the same preview renderer with its exact 17 declared cells.
+    fields = rich.document_fields()
+    edited = source.replace("文化財資料：登録台帳のレイアウト見本", "文化財資料：編集後の台帳")
+    marked = rich.prepare_application_manuscript(edited, fields)
+    assert marked.count('data-document-field=') == len(fields) and '文化財資料：編集後の台帳' in marked
+    for invalid in (edited.replace('［licenseType］','［missing］'), edited.replace('［licenseType］','［applicantName］'), "x"*262145):
+        with pytest.raises(ValueError):
+            rich.prepare_application_manuscript(invalid, fields)
 
 
 def test_a_saved_page_shows_a_search_as_the_link_its_form_would_open(monkeypatch):
@@ -1339,7 +1363,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     rich = _front()._rich_markdown()
     shell = PAGES.whole_screen(SITE)
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', shell)[1])
-    catalogue = [path for path, _ in rich.preset_entries()]
+    catalogue = [path for path, _ in rich.editable_preset_entries()]
     # 📗 the opened manuscript is the textarea's own text (the script puts it first among the presets), so it ships once
     opened = html.unescape(re.search(r'<textarea id="rich-markdown-source"[^>]*>(.*?)</textarea>', shell, re.S)[1])
     assert catalogue[0] == rich.SOURCE == config['source'] and rich.SOURCE not in config['presets']
@@ -1347,7 +1371,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     far = {path: json.loads((SITE / 'tools' / address).read_text(encoding='utf-8')) for path, address in config['far'].items()}
     assert far and not set(far) & set(config['presets'])                  # 🧺 a heavy document ships as its own file
     config['presets'] = {rich.SOURCE: opened, **config['presets']}
-    assert list(config['presets']) == [path for path in catalogue if path not in far] + [path for path in rich.site_edits() if path not in {*catalogue, *far}]   # ✏️ then each page
+    assert list(config['presets']) == [path for path in catalogue if path not in far] + [path for path in rich.site_edits() if rich.page_key(path) == "better-than-word" and path not in {*catalogue, *far}]   # ✏️ its own explanation
     config['presets'] |= {path: taken['text'] for path, taken in far.items()}
     expected = []
     for path in catalogue:
@@ -1758,31 +1782,37 @@ def made_from(tool):
 
 
 def test_pyramid_sort_wave_panel_is_pswb_module_with_recorded_owners():
-    """🔺 The Pyramid Sort Wave demo (#607): PSWB's pyramid_sort_wave_html() in the one screen, replaying the 9 sort traces
+    """🔺 Standard sort replay: PSWB's pyramid_sort_wave_html() in the one screen, replaying the 18 sort traces
     FFSS's vendored pyramid_sort_wave_ffss.run_experiment() records at build time (#684), one h1 (the manuscript's title),
-    the lock recording whose sorts they are and the page crediting the video it came from."""
+    the lock recording whose sorts they are and the same visualization for all methods."""
     panel = shell_panel("pyramid-sort-wave")
     title, _, _ = PAGES._rich().app_words(SITE_READ("docs/site.md#pyramid-sort-wave"), "pyramid-sort-wave")
     assert re.findall(r"<h1\b[^>]*>(.*?)</h1>", re.sub(r"<(script|style)\b.*?</\1>", "", panel, flags=re.S)) == [title]
     assert 'id="pyramid-sort-wave-demo"' in panel and 'data-psw-canvas' in panel
-    assert 'data-pyramid-config="{&quot;bars&quot;:280}"' in panel
+    assert 'data-pyramid-config="{&quot;bars&quot;:48}"' in panel
     traces = json.loads(re.search(r"<script type=\"application/json\" data-psw-traces>(.*?)</script>", panel, re.S)[1])
-    assert len(traces) == 9 and [t["status"] for t in traces].count("capped") == 1   # 🌊 Bogo Sort alone stops at its cap
+    assert len(traces) == 18 and [t["status"] for t in traces].count("capped") == 1   # 🌊 Bogo Sort alone stops at its cap
     assert f"font-family:{UI_FONT}}}" in panel and "system-ui" not in panel   # 🔤 PSWB's own default, Meiryo first
     _, words, _ = PAGES._rich().app_words(SITE_READ("docs/site.md#pyramid-sort-wave"), "pyramid-sort-wave")
     from pswlib.theme import design_label_attrs
-    for name in ("play", "next", "wave"):                       # 🔤 Japanese, emoji first (#808)
+    for name in ("play", "next"):                       # 🔤 Japanese, emoji first (#808)
         assert f'{design_label_attrs(words[name])}>{words[name]}</button>' in panel, name
     for english in ("Play / Restart", ">Next<", "Wave Sweep</button>", "Speed ", " operations", "Shape: Pyramid", "Capped cleanly",
                     '"Complete"', "running white wave", "Completion wave", 'aria-label="Algorithm"', 'aria-label="Controls"'):
         assert english not in panel, english
     live = json.loads(re.search(r'<script type="application/json" data-psw-words>(.*?)</script>', panel, re.S)[1])
-    assert live == {name: words[name] for name in ("ops", "status", "sorted", "sweep", "done", "capped")}   # 🔤 what the replay writes
+    assert live == {name: words[name] for name in ("ops", "status", "done", "capped")}   # 🔤 what the replay writes
     # 🎛️ the controls come right under the algorithm's name, before the tall pyramid, so 1280×937 shows them (#810)
     assert re.findall(r'data-ui-design-region="(\w+)"', panel) == ["head", "controls", "stage"]
     assert vendored_from("vendor/pyramid_sort_wave_ffss.py") == "myon-bioinformatics/FluidFullSpeedSimulation"
     assert {"PySaiyanWeBoo", "FluidFullSpeedSimulation", "DRAgoWing"} <= made_from("pyramid-sort-wave")
-    assert "https://www.youtube.com/shorts/wfWsA1MeCyM" in panel   # 🎬 the video it was inspired by stays credited
+    assert "data-psw-wave" not in panel and "width=\"420\" height=\"240\"" in panel
+    initial = sorted(traces[0]["checkpoints"][0][1])
+    for trace in traces:
+        assert trace["checkpoints"][0][1] == traces[0]["checkpoints"][0][1]
+        assert all(sorted(order) == initial for _, order in trace["checkpoints"])
+        assert trace["checkpoints"][-1][0] == trace["operations"]
+        assert (trace["checkpoints"][-1][1] == initial) == (trace["status"] == "sorted")
     assert not (SITE / "tools/pyramid-sort-wave/index.html").is_file()
 
 
@@ -1863,10 +1893,20 @@ def test_math_replay_and_ising_share_the_verified_aoi_original():
                       + len(original["limit"]["rows"]) + len(original["ising"]["finite_partition"]["rows"])
                       + len(original["ising"]["finite_partition"]["bond_product_example"]["rows"])
                       + len(original["ising"]["metropolis"]["rows"]))
-    assert math.count('class="markdown-card"') == expected_cards == 75
+    assert math.count('class="markdown-card"') == expected_cards == 77
     assert phys.count('class="markdown-card"') == len(original["ising"]["metropolis"]["rows"]) == 32
-    assert math.count("<svg") == 7 and phys.count("<svg") == 4
+    assert math.count("<svg") == 8 and phys.count("<svg") == 4
     assert "許容値を超過" in math and "元の行列" in math and "極限の証明ではありません" in math
+    limit = original["limit"]
+    assert limit["natural_log_reference"] == 1 and len(limit["rows"]) == 10
+    assert "自然対数の収束" in math and "e への収束" in math and "ln n" in math
+    assert "n/(n+1) ≤ n ln(1+1/n) ≤ 1" in math
+    assert "1,048,576" in math and f'{limit["rows"][-1]["scaled_natural_log"]:.12g}' in math
+    assert "#pyramid-math-replay .dw-plot{min-width:0;max-width:100%}" in math
+    assert math.count('class="dragowing-figure compact-math-series"') == 2
+    assert math.count('viewBox="0 0 300 260"') == 2
+    assert "#pyramid-math-replay .dw-plot>svg{width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important}" in math
+    assert "#pyramid-math-replay .compact-math-series .dw-plot{width:min(100%,560px)}" in math
     assert f'{original["ising"]["finite_partition"]["partition"]:.12g}' in math
     assert "300" in phys and "K" in phys
     assert "10^-21 J" in re.sub(r"<[^>]+>", "", phys)
@@ -3094,8 +3134,8 @@ def test_door_to_door_in_chromium_with_a_gif():
                         menu = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator('summary', has_text="📚"))
                         menu.locator("> summary").click()
                         library = menu.locator('[data-library-source="rich-markdown-case"]')   # 📚 its rows, one press each
-                        library.locator('input[value="document-library"]').click()
-                        page.wait_for_function("document.querySelector('#rich-markdown-source').value.startsWith('# 📚 文書ライブラリ')")
+                        library.locator('input[value="agent-terms-glossary"]').click()
+                        page.wait_for_function("document.querySelector('#rich-markdown-case').value === 'agent-terms-glossary'")
                         menu.locator("> summary").click()
                         library.locator('input[value="handbook"]').click()
                         page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('#rich-markdown-source').value.startsWith('# 📗 書き方の手引き')")
@@ -5958,6 +5998,24 @@ def test_discovery_uses_actual_graph_routes_and_pinned_reference_metadata(monkey
     assert all(rows[f'Tool:{tool}']['href'] == discovery.SITE + 'tools/#' + tool for tool in routes)
     assert all(row['href'].split('#')[-1] in routes for row in rows.values() if row['kind'] != 'repository')
     assert any(row['id'].startswith('Feature:unit-studio:') and '手書き' in row['label'] for row in rows.values())
+    from scripts.procedure_guide import tables
+    programs = {row["id"]: row for row in tables()["programs"] if row["id"] != "iryohi-kojo"}
+    indexed = {ident.rsplit("/", 1)[-1]: row for ident, row in rows.items() if ident.startswith("pdf-studio/procedure/")}
+    assert indexed.keys() == programs.keys()
+    for ident, row in indexed.items():
+        assert row["label"] == programs[ident]["name"]
+        assert row["href"] == discovery.SITE + "tools/#pdf-studio"
+        assert row["parent"] == "Tool:pdf-studio"
+        if programs[ident].get("estimate_review"):
+            headline = programs[ident]["plain"]
+            assert row["about"].startswith(headline + " ")
+            assert not re.search(r"[0-9０-９][0-9０-９,万千百.]*円", headline), row
+            assert "月最大約4万8千円" not in row["about"]
+            # Search keywords may describe the user's own expense (e.g. 10万円払った), not a benefit estimate.
+            if ident == "kogaku-ryoyohi":
+                assert "窓口で10万円以上払った" in row["about"]
+    assert "Tool:procedure-guide" not in rows
+
     assert {row['label'] for row in rows.values() if row['kind'] == 'repository'} == {
         repo['name'] for repo in json.loads((ROOT / 'api/repos.json').read_text(encoding='utf-8'))['repos'] if not repo.get('archived')
     }
@@ -8134,15 +8192,28 @@ def guide():
 
 def test_every_procedure_decides_and_estimates_as_its_own_samples_say(guide):
     tool, ready = guide
+    public = tool.Guide(tool.published(tool.tables(ROOT), {}))
+    assert len(ready.programs) == len(public.programs) == 103
+    assert sum(len(program["tests"]) for program in ready.programs.values()) == 387
     for name, program in ready.programs.items():
         said = {sample["truth"] for sample in program["tests"]}
         assert {"true", "false"} <= said, name                                             # each has a sample that fits and one that does not
         for sample in program["tests"]:
             assert ready.truth(sample["facts"])[name] == sample["truth"], (name, sample)
             if sample.get("amount") is not None:
-                own = ready.amounts(program, sample["facts"]) or program["amounts"]                   # the first estimate this person sees
-                got, _ = tool.estimate(own[0]["expr"], sample["facts"], ready.cuts)
-                assert abs(got[0] - sample["amount"]) <= 1 and got[0] == got[1], (name, sample, got)
+                res = tool.results(public, {**tool.start(), "facts": sample["facts"]})
+                card = next(((row, sure) for sure, rows in ((True, res["likely"]), (False, res["confirm"]))
+                             for row in rows if row["id"] == name), None)
+                assert card is not None, (name, sample, "no visible card")
+                row, sure = card
+                got = next((one["range"] for one in row["amounts"]
+                            if one["range"] is not None and (sure or one["range"][1] > 0)), None)
+                assert got is not None and abs(got[0] - sample["amount"]) <= 1 and got[0] == got[1], (name, sample, got)
+            if sample.get("formula_amount") is not None:
+                # Historical arithmetic evidence, never a fallback for the first visible estimate.
+                got = next((amount for row in ready.amounts(program, sample["facts"])
+                            if (amount := tool.estimate(row["expr"], sample["facts"], ready.cuts)[0]) is not None), None)
+                assert got is not None and abs(got[0] - sample["formula_amount"]) <= 1 and got[0] == got[1], (name, sample, got)
 
 
 def test_procedures_carry_their_official_source_and_ask_only_what_they_use(guide):
@@ -8199,13 +8270,32 @@ def test_an_exception_keeps_a_procedure_open_and_an_estimate_is_the_person_s_own
 def test_a_city_s_own_row_takes_the_place_of_the_general_one(guide):
     tool, ready = guide
     from scripts.cli_support import rich_markdown as rich
-    words = rich.app_words(SITE_READ("docs/site.md#procedure-guide"), "procedure-guide")[1]
+    words = tool.guide_words()
     state = tool.step(ready, tool.start(), {"kind": "consult", "text": "横浜市で子どもの病院代がかかる", "events": []})
     assert state["facts"]["city"] == "yokohama"
     cards = lambda city: tool.view(ready, {**state, "facts": {**state["facts"], "youngest_age": 6, "city": city}}, words)["cards"]
     row = next(row for row in ready.programs["kodomo-iryohi"]["places"] if row["id"] == "yokohama")
     assert "📍 横浜市" in cards("yokohama") and row["form"]["url"] in cards("yokohama") and row["sources"][0]["url"] in cards("yokohama")
     assert "📍" not in cards("other") and "市区町村で違う" in cards("other")
+    # City information remains provisional until its full date/age/insurance/income rule is modeled.
+    assert 'data-program="kodomo-iryohi" data-truth="unknown"' in cards("yokohama")
+    assert "自治体の窓口で確認" in cards("yokohama")
+    source = row["sources"][0]
+    data = tool.tables(ROOT)
+    now = tool.published(data, {tool.address(source): {"state": "same", "on": "2026-12-30", "found": []}})
+    local = next(p for p in now["programs"] if p["id"] == "kodomo-iryohi")
+    chosen = next(p for p in local["places"] if p["id"] == "yokohama")
+    assert chosen["sources"][0]["observation"] == "unverified" and "quotes" not in chosen["sources"][0]
+    now = tool.published(data, {tool.address(source): {"state": "changed", "on": "2026-12-30", "found": [], "missing": source["quotes"]}})
+    facts = {**state["facts"], "youngest_age": 6, "city": "yokohama"}
+    state2 = {**state, "facts": facts}
+    results = tool.results(tool.Guide(now), state2)
+    candidate = next(p for p in results["confirm"] if p["id"] == "kodomo-iryohi")
+    assert candidate["held"] and candidate["amounts"] == []
+    assert "確認未完了" in tool.view(tool.Guide(now), state2, words)["cards"]
+    unknown = {**state2, "facts": {**facts, "city": "other"}}
+    assert not next(p for p in tool.results(tool.Guide(now), unknown)["confirm"] if p["id"] == "kodomo-iryohi")["held"]
+
 
 
 def test_the_guide_goes_from_words_to_the_next_question_and_never_stops_at_unknown(guide):
@@ -8233,7 +8323,7 @@ def test_the_guide_goes_from_words_to_the_next_question_and_never_stops_at_unkno
 def test_the_guide_reads_the_examples_the_page_offers(guide):
     tool, ready = guide
     from scripts.cli_support import rich_markdown as rich
-    words = rich.app_words(SITE_READ("docs/site.md#procedure-guide"), "procedure-guide")[1]
+    words = tool.guide_words()
     for text in words["samples"].split(" / "):
         assert any(name in ready.read(text) for name in ready.events), text
     assert ready.read("こんにちは") == {}
@@ -8263,7 +8353,38 @@ def test_a_source_that_loses_its_sentence_holds_the_estimate(guide):
     held = tool.Guide(tool.published(data, changed))
     state = {**tool.start(), "facts": {"ev_medical": "yes", "taxed": "yes", "medical_paid": 300000, "reimbursed": 0, "salary": 5000000}}
     assert held.truth(state["facts"]) == {"iryohi-kojo": "true"} and tool.results(held, state)["likely"][0]["amounts"] == []
-    assert tool.results(tool.Guide(tool.published(data, first)), state)["likely"][0]["amounts"][0]["range"] == (200000, 200000)
+    assert tool.results(tool.Guide(data), state)["likely"][0]["amounts"][0]["range"] == (200000, 200000)  # immutable manuscript comparison
+    published = tool.published(data, first)
+    public_program = published["programs"][0]
+    assert public_program["amount_owner"] == "application-assistance" and public_program["amounts"] == []
+    assert [source["observation"] for source in public_program["sources"]] == ["same", "unmatched"]
+    assert tool.results(tool.Guide(published), state)["likely"][0]["amounts"] == []
+    cards = tool.view(tool.Guide(published), state, tool.guide_words())["cards"]
+    assert "data-guide-detail" in cards and "data-guide-source-state=\"unmatched\"" in cards
+    assert "200,000" not in cards and "20万円" not in cards
+    unknown = tool.published(data, {})["programs"][0]
+    unread = tool.published(data, away)["programs"][0]
+    assert all(row["observation"] == "unverified" for row in unknown["sources"])
+    assert all(row["observation"] == "unread" for row in unread["sources"])
+    assert unread["sources"][0]["observed_on"] == "2027-01-06"
+    assert "data-guide-detail" not in tool.view(held, state, tool.guide_words())["cards"]
+
+
+def test_the_source_monitor_keeps_previous_evidence_when_pdf_crypto_is_unavailable(guide, monkeypatch):
+    from types import SimpleNamespace
+    tool, _ = guide
+    row = next(row for row in tool.tables(ROOT)["programs"] if row["id"] == "iryohi-kojo")
+    source = {"url": "https://example.test/protected.pdf", "title": "official", "checked": "2026-12-30", "as_of": "", "quotes": ["対象条件"]}
+    data = {"programs": [{**row, "sources": [source]}]}
+    previous = {source["url"]: {"state": "same", "on": "2026-12-30", "found": ["対象条件"], "missing": []}}
+    def inaccessible(*args, **kwargs):
+        raise ModuleNotFoundError("crypto backend unavailable")
+    monkeypatch.setitem(sys.modules, "pypdf", SimpleNamespace(PdfReader=inaccessible))
+    result = tool.observe(data, previous, lambda _: tool.page_text(b"%PDF-encrypted fixture"), "2027-01-08")
+    evidence = result[source["url"]]
+    assert evidence == {"state": "unread", "on": "2027-01-08", "found": ["対象条件"], "missing": [], "error": "ModuleNotFoundError"}
+    public = tool.published(data, result)["programs"][0]["sources"][0]
+    assert public["seen"] == "" and public["observation"] == "unread"
 
 
 def test_the_guide_s_room_answers_as_the_repository_does(guide, tmp_path):
@@ -8271,8 +8392,25 @@ def test_the_guide_s_room_answers_as_the_repository_does(guide, tmp_path):
     for name, source in tool.python_sources(ROOT).items():
         (tmp_path / name).write_text(source, encoding="utf-8")
     assert "quotes" not in (tmp_path / "procedures.json").read_text(encoding="utf-8")
+    published = json.loads((tmp_path / "procedures.json").read_text(encoding="utf-8"))
+    held = {row["id"] for row in published["programs"] if row.get("estimate_review") and not row["amounts"]}
+    assert {"kogaku-ryoyohi", "jido-fuyo", "konenrei-keizoku"} <= held
+    public = tool.Guide(published)
+    for ident in held:
+        raw = tool.Guide(tool.tables(ROOT)).programs[ident]
+        state = {**tool.start(), "facts": next(one["facts"] for one in raw["tests"] if one["truth"] == "true")}
+        out = tool.results(public, state)
+        row = next(one for one in out["confirm"] if one["id"] == ident)
+        assert not row["amounts"] and public.programs[ident]["form"] and public.programs[ident]["estimate_review"]
+        card = tool.view(public, state, tool.guide_words())["cards"]
+        block = card.split(f'data-program="{ident}"', 1)[1].split("</article>", 1)[0]
+        assert 'data-truth="unknown"' in block and 'class="guide-amount"' not in block
+        assert raw["plain"] in block and not re.search(r"[0-9０-９][0-9０-９,万千百.]*円", raw["plain"])
+        assert "月最大約4万8千円" not in block
+        summary = tool.summary(public, state, tool.guide_words())
+        assert raw["estimate_review"] in summary and raw["form"]["url"] in summary
     from scripts.cli_support import rich_markdown as rich
-    words = rich.app_words(SITE_READ("docs/site.md#procedure-guide"), "procedure-guide")[1]
+    words = tool.guide_words()
     asked = json.dumps({"args": [tool.start(), {"kind": "consult", "text": "会社をクビになった", "events": []}, words]})
     code = f"import makimono_pyodide as room; print(room.invoke_json('procedure_guide', 'act', {asked!r}))"
     got = json.loads(subprocess.run([sys.executable, "-c", code], cwd=tmp_path, capture_output=True, text=True, check=True).stdout)

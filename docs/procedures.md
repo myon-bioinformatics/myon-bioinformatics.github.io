@@ -6,7 +6,7 @@
 - `else` のある `any` は、どれも当たらなくても対象外にしません。「要確認」に残し、`else` の文（例外で対象になる場合）を見せます。
 - 概算の `when` は「全部そろったときだけ見せる」、`unless` は「どれか1つでも当たれば見せない」です（` & ` で並べます）。
 - `quotes` は、公式ページの本文にそのままある句です。改正を機械で見つけるために突き合わせるので、言い換えません。
-- `tests` は、条件と概算の見本です。`amount` は、その人に最初に見える概算の値です。
+- `tests` は、条件と概算の見本です。`amount` は、その人に最初に見える概算の値です（null は金額の期待値なし）。`formula_amount` は非公開・対象外などの算術検査用で、表示や受給資格を保証しません。
 - 全国共通の制度を先に書き、自治体で違うところは `check` に書きます。市区町村の制度は、`places` に都市ごとの行（対象・自己負担・所得制限・申請・根拠）を足します。`id` は事実 `city` の値です。
 
 ## 🗂️ 出来事
@@ -403,7 +403,8 @@ programs[12]:
           reimbursed: 50000
           salary: 5000000
         truth: "true"
-        amount: 150000
+        amount: null
+        formula_amount: 150000
       - facts:
           ev_medical: yes
           taxed: yes
@@ -411,7 +412,8 @@ programs[12]:
           reimbursed: 0
           salary: 2000000
         truth: "true"
-        amount: 37000
+        amount: null
+        formula_amount: 37000
       - facts:
           ev_medical: yes
           taxed: yes
@@ -419,7 +421,8 @@ programs[12]:
           reimbursed: 0
           salary: 4000000
         truth: "false"
-        amount: 0
+        amount: null
+        formula_amount: 0
       - facts:
           ev_medical: yes
           taxed: yes
@@ -497,13 +500,15 @@ programs[12]:
           health_check: no
           otc_paid: 50000
         truth: "false"
-        amount: 38000
+        amount: null
+        formula_amount: 38000
       - facts:
           ev_medical: yes
           otc_paid: 20000
         truth: unknown
         amount: 8000
   - id: kogaku-ryoyohi
+    estimate_review: 診療月・自己負担割合・所得区分・保険資格・多数回該当を公式資料で確かめてから計算します。現行の概算式は確認未完了です。
     emoji: 🏥
     name: 高額療養費
     plain: 同じ月に払いすぎた医療費が戻る
@@ -581,7 +586,8 @@ programs[12]:
           salary: 5000000
           medical_month: 300000
         truth: "true"
-        amount: 207060
+        amount: null
+        formula_amount: 207060
       - facts:
           ev_medical: yes
           insurance: kokuho
@@ -590,7 +596,8 @@ programs[12]:
           salary: 3000000
           medical_month: 90000
         truth: "true"
-        amount: 28500
+        amount: null
+        formula_amount: 28500
       - facts:
           ev_medical: yes
           insurance: kenpo
@@ -599,7 +606,8 @@ programs[12]:
           salary: 5000000
           medical_month: 40000
         truth: "false"
-        amount: 0
+        amount: null
+        formula_amount: 0
       - facts:
           ev_medical: yes
           insurance: family
@@ -615,7 +623,8 @@ programs[12]:
           medical_month: 50000
           kogaku_many: yes
         truth: "true"
-        amount: 0
+        amount: null
+        formula_amount: 0
   - id: gendogaku-nintei
     emoji: 🪪
     name: 限度額適用認定証（マイナ保険証なら申請不要）
@@ -735,7 +744,8 @@ programs[12]:
           reimbursed: 0
           care_paid: 40000
         truth: "false"
-        amount: 0
+        amount: null
+        formula_amount: 0
       - facts:
           ev_care: yes
           insurance: kenpo
@@ -798,7 +808,8 @@ programs[12]:
           salary: 3600000
           shobyo_keizoku: no
         truth: "false"
-        amount: 6667
+        amount: null
+        formula_amount: 6667
       - facts:
           ev_sick: yes
           insurance: kenpo
@@ -875,7 +886,8 @@ programs[12]:
           work: employee
           salary: 3650000
         truth: "false"
-        amount: 8000
+        amount: null
+        formula_amount: 8000
       - facts:
           ev_sick: yes
           work: employee
@@ -1048,7 +1060,8 @@ programs[12]:
           nanbyo_dx: no
           salary: 5000000
         truth: "false"
-        amount: 20000
+        amount: null
+        formula_amount: 20000
       - facts:
           ev_disability: yes
           nanbyo_dx: yes
@@ -1108,7 +1121,8 @@ programs[12]:
           medical_month: 6000
           shotokuwari_over: yes
         truth: "false"
-        amount: 4000
+        amount: null
+        formula_amount: 4000
       - facts:
           ev_medical: yes
           mental_visit: no
@@ -1564,9 +1578,10 @@ programs[21]:
         truth: "false"
         amount: null
   - id: jido-fuyo
+    estimate_review: 扶養親族数・控除後の法定所得と境界額の確認が必要なため、概算は再検証中です。公式様式・申請先は案内できます。
     emoji: 👩‍👧
     name: 児童扶養手当
-    plain: ひとり親などに月最大約4万8千円と加算が出る
+    plain: ひとり親などの家庭を支える手当
     kind: money
     needs[7]:
       - ev_child = yes
@@ -1625,7 +1640,8 @@ programs[21]:
           salary: 1810000
           shotoku: 1220000
         truth: "true"
-        amount: 44080
+        amount: null
+        formula_amount: 44080
       - facts:
           ev_child: yes
           single_parent: yes
@@ -1633,7 +1649,8 @@ programs[21]:
           salary: 1500000
           shotoku: 700000
         truth: "true"
-        amount: 48050
+        amount: null
+        formula_amount: 48050
       - facts:
           ev_child: yes
           single_parent: yes
@@ -2490,7 +2507,7 @@ programs[21]:
       - any[2]: youngest_age < 19,city = other
       - any[1]: city in tokyo23|yokohama|osaka|nagoya|sapporo|fukuoka|kawasaki|kobe|kyoto|saitama|hiroshima|sendai|chiba|kitakyushu|sakai|hamamatsu|niigata|kumamoto|sagamihara|okayama|shizuoka
         else: 年齢・自己負担・所得制限は市区町村で違う。住んでいる市区町村の「子ども医療費」のページか窓口で確認。19歳以上も対象の市区町村が少しある
-      - any[2]: city in tokyo23|yokohama|osaka|nagoya|sapporo|fukuoka|kawasaki|kobe|saitama|hiroshima|sendai|chiba|kitakyushu|sakai|hamamatsu|niigata|kumamoto|sagamihara|okayama|shizuoka,youngest_age < 15
+      - any[2]: city in tokyo23|yokohama|osaka|nagoya|sapporo|fukuoka|kawasaki|kobe|saitama|sendai|chiba|kitakyushu|sakai|hamamatsu|niigata|kumamoto|sagamihara|okayama|shizuoka,youngest_age < 15
         else: 高校生の年代は対象外の市がある。窓口で確認
     check[3]: 市区町村の独自の制度なので、対象の年齢・自己負担・所得制限は住む所で違う,医療証（受給者証）を先に申請しておき、病院で健康保険の資格確認と一緒に見せるのが基本。忘れたとき・県外の受診は、後から払い戻しを申請できることが多い,引っ越したら、前の市区町村の医療証は使えない。新しい所で申請し直す
     amounts: []
@@ -2690,7 +2707,7 @@ programs[21]:
             checked: 2026-12-30
             quotes[1]: 月2回まで1日最大400円
       - id: kyoto
-        until: 中学校3年生まで
+        until: 中学校3年生まで（令和8年7月1日掲載の制度。診療日で確認）
         copay: "入院は1つの医療機関ごとに月200円。小学生までの通院も1つの医療機関ごとに月200円。中学生の通院は月1,500円まで（超えた分は申請して受け取る）"
         limit: なし
         apply: 子ども家庭支援課分室へ郵送か来所で申請。受給者証は保険資格の取得日や転入日にさかのぼって交付。払い戻しは診療日の翌日から5年以内（中学生の通院は診療月の翌月から5年以内）
@@ -3306,7 +3323,8 @@ programs[20]:
           household_income_month: 200000
           household_assets: 1000000
         truth: "false"
-        amount: 0
+        amount: null
+        formula_amount: 0
       - facts:
           ev_left_job: yes
           want_training: yes
@@ -3560,7 +3578,8 @@ programs[20]:
           age: 64
           work: none
         truth: "false"
-        amount: 215040
+        amount: null
+        formula_amount: 215040
       - facts:
           ev_money: yes
           age: 35
@@ -3619,7 +3638,8 @@ programs[20]:
           income_net: 2000000
           ev_left_job: no
         truth: "false"
-        amount: 215040
+        amount: null
+        formula_amount: 215040
       - facts:
           ev_study: yes
           work: student
@@ -3826,6 +3846,7 @@ programs[20]:
         truth: unknown
         amount: null
   - id: konenrei-keizoku
+    estimate_review: 60歳到達日（その時点で被保険者期間が5年未満なら5年を満たした日）と支給対象月を確認する必要があります。年齢だけでは旧15％・新10％の区別はできないため、概算を保留します。
     emoji: 👴
     name: 高年齢雇用継続基本給付金
     plain: 60歳を過ぎて給料が大きく下がった人に出る
@@ -3839,17 +3860,17 @@ programs[20]:
       - koyou = yes
       - koyou_years >= 5
       - pay60_down = yes
-    check[4]: 失業手当や再就職手当を受けて再就職した人は、別の「高年齢再就職給付金」になる（残りの日数が100日以上などの条件）,5年は前の会社の分も足せる（空白が1年以内で、その間に失業手当などを受けていない場合）。60歳の後に5年に届けば、その月から,令和7年3月31日までに60歳で条件を満たした人は最大15％、その後の人は最大10％。61歳の人は60歳になった日で分かれる,65歳前の老齢厚生年金を受けながら厚生年金に入っていると、年金の一部が止まる。制度は維持だが、廃止を含めた検討が続く（令和8年12月22日の部会報告案）
+    check[4]: 失業手当や再就職手当を受けて再就職した人は、別の「高年齢再就職給付金」になる（残りの日数が100日以上などの条件）,5年は前の会社の分も足せる（空白が1年以内で、その間に失業手当などを受けていない場合）。60歳の後に5年に届けば、その月から,令和7年3月31日までに60歳で条件を満たした人は最大15％、その後の人は最大10％。年齢だけでは判定できず、60歳に達した日（その時点で被保険者期間が5年未満なら5年を満たした日）で分かれる,65歳前の老齢厚生年金を受けながら厚生年金に入っていると、年金の一部が止まる。制度は維持だが、廃止を含めた検討が続く（令和8年12月22日の部会報告案）
     amounts[2]{label,expr,unit,note,when,unless}:
-      1か月の目安（60歳になったのが令和7年3月31日以前）,"(min(pay_now * 15 / 100 if pay_now * 100 <= max(96090, min(522000, pay_at60)) * 61 else max(0, (137.25 * max(96090, min(522000, pay_at60)) - 183 * pay_now) / 280), max(0, 397369 - pay_now))) if (min(pay_now * 15 / 100 if pay_now * 100 <= max(96090, min(522000, pay_at60)) * 61 else max(0, (137.25 * max(96090, min(522000, pay_at60)) - 183 * pay_now) / 280), max(0, 397369 - pay_now))) > 2562 else 0",円,"61歳までは賃金の10％、62歳以上は15％が最大（下がり方が小さいと減る。式は公式の早見表に合わせたもの）。賃金との合計は月397,369円まで、2,562円以下は出ない（令和9年7月31日まで）","",age < 61
-      1か月の目安（60歳になったのが令和7年4月1日以後）,"(min(pay_now / 10 if pay_now * 100 <= max(96090, min(522000, pay_at60)) * 64 else max(0, (48 * max(96090, min(522000, pay_at60)) - 64 * pay_now) / 110), max(0, 397369 - pay_now))) if (min(pay_now / 10 if pay_now * 100 <= max(96090, min(522000, pay_at60)) * 64 else max(0, (48 * max(96090, min(522000, pay_at60)) - 64 * pay_now) / 110), max(0, 397369 - pay_now))) > 2562 else 0",円,"61歳までは賃金の10％、62歳以上は15％が最大（下がり方が小さいと減る。式は公式の早見表に合わせたもの）。賃金との合計は月397,369円まで、2,562円以下は出ない（令和9年7月31日まで）","",age >= 62
+      1か月の目安（60歳になったのが令和7年3月31日以前）,"(min(pay_now * 15 / 100 if pay_now * 100 <= max(96090, min(522000, pay_at60)) * 61 else max(0, (137.25 * max(96090, min(522000, pay_at60)) - 183 * pay_now) / 280), max(0, 397369 - pay_now))) if (min(pay_now * 15 / 100 if pay_now * 100 <= max(96090, min(522000, pay_at60)) * 61 else max(0, (137.25 * max(96090, min(522000, pay_at60)) - 183 * pay_now) / 280), max(0, 397369 - pay_now))) > 2562 else 0",円,"旧率は最大15％、新率は最大10％。日付・資格を確認するまでは計算保留。賃金との合計は月397,369円まで、2,562円以下は出ない（令和9年7月31日まで）","",age < 61
+      1か月の目安（60歳になったのが令和7年4月1日以後）,"(min(pay_now / 10 if pay_now * 100 <= max(96090, min(522000, pay_at60)) * 64 else max(0, (48 * max(96090, min(522000, pay_at60)) - 64 * pay_now) / 110), max(0, 397369 - pay_now))) if (min(pay_now / 10 if pay_now * 100 <= max(96090, min(522000, pay_at60)) * 64 else max(0, (48 * max(96090, min(522000, pay_at60)) - 64 * pay_now) / 110), max(0, 397369 - pay_now))) > 2562 else 0",円,"旧率は最大15％、新率は最大10％。日付・資格を確認するまでは計算保留。賃金との合計は月397,369円まで、2,562円以下は出ない（令和9年7月31日まで）","",age >= 62
     deadline: 最初に受けたい月の初日から4か月以内（ふつうは会社が申請）。過ぎても2年の時効までは申請できる
     where: 会社を通じて、会社の所在地のハローワーク
     docs[6]: 高年齢雇用継続給付支給申請書,60歳到達時等賃金証明書（会社が書く）,受給資格確認票,賃金台帳・出勤簿など（会社が用意）,年齢が分かる書類,通帳など振込先が分かる物
     form:
       label: 高年齢雇用継続給付の内容と申請手続（PDF）
       url: "https://www.hellowork.mhlw.go.jp/doc/kounenrei.pdf"
-    sources[5]:
+    sources[6]:
       - url: "https://www.hellowork.mhlw.go.jp/doc/kounenrei.pdf"
         title: 高年齢雇用継続給付の内容及び支給申請手続について
         as_of: 令和8年8月
@@ -3875,6 +3896,11 @@ programs[20]:
         as_of: 令和8年12月22日
         checked: 2026-12-30
         quotes[1]: 引き続き廃止を含めた検討を行うべきである。
+      - url: "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000160564_00043.html"
+        title: 高年齢雇用継続給付の支給率変更｜厚生労働省
+        as_of: 令和7年4月1日
+        checked: 2026-12-30
+        quotes[2]: 令和７年３月31日以前の方,令和７年４月１日以降の方
     relations: []
     words[6]: 再雇用で給料が下がった,定年後の給料,60歳から給料が減った,嘱託になった,シニアの給料,継続雇用
     tests[4]:
@@ -3887,7 +3913,8 @@ programs[20]:
           pay_at60: 300000
           pay_now: 180000
         truth: "true"
-        amount: 18000
+        amount: null
+        formula_amount: 18000
       - facts:
           ev_pension: yes
           age: 63
@@ -3897,7 +3924,8 @@ programs[20]:
           pay_at60: 300000
           pay_now: 180000
         truth: "true"
-        amount: 27000
+        amount: null
+        formula_amount: 27000
       - facts:
           ev_pension: yes
           age: 60
@@ -4473,19 +4501,22 @@ programs[26]:
           nontax: no
           care_low: no
         truth: "false"
-        amount: 0
+        amount: null
+        formula_amount: 0
       - facts:
           ev_care: yes
           care_level: kaigo
           care_month: 30000
         truth: unknown
-        amount: 0
+        amount: 5400
+        formula_amount: 0
       - facts:
           ev_care: yes
           care_level: kaigo
           care_month: 12000
         truth: "false"
-        amount: 0
+        amount: null
+        formula_amount: 0
   - id: kaigo-kyugyo
     emoji: 🤝
     name: 介護休業給付金
@@ -4631,7 +4662,8 @@ programs[26]:
           nenkin_paid: yes
           shogai_kyu: 3
         truth: "false"
-        amount: 635500
+        amount: null
+        formula_amount: 635500
       - facts:
           ev_disability: yes
           shoshin_pension: kousei
@@ -4757,7 +4789,8 @@ programs[26]:
           ev_care: yes
           shogai_family: no
         truth: "false"
-        amount: 270000
+        amount: null
+        formula_amount: 270000
       - facts:
           ev_care: yes
           taxed: yes
@@ -5003,14 +5036,16 @@ programs[26]:
           kids18: 0
           dead_kousei: no
         truth: "false"
-        amount: 0
+        amount: null
+        formula_amount: 0
       - facts:
           ev_death: yes
           dead_living: yes
           dead_relation: spouse
           kids18: 0
         truth: unknown
-        amount: 0
+        amount: null
+        formula_amount: 0
       - facts:
           ev_death: yes
           dead_relation: sibling
@@ -5134,13 +5169,15 @@ programs[26]:
           dead_insurance: kokuho
           dead_left3m: no
         truth: "false"
-        amount: 50000
+        amount: null
+        formula_amount: 50000
       - facts:
           ev_death: yes
           dead_insurance: family
           death_months: 30
         truth: "false"
-        amount: 50000
+        amount: null
+        formula_amount: 50000
       - facts:
           ev_death: yes
         truth: unknown
@@ -5611,7 +5648,8 @@ programs[26]:
           estate: 45000000
           heirs: 3
         truth: "false"
-        amount: 48000000
+        amount: null
+        formula_amount: 48000000
       - facts:
           ev_death: yes
           estate: 20000000
@@ -5954,12 +5992,13 @@ programs[26]:
           menjo_now: no
           kikin: yes
         truth: "false"
-        amount: 36000
+        amount: null
+        formula_amount: 36000
       - facts:
           ev_pension: yes
           age: 70
         truth: "false"
-        amount: 0
+        amount: null
       - facts:
           ev_pension: yes
           pension1: yes
@@ -6041,7 +6080,7 @@ programs[26]:
           kuriage: no
           nenkin_years: 8
         truth: unknown
-        amount: 0
+        amount: null
   - id: nenkin-bunkatsu
     emoji: ➗
     name: 離婚時の年金分割（合意分割・3号分割）
@@ -7489,7 +7528,7 @@ programs[24]:
           home_sell: yes
           sell_loss: 0
         truth: "false"
-        amount: 0
+        amount: null
       - facts:
           ev_home: yes
           home_sell: yes
@@ -7602,7 +7641,8 @@ programs[24]:
           reform_kind: eco
           reform_std: 400000
         truth: "false"
-        amount: 40000
+        amount: null
+        formula_amount: 40000
       - facts:
           ev_home: yes
           home_reform: yes
@@ -7610,7 +7650,7 @@ programs[24]:
           reform_std: 1000000
           income: 6000000
         truth: unknown
-        amount: 100000
+        amount: null
   - id: saigai-choui
     emoji: 🌊
     name: 災害弔慰金・災害障害見舞金

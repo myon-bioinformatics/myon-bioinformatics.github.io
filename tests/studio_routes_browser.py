@@ -1309,6 +1309,76 @@ def test_restore_spell_code_flushes_live_song_and_opt_in_input(engine, playwrigh
 
 
 @pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["terminal", "github-like"])
+def test_text_art_box_cells_are_aligned_and_all_styles_reachable(engine, playwright, request, width, theme):
+    """The shipped Examples cards, including a no-newline box, keep their border cells in every row."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    browser = getattr(playwright, engine).launch()
+    try:
+        page = browser.new_page(viewport={"width": width, "height": 800},
+                                has_touch=width == 320, is_mobile=width == 320 and engine != "firefox")
+        assert page.goto(origin + "/tools/#examples").ok
+        page.wait_for_function("uiViews.current === 'examples'")
+        link = page.locator('#examples a[href^="#examples-text-art"]').first
+        href = link.get_attribute("href")
+        assert href
+        page.goto(origin + "/tools/" + href)
+        section = page.locator('#examples details:has(h3[id^="examples-text-art"])').last
+        panel = section.locator("figure.ascii-artist-panel").filter(has=page.locator("figcaption", has_text="box の style"))
+        expect(panel).to_be_visible(timeout=60000)
+        page.locator("[data-ui-theme-switch]").first.evaluate(
+            "(select, theme) => { select.value = theme; select.dispatchEvent(new Event('change')); }", theme)
+        figures = panel.locator("figure.aa-text-art")
+        expect(figures).to_have_count(4)
+        expect(figures.locator("figcaption")).to_have_text(
+            ["single（細い線）", "double（二重線）", "ascii（半角の記号）", "heavy（太い線）"])
+        def check(pre):
+            pre.scroll_into_view_if_needed()
+            result = pre.evaluate(r"""box => {
+              // Direct spans use the generator's cells; newline text nodes still separate the rows.
+              const rows = [[]];
+              for (const child of box.childNodes) {
+                if (child.nodeType === Node.TEXT_NODE) {
+                  for (const c of child.textContent) if (c === '\n') rows.push([]);
+                } else if (child.tagName === 'SPAN') rows.at(-1).push(child);
+              }
+              const endpoint = (span, last) => {
+                const node = span.firstChild, range = document.createRange();
+                const i = last ? node.length - 1 : 0;
+                range.setStart(node, i); range.setEnd(node, i + 1);
+                const r = range.getBoundingClientRect();
+                return last ? r.right : r.left;
+              };
+              const ends = rows.map(row => row.length
+                ? [endpoint(row[0], false), endpoint(row.at(-1), true), row[0].getBoundingClientRect().top]
+                : null);
+              const spread = axis => Math.max(...axis) - Math.min(...axis);
+              const card = box.closest('.markdown-card').getBoundingClientRect(), r = box.getBoundingClientRect();
+              return {rows: ends.length, complete: ends.every(Boolean),
+                left: ends.every(Boolean) ? spread(ends.map(x => x[0])) : null,
+                right: ends.every(Boolean) ? spread(ends.map(x => x[1])) : null,
+                pitch: ends.every(Boolean) ? ends.slice(1).map((x, i) => x[2] - ends[i][2]) : [],
+                lineHeight: parseFloat(getComputedStyle(box).lineHeight),
+                visible: Math.min(r.bottom, card.bottom, innerHeight) > Math.max(r.top, card.top, 0)
+                  && Math.min(r.right, card.right, innerWidth) > Math.max(r.left, card.left, 0)};
+            }""")
+            assert result["complete"] and result["visible"], result
+            # Range edges measure the actual terminal glyphs; span row pitch is a
+            # separate assertion so surrounding fallback text cannot push a border down.
+            assert result["left"] <= 1 and result["right"] <= 1, result
+            assert all(abs(p - result["lineHeight"]) <= 1 for p in result["pitch"]), result
+            return result
+        for index in range(4):
+            assert check(figures.nth(index).locator("pre"))["rows"] == 4
+        one_line = section.locator("figure.aa-text-art pre").filter(has_text="本日は休館です")
+        assert check(one_line)["rows"] == 3
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    finally:
+        browser.close()
+
+
+@pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
 def test_a_site_that_takes_the_clipboard_draws_its_figures_in_the_pages_colours(engine, playwright, request):
     """🌗 On the same three engines: with a light device on the site's dark default, then on a light theme, a handbook figure's
     words are the page's text colour and a line dark paper would hide takes the shade written for the side it is on (WebKit
@@ -2331,7 +2401,7 @@ def test_switching_tools_takes_better_than_word_out_and_brings_its_preview_back(
             'rich-markdown-appearance-color', 'rich-markdown-reset-appearance', 'rich-markdown-appearance-add', 'rich-markdown-layer']
             .map(id => [id, Math.round(document.getElementById(id).getBoundingClientRect().height)])""")
         assert all(height == 48 for _, height in heights), heights
-        choose_library(page, "rich-markdown-case", "document-library")  # 📚 a shipped note with one article, shown in the live frame
+        choose_library(page, "rich-markdown-case", "agent-terms-glossary")  # 📚 a shipped note with one article, shown in the live frame
         live = page.locator("#rich-markdown-live")
         expect(live).to_be_visible(timeout=60000)
         shown = page.frame_locator("#rich-markdown-live").locator("article")
@@ -2391,7 +2461,7 @@ def test_switching_tools_parked_map_initializes_once_after_module_arrives(staged
             'rich-markdown-appearance-color', 'rich-markdown-reset-appearance', 'rich-markdown-appearance-add', 'rich-markdown-layer']
             .map(id => [id, Math.round(document.getElementById(id).getBoundingClientRect().height)])""")
         assert all(height == 48 for _, height in heights), heights
-        choose_library(page, "rich-markdown-case", "document-library")  # 📚 a shipped note with one article, shown in the live frame
+        choose_library(page, "rich-markdown-case", "agent-terms-glossary")  # 📚 a shipped note with one article, shown in the live frame
         live = page.locator("#rich-markdown-live")
         expect(live).to_be_visible(timeout=60000)
         shown = page.frame_locator("#rich-markdown-live").locator("article")
@@ -2495,10 +2565,11 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
                 control = demo.locator("[data-psw-speed]")
                 control.evaluate("el=>{el.value=64;el.dispatchEvent(new Event('input',{bubbles:true}))}")
                 algorithm = demo.locator("[data-psw-algo]")
-                algorithm.select_option(index=algorithm.locator("option").count() - 1)
+                bogo = algorithm.locator("option", has_text="Bogo Sort").get_attribute("value")
+                algorithm.select_option(bogo)
                 expect(demo.locator("[data-psw-status]")).to_have_text(re.compile("回で打ち切り"), timeout=30000)
                 state = demo.locator("[data-psw-ops]")
-                expected_ops = demo.locator("[data-psw-traces]").evaluate("el=>JSON.parse(el.textContent).at(-1).operations")
+                expected_ops = demo.locator("[data-psw-traces]").evaluate('el=>JSON.parse(el.textContent).find(t=>t.name==="Bogo Sort").operations')
                 assert int(re.sub(r"[^0-9]", "", state.inner_text())) == expected_ops
                 checked_control = control
             elif app == "tetris-board":
@@ -2537,7 +2608,7 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
             if settings.evaluate("el=>el.open"):
                 settings.locator("> summary").click()
             if app == "pyramid-sort-wave":
-                expect(algorithm).to_have_value(str(algorithm.locator("option").count() - 1))
+                expect(algorithm).to_have_value(bogo)
                 # Native graph disclosure and existing Markdown cards: the sort remains mounted.
                 graph = root.locator("#pyramid-graph-replay")
                 cards = graph.locator(".markdown-card")
@@ -2562,14 +2633,17 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
                 math = root.locator("#pyramid-math-replay")
                 assert not math.evaluate("el=>el.open")
                 math.locator("> summary").click()
-                expect(math.locator(".markdown-card")).to_have_count(75)
+                expect(math.locator(".markdown-card")).to_have_count(77)
                 expect(math.locator(".markdown-card").last).to_contain_text("32.")
                 expect(math.locator('a[href="#simulation-ising-replay"]')).to_be_visible()
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
                 math.locator("> summary").click()
                 expect(canvas).to_be_visible()
                 assert canvas.evaluate("el=>el===window.demoDesignCanvas")
-                expect(algorithm).to_have_value(str(algorithm.locator("option").count() - 1))
+                expect(algorithm).to_have_value(bogo)
+                demo.locator("[data-psw-next]").click()
+                expect(algorithm).to_have_value(str(int(bogo) + 1))
+                algorithm.select_option(index=algorithm.locator("option").count() - 1)
                 demo.locator("[data-psw-next]").click()
                 expect(algorithm).to_have_value("0")
                 expect(control).to_have_value("64")
@@ -2579,6 +2653,64 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
             else:
                 demo.locator(".es-shake").click()
                 assert canvas.evaluate("el=>el.toDataURL()!==window.demoDesignPixels")
+            assert not errors, errors
+
+
+@pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_standard_sort_replay(engine, playwright, request, width, scheme):
+    """Same public entry and neutral chart for all methods, including bounded Bogo; no decorative wave."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    own = {"channel": "chromium"} if engine == "chromium" else {}
+    if engine == "chromium" and os.environ.get("STUDIO_CHROME"):
+        own = {"executable_path": os.environ["STUDIO_CHROME"]}
+    with getattr(playwright, engine).launch(**own) as browser:
+        with browser.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme,
+                                 reduced_motion="reduce") as context:
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            assert page.goto(origin + "/tools/#algorithm-visualizer").ok
+            demo = page.locator("#pyramid-sort-wave-demo")
+            canvas = demo.locator("canvas")
+            expect(canvas).to_be_visible()
+            assert canvas.get_attribute("width") == "420" and canvas.get_attribute("height") == "240"
+            expect(demo.locator("[data-psw-wave]")).to_have_count(0)
+            options = demo.locator("[data-psw-algo]")
+            expect(options.locator("option")).to_have_count(18)
+            traces = json.loads(demo.locator("[data-psw-traces]").text_content())
+            assert [trace["name"] for trace in traces] == [
+                "Pancake Sort", "Tim Sort", "Odd-Even Sort", "Merge Sort", "Patience Sort", "Comb Sort",
+                "PDQ Sort", "Selection Sort", "Bogo Sort", "Bubble Sort", "Insertion Sort", "Heap Sort",
+                "Quick Sort", "Shell Sort", "Counting Sort", "Radix Sort", "Cocktail Sort", "Gnome Sort",
+            ]
+            start = traces[0]["checkpoints"][0][1]
+            assert len(start) == 48 and start != sorted(start)
+            for trace in traces:
+                assert trace["checkpoints"][0][1] == start
+                assert all(sorted(order) == sorted(start) for _, order in trace["checkpoints"])
+            demo.locator("[data-psw-speed]").evaluate("el=>{el.value=64;el.dispatchEvent(new Event('input'))}")
+            for name in ("Bubble Sort", "Heap Sort", "Radix Sort", "Bogo Sort"):
+                i = next(i for i, trace in enumerate(traces) if trace["name"] == name)
+                options.select_option(index=i)
+                end = traces[i]
+                expect(demo.locator("[data-psw-title]")).to_have_text(name)
+                expect(demo.locator("[data-psw-status]")).to_contain_text(
+                    "回で打ち切り" if end["status"] == "capped" else "完了", timeout=30000)
+                assert int(re.sub(r"[^0-9]", "", demo.locator("[data-psw-ops]").inner_text())) == end["operations"]
+                # The final chart uses actual pixels, not merely a metadata claim.
+                assert canvas.evaluate("""el=>{
+                    const pixels=el.getContext('2d').getImageData(0,0,el.width,el.height).data;
+                    let bright=0;
+                    for(let i=0;i<pixels.length;i+=4){
+                      const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+                      if(Math.max(r,g,b)-Math.min(r,g,b)>32) return false;
+                      if(r>=120&&g>=120&&b>=120) bright++;
+                    }
+                    return bright>100;
+                }""")
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
             assert not errors, errors
 
 
@@ -3991,7 +4123,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         draft = "## unsaved preset draft\n"
         box.fill(draft)
         page.once("dialog", lambda dialog: dialog.dismiss())
-        open_document(page, "docs/site.md#document-library")
+        open_document(page, "docs/agent-terms-glossary.md")
         expect(box).to_have_value(draft)
         expect(preset).to_have_value("")   # ✏️ the draft came from no document of the library
         page.evaluate("""() => {
@@ -5324,6 +5456,50 @@ def test_unit_studio_is_a_calculator_with_a_value_inside_and_a_preview(staged_ch
 
 
 @pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_algorithm_workshop_draws_natural_log_limit(staged_chromium, request, width, scheme):
+    """The actual two limit SVGs, guides and labels fit the mobile/desktop view."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme) as context:
+        page = context.new_page()
+        assert page.goto(f"{origin}/tools/#pyramid-sort-wave").ok
+        math_replay = page.locator("#pyramid-math-replay")
+        math_replay.locator("> summary").click()
+        summary = math_replay.locator(":scope > .fold-tabs > details > summary").filter(has_text="極限への数値的な収束")
+        summary.click()
+        topic = summary.locator("..")
+        expect(topic).to_have_attribute("open", "")
+        plots = topic.locator(".dragowing-figure svg")
+        expect(plots).to_have_count(2)
+        for index, y_title in enumerate(("n ln(1+1/n)", "(1+1/n)ⁿ")):
+            svg = plots.nth(index)
+            expect(svg).to_be_visible()
+            expect(svg.locator("text").filter(has_text="ln n")).to_have_count(1)
+            expect(svg.locator("text").filter(has_text=y_title)).to_have_count(1)
+            assert svg.locator("[stroke-dasharray]").count() > 0
+            geometry = svg.evaluate("""el=>{
+                const box=el.getBoundingClientRect(), plot=el.closest('.dw-plot').getBoundingClientRect();
+                const labels=[...el.querySelectorAll('text')].map(t=>t.getBoundingClientRect()).filter(r=>r.width&&r.height);
+                return {svg:[box.left,box.right,box.width,box.height], plot:[plot.left,plot.right,plot.width],
+                        native:[el.viewBox.baseVal.width,el.viewBox.baseVal.height],
+                        labelHeight:Math.min(...labels.map(r=>r.height)),
+                        labels:labels.every(r=>r.left>=box.left-1&&r.right<=box.right+1), viewport:innerWidth};
+            }""")
+            left, right, drawn_width, drawn_height = geometry["svg"]
+            assert drawn_width > 0 and left >= -1 and right <= geometry["viewport"] + 1, geometry
+            assert geometry["plot"][0] >= -1 and geometry["plot"][1] <= geometry["viewport"] + 1, geometry
+            assert abs(drawn_width - geometry["plot"][2]) <= 1, geometry
+            assert geometry["native"] == [300, 260], geometry
+            assert abs(drawn_height - drawn_width * 260 / 300) <= 1, geometry
+            assert geometry["labels"] and geometry["labelHeight"] >= 8, geometry
+        expect(topic.locator(".markdown-card")).to_have_count(10)
+        expect(topic.locator(".markdown-card").last).to_contain_text("1,048,576")
+        expect(topic.locator(".markdown-card").last).to_contain_text("1 との絶対誤差")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+
+
+@pytest.mark.parametrize("width", [320, 1280])
 def test_mathematics_and_statistical_physics_crosslinks(staged_chromium, request, width):
     """Both views reach the same pinned calculation without inventing a page."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
@@ -5333,7 +5509,7 @@ def test_mathematics_and_statistical_physics_crosslinks(staged_chromium, request
         math = page.locator("#pyramid-math-replay")
         expect(math).to_be_visible()
         math.locator("> summary").click()
-        expect(math.locator(".markdown-card")).to_have_count(75)
+        expect(math.locator(".markdown-card")).to_have_count(77)
         expect(math.locator(".markdown-card").last).to_contain_text("32.")
         source = math.get_attribute("data-math-source-sha")
         assert source and re.fullmatch(r"[0-9a-f]{64}", source)
@@ -5631,14 +5807,19 @@ def test_procedure_guide_leads_from_words_to_a_likely_procedure(staged_chromium,
         errors, sent = [], []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("request", lambda request: sent.append(request.url + (request.post_data or "")))
-        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#procedure-guide").ok
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#pdf-studio").ok
         guide = page.locator("#procedure-guide-panel")
+        expect(guide).to_be_hidden()
+        page.locator("#procedure-guide-fold > summary").click()
+        expect(guide).to_be_visible()
         expect(guide.locator("#procedure-guide-question")).to_be_hidden()
         guide.locator("#procedure-guide-text").fill("去年入院して病院代が30万円かかった")
         guide.locator("#procedure-guide-go").click()
         question, card = guide.locator("#procedure-guide-question"), guide.locator('[data-program="iryohi-kojo"]')
         expect(card).to_have_attribute("data-truth", "unknown", timeout=PYODIDE_BOOT_TIMEOUT_MS)
         expect(guide.locator('[data-guide-event][value="ev_medical"]')).to_be_checked()
+        expect(guide.locator('[data-guide-samples]')).to_be_hidden()
+        assert set(guide.locator(".guide-links a").evaluate_all("links => links.map(link => link.getClientRects().length)")) == {1}
         expect(question.locator("h2")).to_be_visible()
 
         def answer(program, fact, value):                                    # a card's own question, then its answer
@@ -5647,12 +5828,22 @@ def test_procedure_guide_leads_from_words_to_a_likely_procedure(staged_chromium,
 
         answer("iryohi-kojo", "taxed", "はい")
         expect(card).to_have_attribute("data-truth", "true", timeout=WARM_PYODIDE_TIMEOUT_MS)
-        for fact, number in (("reimbursed", "50000"), ("salary", "5000000")):
-            card.locator(f'.guide-ask button[data-guide*=\'"{fact}"\']').click()
-            form = question.locator(f'form[data-guide-number="{fact}"]')
-            form.locator("input").fill(number)
-            form.locator("button").click()
-        expect(card.locator(".guide-amount strong")).to_have_text("15万円", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        expect(card.locator(".guide-amount strong")).to_have_count(0)
+        card.locator("[data-guide-detail]").click()
+        detail = page.locator("#application-assistance")
+        expect(detail).to_have_attribute("open", "")
+        control = lambda key: detail.locator(f'[data-assist-field="{key}"]')
+        control("year").select_option("2026")
+        control("method").select_option("ordinary")
+        control("income-min").fill("3500000")
+        control("eligible").select_option("yes")
+        control("paid-min").fill("300000")
+        control("reimbursement-min").fill("50000")
+        control("reimbursement-status").select_option("confirmed")
+        detail.locator("button[type=submit]").click()
+        expect(detail.locator("[data-assist-result]")).to_have_attribute("data-status", "calculated", timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        expect(detail.locator("[data-assist-result]")).to_contain_text("150,000")
+        expect(card.locator(".guide-amount strong")).to_have_count(0)
         expect(card.locator('.guide-links a[href^="https://www.nta.go.jp/"]')).to_have_count(1)
         assert set(guide.locator(".guide-links a").evaluate_all("links => links.map(link => link.getClientRects().length)")) == {1}      # 📄💻 one box each, none over another
         before = question.locator("h2").inner_text()
@@ -5665,6 +5856,16 @@ def test_procedure_guide_leads_from_words_to_a_likely_procedure(staged_chromium,
         assert "入院" not in kept and not [url for url in sent if "入院" in url or "%E5%85%A5%E9%99%A2" in url]
         guide.locator("#procedure-guide-reset").click()
         expect(question).to_be_hidden(timeout=WARM_PYODIDE_TIMEOUT_MS)
+        expect(guide.locator('[data-guide-samples]')).to_be_visible()
+        guide.locator("#procedure-guide-text").fill("横浜市で子どもの病院代がかかる")
+        guide.locator("#procedure-guide-go").click()
+        local = guide.locator('[data-program="kodomo-iryohi"]')
+        expect(local).to_have_attribute("data-truth", "unknown", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        expect(local).to_contain_text("📍 横浜市")
+        expect(local).to_contain_text("自治体の窓口で確認")
+        expect(local.locator('.guide-links a[href^="https://pamatoco.city.yokohama.lg.jp/"]')).to_have_count(1)
+        expect(local.locator(".guide-amount")).to_have_count(0)
+        assert set(guide.locator(".guide-links a").evaluate_all("links => links.map(link => link.getClientRects().length)")) == {1}
         assert not errors, errors
 
 
@@ -5714,3 +5915,130 @@ def test_pdf_studio_application_assistance(staged_chromium, request, width, them
         root.locator("[data-assist-clear]").click()
         expect(control("year")).to_have_value("")
         expect(output).to_be_empty()
+
+@pytest.mark.parametrize("width,theme", [(320,"modern"), (1280,"github-like")])
+def test_pdf_studio_application_assistance_manuscript_editor(staged_chromium, request, width, theme):
+    """Edit both canonical source kinds in PDF, with lossless protected fields and failed-edit retention."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width":width,"height":900}, accept_downloads=True) as context:
+        page = context.new_page()
+        assert page.goto(f"{origin}/tools/#pdf-studio").ok
+        settings=page.locator('#tools-chrome [data-menu="settings"]')
+        settings.locator(":scope > summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        settings.locator(":scope > summary").click()
+        page.locator('#pdf-studio .manuscript-edit a[href="#pdf-studio-original-edit"]').click()
+        edit=page.locator("#pdf-studio-original-edit")
+        expect(edit).to_have_attribute("open","")
+        draft=edit.locator("#pdf-studio-original-draft")
+        opened=edit.locator("#pdf-studio-original-load")
+        apply=edit.locator("#pdf-studio-original-apply")
+        state=edit.locator("#pdf-studio-original-status")
+        current=edit.locator("#pdf-studio-source")
+        page.locator("#pdf-studio-field-form [name=licenseType]").fill("DEMO-PDF")
+        opened.click()
+        before=draft.input_value()
+        edited=before.replace("文化財資料：登録台帳のレイアウト見本","文化財資料：編集後の台帳")
+        assert edited!=before
+        draft.fill(edited);apply.click()
+        expect(state).to_contain_text("原稿を反映しました",timeout=120000)
+        expect(current).to_have_value(edited)
+        frame=page.frame_locator("#pdf-studio-preview")
+        expect(frame.locator("h2",has_text="文化財資料：編集後の台帳")).to_be_visible()
+        expect(frame.locator('[data-document-field="licenseType"]')).to_have_text("DEMO-PDF")
+        menu=page.locator('.ui-chrome [data-menu="save"]')
+        if not menu.evaluate("node=>node.open"):menu.locator("> summary").click()
+        with page.expect_download() as download:
+            menu.locator('[data-chrome-action="markdown"]:visible').click()
+        casebook_file=download.value.path().read_bytes()
+        assert casebook_file.decode("utf-8")==edited
+        draft.fill(edited.replace("［licenseType］","［unknown］"));apply.click()
+        expect(state).to_contain_text("⚠️",timeout=120000)
+        expect(current).to_have_value(edited)
+        expect(frame.locator('[data-document-field="licenseType"]')).to_have_text("DEMO-PDF")
+        # Raw geometry TOON is editable in this very panel; use the same import validator as a file.
+        choose_library(page,"pdf-studio-case","geometry")
+        page.once("dialog",lambda d:d.accept())
+        opened.click()
+        expect(state).to_contain_text("座標・頁は固定",timeout=120000)
+        raw=draft.input_value()
+        label="教育職員免許状授与申請書"
+        assert label in raw
+        changed=raw.replace(label,label+"（編集）",1)
+        draft.fill(changed);apply.click()
+        expect(state).to_contain_text("原稿を反映しました",timeout=120000)
+        expect(frame.locator("svg text").filter(has_text=label+"（編集）")).to_have_count(1,timeout=120000)
+        def saved(key):
+            if not menu.evaluate("node=>node.open"):menu.locator("> summary").click()
+            with page.expect_download() as exported:
+                menu.locator(f'[data-chrome-action="{key}"]:visible').click()
+            return exported.value.path().read_bytes()
+        geometry_toon=saved("geometry-toon")
+        geometry_markdown=saved("markdown")
+        assert label+"（編集）" in geometry_toon.decode("utf-8")
+        assert label+"（編集）" in geometry_markdown.decode("utf-8")
+        # A stale raw edit cannot overwrite another case or a later field edit.
+        choose_library(page,"pdf-studio-case","library")
+        apply.click()
+        expect(state).to_contain_text("様式または記入値が変わっています")
+        expect(frame.locator('[data-document-field="licenseType"]')).to_have_text("DEMO-PDF")
+
+    # Fresh context: recover the actual downloaded bytes, without copying them
+    # through the textarea, and do not persist personal field values.
+    with staged_chromium.new_context(viewport={"width":width,"height":900}, accept_downloads=True) as context:
+        page=context.new_page()
+        assert page.goto(f"{origin}/tools/#pdf-studio").ok
+        page.locator('#pdf-studio .manuscript-edit a[href="#pdf-studio-original-edit"]').click()
+        edit=page.locator("#pdf-studio-original-edit")
+        draft=edit.locator("#pdf-studio-original-draft")
+        file=edit.locator("#pdf-studio-original-file")
+        apply=edit.locator("#pdf-studio-original-apply")
+        state=edit.locator("#pdf-studio-original-status")
+        current=edit.locator("#pdf-studio-source")
+        frame=page.frame_locator("#pdf-studio-preview")
+        def reopen(name, data):
+            file.set_input_files({"name":name,"mimeType":"text/plain","buffer":data})
+        expect(current).to_have_value(before)
+        reopen("document-library.md",casebook_file)
+        expect(draft).to_have_value(edited)
+        expect(state).to_contain_text("原稿ファイルを読み込みました")
+        # Reading is not applying, even when the file was exported by this app.
+        expect(current).to_have_value(before)
+        expect(frame.locator("h2",has_text="文化財資料：編集後の台帳")).to_have_count(0)
+        page.once("dialog",lambda d:d.dismiss())
+        reopen("different.md",b"# discard me")
+        expect(draft).to_have_value(edited)
+        apply.click()
+        expect(state).to_contain_text("原稿を反映しました",timeout=120000)
+        expect(current).to_have_value(edited)
+        expect(frame.locator("h2",has_text="文化財資料：編集後の台帳")).to_be_visible()
+        expect(page.locator("#pdf-studio-field-form [name=licenseType]")).to_have_value("")
+        reopen("invalid.md",edited.replace("［licenseType］","［unknown］").encode("utf-8"))
+        apply.click()
+        expect(state).to_contain_text("⚠️",timeout=120000)
+        expect(current).to_have_value(edited)
+        expect(frame.locator("h2",has_text="文化財資料：編集後の台帳")).to_be_visible()
+
+        choose_library(page,"pdf-studio-case","geometry")
+        page.once("dialog",lambda d:d.accept())
+        reopen("geometry.toon",geometry_toon)
+        expect(draft).to_have_value(geometry_toon.decode("utf-8"))
+        expect(frame.locator("svg text").filter(has_text=label+"（編集）")).to_have_count(0)
+        apply.click()
+        expect(state).to_contain_text("原稿を反映しました",timeout=120000)
+        expect(frame.locator("svg text").filter(has_text=label+"（編集）")).to_have_count(1)
+        # The Markdown wrapper exported by PDF reopens its one raw TOON, too.
+        reopen("geometry.md",geometry_markdown)
+        expect(draft).to_have_value(geometry_toon.decode("utf-8"))
+        apply.click()
+        expect(state).to_contain_text("原稿を反映しました",timeout=120000)
+        reopen("document-library.md",casebook_file)
+        expect(state).to_contain_text("座標様式のMarkdown原稿ではありません")
+        expect(draft).to_have_value(geometry_toon.decode("utf-8"))
+        invalid=geometry_toon.decode("utf-8").replace("id: geometry","id: invalid-pdf",1)
+        assert invalid!=geometry_toon.decode("utf-8")
+        reopen("invalid.toon",invalid.encode("utf-8"))
+        apply.click()
+        expect(state).to_contain_text("⚠️",timeout=120000)
+        expect(frame.locator("svg text").filter(has_text=label+"（編集）")).to_have_count(1)
+        assert page.evaluate("Object.values(localStorage).every(value => !value.includes('DEMO-PDF') && !value.includes('文化財資料：編集後の台帳'))")

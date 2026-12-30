@@ -80,8 +80,11 @@ def test_document_privacy_wording_in_published_views(site):
     for name in ('better-than-word', 'pdf-studio'):
         text = view_markup(site, name)
         assert text is not None, name
-        assert field_message in text, name
         assert field_message.replace('端末内', '端末の中') not in text, name
         if name == 'pdf-studio':
+            assert field_message in text
             assert edit_message in text
             assert edit_message.replace('端末内', '端末の中') not in text
+        else:
+            assert field_message not in text
+            assert 'data-document-fields' not in text

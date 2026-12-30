@@ -7,9 +7,11 @@ the browser modules and the Pyodide room; this file reads the fence, evaluates i
 """
 import ast
 import base64
+import csv
 import functools
 import html
 import importlib
+import io
 import json
 import math
 from pathlib import Path
@@ -438,8 +440,11 @@ def csv_text(spec, given=None):
     """💾 The lines as CSV: x, then each line, every head with its unit."""
     names, run = worked(spec, given)
     rows = [{"key": spec["x"]["key"], "label": spec["x"]["label"], "unit": spec["x"].get("unit")}, *spec["lines"]]
-    head = ",".join('"' + (row["label"] + (f' ({row["unit"]})' if row.get("unit") else "")).replace('"', '""') + '"' for row in rows)
-    return "\r\n".join([head, *(",".join(map(repr, line)) for line in zip(*(run.column(row["key"], names) for row in rows)))]) + "\r\n"
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, quoting=csv.QUOTE_NONNUMERIC)
+    writer.writerow(row["label"] + (f' ({row["unit"]})' if row.get("unit") else "") for row in rows)
+    writer.writerows(zip(*(run.column(row["key"], names) for row in rows)))
+    return output.getvalue()
 
 
 def gif_base64(spec, given=None):

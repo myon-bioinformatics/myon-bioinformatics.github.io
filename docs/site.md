@@ -198,12 +198,11 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `from` is the repositories a tool is made from, spaces between them; a card with none (📝 文書生成工房) only holds others and has no page. `names` is a title's name (the words after its emoji) in 🌐's other languages; a tool with no row there keeps its name in all of them. `words` are the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes (💾 📂's MusicXML words are the 🎵 music studio page's). `progress` is what 🔔 tells, a tool's `id` and todo, doing or done. `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). A tool's page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part. `made_of` says in a few words what each of those repositories does: every tool's page ends with them in a closed list, and its own words name none.
 
 ```toon
-tools[25]{id,in,title,text,text_en,from}:
+tools[24]{id,in,title,text,text_en,from}:
   examples,"",🗃️ 例の工房,工房ごとに、書けるものの例を原稿と出来上がりで並べる。写すか、その工房で開ける。,"Examples for every studio, source beside result; copy one or open it in its studio.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
   documents,"",📝 文書生成工房,"","",""
   better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で書き、Word・HTML などに保存。,"Write prose, tables, diagrams, and math in Markdown+TOON; save as Word, HTML, and more.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics SciSeqInfSuites FluidFullSpeedSimulation ONTO
-  pdf-studio,"",📄 申請・PDF工房,行政手続の概算・必要書類と様式の記入・印刷。提出用の公式書式は出典から。,"Estimate administrative procedures, find required documents, and fill and print sample forms.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
-  procedure-guide,"",🧭 行政手続きナビ,困りごとを話し言葉で書くと、使えそうな手続き・概算・必要書類・公式の入口が出る。,"Describe your situation in plain Japanese; get likely public procedures, estimates, papers and official links.",PythDRagoras PySaiyanWeBoo
+  pdf-studio,"",📄 申請・PDF工房,日常語から行政手続を探す。概算・必要書類・公式様式から記入・印刷へ。,"Find procedures from everyday words; estimates, official forms and sample PDF editing.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi PythDRagoras
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; export to PNG, SVG, or PPTX.",PySaiyanWeBoo Ironmate
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap.",DRAgoWing Ironmate PySaiyanWeBoo
   unit-studio,"",📐 単位付き算出工房,単位つきの式をそのまま計算し、単位の合わない式は止める。,"A calculator that keeps units and stops expressions whose units do not match.",Aoi SciSeqInfSuites FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
@@ -215,7 +214,7 @@ tools[25]{id,in,title,text,text_en,from}:
   simulation,"",🪄 推定・推移工房,物理・化学・生命から資格試験の計算まで35題材。条件を動かすと、図と計算（式・途中の値・結果）が一緒に変わる。,"35 topics from physics to exam arithmetic: move a condition and the figure and its worked calculation change together.",FluidFullSpeedSimulation DRAgoWing MAKIMONO PySaiyanWeBoo SciSeqInfSuites Aoi
   listen-compose,"",🎵 音楽工房,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF.",SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   molecule,"",⚛️ 分子ビューア,分子のファイルか PDB ID を開いて立体を回し、📏 原子の距離を図に。ファイルは端末内だけ。,"Open a molecule file or PDB ID, rotate it, and chart atomic distances. Files stay on your device.",MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
-  pyramid-sort-wave,"",🔺 アルゴリズム可視化工房,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave.",PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing ONTO Aoi
+  pyramid-sort-wave,"",🔺 アルゴリズム可視化工房,48本の棒を18種のソートで並べ替え、同じ表示で途中の状態と操作回数を確認する。,"Sort 48 bars using 18 algorithms and inspect states and operation counts in the same display.",PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing ONTO Aoi
   virtual-toys,"",🧸 バーチャル玩具,マジックスケッチ・盤面の再生・一期一会のパズルを気軽に楽しむ。,"Play with a magic sketch, a falling-block replay and matching puzzles.",""
   etch-sketch,virtual-toys,✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,Two dials draw X and Y lines; shake to recoat the powder and erase.,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
   tetris-board,virtual-toys,🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start.",PySaiyanWeBoo FluidFullSpeedSimulation
@@ -224,12 +223,11 @@ tools[25]{id,in,title,text,text_en,from}:
   rotation-studio,"",🌀 回転工房,鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。,Rotate a ball or spinner and compare energy loss; replay local image or text art.,Aoi SciSeqInfSuites FluidFullSpeedSimulation DRAgoWing PySaiyanWeBoo
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバーへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
   honesty,"",🪞 セルフ正直工房,このサイトの点検・重さ・画面の長さを、公開のたびに測ってそのまま出す。,"Checks, weight, and page length of this site, measured at every release.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
-names[25]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+names[24]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   examples,Examples studio,Atelier d'exemples,Taller de ejemplos,Estúdio de exemplos,استوديو الأمثلة,示例工坊,Студия примеров,Studio contoh,Beispielwerkstatt,Studio ya mifano
   documents,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   pdf-studio,Applications & PDF studio,Atelier démarches et PDF,Taller de trámites y PDF,Estúdio de pedidos e PDF,استوديو الطلبات وPDF,申请与 PDF 工坊,Заявления и PDF,Studio pratiche e PDF,Antrags- und PDF-Werkstatt,Studio ya maombi na PDF
-  procedure-guide,Public procedures guide,Guide des démarches administratives,Guía de trámites públicos,Guia de serviços públicos,دليل الإجراءات الحكومية,行政手续导航,Навигатор госуслуг,Panduan layanan publik,Wegweiser für Behördengänge,Mwongozo wa huduma za serikali
   slide-studio,Image & slide studio,Atelier image et diapositive,Taller de imágenes y diapositivas,Estúdio de imagens e slides,استوديو الصور والشرائح,图像和幻灯片工坊,Студия изображений и слайдов,Studio gambar dan slide,Bild- und Folienstudio,Studio ya picha na slaidi
   simplex-cells,Table studio,Atelier de tableaux,Taller de tablas,Estúdio de tabelas,استوديو الجداول,表格工坊,Студия таблиц,Studio tabel,Tabellenwerkstatt,Studio ya jedwali
   unit-studio,Unit calculation studio,Atelier de calcul avec unités,Taller de cálculo con unidades,Estúdio de cálculo com unidades,استوديو الحساب بالوحدات,带单位计算工坊,Студия расчётов с единицами,Studio hitung bersatuan,Werkstatt für Rechnen mit Einheiten,Studio ya hesabu za vipimo
@@ -241,7 +239,7 @@ names[25]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   simulation,Estimate and change studio,"Atelier d'estimation et d'évolution",Taller de estimación y evolución,Estúdio de estimativa e evolução,استوديو التقدير والتطور,估算与变化工坊,Студия оценок и динамики,Studio estimasi dan perubahan,Studio für Schätzung und Verlauf,Studio ya makadirio na mabadiliko
   listen-compose,Music studio,Studio de musique,Estudio de música,Estúdio de música,استوديو الموسيقى,音乐工作室,Музыкальная студия,Studio musik,Musikstudio,Studio ya muziki
   molecule,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
-  pyramid-sort-wave,Algorithm visualization studio,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,موجة فرز الهرم,金字塔排序波,Волна пирамидальной сортировки,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave
+  pyramid-sort-wave,Algorithm visualization studio,Algorithm visualization studio,Algorithm visualization studio,Algorithm visualization studio,استوديو تصور الخوارزميات,算法可视化工坊,Студия визуализации алгоритмов,Algorithm visualization studio,Algorithm visualization studio,Algorithm visualization studio
   tetris-board,Tetris-style board,Plateau façon Tetris,Tablero tipo Tetris,Tabuleiro tipo Tetris,لوحة شبيهة بتتريس,俄罗斯方块式棋盘,Поле в духе тетриса,Papan ala Tetris,Tetris-artiges Feld,Ubao kama Tetris
   etch-sketch,Virtual Etch A Sketch,Etch A Sketch virtuel,Etch A Sketch virtual,Etch A Sketch virtual,لوحة الرسم السحرية الافتراضية,虚拟神奇画板,Виртуальный волшебный экран,Etch A Sketch virtual,Virtuelle Zaubertafel,Etch A Sketch pepe
   virtual-toys,Virtual toys,Jouets virtuels,Juguetes virtuales,Brinquedos virtuais,ألعاب افتراضية,虚拟玩具,Виртуальные игрушки,Mainan virtual,Virtuelles Spielzeug,Vichezeo pepe
@@ -373,9 +371,8 @@ app: better-than-word
 layout:
   page[5]: library,workspace,inspector,conversion,equation
   workspace[2]: editor,preview
-library[11]{case,note}:
+library[10]{case,note}:
   handbook,原稿の書き方が一通り分かり、どのページも直せる
-  document-library,帳票の事例に値を入れて書類に仕上げる
   site-pages,サイト全ページの原稿を1つで見渡せる
   ui-mock-screens,よく見る画面の型を写して、すぐ自分の画面にできる
   chemistry-physics-formulas,式と成立条件を数式の表示で確かめる
@@ -6101,7 +6098,7 @@ blocks[1]:
       🧭,エージェント運用パターン12,カード盤と早見表,🤖 AI,"#better-than-word?edit=agent-pattern-sheet"
       💣,AI開発の公開前チェック 12,GitHub へ出す前に見直す,🤖 AI|🔧 開発,"#better-than-word?edit=pre-publish-landmines"
       🌿,Git の合流と巻き戻し,5つの合流を図で比べる,🔧 開発,"#better-than-word?edit=git-merge-strategies"
-      📚,文書ライブラリ（事例集）,帳票の事例に値を入れる,📄 書類,"#better-than-word?edit=document-library"
+      📚,文書ライブラリ（事例集）,帳票の事例に値を入れる,📄 書類,"#pdf-studio"
       💬,会話シーンの演出名,止め絵の見せ方の名前,🎬 演出,"#better-than-word?edit=chat-scene-staging"
       🖼️,UIモックの画面集,画面の型と動く版,📱 画面,"#better-than-word?edit=ui-mock-screens"
 ```
@@ -6259,7 +6256,7 @@ blocks[4]:
 
 ### `text-art`：文字だけで描く図（バナー・箱・表・図形・JSON の木・分かれ道）
 
-`art` で描き方を選び、その描き方の項目を続けて書きます。HTML でもターミナルでも、同じ文字がそのまま出ます。数字は 0〜80、できあがりは 200 行までです。 `font: cell-mono` は日本語・半角・絵文字が混ざる図を固定セル幅で表示する共通フォント設定です。`font: mono` または省略は従来表示で、どちらでもコピーする文字は変わりません。
+`art` で描き方を選び、その描き方の項目を続けて書きます。HTML でもターミナルでも、同じ文字がそのまま出ます。数字は 0〜80、できあがりは 200 行までです。 `font: cell-mono` は日本語・半角・絵文字が混ざる図を固定セル幅で表示する共通フォント設定です。`box` の本文・箱題に日本語など半角ASCII以外の文字があるときは、省略しても固定セル幅になります。`font: mono` で従来表示に戻せます（ほかの図の省略時は従来通り）。どちらでもコピーする文字は変わりません。
 
 `banner` は大きな文字です（英数字と一部の記号）。`char` で点にする文字、`spacing` で字間を変えられます。
 
@@ -6337,12 +6334,14 @@ text-art:
   caption: height は段の数
 ```
 ---
-`json-tree` は JSON の文字列を木にします。`charset` は罫線の文字で、`unicode`（既定）か `ascii` です。
+`json-tree` は `data` の TOON をそのまま木にします。`charset` は罫線の文字で、`unicode`（既定）か `ascii` です。
 
 ```toon
 text-art:
   art: json-tree
-  source: "{\"名前\": \"りんご\", \"色\": [\"赤\", \"緑\"]}"
+  data:
+    名前: りんご
+    色[2]: 赤,緑
   charset: ascii
   title: JSON の木
   caption: 値の型と並びの番号も出る
@@ -6455,14 +6454,20 @@ text-art:
   caption: 5段目は char を5回くり返す
 ```
 ---
-`json-tree` の `source` は、入れ子の JSON でも書けます。`charset` を省くと罫線（`unicode`）で描き、数・真偽・`null` もそのまま出ます。
+`json-tree` の `data` には、入れ子の TOON も書けます。`charset` を省くと罫線（`unicode`）で描き、数・真偽・`null` もそのまま出ます。
 
 ```toon
 text-art:
   art: json-tree
   title: 入れ子の JSON
-  source: "{\"本\": {\"題\": \"星の地図\", \"ページ\": 240, \"貸出中\": false, \"返却日\": null}, \"棚\": [\"A-3\", \"B-1\"]}"
-  caption: 引用符は \" と書く
+  data:
+    本:
+      題: 星の地図
+      ページ: 240
+      貸出中: false
+      返却日: null
+    棚[2]: A-3,B-1
+  caption: 値は TOON で直接書く
 ```
 ---
 `branch` は `target` を省くと、分かれるだけの形になります。`charset: ascii` で半角の記号だけになります。`branches` が1つなら、まっすぐな線です。線の位置は文字の幅（全角は半角2つぶん）で決まるので、名前が全角でも半角でもそろいます。
@@ -11546,7 +11551,7 @@ slides[2]:
 | └ `cards` の1件 | `id`・`label` | `tone`、`col_span`（1〜`columns`）、`row_span`（1〜3）、`body`（`checklist`・`ui-mock`・`bits`・`layout: strip` の `diagram` のどれか1つ） |
 | `bento`（`layout: hub`） | `title`・`cards`（2〜24）・`layout`・`center`（`terminal`・`tree`・`ui-mock`・`layout: strip` の `diagram` のどれか1つ） | （`columns`・`narrow` は書けない） |
 | └ `cards` の1件 | `id`・`label` | `number`（3字まで）、`tag`、`tone`、`done`、`href` |
-| `text-art` | `art`（`banner`・`box`・`table`・`square`・`triangle`・`diamond`・`json-tree`・`branch`）と、その描き方の項目（下の表） | `title`、`caption`、`font`（`mono`・`cell-mono`、省略は従来表示） |
+| `text-art` | `art`（`banner`・`box`・`table`・`square`・`triangle`・`diamond`・`json-tree`・`branch`）と、その描き方の項目（下の表） | `title`、`caption`、`font`（`mono`・`cell-mono`、非ASCIIの箱は省略時も固定セル） |
 | `diagram-diff` | `before`・`after`（どちらも `layout: cards` の `diagram`） | `title`（既定 `図の比較`）、`before_label`（既定 `変更前`）、`after_label`（既定 `変更後`） |
 :::
 
@@ -11627,7 +11632,7 @@ panel:
 | `square` | `size` | `char`（既定 `*`） |
 | `triangle` | `height` | `char`（既定 `*`） |
 | `diamond` | `half_height` | `char`（既定 `*`） |
-| `json-tree` | `source`（JSON の文字列） | `charset`（`unicode`・`ascii`、既定 `unicode`） |
+| `json-tree` | `data`（TOON の入れ子・配列・値） | `charset`（`unicode`・`ascii`、既定 `unicode`） |
 | `branch` | `root`・`branches` | `target`、`charset`（`unicode`・`ascii`、既定 `unicode`。線は文字の幅でそろう） |
 :::
 
@@ -12189,15 +12194,17 @@ requiredFields[1]: applicantName
 | 事例集の記入 | 文書事例集で架空の氏名・日付を入力 | 📑 → 💾 PDF（印刷） | 入力内容が帳票に反映される |
 | 空欄の扱い | 必須ではない値を空欄のままにする | 改ページプレビューと印刷 | 未入力の値は印刷に出ない |
 | 枠の比較 | 教員免許の学習用様式を選ぶ | 枠線のみ → 枠＋様式 | 枠の位置は同じで項目名と記入値の表示が変わる |
+| 手続の逆引き | 去年入院して病院代が30万円かかった | 🔎 さがす | 候補・次の一問が出る |
+| 不足情報 | 分からない一問 | わからない・答えの取消 | 次の質問へ進み、未確認を残す |
 :::
 
-## 🧭 行政手続きナビ
+### 🧭 行政手続きナビ
 
 困りごとを書いて 🔎 を押すと、出来事と金額が読み取られ、候補と次の一問が出ます。
 
 ```toon
 examples:
-  tool: procedure-guide
+  tool: pdf-studio
   into: "#procedure-guide-text"
   run: "#procedure-guide-go"
   groups[2]:
@@ -12214,14 +12221,6 @@ examples:
         年収400万円で家を買った,家を買った・直した・売った,給料の年収は400万円
 ```
 
-:::details 🧭 操作の例
-| 入れる物 | すること | 見る物 |
-| --- | --- | --- |
-| 「去年入院して病院代が30万円かかった」 | 🔎 さがす を押す | 医療費控除・高額療養費などが ❔ 要確認 で並び、次の一問が出る |
-| 出てきた一問 | 当てはまる答えを押す | 件数が減り、条件のそろった手続きが ✅ 見込みあり に変わって概算が出る |
-| 分からない一問 | わからない を押す | 次の質問へ進み、その手続きは ❔ 要確認 のまま残る |
-| ✏️ 答えたこと | 1つ押して取り消す | 外れていた手続きが戻る |
-:::
 
 ## 📽️ 画像・スライド工房
 
@@ -18698,13 +18697,13 @@ kinds[3]{id,label,color}:
 
 ## 🔺 アルゴリズム可視化工房
 
-並べ方の番号（0〜8）と、再生の速さを入れます。🕸️ グラフ探索の図は、原稿の `graph_replay:` に書いた点と矢印から作ります。
+並べ方の番号（0〜17）と、再生の速さを入れます。🕸️ グラフ探索の図は、原稿の `graph_replay:` に書いた点と矢印から作ります。
 
 ```toon
 examples:
   tool: pyramid-sort-wave
   into: "[data-psw-algo]"
-  groups[2]:
+  groups[4]:
     - title: 🔀 並べ方 1
       rows[5]{write,shows,note}:
         "0",Pancake Sort,先頭からまとめてひっくり返す
@@ -18718,6 +18717,19 @@ examples:
         "6",PDQ Sort,並び方を見て、方法を切り替える
         "7",Selection Sort,残りの最小を選んで前へ
         "8",Bogo Sort,"並ぶまでまぜ直す（1,000回で打ち切り）"
+    - title: 🔀 並べ方 3
+      rows[5]{write,shows,note}:
+        "9",Bubble Sort,隣を比べて大きい値を右へ
+        "10",Insertion Sort,整列済みの範囲へ1つずつ挿入
+        "11",Heap Sort,ヒープで最大を選ぶ
+        "12",Quick Sort,基準値で分割する
+        "13",Shell Sort,間隔を狭めて挿入する
+    - title: 🔀 並べ方 4
+      rows[4]{write,shows,note}:
+        "14",Counting Sort,値ごとに個数を数える
+        "15",Radix Sort,桁ごとに順序を確定する
+        "16",Cocktail Sort,左右交互に隣を比べる
+        "17",Gnome Sort,隣と比べて前へ戻る
 ```
 
 ```toon
@@ -18948,7 +18960,7 @@ design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size
 :::details 🧭 操作の例
 | 例 | 入力・条件 | 操作 | 確認できること |
 | --- | --- | --- | --- |
-| ソート | 9種の中から1つを選ぶ | ▶ → 速さを変更 | 並び替えの途中と完了波を確認する |
+| ソート | 18種の中から1つを選ぶ | ▶ → 速さを変更 | 並び替えの途中と操作回数を確認する |
 | 最短経路 | 🕸️ グラフ探索のA*を選ぶ | 横に1ステップずつ進む | 探索の順と最終距離を確認する |
 | 最小全域木 | 最小全域木の見本を選ぶ | 辺を選ぶ手順を進める | 重みの合計・成分を比較する |
 :::
@@ -20192,7 +20204,7 @@ hints[3]{target,title,text}:
 
 # 📄 申請・PDF工房
 
-様式を選んで記入すると、帳票にすぐ反映されます。東京都の様式などをもとにした学習用の見本で、提出には使えません。
+行政手続は出来事から探し、正式様式は公式の出典へ進みます。東京都の様式などをもとにした学習用の見本で、提出には使えません。
 
 ```toon
 app: pdf-studio
@@ -20212,6 +20224,61 @@ design[3]{id,label,labels,document-gap,document-preview}:
   standard,標準（アイコン）,iconic,16px,2fr
   review,ゆったり（文字ラベル）,words,24px,2fr
   cards,カード操作（入力・設定をまとめる）,words,16px,1.5fr
+words:
+  consult: 💬 何があったか、話し言葉で書く
+  placeholder: 例）去年入院して、病院代が30万円かかった
+  samples_label: 書き方の例
+  samples: 去年入院して病院代が30万円かかった / 会社を辞めて保険料が払えない / 子どもが生まれる / 父が亡くなった / 台風で家が壊れた / 親の介護が始まった
+  events: ☑️ あったこと（いくつでも）
+  go: 🔎 さがす
+  back: ↩️ 1つ戻す
+  reset: 🔄 最初から
+  next: 次の一問
+  found: 手続きの候補
+  copy: 📋 候補をコピー
+  copied: 📋 コピーしました。答えた内容は入っていません。
+  not_copied: ⚠️ コピーできませんでした。
+  answered: ✏️ 答えたこと（押すと取り消し）
+  gone: 🚫 外した手続きと理由
+  booting: ⏳ 準備しています。初回は数十秒かかることがあります…
+  failed: ⚠️ 動かせませんでした。通信を確かめて、もう一度押してください。
+  not_read: 💡 言葉から読み取れませんでした。☑️ あったこと から選んでください。
+  likely: ✅ 見込みあり
+  confirm: ❔ 要確認
+  zero: 0️⃣ いまの金額では0円
+  held: ⏸ 確認未完了（根拠のページが変わりました）
+  until: 対象
+  copay: 自己負担
+  limit: 所得制限
+  apply: 申請
+  change: これから変わること
+  local_confirm: 対象年齢・所得・保険資格などは自治体の窓口で確認してください
+  changed: ⚠️ 前に確かめた文が見つかりません
+  either: どちらか一方
+  first: 先に差し引く
+  ask_open: まだ分からないこと
+  ask_amount: 概算に使うこと
+  why_decide: ❓ 次の一問（{0}件の候補に関わります）
+  why_estimate: 🧮 概算のための一問
+  why_picked: ❓ この手続きのための一問
+  exact: 金額や数が分かるなら
+  exact_example: 数字だけ
+  unknown: わからない
+  docs: 📎 必要書類と出す先
+  check: ⚠️ 確かめること
+  sources: 📚 根拠
+  as_of: ページの基準日
+  checked: 確認日
+  count: ✅ 見込みあり {likely}件・❔ 要確認 {confirm}件・🚫 対象外 {away}件
+  waiting: （選んでいない出来事の手続きが、ほかに{0}件）
+  done: 🏁 聞くことは終わりました。候補の 📄 から公式のページへ進めます。
+  start: ☑️ あったこと を選ぶと始まります。
+  premise: ※ 目安です。対象になるか・金額・期限は、申請先の公式ページか窓口で確かめてください。
+  unverified: 未照合（公式の記載は要確認）
+  unmatched: 未照合（根拠の文が一致しません）
+  unread: 未取得（今回の確認ができませんでした）
+  observed: 自動確認日
+  medical_detail: 🧮 医療費控除の詳細な概算へ
 ```
 
 ## ❓ 使い方
@@ -20227,7 +20294,7 @@ design[3]{id,label,labels,document-gap,document-preview}:
 | 枠線のみ / 枠＋様式 | 枠だけを出すか、項目名と記入値も出すかを選ぶ（東京都の様式だけ）。「枠線のみ」でも、💾 の TOON・Markdown には記入値が残る |
 | 📝 項目名の修正（任意） | ロックを外し、読み取った文字を直す（東京都の様式だけ） |
 | 💾 | PDF（印刷）か HTML で保存する。「座標・文字TOON」は直した文字と記入値を残し、📂 で続きから開ける |
-| 📋 Markdown 原稿 | 原稿をコピーする。文章を直すときは 📝 文書生成工房で開く |
+| ⋯ 原稿（Markdown＋TOON）の編集 | この工房内で現在の原稿を開き、検査・反映して印刷または保存する。様式の識別子と記入欄は維持 |
 | ⚙️ 画面デザイン | 標準・ゆったり・カード操作を選ぶ。記入値は変わらない |
 
 ### 枠線と様式の切替
@@ -20258,75 +20325,8 @@ blocks[1]:
       🏛️ NPO法人の設立認証（公式手続き・参照のみ）,"[公式の申請方法（オンライン・郵送・窓口）](https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/establishment/0000001148.html)と[公式様式（PDF・Word・Excel）](https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/0000001161.html)。活動予算書には[計算式付きExcel・書式9（その他の事業なし）](https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/files/0000001161/011-shoshiki9-keisan.xlsx)と[書式10（その他の事業あり）](https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/files/0000001161/012-shoshiki10-keisan.xlsx)があります。8資料は設立認証に関する参照で、工房で編集・印刷する様式には含まれません。Excelの計算内容は未検証です。"
 ```
 
-## 💡 ヒント
 
-```toon
-hints[3]{target,title,text}:
-  "#pdf-studio-fields",入力項目,（必須）の欄から記入します。
-  "#pdf-studio-preview",📑 改ページプレビュー,記入した値がここに出ます。
-  "#pdf-studio-mode",枠線のみ / 枠＋様式,📚 で東京都の様式を選ぶと出ます。枠だけか、項目名と記入値も出すかを選びます。
-```
-
----
-
-# 🧭 行政手続きナビ
-
-制度の名前を知らなくても大丈夫です。困りごとを書くか、あったことを選ぶと、使えそうな手続きが出ます。
-
-```toon
-app: procedure-guide
-words:
-  consult: 💬 何があったか、話し言葉で書く
-  placeholder: 例）去年入院して、病院代が30万円かかった
-  samples_label: 書き方の例
-  samples: 去年入院して病院代が30万円かかった / 会社を辞めて保険料が払えない / 子どもが生まれる / 父が亡くなった / 台風で家が壊れた / 親の介護が始まった
-  events: ☑️ あったこと（いくつでも）
-  go: 🔎 さがす
-  back: ↩️ 1つ戻す
-  reset: 🔄 最初から
-  next: 次の一問
-  found: 手続きの候補
-  copy: 📋 候補をコピー
-  copied: 📋 コピーしました。答えた内容は入っていません。
-  not_copied: ⚠️ コピーできませんでした。
-  answered: ✏️ 答えたこと（押すと取り消し）
-  gone: 🚫 外した手続きと理由
-  booting: ⏳ 準備しています。初回は数十秒かかることがあります…
-  failed: ⚠️ 動かせませんでした。通信を確かめて、もう一度押してください。
-  not_read: 💡 言葉から読み取れませんでした。☑️ あったこと から選んでください。
-  likely: ✅ 見込みあり
-  confirm: ❔ 要確認
-  zero: 0️⃣ いまの金額では0円
-  held: ⏸ 確認未完了（根拠のページが変わりました）
-  until: 対象
-  copay: 自己負担
-  limit: 所得制限
-  apply: 申請
-  change: これから変わること
-  changed: ⚠️ 前に確かめた文が見つかりません
-  either: どちらか一方
-  first: 先に差し引く
-  ask_open: まだ分からないこと
-  ask_amount: 概算に使うこと
-  why_decide: ❓ 次の一問（{0}件の候補に関わります）
-  why_estimate: 🧮 概算のための一問
-  why_picked: ❓ この手続きのための一問
-  exact: 金額や数が分かるなら
-  exact_example: 数字だけ
-  unknown: わからない
-  docs: 📎 必要書類と出す先
-  check: ⚠️ 確かめること
-  sources: 📚 根拠
-  as_of: ページの基準日
-  checked: 確認日
-  count: ✅ 見込みあり {likely}件・❔ 要確認 {confirm}件・🚫 対象外 {away}件
-  waiting: （選んでいない出来事の手続きが、ほかに{0}件）
-  done: 🏁 聞くことは終わりました。候補の 📄 から公式のページへ進めます。
-  start: ☑️ あったこと を選ぶと始まります。
-  premise: ※ 目安です。対象になるか・金額・期限は、申請先の公式ページか窓口で確かめてください。
-```
-
-## ❓ 使い方
+### 🧭 行政手続きナビの使い方
 
 | 操作 | できること |
 | --- | --- |
@@ -20335,7 +20335,7 @@ words:
 | ❓ 次の一問 | 答えると、対象外の手続きが外れ、残りが絞れる |
 | わからない | 止まらずに次へ進む。その手続きは ❔ 要確認 のまま残り、何を見れば分かるかが出る |
 | ✅ 見込みあり | 聞いた条件がそろった手続き。必ず受けられるという意味ではない |
-| 📍 市の名前 | 住んでいる市の対象年齢・自己負担・申請先が出る |
+| 📍 市の名前 | 住んでいる市の対象年齢・自己負担・申請先が出る。自治体の条件は要確認 |
 | ❗ | 目安の線を外れても、例外で対象になることがある |
 | 📄 💻 | 公式の様式のページと、オンラインの入口。ここから申請は送らない |
 | ✏️ 答えたこと | 押すと取り消して、選び直せる |
@@ -20349,7 +20349,7 @@ blocks[1]:
     one: true
     items[4]{text,note}:
       🧮 金額は目安です,答えた範囲から計算した幅です。実際の額は、申請先が決めます。
-      🗾 ほとんどは全国共通の手続きです,市区町村の助成は、東京23区と20市の子ども医療費だけ入っています。自治体で条件や書類が違うものは「確かめること」に書いています。
+      🗾 ほとんどは全国共通の手続きです,子ども医療費は東京23区と20市の資料から案内します。各自治体の年齢・所得・保険条件は要確認です。未対応地域では自治体窓口を案内します。
       📅 確認日のあとに変わることがあります,それぞれの「根拠」に、読んだ公式ページと確認日があります。申請の前に、そのページで確かめてください。根拠の文が毎週の自動の見直しで見つからなくなった手続きは、確かめ直すまで概算を出しません。
       🔒 答えは端末の外へ出ません,名前やマイナンバーは聞きません。答えは保存されず、ページを閉じると消えます。
 ```
@@ -20357,7 +20357,10 @@ blocks[1]:
 ## 💡 ヒント
 
 ```toon
-hints[3]{target,title,text}:
+hints[6]{target,title,text}:
+  "#pdf-studio-fields",入力項目,（必須）の欄から記入します。
+  "#pdf-studio-preview",📑 改ページプレビュー,記入した値がここに出ます。
+  "#pdf-studio-mode",枠線のみ / 枠＋様式,📚 で東京都の様式を選ぶと出ます。枠だけか、項目名と記入値も出すかを選びます。
   "#procedure-guide-text",💬 制度の名前は要りません,「病院代が30万円」「会社を辞めた」のように、金額や出来事をそのまま書きます。
   "#procedure-guide-form .guide-events",☑️ 選ぶだけでも始められます,当てはまるものを選んで 🔎 を押します。
   "#procedure-guide-back",↩️ 答え直せます,1つずつ戻れます。答えの一覧からも取り消せます。
@@ -23281,7 +23284,7 @@ hints[3]{target,title,text}:
 
 # 🔺 アルゴリズム可視化工房
 
-280本の虹色のバーが、9種のソートで長さ順のピラミッドに並ぶ様子を見られます。グラフ探索と数学の例題もあります。
+48本の棒を18種のソートで並べ替える途中と操作回数を、同じ標準表示で見られます。グラフ探索と数学の例題もあります。
 
 ```toon
 app: pyramid-sort-wave
@@ -23292,14 +23295,11 @@ design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size
 words:
   play: ▶️ 再生
   next: ⏭️ 次へ
-  wave: 🌊 波を流す
   speed: ⏩ 速さ
   algorithm: 🔀 アルゴリズム
   controls: 🎛️ 操作
   ops: 🔢 {n} 回
-  status: 🔺 ピラミッド · {n} 本 · シャッフルから
-  sorted: 🌊 並んだ · 白い波が流れる
-  sweep: 🌊 完了の波
+  status: 🔺 {n} 本 · 記録 {frame}/{frames}
   done: ✅ 完了
   capped: ⏹️ {n} 回で打ち切り（{name} は終わらない）
   graph_open: 🕸️ 最短経路（Dijkstra）
@@ -23349,7 +23349,14 @@ words:
   math_exceeds: 許容値を超過
   math_error: "最大絶対誤差 {error} / 許容値 {budget} · {verdict}"
   math_limit: 極限への数値的な収束
-  math_limit_note: n を大きくすると (1+1/n)ⁿ が e に近づく様子です。極限の証明ではありません。
+  math_limit_note: n を大きくすると n ln(1+1/n) が 1 に近づき、exp で戻した (1+1/n)ⁿ は e に近づきます。横軸も ln n（自然対数）にして、大きな n の変化を見やすくしました。図は log1p による安定した数値例で、極限の証明ではありません。
+  math_limit_log: 自然対数の収束
+  math_limit_log_value: n ln(1+1/n)
+  math_limit_log_reference: "まず自然対数を見ます。点線が基準 {reference} です。数学的には n/(n+1) ≤ n ln(1+1/n) ≤ 1 なので、はさみうちで 1 に収束します。"
+  math_limit_exp: e への収束
+  math_limit_exp_value: (1+1/n)ⁿ
+  math_limit_exp_reference: "exp の連続性により e に収束します。点線は e ≈ {reference:.10g}。誤差は下のカードで比較できます。"
+  math_limit_log_error: 1 との絶対誤差
   math_limit_error: e との絶対誤差
   math_partition: 分配関数の総和（有限鎖）
   math_partition_note: "条件：{n} スピン・周期境界・ゼロ外場、T={t} K、J={j:.6g} J。全状態の分配関数 Z={z:.12g}。重みに単位はありません。"
@@ -23417,12 +23424,11 @@ graph_replay:
 
 | 操作 | できること |
 | --- | --- |
-| 🔀 アルゴリズム | 9種のソートから選んで、シャッフルから並べ直す |
+| 🔀 アルゴリズム | 18種のソートから選んで、同じ初期状態から並べ直す |
 | ▶️ 再生 | いまのアルゴリズムの記録を最初から再生する |
 | ⏭️ 次へ | 次のアルゴリズムへ進む |
-| 🌊 波を流す | 並んだピラミッドに、白い完了波だけを流す |
 | ⏩ 速さ | 再生の速さを変える |
-| 🕸️ グラフ探索・🧮 数学 | ピラミッドの下の札を押して開き、↔️ 横に送って1コマずつ見る |
+| 🕸️ グラフ探索・🧮 数学 | ソートの下の札を押して開き、↔️ 横に送って1コマずつ見る |
 | ⚙️ 画面デザイン | 標準か、文字のボタンで間隔のせまいコンパクトを選ぶ |
 
 ### 📼 しくみと決まり
@@ -23432,19 +23438,17 @@ blocks[1]:
   - type: accordion
     one: true
     items[3]{text,note}:
-      🔀 9種のソート,Pancake・Tim・Odd-Even・Merge・Patience・Comb・PDQ・Selection・Bogo の9つです。Bogo Sort は終わらないので、1000回で打ち切ります。
-      📼 再生のしくみ,並べ替えはその場では計算しません。同じ並びから始めた9種の記録を再生します。
+      🔀 18種のソート,Pancake・Tim・Odd-Even・Merge・Patience・Comb・PDQ・Selection・Bogo・Bubble・Insertion・Heap・Quick・Shell・Counting・Radix・Cocktail・Gnome。Bogo Sort は1000回で打ち切ります。
+      📼 再生のしくみ,同じ並びから始めた18種の実記録を再生します。棒の高さは値、白は直前の記録から値が変わった位置です。操作回数は方式が記録した比較・移動・分配などの回数で、実行時間とは異なります。
       🕸️ グラフ探索の決まり,同じ2点を結ぶ矢印が複数あるときは、いちばん小さいコストを使います。コストが同じなら、先に見つけた道を残します。つながっていない点は「未到達」のままです。A* は見積りを使い、Kruskal は無向辺の採否を見ます。
 ```
-
-着想：[Pyramid Sort Wave の動画](https://www.youtube.com/shorts/wfWsA1MeCyM)
 
 ## 💡 ヒント
 
 ```toon
 hints[2]{target,title,text}:
-  "#pyramid-sort-wave-demo",🔺 ピラミッド,長さ順に並ぶとピラミッドになり、白い波が流れます。
-  "#pyramid-sort-wave-demo .psw-controls",🎛️ 操作,アルゴリズム・再生・次・波・速さはこの列で切り替えます。
+  "#pyramid-sort-wave-demo",🔺 ソート,棒の高さが値を表し、完了すると小さい順に並びます。
+  "#pyramid-sort-wave-demo .psw-controls",🎛️ 操作,アルゴリズム・再生・次・速さはこの列で切り替えます。
 ```
 
 ---

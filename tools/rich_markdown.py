@@ -71,13 +71,13 @@ PREVIEW_DOCUMENT = (
 )
 
 FIELD_CSS = """
-:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.75rem;align-items:start}
-:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) :is(label,input){display:block;width:100%;min-width:0}
-:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) small{display:block;overflow-wrap:anywhere;align-self:start}
+:is(#pdf-studio-fields,[data-pdf-value-case]) form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.75rem;align-items:start}
+:is(#pdf-studio-fields,[data-pdf-value-case]) :is(label,input){display:block;width:100%;min-width:0}
+:is(#pdf-studio-fields,[data-pdf-value-case]) small{display:block;overflow-wrap:anywhere;align-self:start}
 /* 📏 every field spans the same three rows (name, its URN, the box): a URN on two lines moves no box beside it, nor 入力をクリア (#808 #810) */
-:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form>:is(label,button){grid-row:span 3}
-:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form>label{display:grid;grid-template-rows:subgrid;row-gap:4px;align-content:start}
-:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form>button{align-self:end}
+:is(#pdf-studio-fields,[data-pdf-value-case]) form>:is(label,button){grid-row:span 3}
+:is(#pdf-studio-fields,[data-pdf-value-case]) form>label{display:grid;grid-template-rows:subgrid;row-gap:4px;align-content:start}
+:is(#pdf-studio-fields,[data-pdf-value-case]) form>button{align-self:end}
 """
 
 # Third whole-mock design: real existing disclosures and form labels become
@@ -87,13 +87,13 @@ DOCUMENT_CARD_CSS = """
 :is(#rich-markdown-panel,#pdf-studio-panel)[data-ui-design=cards] :is(
   #rich-markdown-workspace>details,
   [data-studio-inspector="rich-markdown-inspector"],#rich-markdown-conversion,#rich-markdown-exchange,
-  #rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]>details,#pdf-studio-mode,#pdf-studio-text
+  #pdf-studio-fields,[data-pdf-value-case]>details,#pdf-studio-mode,#pdf-studio-text
 ){border:1px solid var(--ui-border);border-radius:12px;padding:12px;min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
 :is(#rich-markdown-panel,#pdf-studio-panel)[data-ui-design=cards] :is(
-  #rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]
+  #pdf-studio-fields,[data-pdf-value-case]
 ) :is(form,fieldset)>label{border:1px solid var(--ui-border);border-radius:8px;padding:12px;box-sizing:border-box;overflow-wrap:anywhere}
 :is(#rich-markdown-panel,#pdf-studio-panel)[data-ui-design=cards] :is(
-  #rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]
+  #pdf-studio-fields,[data-pdf-value-case]
 ) form{grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
 #rich-markdown-panel[data-ui-design=cards] [data-studio-inspector="rich-markdown-inspector"] .object-element-appearance{
   display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));align-items:start
@@ -268,8 +268,7 @@ def notation_css(fragment, markdown, typed=False):
     return css
 
 
-PDF_FORM_JS = r"""
-import { downloadText } from './vendor/pswb/js/records.js';
+PDF_FIELD_JS = r"""
 // The authored template has exactly one data-document-field per variable.
 const fillDocumentFields = (library, fieldForm, fieldsPanel, required = true) => {
   const template = document.createElement('template');
@@ -288,6 +287,10 @@ const fillDocumentFields = (library, fieldForm, fieldsPanel, required = true) =>
   }
   return template.innerHTML;
 };
+"""
+
+PAGED_SAVE_JS = r"""
+import { downloadText } from './vendor/pswb/js/records.js';
 let printFrame;
 const printDocument = async bytes => {
   printFrame?.remove();
@@ -353,16 +356,9 @@ let room, booting, asked = 0, manuscriptVersion = 0, later;
 const initialPreset = cfg.source, initialFragment = article.innerHTML;   // 📚 the page's pull-down at its top opens the documents
 let presetValue = initialPreset, presetText = box.value;
 cfg.presets = {[initialPreset]: box.defaultValue, ...cfg.presets};   // 📗 the opened manuscript ships once, in the box
-const fieldsPanel = at('fields'), fieldForm = at('field-form'), library = cfg.document_library;
-fieldForm.addEventListener('submit', event => event.preventDefault());
-const libraryHasValues = () => presetValue === library.path && library.fields.some(field =>
-  fieldForm.elements.namedItem(field.name).value !== '');
 const picker = at('case');
 const selectManuscript = value => {
-  if (presetValue === library.path && value !== library.path) fieldForm.reset();
   presetValue = value;
-  fieldsPanel.hidden = value !== library.path;
-  if (!fieldsPanel.hidden) fieldsPanel.open = true;
   const note = Object.keys(cfg.note_paths).find(key => cfg.note_paths[key] === value);
   picker.value = note ?? '';   // ✏️ a page's own manuscript is none of them
 };
@@ -596,14 +592,10 @@ document.addEventListener('ui-chrome-action', async event => {
   const next = cfg.presets[path];
   if (typeof next !== 'string') return;
   const english = document.querySelector('[data-ui-chrome]')?.lang === 'en';
-  const leavingFilledLibrary = path !== library.path && libraryHasValues();
   const replacingDraft = box.value !== presetText && box.value !== next;
-  const prompt = leavingFilledLibrary
-    ? (english ? 'Open another document and clear the values entered for this case?'
-      : '別の文書を開き、この事例に入力した値を消去しますか？')
-    : (english ? 'Replace the current Markdown draft with the selected document?'
-      : '編集中のMarkdown原稿を、選んだ文書で置き換えますか？');
-  if ((leavingFilledLibrary || replacingDraft) && !window.confirm(prompt)) {
+  const prompt = english ? 'Replace the current Markdown draft with the selected document?'
+      : '編集中のMarkdown原稿を、選んだ文書で置き換えますか？';
+  if (replacingDraft && !window.confirm(prompt)) {
     selectManuscript(presetValue);
     return;
   }
@@ -623,6 +615,9 @@ document.addEventListener('ui-chrome-action', async event => {
 // ✏️ a page's own manuscript opens here: #better-than-word?edit=<page> (the ✏️ above each 🧰 page)
 const editAsked = () => {
   const name = new URLSearchParams(location.hash.split('?')[1] || '').get('edit');
+  if (box.isConnected && location.hash.startsWith('#better-than-word') && ['document-library','pdf-studio'].includes(name)) {
+    location.hash = 'pdf-studio-original-edit'; return;
+  }
   if (name) box.dispatchEvent(new CustomEvent('ui-chrome-action', {bubbles: true, detail: {key: name}}));
 };
 addEventListener('hashchange', editAsked);
@@ -700,7 +695,6 @@ if (texInput && mathInput) {
   at('exchange-forward').addEventListener('click', () => convert(true));
   at('exchange-reverse').addEventListener('click', () => convert(false));
 }
-const filledLibrary = () => fillDocumentFields(library, fieldForm, fieldsPanel);
 document.addEventListener('ui-chrome-action', async event => {  // 💾 the header's rows of this view
   const {key, saved} = event.detail || {};
   if (!cfg.saves.includes(key) || !event.target.contains?.(box)) return;
@@ -709,9 +703,7 @@ document.addEventListener('ui-chrome-action', async event => {  // 💾 the head
     const original = box.value, progress = text => report(text, false);
     let made, bytes;
     if (key === 'paged-html' || key === 'pdf-print') {
-      const pages = presetValue === library.path && original === cfg.presets[library.path]
-        ? filledLibrary()
-        : await enhance(await python(progress, 'preview', original, cfg.languages, true));
+      const pages = await enhance(await python(progress, 'preview', original, cfg.languages, true));
       bytes = pagedDocument(pages, cfg.paged_css);
       if (key === 'pdf-print') {
         await printDocument(bytes);
@@ -803,9 +795,9 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
-    "rich-markdown-fields", "rich-markdown-field-form", "rich-markdown-case",
+    "rich-markdown-case",
     "pdf-studio", "pdf-studio-design-choice", "pdf-studio-panel", "pdf-studio-fields", "pdf-studio-field-form",
-    "pdf-studio-config", "pdf-studio-workspace", "pdf-studio-source", "pdf-studio-status", "pdf-studio-preview", "pdf-studio-case", "pdf-studio-edit-library",
+    "pdf-studio-config", "pdf-studio-workspace", "pdf-studio-source", "pdf-studio-status", "pdf-studio-preview", "pdf-studio-case", "pdf-studio-original-edit", "pdf-studio-original-load", "pdf-studio-original-file", "pdf-studio-original-draft", "pdf-studio-original-apply", "pdf-studio-original-status",
     "pdf-studio-text", "pdf-studio-mode", "pdf-studio-text-unlock", "pdf-studio-page-toc", "pdf-studio-text-visible", "pdf-studio-text-choice", "pdf-studio-text-value", "pdf-studio-text-file",
     "pdf-review-add", "pdf-review-apply", "pdf-review-check", "pdf-review-controls", "pdf-review-file", "pdf-review-hash", "pdf-review-kind", "pdf-review-manual", "pdf-review-original-checked", "pdf-review-output", "pdf-review-output-checked", "pdf-review-page", "pdf-review-position", "pdf-review-region", "pdf-review-remove", "pdf-review-source", "pdf-review-status", "pdf-review-summary", "pdf-review-text", "pdf-studio-review",
     "rich-markdown-element", "rich-markdown-appearance-color", "rich-markdown-appearance-font",
@@ -914,6 +906,11 @@ def preset_entries():
     return tuple(entries.items())
 
 
+def editable_preset_entries():
+    """Application casebook is edited in its own PDF workshop, not the generic editor."""
+    return tuple((path, label) for path, label in preset_entries() if path != DOCUMENT_LIBRARY)
+
+
 def simulation_entries():
     """Science and exam notes opened from the simulation workshop, not from the document library."""
     data = _manifest()
@@ -964,7 +961,7 @@ def paged_sections(pages):
     )
 
 
-def document_library_template(source, fields, render):
+def mark_document_fields(source, fields, fragment):
     """Mark only exact, declared table cells in a trusted rendered manuscript."""
     import markdown as md
 
@@ -973,7 +970,6 @@ def document_library_template(source, fields, render):
                if cell.startswith("［") and cell.endswith("］")]
     if sorted(markers) != sorted(f'［{field["name"]}］' for field in fields):
         raise ValueError("document field declarations and table cells differ")
-    fragment = paged_fragment(source, render)
     for field in fields:
         name = field["name"]
         marker = f"［{name}］"
@@ -982,6 +978,20 @@ def document_library_template(source, fields, render):
             raise ValueError(f"document field must identify one table cell: {name}")
         fragment = fragment.replace(cell, f'<td data-document-field="{name}">{marker}</td>', 1)
     return fragment
+
+
+def document_library_template(source, fields, render):
+    return mark_document_fields(source, fields, paged_fragment(source, render))
+
+
+def prepare_application_manuscript(source, fields):
+    """Use the same live Markdown/TOON renderer, retaining the existing field contract."""
+    if not isinstance(source, str) or not source.strip() or len(source.encode("utf-8")) > 256 * 1024:
+        raise ValueError("原稿は256KBまでです")
+    rendered = preview(source, paged=True)
+    if 'class="rich-fence-error"' in rendered:
+        raise ValueError("TOON記法を確認してください")
+    return mark_document_fields(source, fields, rendered)
 
 
 def catalog_notes():
@@ -1005,14 +1015,210 @@ def site_edits() -> dict[str, str]:
     return {f"{SITE}#{row['id']}": read(f"{SITE}#{row['id']}") for row in _site_written()[1]}
 
 
+def local_manuscript_keys() -> tuple[str, ...]:
+    """Explanatory manuscripts only; PDF and document editors own their work already."""
+    return tuple(row["id"] for row in _site_written()[1] if row["id"] not in {"pdf-studio", TOOL})
+
+
+def local_manuscript_edits(edits=None) -> dict[str, str]:
+    edits = site_edits() if edits is None else edits
+    return {path: text for path, text in edits.items() if page_key(path) in local_manuscript_keys()}
+
+
+# Like the other workshop scripts, this ESM is built from Python.
+LOCAL_MANUSCRIPT_JS = r"""// The workshop's explanatory manuscript, not its live app or user data.
+// The build places this module alongside the source JSON. It is imported only
+// after an explicit request. The editor shares the document renderer and save
+// provider; none of a workshop's operational data is copied or replaced.
+import {pythonRoom} from '../vendor/pswb/js/async-task.js';
+import {downloadText} from '../vendor/pswb/js/records.js';
+
+let editor, room, booting, selected, initial, revision = 0, loading;
+const el = (tag, text, attributes = {}) => {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  if (text) node.textContent = text;
+  return node;
+};
+const button = text => el('button', text, {type:'button', class:'ui-button'});
+const render = async text => {
+  room ??= pythonRoom({runtime: CONFIG.pyodide, sources: CONFIG.sources, module:'makimono_pyodide'});
+  if (!room.ready) await (booting ??= room.boot().finally(() => { booting = undefined; }));
+  return JSON.parse(await room.call('invoke_json', ['rich_markdown', 'preview', JSON.stringify({args:[text, CONFIG.languages, false]})]));
+};
+const check = text => {
+  if (new TextEncoder().encode(text).length > CONFIG.manuscript_mib * 2 ** 20)
+    throw new Error(CONFIG.manuscript_mib + ' MiB');
+};
+const draw = async () => {
+  const {box, status, frame, dialog} = editor;
+  const text = box.value, request = ++revision, tool = selected;
+  status.textContent = '原稿を描画中（端末内のみ）';
+  try {
+    check(text);
+    const drawn = await render(text);
+    if (revision !== request || selected !== tool || box.value !== text || !dialog.open) return;
+    // The existing renderer handles escaped source and refuses unfinished
+    // fences. Keep its result in a scriptless, opaque-origin preview. Links
+    // are visible as text but cannot navigate or submit input.
+    const template = document.createElement('template');
+    template.innerHTML = drawn;
+    for (const a of template.content.querySelectorAll('a')) a.removeAttribute('href');
+    frame.srcdoc = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">'
+      + '<meta name="viewport" content="width=device-width, initial-scale=1"><style>'
+      + CONFIG.css + '</style><article>' + template.innerHTML + '</article>';
+    frame.hidden = false;
+    status.textContent = 'プレビューを更新しました。工房本体への反映は行いません。';
+  } catch (error) {
+    if (revision === request) status.textContent = '⚠️ ' + String(error?.message ?? error);
+  }
+};
+function create() {
+  const dialog = el('dialog', '', {class:'local-manuscript-dialog', 'aria-labelledby':'local-manuscript-title'});
+  const title = el('h2', '', {id:'local-manuscript-title'});
+  const note = el('p', '公開されている説明原稿の編集・プレビュー・保存です。入力済みの計算式、曲、様式、ゲーム等の操作データには反映しません。変更は送信されません。');
+  const box = el('textarea', '', {id:'local-manuscript-source', class:'ui-input', spellcheck:'false', autocomplete:'off',
+    autocapitalize:'off', 'aria-label':'説明原稿（Markdown＋TOON）', 'data-chrome-private':''});
+  const frame = el('iframe', '', {title:'説明原稿のプレビュー', sandbox:'', referrerpolicy:'no-referrer'});
+  frame.hidden = true;
+  const actions = el('div', '', {class:'ui-studio-row'});
+  const preview = button('プレビュー'), save = button('Markdownを保存'), close = button('閉じる');
+  const status = el('p', '', {role:'status', 'aria-live':'polite'});
+  actions.append(preview, save, close);
+  dialog.append(title, note, box, actions, status, frame);
+  document.body.append(dialog);
+  box.addEventListener('input', () => {
+    ++revision; frame.hidden = true; status.textContent = '編集中。プレビューで確認できます。';
+  });
+  preview.addEventListener('click', draw);
+  save.addEventListener('click', () => {
+    try { check(box.value); downloadText(selected + '-manuscript.md', box.value, 'text/markdown;charset=utf-8');
+      status.textContent = 'Markdownを保存しました。'; }
+    catch (error) { status.textContent = '⚠️ ' + String(error?.message ?? error); }
+  });
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    ++revision; frame.hidden = true; frame.removeAttribute('srcdoc');
+    loading?.controller.abort();
+    loading = undefined;
+    box.disabled = preview.disabled = save.disabled = selected === undefined;
+  });
+  return {dialog,title,box,status,preview,save,frame};
+}
+export function closeForRoute(tool) {
+  if (editor?.dialog.open && (loading?.tool || selected) !== tool) editor.dialog.close();
+}
+export async function openManuscript(tool) {
+  if (!Object.hasOwn(CONFIG.files, tool)) return;
+  editor ??= create();
+  const {dialog,title,box,status,preview,save,frame} = editor;
+  if (loading) return;
+  if (selected === tool && initial !== undefined) {
+    if (!dialog.open) dialog.showModal();
+    return;
+  }
+  if (selected && box.value !== initial &&
+      !confirm('編集中の説明原稿を別の工房の原稿で置き換えますか？')) return;
+  const controller = new AbortController();
+  const task = loading = {tool, controller};
+  const timer = setTimeout(() => controller.abort(), 15000);
+  const request = ++revision;
+  if (!dialog.open) dialog.showModal();
+  box.disabled = preview.disabled = save.disabled = true;
+  status.textContent = '公開原稿を読み込み中';
+  title.textContent = '工房の説明原稿を編集';
+  frame.hidden = true; frame.removeAttribute('srcdoc');
+  try {
+    const response = await fetch(new URL(CONFIG.files[tool], location.href), {signal: controller.signal});
+    if (!response.ok) throw new Error('公開原稿を読み込めませんでした。');
+    const {text} = await response.json();
+    if (typeof text !== 'string') throw new Error('公開原稿を読み込めませんでした。');
+    if (request !== revision || loading !== task || !dialog.open) return;
+    check(text);
+    initial = text; selected = tool;
+    box.value = text;
+    title.textContent = text.split('\n', 1)[0].replace(/^#\s+/, '') + '：説明原稿を編集';
+    status.textContent = '編集またはプレビューを選択してください。';
+  } catch (error) {
+    if (request === revision) {
+      status.textContent = '⚠️ ' + String(error?.message ?? error) + (selected ? ' 元の原稿を保持しました。' : '');
+      if (selected) title.textContent = initial.split('\n', 1)[0].replace(/^#\s+/, '') + '：説明原稿を編集';
+    }
+  } finally {
+    clearTimeout(timer);
+    if (loading === task) {
+      loading = undefined;
+      box.disabled = preview.disabled = save.disabled = selected === undefined;
+    }
+  }
+}
+"""
+
+
+LOCAL_MANUSCRIPT_CSS = """
+.local-manuscript-dialog{box-sizing:border-box;width:min(96vw,64rem);max-width:96vw;max-height:90vh;overflow:auto;
+  border:1px solid var(--ui-border);border-radius:.6rem;background:var(--ui-bg,#fff);color:var(--ui-fg,#222);padding:1rem}
+.local-manuscript-dialog::backdrop{background:#0008}
+.local-manuscript-dialog textarea{display:block;width:100%;min-height:15rem;max-width:100%;box-sizing:border-box;resize:vertical}
+.local-manuscript-dialog iframe{display:block;width:100%;height:min(48vh,32rem);border:1px solid var(--ui-border);box-sizing:border-box}
+.local-manuscript-dialog iframe[hidden]{display:none}
+"""
+
+
+def local_manuscript_open_js():
+    """Install one small delegator on the shell; no editor or manuscript transfer on initial display."""
+    keys = local_manuscript_keys()
+    return "{" + f"const keys=new Set({json.dumps(keys)});" + r"""
+let editorModule;
+const open = async tool => {
+  if (!keys.has(tool)) return;
+  editorModule ??= await import(new URL('rich-markdown/local-manuscript.mjs', location.href).href);
+  if (globalThis.uiViews?.current === tool) await editorModule.openManuscript(tool);
+};
+const hooked = new WeakSet();
+const bind = doc => {
+  if (!doc || hooked.has(doc)) return; hooked.add(doc);
+  doc.addEventListener('click', event => {
+    const link = event.target.closest?.('a[data-local-manuscript]');
+    if (!link || event.button !== 0 || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const tool = link.dataset.localManuscript;
+    if (!keys.has(tool)) return;
+    event.preventDefault();
+    open(tool).catch(error => alert(String(error?.message ?? error)));
+  });
+};
+bind(document);
+const frame = element => { try { bind(element.contentDocument); } catch {} };
+document.querySelectorAll('iframe.ui-view-frame').forEach(frame);
+document.addEventListener('load', event => {
+  if (event.target.matches?.('iframe.ui-view-frame')) frame(event.target);
+}, true);
+let seen;
+const route = () => {
+  const [view, query] = location.hash.slice(1).split('?'), edit = new URLSearchParams(query || '').get('edit');
+  if (view === 'better-than-word' && keys.has(edit)) { location.hash = edit + '?edit=manuscript'; return; }
+  if (edit === 'manuscript' && keys.has(view)) {
+    if (globalThis.uiViews?.current !== view || seen === location.hash) return;
+    seen = location.hash;
+    open(view).catch(error => alert(String(error?.message ?? error)));
+  } else seen = undefined;
+};
+document.addEventListener('ui-chrome-view', event => { editorModule?.closeForRoute(event.detail?.name); route(); });
+addEventListener('hashchange', route);
+route();
+}"""
+
+
 def edit_link(source):
-    """✏️ The link above a 🧰 page that opens its own manuscript in 📝 Better than Word, to edit, preview and 💾 there; beside it, 🗃️
-    a tool's own examples."""
+    """✏️ The explanation stays with its workshop; the PDF and full document editors keep their native paths."""
     key = html.escape(urllib.parse.quote(page_key(source)), quote=True)
     tool = source.partition("#")[2]
     samples = (f' <a href="#{EXAMPLES}-{tool}" title="書き方の例" aria-label="書き方の例">🗃️</a>'
                if tool != EXAMPLES and tool in {row["id"] for row in _site_written()[1]} else "")
-    return (f'<p class="manuscript-edit"><a href="#better-than-word?edit={key}" title="この原稿を直す" '
+    local = tool in local_manuscript_keys()
+    href = "#pdf-studio-original-edit" if tool == "pdf-studio" else f"#{key}?edit=manuscript" if local else f"#better-than-word?edit={key}"
+    data = f' data-local-manuscript="{key}"' if local else ""
+    return (f'<p class="manuscript-edit"><a href="{href}"{data} title="この原稿を直す" '
             f'aria-label="この原稿を直す">✏️</a>{samples}</p>')
 
 
@@ -2227,16 +2433,17 @@ def document_field_groups(source, fields):
 
 
 def document_field_form(fields, *, scope, state, geometry=False, groups=None):
-    """One field definition and control renderer for document and PDF workspaces. ``groups`` (``document_field_groups``)
+    """One field definition and control renderer in the PDF workshop. ``groups`` (``document_field_groups``)
     puts the same fields on one card per group, side by side in a row that scrolls sideways."""
+    if not scope.startswith("pdf-studio"):
+        raise ValueError("structured application fields belong in the PDF workshop")
     controls = lambda rows: "".join(
         f'<label>{html.escape(row["label"])}'
         + ("（必須）" if row["required"] else "") +
         # 📄 PDF工房の記入欄は日本語ラベルだけを見せる。変数名と URN は data-ontology に残す（#842）
-        ('' if scope.startswith('pdf-studio') else f'<small>{row["name"]} · {row["ontology"]}</small>')
-        + f'<input class="ui-input" name="{row["name"]}"'
+        f'<input class="ui-input" name="{row["name"]}"'
         f' data-ontology="{row["ontology"]}" maxlength="100" autocomplete="off"'
-        + f' placeholder="{html.escape(row["label"] if scope.startswith("pdf-studio") else "値を入力", quote=True)}"'
+        + f' placeholder="{html.escape(row["label"], quote=True)}"'
         + (f' value="{html.escape(row["value"], quote=True)}"' if geometry else "")
         + (' required' if row["required"] else '') + '></label>'
         for row in rows)
@@ -2244,9 +2451,7 @@ def document_field_form(fields, *, scope, state, geometry=False, groups=None):
         f'<fieldset><legend>{html.escape(title)}</legend>{controls(rows)}</fieldset>' for title, rows in groups) + '</div>'
     return (
         f'<details id="{scope}-fields" {state}><summary>文書の値を入力</summary>'
-        + ('<p>値はこの端末内だけで使い、自動保存しません。</p>' if geometry or groups else
-         '<p>（必須）を記入し、💾 で PDF（印刷）か HTML を選びます。値はこの端末内だけで使い、自動保存しません。'
-         '欄の下の小さい英字は、原稿の中での名前です。</p>')
+        + '<p>値はこの端末内だけで使い、自動保存しません。</p>'
         + f'<form id="{scope}-field-form" data-chrome-private>' + field_controls
         + '<button class="ui-button" type="reset">入力をクリア</button></form></details>')
 
@@ -2336,11 +2541,24 @@ const pdfReviewAutoMap = (page,rows) => {
 
 
 PDF_STUDIO_JS = r"""
+import { pythonRoom } from "./vendor/pswb/js/async-task.js";
 const panel = document.getElementById('pdf-studio-panel');
 const config = JSON.parse(panel.querySelector('#pdf-studio-config').textContent);
 const fieldsPanel = panel.querySelector('#pdf-studio-fields'), fieldForm = panel.querySelector('#pdf-studio-field-form');
 const status = panel.querySelector('#pdf-studio-status'), preview = panel.querySelector('#pdf-studio-preview');
 const picker = panel.querySelector('#pdf-studio-case'), source = panel.querySelector('#pdf-studio-source');
+const originalEdit = panel.querySelector("#pdf-studio-original-draft");
+const originalState = panel.querySelector("#pdf-studio-original-status");
+const originalOpen = panel.querySelector("#pdf-studio-original-load");
+const originalFile = panel.querySelector("#pdf-studio-original-file");
+const originalApply = panel.querySelector("#pdf-studio-original-apply");
+let originalDraftCase, originalDraftRevision, manuscriptRoom, originalLoadTicket=0, originalDraftPending=false;
+const prepareManuscript = async text => {
+  manuscriptRoom ??= pythonRoom({runtime:config.manuscript_runtime, sources:config.manuscript_sources, module:"makimono_pyodide"});
+  if (!manuscriptRoom.ready) await manuscriptRoom.boot();
+  return JSON.parse(await manuscriptRoom.call("invoke_json",["rich_markdown","prepare_application_manuscript",
+    JSON.stringify({args:[text, config.fields]})]));
+};
 const geometryCase = () => config.geometries.find(item => item.id === picker.value);
 const selected = () => geometryCase() || config;
 const textPanel = panel.querySelector('#pdf-studio-text'), textVisible = panel.querySelector('#pdf-studio-text-visible');
@@ -2438,7 +2656,6 @@ const update = () => {
     if (allTextRows(item).some(row=>row.id===before)) textChoice.value=before;
     readText();
   }
-  panel.querySelector("#pdf-studio-edit-library").hidden = geometry;
   source.value = item.source; // immutable source; edited values are saved as a separate exported TOON
   preview.srcdoc = projection(false);
 };
@@ -2475,6 +2692,8 @@ picker.addEventListener('change', () => {++editRevision;unlock.checked=false;upd
 // Reveal its existing first sample before the common anchor handler scrolls;
 // opening the workshop still starts in the authored casebook, and drafts stay intact.
 document.addEventListener('click', event => {
+  if (panel.isConnected && event.target.closest?.('a[href="#pdf-studio-original-edit"]'))
+    panel.querySelector("#pdf-studio-original-edit").open=true;
   if (!panel.isConnected || !event.target.closest?.('#pdf-studio-manual a[href="#pdf-studio-mode"]') || geometryCase()) return;
   picker.value = config.geometries[0].id;
   picker.dispatchEvent(new Event('change', {bubbles: true}));
@@ -2506,16 +2725,16 @@ preview.addEventListener('load', () => {
 });
 let busy = false;
 const textFile = panel.querySelector('#pdf-studio-text-file');
-textFile.addEventListener("change",async()=>{
-  const file = textFile.files[0]; textFile.value="";
-  if (!file) return;
-  if (busy) {++editRevision;status.textContent="⚠️ 処理中です。完了後にもう一度開いてください。";return;}
-  if (file.size > 256*1024) {status.textContent="⚠️ TOONは256KBまでです";return;}
+const applyGeometrySource = async (getText, {selectedOnly=false, isCurrent=()=>true}={}) => {
+  if (busy) {++editRevision;status.textContent="⚠️ 処理中です。完了後にもう一度開いてください。";return false;}
   busy=true;
   const selectedBefore=picker.value, revisionBefore=editRevision;
   status.textContent="📂 読み込み中";
   try {
-    const incoming=await askToon("parse",await file.text());
+    const text = await getText();
+    if (new TextEncoder().encode(text).length > 256*1024) throw new Error("TOONは256KBまでです");
+    const incoming=await askToon("parse",text);
+    if(selectedOnly && incoming?.id!==selectedBefore) throw new Error("編集中の様式IDが一致しません");
     const item=config.geometries.find(row=>row.id===incoming?.id);
     if (!item) throw new Error("文字編集に対応する様式ではありません");
     const original=await askToon("parse",item.toon), edits=new Map(), values=new Map(), supplements=new Map();
@@ -2552,9 +2771,9 @@ textFile.addEventListener("change",async()=>{
       values.set(field.name,field.value);field.value=prior.value;
     }
     if (JSON.stringify(incoming)!==JSON.stringify(original)) throw new Error("原本の座標または頁が一致しません");
-    if (picker.value!==selectedBefore || editRevision!==revisionBefore || !panel.isConnected) {
+    if (picker.value!==selectedBefore || editRevision!==revisionBefore || !panel.isConnected || !isCurrent()) {
       status.textContent="⚠️ 読み込み中に新しい入力または選択があったため、置き換えませんでした。";
-      return;
+      return false;
     }
     ++editRevision;
     textEdits.set(item.id,edits);localSupplements.set(item.id,supplements);
@@ -2562,8 +2781,87 @@ textFile.addEventListener("change",async()=>{
     for (const input of valuesPanelFor(item)?.querySelectorAll("input[name]")||[]) input.value=values.get(input.name)??"";
     picker.value=item.id;unlock.checked=false;update();reviewSync(); // keep the chosen PDF/HTML projection
     status.textContent="📂 文字の修正を読み込みました";
-  } catch(error) {status.textContent="⚠️ "+String(error?.message??error);}
+    return true;
+  } catch(error) {status.textContent="⚠️ "+String(error?.message??error);return false;}
   finally {busy=false;}
+};
+textFile.addEventListener("change",async()=>{
+  const file=textFile.files[0];textFile.value="";
+  if (!file) return;
+  if (file.size>256*1024) {status.textContent="⚠️ TOONは256KBまでです";return;}
+  await applyGeometrySource(()=>file.text());
+});
+// Opening a file edits the same private draft; applying always uses the
+// existing manuscript/geometry validator. A geometry Markdown export is
+// its registered note plus one raw TOON fence, not a second casebook.
+const readOriginalManuscript = async (file,item) => {
+  const markdown=/\.md$|\.markdown$/i.test(file.name), toon=/\.toon$/i.test(file.name);
+  if(!markdown&&!toon)throw new Error("Markdown（.md）または座標・文字TOON（.toon）を選択してください。");
+  if(toon&&!item)throw new Error("座標・文字TOONに対応する様式を選択してください。");
+  const wrapper=item&&markdown?new TextEncoder().encode(item.source_note+"\n```\n").length:0;
+  if(file.size>256*1024+wrapper)throw new Error("原稿は256KBまでです");
+  const source=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+  if(!source.trim())throw new Error("原稿が空です");
+  if(!item){
+    if(config.geometries.some(row=>source.replace(/\r\n/g,"\n").startsWith(row.source_note)))
+      throw new Error("座標・文字TOONに対応する様式を選択してください。");
+    return source;
+  }
+  if(toon)return source;
+  const normalized=source.replace(/\r\n/g,"\n");
+  if(!normalized.startsWith(item.source_note)||!normalized.endsWith("\n```\n"))
+    throw new Error("選択した座標様式のMarkdown原稿ではありません。");
+  return normalized.slice(item.source_note.length,-4);
+};
+const loadOriginalDraft = async (read,fromFile=false) => {
+  if(busy)return;
+  if(originalDraftCase!==undefined&&(originalDraftPending||originalEdit.value!==originalEdit.defaultValue)&&
+    !window.confirm("編集中または未反映の原稿を置き換えますか？"))return;
+  const ticket=++originalLoadTicket,before=picker.value,revision=editRevision,item=geometryCase(),priorDraft=originalEdit.value;
+  originalState.textContent="原稿を準備中";
+  try {
+    const text=await read(item);
+    if(ticket!==originalLoadTicket)return;
+    if(before!==picker.value||revision!==editRevision||!panel.isConnected||priorDraft!==originalEdit.value){
+      originalState.textContent="⚠️ 読み込み中に入力や様式が変わったため置き換えませんでした。";return;
+    }
+    originalDraftCase=before;originalDraftRevision=revision;originalDraftPending=fromFile;
+    originalEdit.value=originalEdit.defaultValue=text;originalEdit.disabled=false;originalApply.disabled=false;
+    originalState.textContent=fromFile?"原稿ファイルを読み込みました。「原稿の検査・反映」で確認してください。":
+      item?"座標・頁は固定し、文字と記入値を編集できます。":"Markdown＋TOON原稿を編集できます。記入欄の識別子は保持してください。";
+  } catch(error) {if(ticket===originalLoadTicket)originalState.textContent="⚠️ "+String(error?.message??error);}
+};
+originalOpen.addEventListener("click",()=>loadOriginalDraft(item=>item?editedToon(item):config.source));
+originalFile.addEventListener("change",()=>{
+  const file=originalFile.files[0];originalFile.value="";
+  if(file)return loadOriginalDraft(item=>readOriginalManuscript(file,item),true);
+});
+originalApply.addEventListener("click",async()=>{
+  if (busy) return;
+  ++originalLoadTicket;
+  if (originalDraftCase!==picker.value || originalDraftRevision!==editRevision) {
+    originalState.textContent="⚠️ 様式または記入値が変わっています。現在の原稿を読み込んでください。";return;
+  }
+  const text=originalEdit.value;
+  if (geometryCase()) {
+    if (!await applyGeometrySource(()=>Promise.resolve(text),{selectedOnly:true,isCurrent:()=>originalEdit.value===text})) {
+      originalState.textContent=status.textContent;return;
+    }
+  } else {
+    busy=true;
+    const revision=editRevision;
+    originalState.textContent="原稿を検査・描画中（端末内のみ）";
+    try {
+      const paged=await prepareManuscript(text);
+      if(picker.value!==originalDraftCase||revision!==editRevision||originalEdit.value!==text||!panel.isConnected){
+        originalState.textContent="⚠️ 処理中に入力が変わったため置き換えませんでした。";return;
+      }
+      config.source=text;config.paged=paged;++editRevision;update();
+      status.textContent="原稿を反映しました";
+    } catch(error) {originalState.textContent="⚠️ "+String(error?.message??error);return;}
+    finally {busy=false;}
+  }
+  originalDraftRevision=editRevision;originalEdit.defaultValue=text;originalDraftPending=false;originalState.textContent="原稿を反映しました。記入値の照合・印刷・保存はこの工房でできます。";
 });
 document.addEventListener('ui-chrome-action', async event => {
   const {key} = event.detail || {};
@@ -2789,6 +3087,7 @@ picker.addEventListener("change",reviewSync);
 reviewSync();
 
 update();
+if(location.hash === "#pdf-studio-original-edit") panel.querySelector("#pdf-studio-original-edit").open=true;
 """
 
 
@@ -2808,7 +3107,7 @@ def valid_pdf_reader(pdf):
     return True
 
 
-def pdf_panel(ui):
+def pdf_panel(ui, guide=None):
     """Independent, library-backed PDF workspace. The casebook and print path remain shared."""
     from pswlib import shared as _psw_shared
     from pswlib import forms as psw_forms
@@ -2832,7 +3131,9 @@ def pdf_panel(ui):
         raise ValueError("invalid canonical PDF reader configuration")
     config = _psw_shared.script_json({"fields": fields, "paged": paged, "source": source,
                              "geometries": geometries, "css": css + PREVIEW_CSS + PAGED_CSS,
-                             "pdf": pdf_runtime, "application": application})
+                             "pdf": pdf_runtime, "application": application,
+                             "manuscript_runtime": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
+                             "manuscript_sources": room_addresses()})
     manuscript = read(f"{SITE}#pdf-studio")
     layout = app_layout(manuscript, "pdf-studio", "page", "workspace")
     design = app_design(ui, manuscript, "pdf-studio", layout["workspace"], movable=(), variables=("--ui-document-gap","--ui-document-preview"))
@@ -2900,10 +3201,18 @@ def pdf_panel(ui):
         '<div class="ui-studio-output" data-ui-studio-output><iframe id="pdf-studio-preview" title="帳票プレビュー" sandbox="allow-same-origin" data-ui-reloads></iframe></div>'
     )
     original = (
-        '<details><summary>⋯ 原稿（Markdown＋TOON）</summary>'
-        '<textarea id="pdf-studio-source" class="ui-input" readonly aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" autocomplete="off" placeholder="Markdown＋TOON の原稿">'
+        '<details id="pdf-studio-original-edit"><summary>⋯ 原稿（Markdown＋TOON）の編集</summary>'
+        '<textarea id="pdf-studio-source" class="ui-input" readonly aria-label="現在の原稿" data-chrome-private autocomplete="off" placeholder="Markdown＋TOON の原稿">'
         + html.escape(initial_geometry["source"] if initial_geometry else source) + '</textarea>'
-        f'<p id="pdf-studio-edit-library"{library_hidden}><a href="#better-than-word?edit=document-library">📝 文書生成工房で原稿を直す</a></p></details>'
+        '<p>原稿を明示的に読み込んで編集できます。既存の座標・頁または記入欄の識別子が異なる場合は反映しません。</p>'
+        '<button id="pdf-studio-original-load" type="button" class="ui-button">編集する原稿を読み込む</button>'
+        '<label for="pdf-studio-original-file">保存した原稿を開く（端末内）</label>'
+        '<input id="pdf-studio-original-file" class="ui-input" type="file" accept=".md,.markdown,.toon" data-chrome-private>'
+        '<small>座標・文字TOONは対応する様式を選択してから開きます。読み込んだだけでは、原稿や記入値を変更しません。</small>'
+        '<label for="pdf-studio-original-draft">原稿の編集</label>'
+        '<textarea id="pdf-studio-original-draft" class="ui-input" autocomplete="off" data-chrome-private placeholder="Markdown＋TOON または座標・文字TOON" disabled></textarea>'
+        '<button id="pdf-studio-original-apply" type="button" class="ui-button" disabled>原稿の検査・反映</button>'
+        '<p id="pdf-studio-original-status" role="status"></p></details>'
     )
     # Both form and preview remain fixed; CSS alone changes the PC layout, preserving input focus/IME and the iframe.
     workspace = '<div id="pdf-studio-workspace" data-ui-design-workspace>' + region_html(layout["workspace"], {
@@ -2912,6 +3221,7 @@ def pdf_panel(ui):
     }) + '</div>'
     body = (
         f'<main class="ui-page" id="pdf-studio-panel"{design["root"]}><h1>📄 申請・PDF工房</h1>'
+        + ('<details id="procedure-guide-fold" class="ui-panel"><summary>🧭 行政手続きナビ・制度を探す</summary>' + guide[0] + "</details>" if guide else "")
         + assistance.panel(application, application_link)
         + region_html(layout["page"], {"library": library, "workspace": workspace, "original": original})
         + f'<script type="application/json" id="pdf-studio-config">{config}</script>'
@@ -2937,7 +3247,7 @@ def pdf_panel(ui):
                               "#pdf-studio-text :is(select,input:not([type=checkbox])){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
                               "#pdf-studio-workspace h2{margin:0}#pdf-studio-status{margin:0}"
                               "#pdf-studio-page-toc ol{display:flex;gap:8px;list-style:none;margin:8px 0;padding:0 0 8px;overflow-x:auto}#pdf-studio-page-toc li{flex:none}"
-                              "#pdf-studio-text-file{min-width:0;max-width:100%;box-sizing:border-box}"
+                              "#pdf-studio-text-file,#pdf-studio-original-file{min-width:0;max-width:100%;box-sizing:border-box}"
                               "#pdf-studio-review{min-width:0;max-width:100%;overflow-wrap:anywhere}"
                               "#pdf-studio-review :is(select,textarea,input[type=file]){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
                               "#pdf-review-controls:not([hidden]){display:grid;gap:8px}"
@@ -2952,8 +3262,15 @@ def pdf_panel(ui):
                               # Page navigation is host UI: unlike the preview, it must not require horizontal panning.
                               "@media(max-width:900px){#pdf-studio-page-toc ol{flex-wrap:wrap;overflow-x:visible}"
                               "#pdf-studio-page-toc li{min-width:0;max-width:100%}"
-                              "#pdf-studio-page-toc button{display:block;min-width:0;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;text-align:start}}")
-    return psw_page.add_part(page, {"js": PDF_FORM_JS + PDF_LOCAL_REVIEW_HELPERS_JS + PDF_STUDIO_JS + assistance.SCRIPT + document_design_js(design, "pdf-studio-panel")})
+                              "#pdf-studio-page-toc button{display:block;min-width:0;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;text-align:start}}" + ("#procedure-guide-fold:not([open])> :not(summary){display:none}" + guide[1] if guide else ""))
+    return psw_page.add_part(page, {"js": PAGED_SAVE_JS + PDF_FIELD_JS + PDF_LOCAL_REVIEW_HELPERS_JS + PDF_STUDIO_JS + assistance.SCRIPT + document_design_js(design, "pdf-studio-panel")})
+
+
+def pdf_panel_with_guide(ui):
+    """One application-workshop panel plus the existing procedure room assets."""
+    from scripts import procedure_guide
+    guide = procedure_guide.guide_parts()
+    return {"tools/#pdf-studio": pdf_panel(ui, guide), **guide[2]}
 
 
 def ffss_files(*modules):
@@ -3018,8 +3335,8 @@ def panel(ui):
     import markdown as md
     from pswlib import render_market as market
 
-    entries = preset_entries()
-    presets_map = preset_documents()
+    entries = editable_preset_entries()
+    presets_map = {path: text for path, text in preset_documents().items() if path in dict(entries)}
     source = presets_map[SOURCE]
     build_time = summoned()
     drawn = {}
@@ -3034,9 +3351,6 @@ def panel(ui):
     for body in (body for kind in ("blocks", "hypothesis", "ui-mock") for body in _toon_fences(catalogue(), kind)):
         render_fragment(f"```toon\n{body}```\n", build_time=build_time, drawn=drawn)
     fragment = fragments[SOURCE]
-    fields = document_fields() if DOCUMENT_LIBRARY in presets_map else []
-    library_template = (document_library_template(presets_map[DOCUMENT_LIBRARY], fields,
-        lambda page: render_fragment(page, build_time=build_time, drawn=drawn)) if fields else "")
     saves = SAVES
     inputs = []
     for key, (name, formats) in INPUT_FORMATS.items():
@@ -3059,8 +3373,12 @@ def panel(ui):
     # 🧺 a document drawn heavier than the one that opens is not shipped with the screen: it is fetched when it is chosen
     far = {path: f"rich-markdown/{page_key(path)}.json" for path, markup in fragments.items()
            if path != SOURCE and path not in whole_site and len(markup) > len(fragments[SOURCE])}
-    edits = {path: text for path, text in site_edits().items() if path not in presets_map}
-    far |= {path: f"rich-markdown/{page_key(path)}.json" for path in edits if path == f"{SITE}#{EXAMPLES}"}   # 🗃️ longer than every other page together
+    authored = site_edits()
+    local = local_manuscript_edits(authored)
+    edits = {path: text for path, text in authored.items()
+             if path not in presets_map and path not in local and page_key(path) != "pdf-studio"}
+    # 🧰 one source per workshop, fetched only by its own editor.
+    local_files = {path: f"rich-markdown/{page_key(path)}.json" for path in local}
     # 📗 the opened manuscript is the textarea's own text: the script puts it back among the presets, so it ships once.
     config = _psw_shared.script_json({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                              "sources": room_addresses(), "saves": list(saves),
@@ -3069,7 +3387,6 @@ def panel(ui):
                              "presets": {path: text for path, text in (presets_map | edits).items()
                                          if path != SOURCE and path not in far}, "source": SOURCE, "far": far,
                              "note_paths": note_paths,
-                             "document_library": {"path": DOCUMENT_LIBRARY, "fields": fields, "paged": library_template},
                              "preset_fragments": {path: markup for path, markup in fragments.items()
                                                   if path != SOURCE and path not in whole_site and path not in far}})
     equation_exchange = (
@@ -3105,7 +3422,6 @@ def panel(ui):
         appearance + psw_forms.button("文書ブロックを追加", id="rich-markdown-appearance-add")
         + '<p id="rich-markdown-appearance-note" role="status"></p>'
     ), intermediate_html=intermediate)
-    library_form = document_field_form(fields, scope="rich-markdown", state="hidden")
     manuscript = read(f"{SITE}#{TOOL}")
     layout = app_layout(manuscript, TOOL, "page", "workspace")
     design = app_design(ui, manuscript, TOOL, layout["workspace"], movable=(), variables=("--ui-document-gap","--ui-document-preview"))
@@ -3136,18 +3452,26 @@ def panel(ui):
     body = (
         f'<main class="ui-page" id="rich-markdown-panel"{design["root"]}>'
         + region_html(layout["page"], {
-            "library": picker + '<div class="ui-studio-row">' + design["chooser"] + '</div>' + library_form, "workspace": workspace, "inspector": inspector,
+            "library": picker + '<div class="ui-studio-row">' + design["chooser"] + '</div>', "workspace": workspace, "inspector": inspector,
             "conversion": conversion, "equation": equation_exchange,
         })
         + f'<script type="application/json" id="rich-markdown-config">{config}</script>'
         + psw_chrome.chrome_rows_script({"settings": design["settings"], "save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = psw_page.render_document(title="📝 文書生成工房", theme="github-like", trusted_html=body,
-                              css=shared_css + PREVIEW_CSS + CSS + FIELD_CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS + design["css"]
+                              css=shared_css + PREVIEW_CSS + CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS + design["css"]
                               + element_appearance_controls_css(host_selector='[data-studio-inspector="rich-markdown-inspector"]'))
-    page = psw_page.add_part(page, {"js": PDF_FORM_JS + SCRIPT + element_appearance_client_js() + document_design_js(design, "rich-markdown-panel")})
+    page = psw_page.add_part(page, {"js": PAGED_SAVE_JS + SCRIPT + element_appearance_client_js() + document_design_js(design, "rich-markdown-panel")})
     room = _room_paths()
-    assets = {}
+    local_config = {"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
+                    "sources": room_addresses(), "languages": list(build_time), "manuscript_mib": MANUSCRIPT_MIB,
+                    "css": shared_css + PREVIEW_CSS,
+                    "files": {page_key(path): address for path, address in local_files.items()}}
+    assets = {"tools/rich-markdown/local-manuscript.mjs":
+              ("const CONFIG=" + _psw_shared.script_json(local_config) + ";\n" +
+               LOCAL_MANUSCRIPT_JS).encode()}
+    assets.update({f"tools/{address}": json.dumps({"text": local[path]}, ensure_ascii=False).encode()
+                   for path, address in local_files.items()})
     if build_time:
         modules = ROOT / ".test-deps/makimono/modules"
         _temml_bridge(modules / "temml.mjs")
