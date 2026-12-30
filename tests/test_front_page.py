@@ -1244,7 +1244,7 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
         reopened_table = reopened.locator("#simplex-cells #table-details")
         formula = reopened_table.locator('td[title^="A1 "][data-formula="=B1+C1"]')
         expect(formula).to_have_attribute("data-paint", "#FFCC00", timeout=180000)
-        expect(formula).to_have_text("3")
+        expect(formula).to_have_text("3", timeout=180000)          # 🐍 a new context: the formula waits for its own cold start
         expect(reopened_table.locator('td[title="B2"][data-missing]')).to_have_attribute("data-paint", "#FFCC00")
         reopened_csv = reopened.locator('#downloads a[download$=".csv"]')
         assert reopened_csv.evaluate("async a => (await fetch(a.href)).text()") == data

@@ -288,7 +288,7 @@ def spell_keys() -> dict[str, tuple[str, ...]]:
     the ones one QR code should hold first ahead. 🎨 the colors, 🫧 and 💻 ⇄ 📱 of every page with 🌐 ⭐ and the front page's view; 🌍 each area of
     the world (``ui-world:<id>-map``: its ⭐ 🌐 🏷️ 🫥 🎒), the ⭐ they share and 🧙 the adventure of each that has one
     (``ui-world-rpg:<id>-map``); 📍 the map's pins; 🎼 the song and its keys; 📝 the drafts of the workshops (``data-ui-draft``: each tool's design,
-    the checklists); 🎞️ the slides; 📋 what was copied, which starts unticked. Exact names, or this site's own prefix: other projects share
+    the checklists) and DRAgoWing's table with its look; 🎞️ the slides and their screen's design; 📋 what was copied, which starts unticked. Exact names, or this site's own prefix: other projects share
     this origin. Left out on purpose: 🎙️ the recorded pads (IndexedDB: sound) and ``portfolio-warm-v1`` (each device says yes to its own download)."""
     shell = _sibling('scripts/world_shell.py')
     areas = [_world().example_data(spec) for spec in dict.fromkeys(spec for spec, _ in shell.SPACES.values())]
@@ -298,8 +298,9 @@ def spell_keys() -> dict[str, tuple[str, ...]]:
                        *(f'ui-world-rpg:{area["id"]}-map' for area in areas if area.get('rpg'))),
             '📍 地図のピン': ('portfolio-map-pins/1',),
             '🎼 曲': ('portfolio-song', 'portfolio-song-pc-keys'),
-            '📝 下書き': ('pswb-drafts:portfolio*', 'pswb-drafts:runbook-chat-index:choice', *(f'pswb-drafts:{tool}-design' for tool in designs)),
-            '🎞️ スライド': ('ironmate-slides-deck',),
+            '📝 下書き': ('pswb-drafts:portfolio*', 'pswb-drafts:runbook-chat-index:choice', *(f'pswb-drafts:{tool}-design' for tool in designs),
+                     'dragowing-heatmap/2:*'),
+            '🎞️ スライド': ('ironmate-slides-deck', 'pswb-drafts:workbench-design'),
             '📋 コピー履歴': ('pswb-clip',)}
 
 

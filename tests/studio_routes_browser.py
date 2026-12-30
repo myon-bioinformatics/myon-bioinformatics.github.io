@@ -1122,7 +1122,8 @@ def test_the_restore_spell_code_carries_the_site_to_another_browser(engine, play
     kept = {**said_in, "pswb-theme": "green", "pswb-face-style": "solid", "portfolio-world:favorites/1": '{"stars":["village-spot-inn"]}',
             "portfolio-map-pins/1": told([{"lat": round(rng.uniform(26, 43), 6), "lon": round(rng.uniform(127, 143), 6), "label": f"📍 {n}"} for n in range(rng.randint(2, 6))]),
             "ui-world-rpg:overworld-map": told({"world": "overworld", "data": {"exp": rng.randrange(9999), "gold": rng.randrange(9999), "note": "🍠やくそう"}}),
-            "pswb-drafts:portfolio-song-octave": str(rng.randint(2, 6)), "portfolio-song": told({"key": "C", "bpm": rng.randint(60, 180), "tracks": []})}
+            "pswb-drafts:portfolio-song-octave": str(rng.randint(2, 6)), "dragowing-heatmap/2:source": f"{rng.randrange(99)},=A1*2",
+            "portfolio-song": told({"key": "C", "bpm": rng.randint(60, 180), "tracks": []})}
     errors, sent = [], []
 
     def visit(path, state):

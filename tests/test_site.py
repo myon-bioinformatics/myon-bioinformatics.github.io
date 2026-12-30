@@ -1561,9 +1561,17 @@ def test_the_restore_spell_of_both_pages_carries_all_this_site_keeps_and_nothing
     areas = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"', screen)
     adventures = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"[^>]*\sdata-rpg[\s>]', screen)
     pins = re.findall(r'data-pins="([^"]+)"', screen)
-    drafts = {html.unescape(name) for name in re.findall(r'data-ui-draft="([^"]+)"', html.unescape(screen))} - {"key"}
-    assert areas and adventures and pins and len(drafts) > 20
-    kept = [*(f"ui-world:{area}" for area in areas), *(f"ui-world-rpg:{area}" for area in adventures), *pins, *(f"pswb-drafts:{name}" for name in drafts)]
+    drafts = set()
+    for part in ((SITE / "tools/index.html"), *(SITE / "tools/views").glob("*.html")):             # a tool built elsewhere names its own scope
+        text = html.unescape(part.read_text(encoding="utf-8"))
+        scope = (re.findall(r'bindDrafts\(document, ?\{ ?scope: ?"([^"]+)"', text) or ["pswb-drafts"])
+        assert len(scope) == 1, part.name
+        drafts |= {f"{scope[0]}:{html.unescape(name)}" for name in re.findall(r'data-ui-draft="([^"]+)"', text) if name != "key"}
+    from pswlib import workbench                                                                    # 🎞️ built at deploy time only: read from its part
+    studio = Path(workbench.__file__).read_text(encoding="utf-8")
+    slides = [*re.findall(r'STORE = "([^"]+)"', studio), *(f"pswb-drafts:{name}" for name in re.findall(r'data-ui-draft="([^"]+)"', studio))]
+    assert areas and adventures and pins and len(drafts) > 20 and len(slides) == 2
+    kept = [*(f"ui-world:{area}" for area in areas), *(f"ui-world-rpg:{area}" for area in adventures), *pins, *slides, *sorted(drafts)]
     assert [key for key in kept if not carried(key)] == []
     # 🔎 the names the site's own scripts pass to the browser's storage, wherever they are written
     source = "\n".join(path.read_text(encoding="utf-8") for path in (*(ROOT / "scripts").glob("*.py"), *(ROOT / "tools").glob("*.py")))
