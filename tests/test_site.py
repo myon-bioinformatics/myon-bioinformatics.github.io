@@ -5954,6 +5954,36 @@ forms[1]{id,url,sha256}:
 '''.encode()
 
 
+def test_discovery_pdf_receipt_uses_semantic_schema_and_rejects_malformed_forms():
+    from scripts import discovery
+
+    report = DISCOVERY_TEST_REPORT.decode()
+    commit = "b" * 40
+    baseline = discovery.pdf_rows(report, commit, CHAT.toon.parse_toon)
+    assert len([row for row in baseline if row["kind"] == "form"]) == 3
+    # Both quoted and unquoted schemas name the same source, with identical
+    # reference IDs, headings, SHAs and pinned evidence links.
+    for schema in discovery.PDF_SOURCE_SCHEMAS:
+        quoted = report.replace(f"schema: {schema}\n", f'schema: "{schema}"\n')
+        assert discovery.pdf_rows(quoted, commit, CHAT.toon.parse_toon) == baseline
+    other = '\n\n## Other research\n```toon\nschema: unrelated-research\nthis is not a source table\n```\n'
+    assert discovery.pdf_rows(report + other, commit, CHAT.toon.parse_toon) == baseline
+    suffix = other.replace("unrelated-research", "tokyo-pdf-source-intake-v1-other")
+    assert discovery.pdf_rows(report + suffix, commit, CHAT.toon.parse_toon) == baseline
+    for broken in (
+        report.replace("forms[2]", "forms[3]"),
+        report.replace("forms[2]{id,name,url,source_sha256}:", "unrelated[2]{id,name,url,source_sha256}:"),
+        report.replace("1111" * 16, "not-a-digest"),
+    ):
+        with pytest.raises(ValueError):
+            discovery.pdf_rows(broken, commit, CHAT.toon.parse_toon)
+    for body in ('forms[0]:', 'forms: none'):
+        missing = f'\n```toon\nschema: "tokyo-pdf-source-intake-v1"\n{body}\n```\n'
+        with pytest.raises(ValueError):
+            discovery.pdf_rows(report + missing, commit, CHAT.toon.parse_toon)
+
+
+
 def test_discovery_self_parent_is_reserved_for_actual_tool_routes():
     from scripts import discovery
 
