@@ -58,7 +58,7 @@ jobs:
       # what the last run found; a failed step leaves the file as it is and never holds the catalog.
       - name: Look the procedures' sources up again
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 16
         run: uv run --locked --only-group sources python -m scripts.ci_checks refresh-procedure-sources
 
       - name: Commit the refreshed API when it changed

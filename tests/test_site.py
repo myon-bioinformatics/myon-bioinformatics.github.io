@@ -8140,7 +8140,8 @@ def test_every_procedure_decides_and_estimates_as_its_own_samples_say(guide):
         for sample in program["tests"]:
             assert ready.truth(sample["facts"])[name] == sample["truth"], (name, sample)
             if sample.get("amount") is not None:
-                got, _ = tool.estimate(program["amounts"][0]["expr"], sample["facts"], ready.cuts)
+                own = ready.amounts(program, sample["facts"]) or program["amounts"]                   # the first estimate this person sees
+                got, _ = tool.estimate(own[0]["expr"], sample["facts"], ready.cuts)
                 assert abs(got[0] - sample["amount"]) <= 1 and got[0] == got[1], (name, sample, got)
 
 
@@ -8152,6 +8153,9 @@ def test_procedures_carry_their_official_source_and_ask_only_what_they_use(guide
         assert all(tool.condition(atom)[0] in ready.events for atom in ready._atoms(program["needs"][0])), name    # what happened comes first
         assert all(one["with"] in ready.programs and one["kind"] in ("either", "first") for one in program["relations"]), name
         assert program["sources"] and all(re.fullmatch(r"\d{4}-\d\d-\d\d", one["checked"]) and one["quotes"] for one in program["sources"]), name
+        for place in program.get("places", ()):                                               # 📍 each city's own row, with its own evidence
+            assert place["id"] in {option[1] for option in ready.facts["city"]["options"]} and place["until"] and place["copay"] and place["limit"] and place["apply"], place
+            assert place["sources"] and all(one["quotes"] and one["url"].startswith("https://") for one in (*place["sources"],)) and place["form"]["url"].startswith("https://"), place
         for link in (program["form"], program.get("online"), *program["sources"]):
             assert link is None or urlparse(link["url"]).scheme == "https", (name, link)
         for row in program["amounts"]:
@@ -8190,6 +8194,18 @@ def test_an_exception_keeps_a_procedure_open_and_an_estimate_is_the_person_s_own
                            ({"ev_child": "yes", "single_parent": "no", "yoikusha": "yes", "kids": 1, "salary": 2000000}, "jido-fuyo"),
                            ({"ev_death": "yes", "dead_living": "yes", "dead_relation": "child", "dead_kousei": "no", "kids18": 1}, "izoku-nenkin")):
         assert ready.truth(eligible)[name] == "true", name
+
+
+def test_a_city_s_own_row_takes_the_place_of_the_general_one(guide):
+    tool, ready = guide
+    from scripts.cli_support import rich_markdown as rich
+    words = rich.app_words(SITE_READ("docs/site.md#procedure-guide"), "procedure-guide")[1]
+    state = tool.step(ready, tool.start(), {"kind": "consult", "text": "横浜市で子どもの病院代がかかる", "events": []})
+    assert state["facts"]["city"] == "yokohama"
+    cards = lambda city: tool.view(ready, {**state, "facts": {**state["facts"], "youngest_age": 6, "city": city}}, words)["cards"]
+    row = next(row for row in ready.programs["kodomo-iryohi"]["places"] if row["id"] == "yokohama")
+    assert "📍 横浜市" in cards("yokohama") and row["form"]["url"] in cards("yokohama") and row["sources"][0]["url"] in cards("yokohama")
+    assert "📍" not in cards("other") and "市区町村で違う" in cards("other")
 
 
 def test_the_guide_goes_from_words_to_the_next_question_and_never_stops_at_unknown(guide):

@@ -121,7 +121,7 @@ class Guide:
             self.of.setdefault(condition(atom)[0], []).append(atom)
         self.choice = ObservableChoice([Prototype(row["id"], must=sum(bits[need] for need in row["needs"] if isinstance(need, str)),
                                                   clauses=tuple(sum((self.soft if self._soft(need) else bits)[atom] for atom in need["any"]) for need in row["needs"] if not isinstance(need, str)))
-                                        for row in data["programs"]], max(1, len(self.atoms) + len(soft)))
+                                        for row in data["programs"]], max(1, len(self.atoms) + len(soft)), node_budget=1)   # evaluate only: no index to build
         self.bits = bits
 
     @staticmethod
@@ -352,16 +352,19 @@ def view(guide: Guide, state: dict, words: dict) -> dict:
         mark = words["held"] if program.get("held") else words["zero"] if row["zero"] else words["likely"] if sure else words["confirm"]
         related = "".join(f'<li>{e({"either": words["either"], "first": words["first"]}[one["kind"]])}: {e(guide.programs[one["with"]]["name"])}。{e(one["note"])}</li>'
                           for one in program["relations"] if one["with"] in guide.programs)
+        place = next((one for one in program.get("places", ()) if one["id"] == state["facts"].get("city")), None)
+        there = (f'<p class="guide-mark">📍 {e(said_value(guide, "city", place["id"]))}</p><ul>'
+                 + "".join(f"<li>{e(words[key])}: {e(place[key])}</li>" for key in ("until", "copay", "limit", "apply", "change") if place[key]) + "</ul>") if place else ""
         sources = "".join(f'<li><a target="_blank" rel="noopener noreferrer" href="{e(one["url"])}">{e(one["title"])}</a><br><small>'
                           + (f'{e(words["as_of"])}: {e(one["as_of"])}・' if one["as_of"] else "") + f'{e(words["checked"])}: {e(one.get("seen") or one["checked"])}'
-                          + (f'・{e(words["changed"])}' if one.get("changed") else "") + "</small></li>" for one in program["sources"])
+                          + (f'・{e(words["changed"])}' if one.get("changed") else "") + "</small></li>" for one in (place or program)["sources"])
         return (f'<article class="ui-card guide-card" data-program="{e(row["id"])}" data-truth="{"true" if sure else "unknown"}"><p class="guide-mark">{e(mark)}</p>'
                 f'<h3>{e(program["emoji"])} {e(program["name"])}</h3><p>{KINDS[program["kind"]]} {e(program["plain"])}</p>'
-                + "".join(f'<p class="guide-exception">❗ {e(one)}</p>' for one in row["exceptions"]) + f'{money}'
+                + "".join(f'<p class="guide-exception">❗ {e(one)}</p>' for one in row["exceptions"]) + f'{there}{money}'
                 f'<p><small>⏰ {e(program["deadline"])}</small></p>'
                 + (f'<p class="guide-ask"><small>{e(words["ask_open"] if row["open"] else words["ask_amount"])}</small> '
                    + "".join(act(guide.facts[fact]["ask"], kind="ask", fact=fact) for fact in ask) + "</p>" if ask else "")
-                + f'<p class="guide-links">{link(program["form"], "📄")}' + (link(program["online"], "💻") if program.get("online") else "") + "</p>"
+                + f'<p class="guide-links">{link((place or program)["form"], "📄")}' + (link(program["online"], "💻") if program.get("online") else "") + "</p>"
                 f'<details><summary>{e(words["docs"])}</summary><ul>{"".join(f"<li>{e(doc)}</li>" for doc in program["docs"])}</ul><p>🏛️ {e(program["where"])}</p></details>'
                 f'<details><summary>{e(words["check"])}</summary><ul>{"".join(f"<li>{e(one)}</li>" for one in program["check"])}{related}'
                 + "".join(f'<li>🧮 {e(one["label"])}: {e(one["note"])}</li>' for one in row["amounts"]) + "</ul></details>"
@@ -493,7 +496,9 @@ CSS = """#procedure-guide-panel{min-width:0}
 .guide-card{scroll-snap-align:start;min-width:0;overflow-wrap:anywhere}
 .guide-card[data-truth=true]{border-inline-start:8px solid var(--ui-accent)}
 .guide-card ul,#procedure-guide-away ul{margin:0;padding-inline-start:24px}
-.guide-card .ui-button{white-space:normal;text-align:start;margin:0 0 8px}
+.guide-card .ui-button{display:inline-flex;align-items:center;white-space:normal;text-align:start;margin:0 0 8px}
+[data-started=true] .guide-events{display:flex;flex-wrap:nowrap;overflow-x:auto}.guide-events label{flex:none}
+[data-started=true] [data-guide-samples]{display:none}
 """
 
 
@@ -516,7 +521,8 @@ def published(data: dict, observed: dict) -> dict:
         seen = observed.get(address(one), {})
         return {**{key: value for key, value in one.items() if key != "quotes"}, "seen": seen.get("on", "") if seen.get("state") == "same" else "",
                 "changed": seen.get("state") == "changed"}
-    rows = [{**{key: value for key, value in row.items() if key != "tests"}, "sources": list(map(source, row["sources"]))} for row in data["programs"]]
+    rows = [{**{key: value for key, value in row.items() if key != "tests"}, "sources": list(map(source, row["sources"])),
+             **({"places": [{**one, "sources": list(map(source, one["sources"]))} for one in row["places"]]} if row.get("places") else {})} for row in data["programs"]]
     return {**data, "programs": [{**row, "held": any(one["changed"] for one in row["sources"])} for row in rows]}
 
 
@@ -541,7 +547,7 @@ def page_text(raw: bytes, content_type: str = "") -> str:
     return plain(html.unescape(re.sub(r"<[^>]*>", "", re.sub(r"(?is)<(script|style)\b.*?</\1>|<!--.*?-->", "", text))))
 
 
-def observe(data: dict, before: dict, fetch, today: str, limit: int = 60, days: int = 7) -> dict:
+def observe(data: dict, before: dict, fetch, today: str, limit: int = 150, days: int = 7) -> dict:
     """Read each official page again and look for the sentences the rules rest on. ``same``: all are there. ``changed``: one that a run had
     found before is gone, so the rule may have been amended. ``unmatched``: one was never found (the wording or the page's form, not an
     amendment). ``unread``: the page did not answer, which keeps what the last run found. The oldest are read first, ``limit`` at a time, and a
@@ -549,7 +555,7 @@ def observe(data: dict, before: dict, fetch, today: str, limit: int = 60, days: 
     from datetime import date
     wanted = {}
     for row in data["programs"]:
-        for one in row["sources"]:
+        for one in [*row["sources"], *(source for place in row.get("places", ()) for source in place["sources"])]:
             wanted.setdefault(address(one), set()).update(one["quotes"])
     after = {url: before[url] for url in wanted if url in before}
     due = sorted((after.get(url, {}).get("on", ""), url) for url in wanted
@@ -606,7 +612,7 @@ def guide_panel(ui) -> dict[str, str]:
     body = (f'<main class="ui-page" id="{TOOL}-panel" data-started="false" data-chrome-private><h1>{e(title)}</h1>'
             f'<form id="{TOOL}-form"><label for="{TOOL}-text">{w("consult")}</label>'
             f'<textarea class="ui-input" id="{TOOL}-text" rows="2" maxlength="2000" autocomplete="off" data-chrome-private placeholder="{w("placeholder")}"></textarea>'
-            f'<div class="guide-row" role="group" aria-label="{w("samples_label")}">{samples}</div>'
+            f'<div class="guide-row" data-guide-samples role="group" aria-label="{w("samples_label")}">{samples}</div>'
             f'<fieldset><legend>{w("events")}</legend><div class="guide-events" tabindex="0" role="region" aria-label="{w("events")}">{events}</div></fieldset>'
             f'<div class="guide-row"><button type="submit" class="ui-button" id="{TOOL}-go">{w("go")}</button>{button("back", " disabled")}{button("reset")}</div></form>'
             f'<p id="{TOOL}-status" class="ui-muted" role="status"></p>'
