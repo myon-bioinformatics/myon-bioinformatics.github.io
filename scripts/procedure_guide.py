@@ -459,8 +459,10 @@ CSS = """#procedure-guide-panel{min-width:0}
 #procedure-guide-panel h2{font-size:1.25rem}#procedure-guide-panel h3{font-size:1.125rem}
 #procedure-guide-text{width:100%;box-sizing:border-box}
 .guide-row,.guide-options,#procedure-guide-answers{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
-.guide-row,.guide-events{overflow-x:auto}
-.guide-events{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:max-content;gap:8px;margin:0 0 8px;padding:0;border:0}
+#procedure-guide-panel :is(form,section,fieldset){min-width:0;max-width:100%}
+#procedure-guide-form>fieldset{margin:0 0 8px;padding:0;border:0}
+.guide-events{display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,auto);grid-auto-columns:max-content;gap:8px;overflow-x:auto;padding:0 0 8px}
+@media(min-width:901px){.guide-events{display:flex;flex-wrap:wrap}}
 .guide-events label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 8px;border:1px solid var(--ui-border);border-radius:8px}
 #procedure-guide-question{padding:16px;border:2px solid var(--ui-accent);border-radius:8px;margin:0 0 16px}
 #procedure-guide-question:focus{outline:none}
@@ -518,7 +520,7 @@ def guide_panel(ui) -> dict[str, str]:
             f'<form id="{TOOL}-form"><label for="{TOOL}-text">{w("consult")}</label>'
             f'<textarea class="ui-input" id="{TOOL}-text" rows="2" maxlength="2000" autocomplete="off" data-chrome-private placeholder="{w("placeholder")}"></textarea>'
             f'<div class="guide-row" role="group" aria-label="{w("samples_label")}">{samples}</div>'
-            f'<fieldset class="guide-events"><legend>{w("events")}</legend>{events}</fieldset>'
+            f'<fieldset><legend>{w("events")}</legend><div class="guide-events" tabindex="0" role="region" aria-label="{w("events")}">{events}</div></fieldset>'
             f'<div class="guide-row"><button type="submit" class="ui-button" id="{TOOL}-go">{w("go")}</button>{button("back", " disabled")}{button("reset")}</div></form>'
             f'<p id="{TOOL}-status" class="ui-muted" role="status"></p>'
             f'<section id="{TOOL}-question" tabindex="-1" aria-label="{w("next")}"></section>'
