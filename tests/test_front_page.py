@@ -2769,22 +2769,37 @@ def test_pdf_studio_default_casebook_controls_are_reachable(page, width, theme, 
     for button in initial["buttons"]:
         assert button["left"] >= max(0, initial["list"]["left"]) - 1, initial
         assert button["right"] <= min(initial["viewport"], initial["list"]["right"]) + 1, initial
-    # A box inside the viewport can still be obscured by shared chrome. Check real hit targets.
-    hit = buttons.evaluate_all("""buttons => buttons.map(b=>{
-      const r=b.getBoundingClientRect(), x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;
-      const e=document.elementFromPoint(x,y);
-      return {page:b.dataset.pdfPage,x,y,hit:!!e&&(e===b||b.contains(e)),target:e?.outerHTML.slice(0,120)};
-    })""")
-    assert all(row["hit"] for row in hit), hit
+    # The locked BTK owns the geometry/hit observation and receipt validation.
+    from btklib.platform_adapter import (
+        evaluate_layout_checkpoint, layout_checkpoint, temporary_style,
+    )
+    from btklib.interaction import press_point
+
+    selectors = [f'#pdf-studio-page-toc button[data-pdf-page="page-{n}"]' for n in (1, 2)]
+    baseline = layout_checkpoint(page, selectors)
+    assert evaluate_layout_checkpoint(baseline)["ok"], baseline
+    # Negative control: the box remains visible but the second button cannot be hit.
+    with temporary_style(buttons.nth(1), {"pointer-events": "none"}, priority="important"):
+        negative = layout_checkpoint(page, selectors, reference=baseline["final_boxes"])
+        verdict = evaluate_layout_checkpoint(negative)
+        assert verdict["complete"] and verdict["failed"] == ["occluded:" + selectors[1]], negative
+    restored = layout_checkpoint(page, selectors, reference=baseline["final_boxes"])
+    assert evaluate_layout_checkpoint(restored)["ok"], restored
+    points = {box["selector"]: press_point(box, page.viewport_size) for box in restored["final_boxes"]}
     before = page.evaluate("""[scrollX, scrollY, document.querySelector('#pdf-studio-page-toc ol').scrollLeft,
       document.querySelector('#pdf-studio-preview').contentWindow.scrollY]""")
-    page.mouse.click(hit[1]["x"], hit[1]["y"])
+    page.mouse.click(points[selectors[1]]["x"], points[selectors[1]]["y"])
     page.wait_for_function("""target => document.getElementById('pdf-studio-preview').contentWindow.scrollY > target""",
                            arg=before[3])
     after = page.evaluate("""[scrollX, scrollY, document.querySelector('#pdf-studio-page-toc ol').scrollLeft,
       document.querySelector('#pdf-studio-preview').contentWindow.scrollY]""")
     assert after[:3] == before[:3], (before, after)
     assert frame.locator("#page-2").evaluate("el => el.getBoundingClientRect().top < innerHeight")
+    # Both centre points must activate their corresponding preview page, without panning the host.
+    page.mouse.click(points[selectors[0]]["x"], points[selectors[0]]["y"])
+    page.wait_for_function("""target => document.getElementById('pdf-studio-preview').contentWindow.scrollY < target""",
+                           arg=after[3])
+    assert page.evaluate("""[scrollX, scrollY, document.querySelector('#pdf-studio-page-toc ol').scrollLeft]""") == before[:3]
 
 
 @pytest.mark.parametrize("width", (320, 1280))
