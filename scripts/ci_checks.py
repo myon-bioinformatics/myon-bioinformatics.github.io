@@ -370,16 +370,23 @@ def cmd_pages_screenshots(_args: argparse.Namespace) -> int:
 
 
 def cmd_pages_evidence_meta(_args: argparse.Namespace) -> int:
+    # 🧾 What this deployment publishes and what started it (a push, or the catalog refresh's own run and SHA).
+    trigger = {"event": os.environ.get("TRIGGER_EVENT", ""), "sha": os.environ.get("TRIGGER_SHA", ""),
+               "run": os.environ.get("TRIGGER_RUN", "")}
     data = {
         "sha": os.environ["PUBLISHED_SHA"],
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "desktop": {"path": "desktop.png", "viewport": "1440x900"},
         "mobile": {"path": "mobile.png", "viewport": "390x844"},
         "source": "GitHub Pages deployment",
+        # 📦 This run and attempt: its github-pages-<attempt> artifact is what deploy publishes.
+        "build_run": f"{os.environ.get('GITHUB_RUN_ID', '')}/{os.environ.get('GITHUB_RUN_ATTEMPT', '')}",
+        "trigger": trigger,
     }
     (ROOT / "_site/evidence/latest/meta.json").write_text(
         json.dumps(data, indent=2) + "\n", encoding="utf-8",
     )
+    _append_file("GITHUB_STEP_SUMMARY", f"🧾 📌 {data['sha']} · 📦 {data['build_run']} · ⚡ {trigger['event']} {trigger['sha']} {trigger['run']}\n")
     return 0
 
 

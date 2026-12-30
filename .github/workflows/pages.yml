@@ -31,11 +31,9 @@ on:
     branches: ["main"]
     types: [completed]
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
+# 🔒 Read-only by default: only deploy may write Pages (pages / id-token), only evidence may commit (contents).
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
 # Cancel obsolete PR previews while production deployments run to completion.
@@ -54,15 +52,21 @@ jobs:
       staged_checkout: ${{ steps.checkout.outputs.commit }}
     # Keep the three-engine staged regression running even on slow apt mirrors.
     timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 60 }}
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # 🗂 After a catalog refresh, only when main moved past the refresh's own SHA (an unchanged catalog commits nothing).
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha != github.sha)
+    permissions:
+      contents: read
+      pages: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The refresh commits after its own triggering SHA was recorded.
-          ref: ${{ github.event_name == 'workflow_run' && 'main' || github.sha }}
+          # 📌 One SHA for the whole run: after a catalog refresh (workflow_run) github.sha is main's head when it finished,
+          # so the refresh commit is in and a later push cannot slip in between build, clipboard and deploy.
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - name: Setup Pages
         if: github.event_name != 'pull_request'
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
@@ -284,6 +288,9 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           PUBLISHED_SHA: ${{ steps.checkout.outputs.commit }}
+          TRIGGER_EVENT: ${{ github.event_name }}
+          TRIGGER_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          TRIGGER_RUN: ${{ github.event.workflow_run.html_url }}
         run: python3 -S -m scripts.ci_checks pages-evidence-meta
 
       - name: Upload artifact
@@ -295,10 +302,9 @@ jobs:
   # 📋 tests/studio_routes_browser.py on the staged site (Python Playwright), one job per browser:
   # Chromium, and Firefox and WebKit on a pull request. Serial in build it was the Pages tail
   # (median 343s on a pull request, worst 1100s on 2026-12-22). The browser jobs now run side by side after build.
-  # 🗂 Not after the catalog refresh (workflow_run): it commits api/repos.json alone, on code its own push already checked.
+  # 🗂 After a catalog refresh too: deploy publishes only a SHA this job checked (Chromium only, as on a push).
   clipboard:
     needs: build
-    if: github.event_name != 'workflow_run'
     timeout-minutes: 25
     runs-on: ubuntu-latest
     strategy:
@@ -310,6 +316,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.build.outputs.staged_checkout }}
+          persist-credentials: false
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -385,7 +392,11 @@ jobs:
   # Deployment job
   deploy:
     timeout-minutes: 15
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.build.result == 'success' && (needs.clipboard.result == 'success' || github.event_name == 'workflow_run') }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.build.result == 'success' && needs.clipboard.result == 'success' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
