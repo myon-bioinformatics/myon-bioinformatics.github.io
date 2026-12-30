@@ -396,6 +396,7 @@ programs[11]:
         truth: unknown
         amount: 8000
   - id: kogaku-ryoyohi
+    estimate_review: 診療月・自己負担割合・所得区分・多数回該当を公式資料で確かめてから計算します。現行の概算式は対象条件の確認が未完了です。
     emoji: 🏥
     name: 高額療養費
     plain: 同じ月に払いすぎた医療費が戻る
@@ -1369,6 +1370,7 @@ programs[12]:
         truth: "false"
         amount: null
   - id: jido-fuyo
+    estimate_review: 扶養親族数・法定の所得と境界額の確認が必要なため、概算は再検証中です。公式様式・申請先は案内できます。
     emoji: 👩‍👧
     name: 児童扶養手当
     plain: ひとり親などに月最大約4万8千円と加算が出る

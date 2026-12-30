@@ -362,6 +362,7 @@ def view(guide: Guide, state: dict, words: dict) -> dict:
                  + "".join(f'<p class="guide-exception">❗ {e(one)}</p>' for one in row["exceptions"]) + f'{money}'
                 + ("".join(f'<p class="guide-mark" data-guide-source-state="{e(status)}">{e(words[status])}</p>'
                            for status in sorted({source.get("observation", "unverified") for source in program["sources"]} - {"same", "changed"})))
+                + (f'<p class="guide-mark">{e(program["estimate_review"])}</p>' if program.get("estimate_review") else "")
                 + (f'<button type="button" class="ui-button" data-guide-detail>{e(words["medical_detail"])}</button>'
                    if program.get("amount_owner") == "application-assistance" and not program.get("held") else "")
                 + f'<p><small>⏰ {e(program["deadline"])}</small></p>'
@@ -532,6 +533,8 @@ def published(data: dict, observed: dict) -> dict:
     rows = [{**{key: value for key, value in row.items() if key != "tests"}, "sources": list(map(source, row["sources"]))} for row in data["programs"]]
     # The nearby Aoi panel is the only published detailed medical deduction calculator.
     for row in rows:
+        if row.get("estimate_review"):
+            row["amounts"] = []
         if row["id"] == "iryohi-kojo":
             row["amounts"] = []
             row["amount_owner"] = "application-assistance"

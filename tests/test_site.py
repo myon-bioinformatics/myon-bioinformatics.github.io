@@ -1140,7 +1140,8 @@ def test_document_design_presets_are_fixed_and_keep_print_and_private_payloads()
             payload = json.loads(re.search(r'<script type="application/json" id="pdf-studio-config">(.*?)</script>', page, re.S)[1])
             assert "data-ui-design" not in payload["paged"] and "data-ui-design" not in payload["css"]
             # 🗂️ one card per heading of the casebook, holding the fields whose cells stand under it, each field once
-            groups = re.findall(r"<fieldset><legend>(.*?)</legend>(.*?)</fieldset>", page, re.S)
+            field_form = re.search(r'id="pdf-studio-field-form".*?</form>', page, re.S)[0]
+            groups = re.findall(r"<fieldset><legend>(.*?)</legend>(.*?)</fieldset>", field_form, re.S)
             assert [title for title, _ in groups] == ["申請する免許状", "申請者の連絡先", "受付側の記録欄", "文化財資料：登録台帳のレイアウト見本"]
             assert [name for _, inputs in groups for name in re.findall(r' name="(\w+)"', inputs)] == [row["name"] for row in rich.document_fields()]
             assert 'id="pdf-studio-field-form" data-chrome-private' in page
@@ -8314,6 +8315,9 @@ def test_the_guide_s_room_answers_as_the_repository_does(guide, tmp_path):
     for name, source in tool.python_sources(ROOT).items():
         (tmp_path / name).write_text(source, encoding="utf-8")
     assert "quotes" not in (tmp_path / "procedures.json").read_text(encoding="utf-8")
+    published = json.loads((tmp_path / "procedures.json").read_text(encoding="utf-8"))
+    held = {row["id"] for row in published["programs"] if row.get("estimate_review") and not row["amounts"]}
+    assert {"kogaku-ryoyohi", "jido-fuyo"} <= held
     from scripts.cli_support import rich_markdown as rich
     words = tool.guide_words()
     asked = json.dumps({"args": [tool.start(), {"kind": "consult", "text": "会社をクビになった", "events": []}, words]})

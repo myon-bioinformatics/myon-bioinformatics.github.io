@@ -1916,7 +1916,7 @@ def test_judgment_judge_example_fits_its_page() -> None:
 
 # ── ▶ ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("tool, make", [("pdf-studio", rich_markdown.pdf_panel), ("judgment", search_tool.search_panel),
+@pytest.mark.parametrize("tool, make", [("pdf-studio", lambda ui: rich_markdown.pdf_panel_with_guide(ui)["tools/#pdf-studio"]), ("judgment", search_tool.search_panel),
                                         ("model-studio", lambda ui: model_studio.model_panel(ui)["tools/#model-studio"])])
 def test_examples_go_where_the_tool_has_a_field(tool, make) -> None:
     import pysaiyanweboo as ui

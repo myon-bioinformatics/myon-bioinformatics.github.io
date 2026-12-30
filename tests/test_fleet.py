@@ -531,7 +531,7 @@ def test_pages_studio_install_and_tests_share_one_locked_environment():
         assert run.call_args_list == [
             call([*environment, "playwright", "install", "--with-deps", "chromium", "firefox", "webkit"]),
             call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10", "-n", "2",
-                  "-k", "takes_the_clipboard and not chromium or (tone_composer or read_aloud or restore_spell_code or molecule or model_studio or rich_markdown_live_esm or reviewed_equations_across_three_workshops or unit_studio_handwriting_and_pc_candidates or pdf_studio_application_assistance or line_chart_time or spectral_readouts or video_archify or workshop_draws or switching_tools)"
+                  "-k", "takes_the_clipboard and not chromium or (tone_composer or read_aloud or restore_spell_code or text_art_box_cells or molecule or model_studio or rich_markdown_live_esm or reviewed_equations_across_three_workshops or unit_studio_handwriting_and_pc_candidates or pdf_studio_application_assistance or procedure_guide_leads_from_words or line_chart_time or spectral_readouts or video_archify or workshop_draws or switching_tools or standard_sort_replay)"
                         " and not (tone_composer_toon or tone_composer_restores_swapped or tone_composer_keeps_whole_draft)"]),
         ]
 

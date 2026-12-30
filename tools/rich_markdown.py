@@ -3221,7 +3221,7 @@ def pdf_panel(ui, guide=None):
     }) + '</div>'
     body = (
         f'<main class="ui-page" id="pdf-studio-panel"{design["root"]}><h1>📄 申請・PDF工房</h1>'
-        + (guide[0] if guide else "")
+        + ('<details id="procedure-guide-fold" class="ui-panel"><summary>🧭 行政手続きナビ・制度を探す</summary>' + guide[0] + "</details>" if guide else "")
         + assistance.panel(application, application_link)
         + region_html(layout["page"], {"library": library, "workspace": workspace, "original": original})
         + f'<script type="application/json" id="pdf-studio-config">{config}</script>'

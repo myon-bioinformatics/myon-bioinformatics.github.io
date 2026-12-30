@@ -38,14 +38,14 @@ def test_pdf_studio_says_the_tokyo_limits_once_above_and_folds_the_details_in_it
     # In ❓: the whole note, closed.
     assert page.count("この工房の様式は東京都版の複製です。") == 1 and "この工房の様式は東京都版の複製です。" in manual and "他県では書式が異なります。" in manual
     assert "銃砲刀剣類の登録は都道府県ごとに行い" in manual and "m_shinsei_11_r0404" in manual
-    assert manual.count("<details") == 5 and not re.search(r"<details[^>]*\sopen", manual)
+    assert manual.count("<details") == 9 and not re.search(r"<details[^>]*\sopen", manual)
     assert "https://www.kensetsu.metro.tokyo.lg.jp/jimusho/ichiken/doro-kasen-kanri/senyo" in manual
     assert "research/tokyo_pdf_text_layer.md" in manual and "編集・印刷の対象には含みません" in manual
 
     # A procedure group is not a ninth printable case. The official navigation
     # contains only static, exact public links, never values from the form.
     # Isolate the actual last accordion item independently of markup around it.
-    npo_item = re.findall(r'<details\b[^>]*>.*?</details>', manual, re.S)[-1]
+    npo_item, = [item for item in re.findall(r'<details\b[^>]*>.*?</details>', manual, re.S) if "NPO法人の設立認証（公式手続き・参照のみ）" in item]
     assert "NPO法人の設立認証（公式手続き・参照のみ）" in npo_item
     prefix = "https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/"
     expected = [prefix + path for path in (

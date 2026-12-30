@@ -5804,6 +5804,9 @@ def test_procedure_guide_leads_from_words_to_a_likely_procedure(staged_chromium,
         page.on("request", lambda request: sent.append(request.url + (request.post_data or "")))
         assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#pdf-studio").ok
         guide = page.locator("#procedure-guide-panel")
+        expect(guide).to_be_hidden()
+        page.locator("#procedure-guide-fold > summary").click()
+        expect(guide).to_be_visible()
         expect(guide.locator("#procedure-guide-question")).to_be_hidden()
         guide.locator("#procedure-guide-text").fill("去年入院して病院代が30万円かかった")
         guide.locator("#procedure-guide-go").click()
