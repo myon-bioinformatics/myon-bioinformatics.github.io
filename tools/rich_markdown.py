@@ -3780,7 +3780,7 @@ const put = async ({set, text}, root) => {
   if (!button) return;
   if (await until(() => !button.disabled)) button.click();   // ⏳ a tool that is still drawing its own first picture
 };
-// 🪶 a kind's samples are fetched when it is opened, and the strip shows where it stands; one that failed is asked for again next time
+// 🪶 a tool's or a kind's samples are fetched when it is opened, and the strip shows where it stands; one that failed is asked for again next time
 const open = async kind => {
   const far = kind.querySelector(":scope>template[data-src]"), strip = kind.parentElement.querySelector(":scope>.ui-navbar");
   const link = strip?.querySelector(`a[href="#${CSS.escape(kind.querySelector("h2,h3")?.id ?? "")}"]`);
@@ -3801,6 +3801,10 @@ const open = async kind => {
 };
 home.addEventListener("toggle", event => { if (event.target.open && event.target.matches(".ui-nav-section")) open(event.target); }, true);
 for (const kind of home.querySelectorAll(".ui-nav-section[open]")) open(kind);
+// 📖 全部開く shows every tool at once: those still in their own files are fetched then
+home.addEventListener("change", event => {
+  if (event.target.matches(".ui-nav-every:checked")) for (const kind of event.target.parentElement.querySelectorAll(":scope>.ui-nav-section")) open(kind);
+});
 home.addEventListener("click", async event => {
   const button = event.target.closest("[data-example-copy],[data-example-open]");
   if (!button) return;
@@ -3906,22 +3910,31 @@ def kind_sections(section, extra=""):
     return section[:heads[0][0]] + nav + "\n" + section[heads[0][0]:heads[1][0]].rstrip("\n") + extra + "\n\n" + section[heads[1][0]:]
 
 
-KIND = re.compile(r'(<details class="ui-nav-section" name="[^"]+" data-ui-nav-at="(\d+)"(?: open)?><summary>.*?</summary>)', re.S)
+SECTION = re.compile(r'<details class="ui-nav-section" name="([^"]+)" data-ui-nav-at="(\d+)"(?: open)?><summary>.*?</summary>\s*<h[23] id="([^"]+)".*?</h[23]>', re.S)
 
 
-def kinds_apart(fragment):
-    """🪶 The drawn sections of :func:`kind_sections` with every one but the first left for its own file, fetched when it is opened
-    (``EXAMPLES_SCRIPT``): what is left of it is its heading, so a link to it still lands. ``(fragment, {address: markup})``."""
-    before, *rest = KIND.split(fragment)
-    files, out = {}, [before]
-    for opening, at, body in zip(rest[::3], rest[1::3], rest[2::3]):
-        if out[1:]:
-            heading, body = re.match(r"(\s*<h3\b.*?</h3>)(.*)", body, re.S).groups()
-            body, end = body[:(cut := body.rindex("</details>"))], body[cut:]
-            files[f"views/{EXAMPLES}-{at}.html"] = figure_css_once(body)
-            body = f'{heading}<template data-src="views/{EXAMPLES}-{at}.html"></template>{end}'
-        out += [opening, body]
-    return "".join(out), files
+def kinds_apart(fragment, address=lambda at, _: f"views/{EXAMPLES}-{at}.html"):
+    """🪶 The sections of the first strip in ``fragment`` (:func:`kind_sections`' kinds, or 🗃️'s tools) with every one but the
+    first left for its own file at ``address(at, heading id)``, fetched when it is opened (``EXAMPLES_SCRIPT``): what is left of
+    it is its heading, so a link to it still lands. ``(fragment, {address: markup})``."""
+    found = list(SECTION.finditer(fragment))
+    files, out, at = {}, [], 0
+    for one in found[1:]:
+        if one[1] != found[0][1]:
+            continue
+        depth = 0
+        for tag in re.finditer(r"<(/?)details\b", fragment[one.start():]):
+            depth += -1 if tag[1] else 1
+            if not depth:
+                end = one.start() + tag.start()
+                break
+        else:
+            raise ValueError(f"🪶 {one[3]} has no end")
+        name = address(one[2], html.unescape(one[3]))
+        files[name] = figure_css_once(fragment[one.end():end])
+        out += [fragment[at:one.end()], f'<template data-src="{name}"></template>']
+        at = end
+    return "".join(out) + fragment[at:], files
 
 
 def example_buttons(fragment, sets, names, *, scope="各工房"):
@@ -4011,6 +4024,9 @@ def examples_panel(ui):
     fragment = example_buttons(fragment.replace("language-toon-page", "language-toon"), sets, names)
     if TOOL in sections:
         fragment = fragment.replace(f"<p>{kinds}</p>", drawn, 1)
+    # 🪶 one tool at a time: every tool's section but the first is fetched when it is opened, so the page starts small (#1061)
+    fragment, tools = kinds_apart(fragment, lambda _, heading: f"views/{heading}.html")
+    files |= tools
     config = psw_shared.script_json({"sets": sets, "words": {name: words[name] for name in ("replace", "wait", "failed")}})
     body = (f'<main class="ui-page manuscript-panel" id="examples-panel"><h1>{html.escape(title, quote=False)}</h1>{fragment}</main>'
             f'<script type="application/json" id="examples-config">{config}</script>')
