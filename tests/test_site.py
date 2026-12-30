@@ -8508,6 +8508,11 @@ def test_the_source_monitor_keeps_previous_evidence_when_pdf_crypto_is_unavailab
     monkeypatch.setitem(sys.modules, "pypdf", SimpleNamespace(PdfReader=lambda _: SimpleNamespace(pages=[SimpleNamespace(extract_text=lambda: "Ո଒ͷհޢΛ")])))
     garbled = tool.observe(data, previous, lambda _: tool.page_text(b"%PDF-letters without a map"), "2027-01-08")[source["url"]]
     assert garbled["state"] == "unread" and garbled["found"] == ["対象条件"]                                # 🔡 not an amendment
+    for text in ("対象条件", "カタカナ", "対象条件：𠮷"):
+        monkeypatch.setitem(sys.modules, "pypdf", SimpleNamespace(PdfReader=lambda _: SimpleNamespace(pages=[SimpleNamespace(extract_text=lambda: text)])))
+        assert tool.page_text(b"%PDF-readable fixture") == tool.plain(text)
+    monkeypatch.setitem(sys.modules, "pypdf", SimpleNamespace(PdfReader=lambda _: SimpleNamespace(pages=[SimpleNamespace(extract_text=lambda: "対象条件")])))
+    assert tool.observe(data, previous, lambda _: tool.page_text(b"%PDF-readable table"), "2027-01-08")[source["url"]]["state"] == "same"
 
 
 def test_the_answers_are_kept_only_as_a_file_and_open_again(guide):
