@@ -8230,6 +8230,29 @@ def test_the_guide_goes_from_words_to_the_next_question_and_never_stops_at_unkno
             tool.step(ready, state, wrong)
 
 
+@pytest.mark.parametrize("text,facts", [
+    ("父が亡くなった", {"dead_relation": "parent"}), ("先月お母さんが病院で亡くなった", {"dead_relation": "parent"}), ("私の父が他界して2か月", {"dead_relation": "parent", "death_months": 2}),
+    ("夫が亡くなって3か月たった", {"dead_relation": "spouse", "death_months": 3}), ("昨日、妻を亡くした", {"dead_relation": "spouse"}), ("今朝、祖父が亡くなった", {"dead_relation": "grand", "death_months": 0}),
+    ("兄が亡くなった", {"dead_relation": "sibling"}), ("7歳の娘が亡くなった", {"dead_relation": "child", "youngest_age": None}),
+    ("叔父が亡くなった", {"dead_relation": None}), ("義父が亡くなった", {"dead_relation": None}), ("友人の母が亡くなった", {"dead_relation": None}), ("父の兄が亡くなった", {"dead_relation": None}),
+    ("横浜市で7歳の子どもの病院代がかかる", {"youngest_age": 7, "city": "yokohama"}), ("息子が3歳で保育園", {"youngest_age": 3}), ("5歳と2歳の子どもがいる", {"youngest_age": None}),
+    ("子どもが生まれる", {"youngest_age": 0}), ("妊娠中に会社を辞めた", {"youngest_age": 0}), ("生後3か月の赤ちゃん", {"youngest_age": 0}), ("子どもが生まれた", {"youngest_age": None}), ("流産した。妊娠中だった", {"youngest_age": None}),
+    ("82歳の母の介護、要介護3", {"care_age": 82, "care_level": "kaigo", "ev_care": "yes"}), ("要支援2と言われた", {"care_level": "shien"})])
+def test_the_guide_does_not_ask_again_what_was_written(guide, text, facts):
+    """💬 Who died, how old the child is, how much care: read where the words say it, and left to the question where they do not."""
+    got = guide[1].read(text)
+    assert {name: got.get(name) for name in facts} == facts
+
+
+def test_unticking_what_happened_takes_it_back(guide):
+    tool, ready = guide
+    state = tool.step(ready, tool.start(), {"kind": "consult", "text": "父が亡くなった", "events": []})
+    state = tool.step(ready, state, {"kind": "consult", "text": "7歳の子の病院代", "events": []})                 # its box was unticked before 🔎
+    assert {name for name in ready.events if name in state["facts"]} == {"ev_medical"} | ({"ev_child"} & set(state["facts"]))
+    again = tool.step(ready, state, {"kind": "consult", "text": "", "events": ["ev_medical"]})
+    assert again["facts"]["ev_medical"] == "yes" and "ev_child" not in again["facts"] and again["facts"]["youngest_age"] == 7
+
+
 def test_the_guide_reads_the_examples_the_page_offers(guide):
     tool, ready = guide
     from scripts.cli_support import rich_markdown as rich

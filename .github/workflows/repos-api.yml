@@ -54,13 +54,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: uv run --locked --only-group catalog python scripts/repos_catalog.py --owner myon-bioinformatics --output api/repos.json --honesty api/honesty.json
 
-      # 🔁 The official pages behind 🧭 行政手続きナビ: are the sentences its rules rest on still there? A page that does not answer keeps
-      # what the last run found; a failed step leaves the file as it is and never holds the catalog.
-      - name: Look the procedures' sources up again
-        continue-on-error: true
-        timeout-minutes: 16
-        run: uv run --locked --only-group sources python -m scripts.ci_checks refresh-procedure-sources
-
       - name: Commit the refreshed API when it changed
         id: refresh
         env:
@@ -107,3 +100,12 @@ jobs:
           path: ${{ runner.temp }}/repos-api-update.json
           if-no-files-found: error
           retention-days: 14
+
+      # 🔁 The official pages behind 🧭 行政手続きナビ: are the sentences its rules rest on still there? A page that does not answer keeps
+      # what the last run found. It takes minutes, so it comes after the catalog and commits its own file on top of main as it is by then.
+      - name: Look the procedures' sources up again
+        continue-on-error: true
+        timeout-minutes: 16
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: uv run --locked --only-group sources python -m scripts.ci_checks refresh-procedure-sources
