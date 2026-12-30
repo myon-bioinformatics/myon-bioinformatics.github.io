@@ -342,10 +342,9 @@ def results(guide: Guide, state: dict) -> dict:
             "waiting": sum(said == "unknown" for said in truth.values()) - sum(truth[row["id"]] == "unknown" for row in confirm)}
 
 
-def view(guide: Guide, state: dict, words: dict) -> dict:
+def view(guide: Guide, state: dict, words: dict, *, preview: str | None = None) -> dict:
     """The page's pieces by element: the question, the cards, what was taken away and what was understood."""
     e = lambda value: html.escape(str(value), quote=True)
-    got = results(guide, state)
     link = lambda row, mark: f'<a class="ui-button" target="_blank" rel="noopener noreferrer" href="{e(row["url"])}">{mark} {e(row["label"])} ↗</a>'
     act = lambda label, **action: f'<button type="button" class="ui-button" data-guide="{e(json.dumps(action, ensure_ascii=False))}">{e(label)}</button>'
 
@@ -385,6 +384,15 @@ def view(guide: Guide, state: dict, words: dict) -> dict:
                 + "".join(f'<li>🧮 {e(one["label"])}: {e(one["note"])}</li>' for one in row["amounts"]) + "</ul></details>"
                 f'<details><summary>{e(words["sources"])}</summary><ul>{sources}</ul></details></article>')
 
+    if preview is not None:
+        # Looking at a search result is not an answer or a finding of eligibility.
+        program = guide.programs.get(preview)
+        if program is None:
+            return {"selected": ""}
+        return {"selected": card({"id": preview, "amounts": [], "open": [], "exceptions": [],
+                                  "held": bool(program.get("held")), "zero": False}, False)}
+
+    got = results(guide, state)
     question = got["question"]
     if question:
         row = guide.facts[question["fact"]]
@@ -450,6 +458,8 @@ def act(state: dict, action: dict | None, words: dict) -> dict:
     if "guide" not in _GUIDES:
         _GUIDES["guide"] = Guide(json.loads((Path(__file__).parent / "procedures.json").read_text(encoding="utf-8")))
     guide = _GUIDES["guide"]
+    if (action or {}).get("kind") == "preview":
+        return view(guide, start(), words, preview=str(action.get("id", "")))
     said = ""
     if (action or {}).get("kind") == "open":
         try:
@@ -490,6 +500,7 @@ const cfg = JSON.parse(document.getElementById("procedure-guide-config").textCon
 const $ = id => root.querySelector("#procedure-guide-" + id);
 let state = cfg.initial, past = [], room, booting, turn = 0, summary = "";
 const say = text => { $("status").textContent = text; };
+let previewTurn = 0, lastRoute, routeOpened = false;
 const boot = () => {                                   // 🐍 warmed by the first touch, before the first question is sent
   room ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.sources, module: "makimono_pyodide"});
   return booting ??= Promise.resolve(room.ready || room.boot()).catch(error => { room = booting = undefined; throw error; });
@@ -503,7 +514,9 @@ const draw = (got, focus) => {
   $("keep").disabled = !got.events.length;
   if (focus) { $("question").focus({preventScroll: true}); $("question").scrollIntoView({block: "nearest"}); }
 };
+const clearPreview = () => { ++previewTurn; $("selected").replaceChildren(); $("selection").hidden = true; };
 const act = async (action, {from = state, keep = true, focus = true} = {}) => {
+  clearPreview();
   const mine = ++turn;
   root.setAttribute("aria-busy", "true");
   try {
@@ -519,6 +532,41 @@ const act = async (action, {from = state, keep = true, focus = true} = {}) => {
     if (mine === turn) root.removeAttribute("aria-busy");
   }
 };
+// The existing view router owns the hash. Read only its explicit, known procedure target.
+const routeWindow = window.parent;
+const route = async () => {
+  if (!root.isConnected || lastRoute === routeWindow.location.hash) return;
+  lastRoute = routeWindow.location.hash;
+  clearPreview();
+  const id = /^#pdf-studio\?procedure=([a-z0-9-]+)$/.exec(lastRoute)?.[1];
+  const fold = root.closest("details");
+  if (!cfg.programs.includes(id)) {
+    if (routeOpened) fold.open = false;
+    routeOpened = false;
+    return;
+  }
+  routeOpened = true;
+  fold.open = true;
+  $("selection").hidden = false;
+  $("selected").textContent = cfg.words.booting;
+  const mine = previewTurn;
+  try {
+    await boot();
+    const got = JSON.parse(await room.call("invoke_json", ["procedure_guide", "act", JSON.stringify({args: [cfg.initial, {kind: "preview", id}, cfg.words]})]));
+    if (mine !== previewTurn) return;
+    $("selected").innerHTML = got.selected;
+    $("selection").scrollIntoView({block: "nearest"});
+  } catch (error) {
+    if (mine === previewTurn) $("selected").textContent = cfg.words.failed;
+  }
+};
+routeWindow.addEventListener("hashchange", route);
+routeWindow.document.addEventListener("ui-chrome-view", route);
+addEventListener("pagehide", () => {
+  routeWindow.removeEventListener("hashchange", route);
+  routeWindow.document.removeEventListener("ui-chrome-view", route);
+}, {once: true});
+route();
 for (const kind of ["focusin", "pointerdown"]) root.addEventListener(kind, () => boot().catch(() => {}), {once: true});
 root.addEventListener("submit", event => {
   event.preventDefault();
@@ -551,6 +599,7 @@ $("open").addEventListener("change", async ({target}) => {      // 📂 only a f
 """
 
 CSS = """#procedure-guide-panel{min-width:0}
+#procedure-guide-selected>.guide-card{width:auto;max-width:100%;box-sizing:border-box}
 #procedure-guide-panel :is(.ui-button,.ui-input){min-height:44px;max-width:100%}
 #procedure-guide-panel :is(h2,h3,p){margin:0 0 8px}
 #procedure-guide-panel h2{font-size:1.25rem}#procedure-guide-panel h3{font-size:1.125rem}
@@ -706,6 +755,7 @@ def guide_parts() -> tuple[str, str, dict]:
     events = "".join(f'<label><input type="checkbox" data-guide-event data-chrome-private value="{e(row["id"])}"> {e(row["emoji"])} {e(row["label"])}</label>' for row in data["events"])
     samples = "".join(f'<button type="button" class="ui-button" data-guide-sample>{e(one)}</button>' for one in words["samples"].split(" / "))
     body = (f'<section class="ui-panel" id="{TOOL}-panel" data-started="false" data-chrome-private><h2>{e(title)}</h2>'
+            f'<section id="{TOOL}-selection" hidden><h3>{w("selected")}</h3><div id="{TOOL}-selected" aria-live="polite"></div></section>'
             f'<form id="{TOOL}-form"><label for="{TOOL}-text">{w("consult")}</label>'
             f'<textarea class="ui-input" id="{TOOL}-text" rows="2" maxlength="2000" autocomplete="off" data-chrome-private placeholder="{w("placeholder")}"></textarea>'
             f'<div class="guide-row" data-guide-samples role="group" aria-label="{w("samples_label")}">{samples}</div>'
@@ -721,7 +771,7 @@ def guide_parts() -> tuple[str, str, dict]:
             f'<details><summary>{w("gone")}</summary><div id="{TOOL}-away"></div></details></section>'
             f'<noscript>{w("noscript")}</noscript></section>')
     rooms = rich.room_bundles(python_sources(), ROOM)
-    config = json.dumps({"initial": start(), "words": words, "sources": ["./" + path.removeprefix("tools/") for path in rooms],
+    config = json.dumps({"initial": start(), "words": words, "programs": [row["id"] for row in data["programs"]], "sources": ["./" + path.removeprefix("tools/") for path in rooms],
                          "pyodide": rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]}, ensure_ascii=False).replace("</", "<\\/")
     return (body + f'<script type="application/json" id="{TOOL}-config">{config}</script>' + _psw_shared.module_script(SCRIPT),
             CSS + "#pdf-studio-panel #procedure-guide-text{min-height:4rem}", rich.room_files(rooms))

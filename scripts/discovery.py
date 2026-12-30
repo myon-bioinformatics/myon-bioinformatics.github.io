@@ -68,6 +68,16 @@ def pdf_rows(report, commit, parse_toon):
                 reference_only=True,reference_id=ident))
     return result
 
+def _procedure_href(ident, parent):
+    """Only the canonical procedure identity can select a guide card."""
+    if parent != "Tool:pdf-studio":
+        return None
+    match = re.fullmatch(r"pdf-studio/procedure/([a-z0-9-]+)", ident)
+    # The detailed medical rule has its own Aoi node; the guide owns its card.
+    program = match[1] if match else "iryohi-kojo" if ident == "pdf-studio/jp-medical-expense-deduction-ordinary" else None
+    return SITE + "tools/#pdf-studio?procedure=" + program if program else None
+
+
 def catalog(graph, tool_ids, report="", aoi_commit="", *, parse_toon=None, features=None, active_repos=None):
     nodes={n["id"]:n for n in graph["nodes"]}
     by=defaultdict(list)
@@ -87,7 +97,7 @@ def catalog(graph, tool_ids, report="", aoi_commit="", *, parse_toon=None, featu
             if typ=="Procedure":about=_clean(about+" "+" ".join(n.get("keywords", [])))
             if typ!="Tool":about=_clean(about+" "+parent["name"])
             result.append(dict(id=ident,kind="workshop" if typ=="Tool" else "topic",label=label,about=about,
-                               parent=route,href=SITE+"tools/#"+route.split(":",1)[1]))
+                               parent=route,href=(_procedure_href(ident, route) if typ=="Procedure" else None) or SITE+"tools/#"+route.split(":",1)[1]))
         elif typ=="Repository" and (active_repos is None or n["name"] in active_repos) and _https(n.get("url") or ""):
             topics=[{"id": i, "label": nodes[i]["name"]} for i in by[ident,"about"] if i in nodes and nodes[i]["type"]=="Keyword"]
             result.append(dict(id=ident,kind="repository",label=n["name"],
@@ -120,6 +130,9 @@ def _known_link(row):
     if row.get("kind") == "repository":
         return (isinstance(href, str)
                 and re.fullmatch(r"https://github\.com/myon-bioinformatics/[A-Za-z0-9_.-]+", href))
+    selected = _procedure_href(row["id"], row.get("parent")) if row["kind"] == "topic" else None
+    if selected:
+        return href == selected
     return isinstance(href, str) and re.fullmatch(re.escape(SITE)+r"tools/#[a-z0-9-]+", href)
 
 

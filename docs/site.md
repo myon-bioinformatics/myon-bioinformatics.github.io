@@ -20283,6 +20283,7 @@ words:
   unmatched: 未照合（根拠の文が一致しません）
   unread: 未取得（今回の確認ができませんでした）
   observed: 自動確認日
+  selected: 🔎 検索で選んだ制度（対象かどうかは判定前）
   medical_detail: 🧮 医療費控除の詳細な概算へ
 ```
 
