@@ -902,7 +902,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'api/repos.json', 'api/honesty.json',
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py', 'scripts/search_tool.py', 'scripts/cli_support.py',   # 📦 the sibling-module loader (#622)
         'tools/rich_markdown.py', 'docs/better-than-word-presets.toon', 'docs/site.md', 'docs/intro.ja.md',
-        'assets/spell-dictionary.txt',                                                    # 🔳 the words 📜 spells are deflated with
+        'assets/spell-dictionary.zlib',                                                    # 🔳 the words 📜 spells are deflated with
         *(path for path, _ in load_module('fixture_rich_markdown_presets', 'tools/rich_markdown.py').preset_entries() if '#' not in path),
         *(path for path, _ in load_module('fixture_rich_markdown_simulations', 'tools/rich_markdown.py').simulation_entries()),
         'scripts/london-dragon.toon', 'scripts/chat.py', 'scripts/discovery.py', 'scripts/honesty.py', 'scripts/publish_composition.py', 'scripts/song_toon.py',
