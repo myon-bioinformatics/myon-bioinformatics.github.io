@@ -11,6 +11,7 @@ A0 = "https://github.com/myon-bioinformatics/Aoi/blob/"
 PDF_REPORT = "research/tokyo_pdf_text_layer.md"
 SCHEMA = "portfolio-discovery/1"
 PDF_SCHEMA = "portfolio-pdf-references/1"
+PDF_SOURCE_SCHEMAS = ("tokyo-pdf-source-intake-v1", "tokyo-pdf-benchmark-v1")
 CATALOG_PATH = "docs/discovery.json"
 VECTOR_FLOOR = .25
 
@@ -44,9 +45,20 @@ def pdf_rows(report, commit, parse_toon):
         if hit[1] is not None:
             heading=_clean(hit[1]); continue
         raw=hit[2]
-        if not raw.startswith(("schema: tokyo-pdf-source-intake-v1\n","schema: tokyo-pdf-benchmark-v1\n")):
+        # Inspect only the first schema field using the same fixed TOON codec.
+        # A valid quoted scalar has the same identity as an unquoted scalar.
+        # Other TOON blocks in the research report are not source records.
+        header = raw.split("\n", 1)[0]
+        if not header.startswith("schema:"):
             continue
-        data=parse_toon(raw)
+        schema = parse_toon(header).get("schema")
+        if schema not in PDF_SOURCE_SCHEMAS:
+            continue
+        # Once the schema is recognized, malformed or incomplete source data
+        # must fail the receipt rather than silently dropping a set of forms.
+        data = parse_toon(raw)
+        if data.get("schema") != schema or not isinstance(data.get("forms"), list) or not data["forms"]:
+            raise ValueError("invalid PDF source forms")
         source_index = data.get("source_index")
         if source_index and not _https(source_index):
             raise ValueError("malformed reference source index")
