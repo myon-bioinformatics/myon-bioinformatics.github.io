@@ -287,7 +287,6 @@ let nextTrack = 0;
 const extraKind = id => /^(display|narration|annotation)-[1-9][0-9]{0,8}$/.exec(id)?.[1];
 const trackLabel = id => videoTrackLabels[id]?.() ??
   `${extraKind(id) === "display" ? words.captions : extraKind(id) === "annotation" ? words.annotation : words.speech} ${id.split("-").at(-1)}`;
-const MARKS = ["text", "box", "arrow"];
 // One active text field; changing/removing a track closes the pending ink session.
 let handTicket = 0, handEdit = null;
 function closeVideoHandwriting(row = null) {
@@ -316,6 +315,7 @@ function openVideoHandwriting(row, id) {
 window.addEventListener("hashchange", () => closeVideoHandwriting());
 window.addEventListener("pagehide", () => closeVideoHandwriting());
 
+const MARKS = ["text", "box", "arrow"];
 const markFields = {x:[0,100,12,"annotation_x"], y:[0,100,33,"annotation_y"], size:[1,100,28,"annotation_size"],
   turn:[-180,180,0,"annotation_turn"], at:[0,1200,0,"annotation_at"], duration:[.04,1200,2,"annotation_for"]};
 const markSettings = value => {

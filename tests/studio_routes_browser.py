@@ -2578,12 +2578,35 @@ def test_model_studio_paired_marker_sweep_is_local_and_reversible(molecule_chrom
 
         generate()
         assert page.evaluate("markerFixture.asks") == 0
+        page.evaluate(r"""() => {
+          const f=markerFixture, dot=document.querySelector('#model-marker-point');
+          f.sweepSamples=[];
+          let anchor=null, count=0, phase=0;
+          const near=(x,target)=>Math.abs(x-target)<.25;
+          const observer=new MutationObserver(records=>{
+            if(!records.some(r=>r.attributeName==='cx'))return;
+            const x=Number(dot.getAttribute('cx')), y=Number(dot.getAttribute('cy')), t=performance.now();
+            f.sweepSamples.push({t,x,y,phase});
+            if(phase===0&&near(x,0)&&near(y,0)){
+              anchor??=t;count++;
+              if(count>=3&&t-anchor>=100){phase=1;f.x=.63;f.paint();}
+            } else if(phase===1&&near(x,2.6)&&near(y,0)){
+              phase=2;f.x=.84;f.paint();
+            } else if(phase===2&&near(x,6.8)&&near(y,0)){
+              observer.disconnect();
+            }
+          });
+          observer.observe(dot,{attributes:true,attributeFilter:['cx']});
+          f.stopSweepObservation=()=>observer.disconnect();
+        }""")
         start()
-        page.wait_for_timeout(280)
-        for x in (.63,.78,.84):
-            page.evaluate("x=>{markerFixture.x=x;markerFixture.paint()}",x)
-            page.wait_for_timeout(100)
-        expect(result).to_contain_text("払って退避しました",timeout=5000)
+        try:
+            expect(result).to_contain_text("払って退避しました",timeout=5000)
+        except AssertionError:
+            print("Actual paired-marker samples:",page.evaluate("markerFixture.sweepSamples"))
+            raise
+        finally:
+            page.evaluate("markerFixture.stopSweepObservation()")
         expect(page.locator("#model-stowed")).to_be_visible()
         assert page.evaluate("markerFixture.stopped") == 1
         page.locator("#model-recall").click()
@@ -3932,8 +3955,11 @@ def test_rotation_replay_uses_actual_samples_and_local_object_art(staged_chromiu
         assert cyclic.locator("figure.dragowing-figure").count() == 2
         expect(cyclic).to_contain_text("作用素の位数")
         expect(cyclic).to_contain_text("1e-12")
+        expect(cyclic).to_contain_text("実次元は d の2倍")
+        expect(cyclic).not_to_contain_text("172800 s")
         cyclic.locator("details > summary").click()
-        expect(cyclic).to_contain_text("SSIS 固有値 [eV]")
+        expect(cyclic).to_contain_text("閉形式の固有値 [eV]")
+        expect(cyclic).to_contain_text("Bloch 時間発展模型値 [s⁻¹]")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         tables = cyclic.locator('[data-ui-scroll="table"]')
         assert tables.count() == 4
