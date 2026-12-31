@@ -6,20 +6,18 @@
 world:
   id: school
   title: Quiz School
-  zoom_max: 4
   education:
     floors[5]: classroom,yard,lab,library,computer-lab
   avatars[18]: 🙂,😎,🤓,🐱,🐶,🐰,🦊,🐼,🐸,🦄,🐙,🌸,⭐,🍎,⚽,🚀,先生,A
   tools:
-    "🗺️":
+    🗺️:
       label: 見どころ
       label_en: Highlights
       spots[5]: classroom-board,flowers,lab-scientist,lib-owl,comp-guide
-    "🏫":
+    🏫:
       label: Quiz School
-      label_en: Quiz School
       body: 教室・校庭・理科室・図書室・情報実習室の5エリアがあります。歩くと会話が始まり、落ちているどうぐや宝箱のクイズで学びながら集められます（フッターの🛗で移動）。
-    "🧰":
+    🧰:
       label: 関連ツール
       label_en: Portfolio Tools
       links[4]{label,href}:
@@ -97,7 +95,6 @@ floor:
       body: 後ろの棚のそばに落ちていた観察メモ。「まず観測し、あとから解釈する」と書かれています。
       item:
         emoji: 📝
-        label: 観察メモ
         body: 気づいたことをそのまま記録するメモ。
         kind: drop
         xp: 15
@@ -113,7 +110,6 @@ floor:
       body: 教壇の左側に落ちていた金属の鍵。「🔬 理科室 流体実験箱」のタグがついています。
       item:
         emoji: 🔑
-        label: 理科室の鍵
         body: 理科室の鍵付き宝箱をあけるための鍵。
         kind: drop
         xp: 15
@@ -190,7 +186,6 @@ floor:
       body: 校庭のすみで光っていたストップウォッチ。試合や実験の記録を残せます。
       item:
         emoji: ⏱️
-        label: ストップウォッチ
         body: 時間や試行回数を記録する計測器。
         kind: drop
         xp: 15
@@ -309,7 +304,6 @@ floor:
       body: 実験台のわきに落ちていたDNA配列カード。「A↔T、G↔C が相補的に対をつくる」とメモがあります。
       item:
         emoji: 🧬
-        label: DNA塩基カード
         body: 塩基対 A-T / G-C と可変スペーサー探索のメモ。
         kind: drop
         xp: 15
@@ -427,7 +421,6 @@ floor:
       body: 閲覧スペースのラグの上に落ちていたしおり。根拠（hypothesis / derived / observed / proof）が書かれています。
       item:
         emoji: 🔖
-        label: オントロジーのしおり
         body: 概念を『属（共通点）＋種差（決め手）』で定義するしおり。
         kind: drop
         xp: 15
@@ -552,7 +545,6 @@ floor:
       body: PC端末のわきに置かれたポケット辞典。よく使う bash/zsh ワンライナーや標準ライブラリ起動コマンドがまとまっています。
       item:
         emoji: 🧷
-        label: ワンライナー辞典
         body: 閉域環境でも使えるコマンド辞典。
         kind: drop
         xp: 15

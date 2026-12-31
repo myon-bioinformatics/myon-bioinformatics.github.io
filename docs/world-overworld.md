@@ -6,12 +6,11 @@
 world:
   id: overworld
   title: Overworld (prototype)
-  zoom_max: 4
   names: dots
   move: confirm
   avatars[12]: 🙂,🧙,🧝,🦸,🐱,🐶,🦊,🐉,🦄,⚔️,🛡️,🚀
   tools:
-    "🧭":
+    🧭:
       label: 町
       label_en: Towns
       labels:
@@ -20,7 +19,7 @@ world:
         de: Orte
         zh: 城镇
       spots[5]: meadow-town,forest-town,desert-town,coast-town,castle-town
-    "🗺️":
+    🗺️:
       label: 冒険ガイド
       label_en: RPG Guide
       labels:
@@ -184,7 +183,6 @@ floor:
 
 ```toon
 rpg:
-  seed: 20261126
   hero:
     gold: 25
   npcs:
@@ -253,27 +251,27 @@ rpg:
 ```toon
 rpg:
   loot[12:]{kind,item_type,exp,gold,opened_mark,consumable,atk,def,hp,mp,requires_enemy}:
-    "meadow-drop-herb": drop,heal,5,"","","","","",15,"",""
-    "meadow-drop-mana": drop,mana,5,"","","","","","",10,""
-    "meadow-drop-scroll": drop,scroll,8,"","",false,"","","","",""
-    "meadow-chest-sword": chest,weapon,10,15,📭,"",4,"","","",""
-    "meadow-chest-shield": chest,armor,10,15,📭,"","",3,6,"",""
-    "meadow-chest-charm": chest,charm,25,40,📭,"",2,2,"",5,meadow-enemy-golem
-    "meadow-hirugaoka": drop,food,5,"","","","","","","",""
-    "forest-chest-cloak": chest,armor,15,25,📭,"","",3,8,"",""
-    "mountain-chest-pick": chest,weapon,20,30,📭,"",5,"","","",""
-    "desert-drop-elixir": drop,heal,15,"","","","","",30,10,""
-    "coast-chest-compass": chest,charm,20,35,📭,"",3,2,"","",""
-    "castle-chest-crown": chest,trophy,40,80,📭,"",5,4,12,"",""
+    meadow-drop-herb: drop,heal,5,"","","","","",15,"",""
+    meadow-drop-mana: drop,mana,5,"","","","","","",10,""
+    meadow-drop-scroll: drop,scroll,8,"","",false,"","","","",""
+    meadow-chest-sword: chest,weapon,10,15,📭,"",4,"","","",""
+    meadow-chest-shield: chest,armor,10,15,📭,"","",3,6,"",""
+    meadow-chest-charm: chest,charm,25,40,📭,"",2,2,"",5,meadow-enemy-golem
+    meadow-hirugaoka: drop,food,5,"","","","","","","",""
+    forest-chest-cloak: chest,armor,15,25,📭,"","",3,8,"",""
+    mountain-chest-pick: chest,weapon,20,30,📭,"",5,"","","",""
+    desert-drop-elixir: drop,heal,15,"","","","","",30,10,""
+    coast-chest-compass: chest,charm,20,35,📭,"",3,2,"","",""
+    castle-chest-crown: chest,trophy,40,80,📭,"",5,4,12,"",""
   enemies[8:]{name,emoji,level,atk,def,hp,exp,gold,weakness,on_contact,taunt,drop_spot,boss}:
-    "meadow-enemy-slime": バグスライム,🟢,1,6,1,18,18,20,バグ,true,ぬるぬるしたバグスライムが飛び出してきた！,"",""
-    "meadow-enemy-bat": タイポコウモリ,🦇,2,8,2,24,25,28,パイプライン,true,識別子をかじるタイポコウモリが襲いかかってきた！,"",""
-    "meadow-enemy-golem": スパゲッティゴーレム,👾,4,11,3,44,60,80,パイプライン,true,巨大ボス『スパゲッティゴーレム』が立ちはだかる！,meadow-chest-charm,true
-    "forest-enemy-ent": 古樹トレント,🌳,3,9,3,34,35,40,バグ,true,絡みつく枝の古樹トレントが現れた！,"",""
-    "mountain-enemy-gargoyle": 岩ゴーレム,🪨,4,11,4,42,45,55,パイプライン,true,ロックファイルを背負った岩ゴーレムが目を覚ました！,"",""
-    "desert-enemy-scorpion": 大サソリ,🦂,4,12,3,40,48,58,バグ,true,砂塵の中から大サソリがハサミを鳴らした！,"",""
-    "coast-enemy-kraken": 潮風クラーケン,🦑,5,13,4,52,62,75,パイプライン,true,波しぶきと共に潮風クラーケンが現れた！,"",""
-    "castle-enemy-daemon": 幻影ドラゴン,🐲,6,15,5,68,100,150,パイプライン,true,最終試験を守る幻影ドラゴンが咆哮した！,"",true
+    meadow-enemy-slime: バグスライム,🟢,1,6,1,18,18,20,バグ,true,ぬるぬるしたバグスライムが飛び出してきた！,"",""
+    meadow-enemy-bat: タイポコウモリ,🦇,2,8,2,24,25,28,パイプライン,true,識別子をかじるタイポコウモリが襲いかかってきた！,"",""
+    meadow-enemy-golem: スパゲッティゴーレム,👾,4,11,3,44,60,80,パイプライン,true,巨大ボス『スパゲッティゴーレム』が立ちはだかる！,meadow-chest-charm,true
+    forest-enemy-ent: 古樹トレント,🌳,3,9,3,34,35,40,バグ,true,絡みつく枝の古樹トレントが現れた！,"",""
+    mountain-enemy-gargoyle: 岩ゴーレム,🪨,4,11,4,42,45,55,パイプライン,true,ロックファイルを背負った岩ゴーレムが目を覚ました！,"",""
+    desert-enemy-scorpion: 大サソリ,🦂,4,12,3,40,48,58,バグ,true,砂塵の中から大サソリがハサミを鳴らした！,"",""
+    coast-enemy-kraken: 潮風クラーケン,🦑,5,13,4,52,62,75,パイプライン,true,波しぶきと共に潮風クラーケンが現れた！,"",""
+    castle-enemy-daemon: 幻影ドラゴン,🐲,6,15,5,68,100,150,パイプライン,true,最終試験を守る幻影ドラゴンが咆哮した！,"",true
 ```
 
 ## 📜 クエストとバッジ
@@ -318,18 +316,18 @@ rpg:
     pswb-heal,💚,PSWBヒーリング,5,heal,100,14,回復オーブでHPを大きく回復,10
     guard-counter,🛡️,堅牢カウンター,3,guard,125,0,敵の攻撃を半減しつつ反撃(125%),""
   synergy[14:]{emoji,label,atk,def,hp,mp,skill{emoji,label,mp,mult_pct,kind,power,desc}}:
-    "cities-spot-london-rl-chest-lance": 🔱,円卓の白銀聖槍,25,10,"","",🔱,白銀聖槍連突,6,260,"","",聖なる白銀の連撃(260%)
-    "cities-spot-london-rl-chest-monocle": 🧐,名探偵の片眼鏡,8,12,20,"","","","","","","",""
-    "cities-spot-london-rl-chest-boots": 👢,疾風のエルメスブーツ,"",8,15,"","","","","","","",""
-    "cities-spot-london-rl-drop-compass": 🧭,星盤の羅針盤,10,8,"",15,"","","","","","",""
-    "cities-spot-london-rl-dragon-pyth": 📐,ピタゴラスの幾何結晶,15,"","",20,📐,幾何三角撃,5,220,"","",幾何学の理で敵を貫く(220%)
-    "cities-spot-london-rl-dragon-wing": 🪽,ドラゴウィングの風翔翼,20,"",30,"",🪽,ドラゴウィング嵐,6,240,"","",流体嵐の一撃(240%)
-    "cities-spot-london-rl-dragon-queryu": 💎,クエリの蒼深珠,"",16,"",25,💎,高速クエリ波,6,210,"","",電脳潮流の知恵撃(210%)
-    "cities-spot-london-rl-dragon-cachere": ♾️,カシェールの無限環,"",14,35,"",♾️,キャッシュ再生,5,100,heal,25,キャッシュ再生でHP超回復
-    "cities-spot-london-rl-dragon-nogard": 👑,始祖龍ノガードの逆鱗,22,16,40,30,🐉,リバース・ドラグーン,8,320,"","",始祖龍の神話的一撃(320%)
-    "nagoya-spot-nagoya-chest-uniform": 🎽,青き魂の応援ユニフォーム,"",8,30,"",💙,ドラ魂の加護,4,140,guard,"",青き魂の誇りで身を守り被ダメ半減(140%)
-    "nagoya-spot-nagoya-chest-bat": 🏏,黄金の金シャチバット,12,"","","",⚡,金シャチフルスイング,6,190,"","",黄金の鯱の如く唸る豪快な一振り(190%)
-    "nagoya-spot-nagoya-chest-mitt": 🧤,守護のキャッチャーミット,"",8,25,"","","","","","","",""
-    "nagoya-spot-nagoya-chest-flag": 🚩,歓喜のビクトリーフラッグ,6,6,"",20,🎺,勝利のファンファーレ,8,"",heal,30,歓喜のファンファーレで味方を回復
-    "cities-spot-london-rl-dragon-dragoon": 🐲,蒼天竜のメガストーン,18,14,40,25,🐲,ドラグーンスカイバースト,8,220,"","",蒼き守護竜の咆哮が敵を一掃する！
+    cities-spot-london-rl-chest-lance: 🔱,円卓の白銀聖槍,25,10,"","",🔱,白銀聖槍連突,6,260,"","",聖なる白銀の連撃(260%)
+    cities-spot-london-rl-chest-monocle: 🧐,名探偵の片眼鏡,8,12,20,"","","","","","","",""
+    cities-spot-london-rl-chest-boots: 👢,疾風のエルメスブーツ,"",8,15,"","","","","","","",""
+    cities-spot-london-rl-drop-compass: 🧭,星盤の羅針盤,10,8,"",15,"","","","","","",""
+    cities-spot-london-rl-dragon-pyth: 📐,ピタゴラスの幾何結晶,15,"","",20,📐,幾何三角撃,5,220,"","",幾何学の理で敵を貫く(220%)
+    cities-spot-london-rl-dragon-wing: 🪽,ドラゴウィングの風翔翼,20,"",30,"",🪽,ドラゴウィング嵐,6,240,"","",流体嵐の一撃(240%)
+    cities-spot-london-rl-dragon-queryu: 💎,クエリの蒼深珠,"",16,"",25,💎,高速クエリ波,6,210,"","",電脳潮流の知恵撃(210%)
+    cities-spot-london-rl-dragon-cachere: ♾️,カシェールの無限環,"",14,35,"",♾️,キャッシュ再生,5,100,heal,25,キャッシュ再生でHP超回復
+    cities-spot-london-rl-dragon-nogard: 👑,始祖龍ノガードの逆鱗,22,16,40,30,🐉,リバース・ドラグーン,8,320,"","",始祖龍の神話的一撃(320%)
+    nagoya-spot-nagoya-chest-uniform: 🎽,青き魂の応援ユニフォーム,"",8,30,"",💙,ドラ魂の加護,4,140,guard,"",青き魂の誇りで身を守り被ダメ半減(140%)
+    nagoya-spot-nagoya-chest-bat: 🏏,黄金の金シャチバット,12,"","","",⚡,金シャチフルスイング,6,190,"","",黄金の鯱の如く唸る豪快な一振り(190%)
+    nagoya-spot-nagoya-chest-mitt: 🧤,守護のキャッチャーミット,"",8,25,"","","","","","","",""
+    nagoya-spot-nagoya-chest-flag: 🚩,歓喜のビクトリーフラッグ,6,6,"",20,🎺,勝利のファンファーレ,8,"",heal,30,歓喜のファンファーレで味方を回復
+    cities-spot-london-rl-dragon-dragoon: 🐲,蒼天竜のメガストーン,18,14,40,25,🐲,ドラグーンスカイバースト,8,220,"","",蒼き守護竜の咆哮が敵を一掃する！
 ```

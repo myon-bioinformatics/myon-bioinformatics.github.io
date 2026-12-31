@@ -1342,7 +1342,10 @@ def test_spot_item_validates_and_renders_bag_menu():
     html = W.world_html(checked)
     assert 'data-menu="bag"' in html and 'class="ui-world-rows ui-world-bag"' in html
     assert 'class="ui-world-take"' in html and 'data-item-emoji="🍠"' in html and 'data-item-label="サツマイモ"' in html
-    for bad in ({"emoji": "🍠"}, {"label": "x"}, {"emoji": "x", "label": "y"}, {"emoji": "🍠", "label": "y", "extra": 1}, "🍠"):
+    spot = {**_world()["floors"][0]["spots"][0], "item": {"emoji": "🍠"}}   # an item with no name of its own is what its spot shows
+    named = W.world_validate({**_world(), "floors": [{**_world()["floors"][0], "spots": [spot]}]})["floors"][0]["spots"][0]
+    assert named["item"] == {"emoji": "🍠", "label": named["label"], "body": named["body"]}
+    for bad in ({}, {"label": "x"}, {"emoji": "x", "label": "y"}, {"emoji": "🍠", "label": "y", "extra": 1}, "🍠"):
         bad_spec = _world()
         bad_spec["floors"][0]["spots"][0]["item"] = bad
         with pytest.raises(ValueError):
@@ -2550,11 +2553,9 @@ def test_an_empty_cell_of_a_manuscript_table_is_a_field_left_out(cell):
     spots = {spot["id"]: spot for spot in W.world_manuscript(NAGOYA_TEXT)["floors"][0]["spots"]}
     assert "" not in {value for spot in spots.values() for value in spot.values() if isinstance(value, str)}
     assert "mark" not in spots["nagoya-station"] and "item" not in spots["nagoya-station"]
-    assert set(spots["nagoya-drop-toast"]["item"]) == {"emoji", "label", "body"}
-    if cell == "group":                                             # item{emoji,label,body}: every cell empty, so there is no item
-        head, *item = row.rsplit(",", 3)
-        assert len(item) == 3
-        bare = W.world_manuscript(NAGOYA_TEXT.replace(row, head + ',"","",""', 1))["floors"][0]["spots"]
+    assert set(spots["nagoya-drop-toast"]["item"]) == {"emoji"}
+    if cell == "group":                                             # item{emoji}: every cell empty, so there is no item
+        bare = W.world_manuscript(NAGOYA_TEXT.replace(row, row.rsplit(",", 1)[0] + ',""', 1))["floors"][0]["spots"]
         assert "item" not in next(spot for spot in bare if spot["id"] == "nagoya-drop-toast")
         return
     quests = {quest["id"]: quest for quest in W.manuscript_world("nagoya")["rpg"]["quests"]}
@@ -2713,10 +2714,10 @@ def _cities_variant(name):
     if name.startswith("random-exit-seed-"):                       # 🎲 a new exit A×10^-N degrees from Marunouchi Central, linked to it
         pick = random.Random(int(name.rsplit("-", 1)[1]))
         offset = pick.randint(1, 9) * 10 ** -pick.choice((3, 4))
-        point = ("      - id: new-exit\n        label: 新しい出口\n        lat: " + repr(round(35.68134 + offset, 6)) +
-                 "\n        lon: 139.7665\n        category: exit\n        body: 新しくできた出口です。\n")
-        text = CITIES_TEXT.replace("    points[21]:\n", "    points[22]:\n" + point, 1)
-        return text.replace("    links[18]:\n", "    links[19]:\n      - [2]: new-exit,marunouchi-c\n", 1), offset
+        point = ("        - id: new-exit\n          label: 新しい出口\n          lat: " + repr(round(35.68134 + offset, 6)) +
+                 "\n          lon: 139.7665\n          body: 新しくできた出口です。\n")
+        text = CITIES_TEXT.replace("      exit[6]:\n", "      exit[7]:\n" + point, 1)
+        return text.replace("    links[18]{from,to}:\n", "    links[19]{from,to}:\n      new-exit,marunouchi-c\n", 1), offset
     rescue = next(s for s in games if "```toon\nrescue:" in s)
     paris = next(s for s in floors if "\n  id: paris\n" in s)
     return {
@@ -2727,8 +2728,8 @@ def _cities_variant(name):
         "unknown-quiz-topic": CITIES_TEXT.replace("quizzes: ロンドンの研究室", "quizzes: ローマの研究室", 1),
         "fire-in-a-city-not-written": CITIES_TEXT.replace("\n  floor: paris\n", "\n  floor: rome\n", 1),
         "paris-left-out": CITIES_TEXT.replace(paris, ""),
-        "exit-twice": CITIES_TEXT.replace("      - id: marunouchi-n\n", "      - id: marunouchi-c\n", 1),
-        "road-to-nowhere": CITIES_TEXT.replace("      - [2]: marunouchi-n,marunouchi-c\n", "      - [2]: marunouchi-n,nowhere\n", 1),
+        "exit-twice": CITIES_TEXT.replace("- id: marunouchi-n\n", "- id: marunouchi-c\n", 1),
+        "road-to-nowhere": CITIES_TEXT.replace("      marunouchi-n,marunouchi-c\n", "      marunouchi-n,nowhere\n", 1),
     }[name], None
 
 
@@ -2758,6 +2759,17 @@ def test_cities_manuscript_variants_are_a_world_or_refused(name):
 
 def test_the_cities_example_is_its_manuscript():
     assert W.example_data("cities") == W.manuscript_world("cities")
+    paris = next(floor["place"] for floor in W.example_data("cities")["floors"] if floor["id"] == "paris")
+    assert [point["category"] for point in paris["points"]] == ["terminus"] * 6 + ["station"] * 13 + ["sign"] * 2   # a table per category
+    assert paris["links"][0] == ["gare-du-nord", "poissonniere"] and paris["rivers"][0]["line"][0] == [48.833, 2.38]   # tables of pairs
+
+
+@pytest.mark.parametrize("points", [" 東京駅", "\n      exit: 東口", "\n      exit[1]: 東口"])
+def test_points_that_are_not_tables_of_points_are_refused(points):
+    text = re.sub(r"^    points:\n(?:      .*\n)+", f"    points:{points}\n", CITIES_TEXT, count=1, flags=re.M)
+    assert text != CITIES_TEXT
+    with pytest.raises(ValueError):
+        W.world_validate(W.world_manuscript(text))
 
 def test_education_sheet_and_progress_escape_attribute_values():
     from html.parser import HTMLParser

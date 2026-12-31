@@ -6,14 +6,12 @@
 world:
   id: demo
   title: World (prototype)
-  zoom_max: 4
   shots[4]{id,label,title,body,bg}:
     gate,SHOT 01,Arrive,"One page, no page changes. Scroll to move the camera through the shots.","#0d1f3a"
     hall,SHOT 02,Look around,"Each shot is data: a label, a title, a text and a color. Python writes the HTML and CSS.","#164a41"
     deck,SHOT 03,Zoom in,The only JavaScript marks what is on screen; CSS reacts to that mark.,"#5a2a1a"
     exit,SHOT 04,Find it,Scrolling reaches the information you came for.,"#2a2a5a"
   board:
-    title: INFO
     items[7]:
       - text: "Gate: wait about 10 min"
       - text: Show starts
