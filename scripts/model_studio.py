@@ -23,6 +23,7 @@ CSS = """
 #model-view{width:100%;height:clamp(240px,48vh,480px);min-height:240px;min-width:0;overflow:hidden}
 #model-view[data-state]{display:grid;place-items:center;box-sizing:border-box;padding:16px;text-align:center;border:1px dashed var(--ui-border,#8888);border-radius:8px}
 #model-status{text-wrap:balance}
+#model-view+#model-status{margin:.5rem 0 0}
 #model-format:empty{display:none}
 #model-view:not([data-state]){touch-action:none}
 #model-view[data-leaving]{opacity:.6}
@@ -89,7 +90,12 @@ const source = $("source"), view = $("view"), status = $("status"), save = $("sa
 const words = input.words, picker = $("case");
 const currentSample = () => Object.keys(input.samples).find(key => input.samples[key] === source.value) ?? "";
 const syncSample = () => { picker.value = currentSample(); };
-const say = key => { status.textContent = words[key]; };
+// 🗨️ One status line, beside what was just touched: under the solid for a hand or a word, under the editor for its own buttons.
+const say = key => {
+  const by = /^(ws_|cmd_|rotary_)/.test(key) ? view : home.querySelector(".ui-model-ar-bar");
+  if (by.nextElementSibling !== status) by.after(status);
+  status.textContent = words[key];
+};
 const limit = 256 * 1024;
 const formatLabel = $("format");
 // 📜 Ironmate's TOON reader and writer, in the screen's own Python room (ui-toon), which starts on the first TOON read or 💾.
