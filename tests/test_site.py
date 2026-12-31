@@ -261,8 +261,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert 'figure.dragowing-figure :is(img,svg){display:block;max-width:none!important}' in panel + PAGES.whole_screen(SITE)
     # 🎨🧮 with MAKIMONO's Shiki and Temml built (.test-deps/makimono/modules), code is colored and TeX is MathML; else code blocks
     summoned = (ROOT / '.test-deps/makimono/modules/shiki.mjs').is_file()
-    assert article.count("<math ") == 9 + summoned                                   # 🌳 one-tag examples, the TOON fraction and three formula lines (the `math` trees are 🗃️'s)
-    assert article.count("<math>") == 0 and article.count('<math xmlns="http://www.w3.org/1998/Math/MathML">') == 0
+    assert article.count("<math ") == 10 + summoned                                  # 🌳 one-tag examples, the TOON fraction, three formula lines and one in a sentence (the `math` trees are 🗃️'s)
+    assert article.count("<math>") == 0 and article.count('<math xmlns="http://www.w3.org/1998/Math/MathML">') == 1   # the one in a sentence; the rest stand as blocks
     assert ('<pre class="shiki' in article) == summoned and article.count('<msqrt>') == summoned
     assert ('language-python' in article, 'language-latex' in article) == (not summoned, not summoned)
     assert '&#x3C;/script>' in article if summoned else '&lt;/script&gt;' in article     # the sample's tag is text either way
@@ -449,11 +449,11 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
             continue                               # a keyless formula line is not a TOON document
         if isinstance(document, dict):
             graphs.extend(data for kind, data in document.items() if kind == 'graph')
-    hub, = [data for data in graphs if data.get('title') == 'OLNM：共通操作窓口']
-    assert hub['center'] == 'OLNM' and len(hub['nodes']) == 31
-    surrounding = set(hub['nodes']) - {'OLNM'}
-    assert len(surrounding) == 30
-    assert sorted(map(tuple, hub['edges'])) == sorted(('OLNM', node) for node in surrounding)
+    hub, = [data for data in graphs if data.get('title') == '1つの窓口からそれぞれの道具へ（模式）']
+    assert hub['center'] == '窓口' and len(hub['nodes']) == 9
+    surrounding = set(hub['nodes']) - {'窓口'}
+    assert len(surrounding) == 8
+    assert sorted(map(tuple, hub['edges'])) == sorted(('窓口', node) for node in surrounding)
     correspondence, = [data for data in graphs if 'before-a' in data['nodes']]
     assert correspondence['edges'] == [['before-a', 'after-a'], ['before-b', 'after-b']]
     wave_key, = [key for key in typed if key.startswith('toon\n') and '復元の完全性（模式）' in key]
@@ -857,7 +857,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     bar, = [body for body in bodies if body.startswith('blocks[')]   # 🧭 the page's own nav, a page block: drawn where the host takes them
     assert 'class="ui-navbar"' in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw, blocks=True)['toon'](bar)
     bodies.remove(bar)
-    assert len(bodies) == 32
+    assert len(bodies) == 33
     assert sum(body.startswith("checked-equation:") for body in bodies) == 1
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
@@ -878,6 +878,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
                   else 'data-equation-review="verified"' if name == 'checked-equation'
                   else '<th>🔒 SI 基本単位</th>' if name == 'calculation'
                   else '<th>高さ</th>' if name == 'song'
+                  else 'class="ui-frame"' if name == 'frame'
                   else 'dragowing-figure' if name in ('graph', 'multi-series')
                   else {'terminal': 'class="aa-term"', 'tree': 'class="aa-tree aa-tree-branches"'}.get(name)  # 🖥️🌳 newer kinds
                   or 'ascii-artist-' + ('card-diagram' if name == 'diagram' else name))
@@ -4475,7 +4476,8 @@ def _manuscript_variant(name: str) -> tuple[str, list | None]:
     """📝 One named variant of the manuscript, from bare to full, and the curation it must publish (None: it must be refused)."""
     import random
     rich = _front()._rich_markdown()
-    data = lambda rows: "## 📦 Projects\n\n" + rich.toon_fence('projects', rows)
+    data = lambda rows: "## 📦 Projects\n\n" + rich.toon_fence('projects', [   # 🏷️ a table cell holds the topics, spaces between them
+        {**row, 'topics': ' '.join(row['topics'])} if 'topics' in row else row for row in rows])
     profile = {'name': 'myon-bioinformatics', 'headline': 'h', 'about': 'a', 'motto': 'm',
                'links': {'github': 'https://github.com/myon-bioinformatics'},
                'skills': [{'category': 'Languages', 'items': [{'name': 'Python', 'level': 90}]}],
@@ -4487,12 +4489,12 @@ def _manuscript_variant(name: str) -> tuple[str, list | None]:
         pool = 'abcXYZ019 :,-"\'[]{}#|\\\t\n日本語　🧬'
         text = lambda size: ''.join(pick.choice(pool) for _ in range(size)).strip() or 'x'
         rows = [{'name': f'Repo{n}', 'desc': text(pick.randint(1, 120)),
-                 'topics': [text(pick.randint(1, 12)) for _ in range(pick.randint(0, 6))]} for n in range(pick.randint(1, 8))]
+                 'topics': [''.join(text(pick.randint(1, 12)).split()) for _ in range(pick.randint(0, 6))]} for n in range(pick.randint(1, 8))]
         return hello + data(rows), rows
     rows = {
         'bare-names': [{'name': 'Aoi'}, {'name': 'QueRyu'}],
         'no-curation': [],
-        'japanese-and-delimiters': [{'name': 'Aoi', 'desc': '野球: "問い", 測る, 試す — 長期低迷から', 'topics': ['野球', 'a,b', '- c']}],
+        'japanese-and-delimiters': [{'name': 'Aoi', 'desc': '野球: "問い", 測る, 試す — 長期低迷から', 'topics': ['野球', 'a,b', '-c']}],
         'many-topics': [{'name': 'Aoi', 'desc': 'x', 'topics': [f'topic-{n:02d}' for n in range(32)]}],
         'long-description': [{'name': 'Aoi', 'desc': 'word ' * 400, 'topics': []}],
     }.get(name)
@@ -4506,7 +4508,7 @@ def _manuscript_variant(name: str) -> tuple[str, list | None]:
         'two-toon-blocks': (hello + one + "\n```toon\nother: 1\n```\n", None),
         'projects-written-twice': (hello + one + "\n" + one, None),
         'invalid-toon': (hello + "## 📦 Projects\n\n```toon\nprojects[2]:\n  - name: a\n```\n", None),
-        'topic-not-text': (hello + "## 📦 Projects\n\n```toon\nprojects[1]:\n  - name: a\n    topics[1]: 3\n```\n", None),
+        'topic-not-text': (hello + "## 📦 Projects\n\n```toon\nprojects[1]{name,topics}:\n  a,3\n```\n", None),
     }[name]
 
 

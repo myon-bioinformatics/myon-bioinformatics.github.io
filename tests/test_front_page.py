@@ -205,10 +205,10 @@ Object.defineProperty(navigator, 'clipboard', {value: {
         labels = ["".join(node.itertext()) for node in texts]
         circles = list(svg.iter("{http://www.w3.org/2000/svg}circle"))
         paths = list(svg.iter("{http://www.w3.org/2000/svg}path"))
-        if "OLNM：共通操作窓口" in labels:
+        if "1つの窓口からそれぞれの道具へ（模式）" in labels:
             name = "hub"
-            assert labels == ["OLNM：共通操作窓口"]  # no center label colliding with the spokes
-            assert len(circles) == 31 and len(paths) == 30
+            assert labels == ["1つの窓口からそれぞれの道具へ（模式）"]  # no center label colliding with the spokes
+            assert len(circles) == 9 and len(paths) == 8
         elif {"変更前", "変更後"}.issubset(labels):
             name = "correspondence"
             assert labels == ["A", "B", "B", "A", "変更前", "変更後"]

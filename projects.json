@@ -2,7 +2,7 @@
   {
     "name": "SciSeqInfSuites",
     "emoji": "🧬",
-    "desc": "Standard-library Python CLI for DNA and protein sequences: finds patterns whose front and back are fixed while the spacer in between varies, and writes CSV/JSONL. Also reads FASTA/FASTQ/GenBank, compares and translates sequences, gives RNA-fold and protein hints, and fetches from NCBI/PDB. CI-tested on Python 3.12–3.14.",
+    "desc": "Standard-library Python CLI for DNA, RNA and protein sequences: finds patterns whose front and back are fixed while the spacer in between varies, and writes CSV/JSONL. Also reads FASTA/FASTQ/GenBank, aligns and compares sequences, builds phylogenies, gives RNA-fold and protein hints, handles FFT and WAV signals, and fetches from NCBI/PDB.",
     "topics": [
       "bioinformatics",
       "dna",
@@ -23,7 +23,7 @@
   {
     "name": "QueRyu",
     "emoji": "📥",
-    "desc": "Reproducible, polite fetching of NPB pages with conditional-GET caching and provenance, used to build observation datasets for Aoi.",
+    "desc": "Reproducible, polite web fetching with conditional-GET caching and per-fetch provenance, writing JSONL observation datasets such as the NPB pages Aoi studies.",
     "topics": [
       "baseball",
       "data-acquisition",
@@ -33,7 +33,7 @@
   {
     "name": "BlueProbe",
     "emoji": "🔍",
-    "desc": "Observes and extracts the HTML/CSS/DOM structure of NPB pages before any interpretation (observe first, interpret later).",
+    "desc": "Observes and extracts the HTML/CSS/DOM structure of saved pages before any interpretation (observe first, interpret later): accessible names, headings, references and structure differences, with optional NPB parsers.",
     "topics": [
       "baseball",
       "html",
@@ -83,7 +83,7 @@
   {
     "name": "gh_identity",
     "emoji": "🐙",
-    "desc": "Single-file, standard-library Python interface over the GitHub CLI for observing repositories, pull requests, checks and workflow runs, with explicit identity and bounded output.",
+    "desc": "Single-file, standard-library Python interface for GitHub repositories, pull requests, issues and Actions, through the GitHub CLI or REST, with explicit identity, bounded output and dry-run guarded writes.",
     "topics": [
       "github",
       "cli",
@@ -113,7 +113,7 @@
   {
     "name": "cli_args",
     "emoji": "⌨️",
-    "desc": "Single-file, standard-library toolkit for reusable CLI argument definitions, validation, command construction, execution and JSON/text output.",
+    "desc": "Single-file, standard-library toolkit for reusable CLI argument definitions, validation with typo hints, command construction, execution and JSON/text output.",
     "topics": [
       "cli",
       "validation",
@@ -123,7 +123,7 @@
   {
     "name": "markdown",
     "emoji": "📝",
-    "desc": "Lightweight, function-focused Markdown utilities built with the Python standard library only.",
+    "desc": "Single-file, standard-library Markdown library: Markdown to HTML with opt-in rich notations (tables, colored spans, ruby, captions), HTML to Markdown, section extraction and conversions with TOON and TOML.",
     "topics": [
       "markdown",
       "library",
@@ -133,7 +133,7 @@
   {
     "name": "ascii_artist",
     "emoji": "🎨",
-    "desc": "Python utilities for ASCII art generation, conversion, layout and text-based diagrams. CI-tested on Python 3.12–3.14.",
+    "desc": "Single-file, standard-library toolkit for ASCII art, text diagrams and rich figures written in JSON or TOON, drawn as static HTML, Markdown, plain text or ANSI.",
     "topics": [
       "ascii-art",
       "diagram",
@@ -143,7 +143,7 @@
   {
     "name": "Err-o-RoadRunner",
     "emoji": "🧯",
-    "desc": "Error-triggered triage for Python, Node and CI failures: does nothing until something fails, then prints FOUND / NOT FOUND / HINT reports. Python standard library only.",
+    "desc": "Error-triggered triage for Python, Node, Go, TypeScript and CI failures: does nothing until something fails, then prints FOUND / NOT FOUND / HINT reports. Python standard library only.",
     "topics": [
       "debugging",
       "ci",
@@ -163,7 +163,7 @@
   {
     "name": "BrowserTestKit",
     "emoji": "🌐",
-    "desc": "Cross-browser testing reference kit: Playwright Node and Python lanes on Chromium, Firefox and WebKit (desktop and mobile), screenshot evidence and OS/browser matrices on GitHub Actions, plus standard-library engineering utilities.",
+    "desc": "Cross-browser testing reference kit: Playwright Node and Python lanes on Chromium, Firefox and WebKit (desktop and mobile), screenshot and GIF evidence, comparison of two builds, and copyable standard-library Python tools.",
     "topics": [
       "playwright",
       "cross-browser",
@@ -173,7 +173,7 @@
   {
     "name": "PySaiyanWeBoo",
     "emoji": "🧩",
-    "desc": "One standard-library Python module that builds the shared CSS themes, UI components and small browser modules for the static pages of these projects (all kept as Python data, build-free), including layout presets that switch without reloading.",
+    "desc": "Shared CSS themes, UI components and small browser modules for the static pages of these projects, built by standard-library Python (build-free), including rich Markdown with TOON figures and layouts that switch without reloading.",
     "topics": [
       "css",
       "ui-components",
@@ -183,7 +183,7 @@
   {
     "name": "MAKIMONO",
     "emoji": "📜",
-    "desc": "Cross-runtime capability integration. Summon the tools you need.",
+    "desc": "Cross-runtime capability integration. Summon the tools you need: reusable tools and data sources across browsers, Node.js, CPython and local services, by direct call, CLI, HTTP or MCP.",
     "topics": [
       "llm",
       "mcp",
@@ -193,7 +193,7 @@
   {
     "name": "Ironmate",
     "emoji": "🛠️",
-    "desc": "Python toolkit for converting documents and images: a Markdown-to-PPTX pipeline, text and color editing of existing PPTX, browser-based Image Studio and Slide Studio, and pixel-grid art prototypes.",
+    "desc": "Python toolkit for documents and images: generates and edits PPTX, XLSX and DOCX, turns Markdown into PPTX, converts and checks HTML, XML, MathML and SVG, and powers the browser-based image and slide studio.",
     "topics": [
       "pptx",
       "markdown",
