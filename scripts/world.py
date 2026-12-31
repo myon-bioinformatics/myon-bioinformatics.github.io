@@ -2428,7 +2428,7 @@ def _floor_html(world: dict[str, Any], f: dict[str, Any], close: str) -> tuple[s
         return ""
     spots = "".join(
         f'<a class="ui-spot" href="#{spot_fragment(wid, s["id"])}" data-x="{s["x"]}" data-y="{s["y"]}" data-category="{s["category"]}"'
-        f'{rpg_kind(s["id"])} style="left:{s["x"]}px;top:{s["y"]}px{mark(s)}"{flip(s)}>{escape(s["label"])}</a>' for s in f["spots"])
+        f'{rpg_kind(s["id"])} style="left:{s["x"]}px;top:{s["y"]}px{mark(s)}"{flip(s)}>{escape(s["label"].removeprefix(f'{s.get("mark") or ""} '))}</a>' for s in f["spots"])   # the mark already leads the name, so a label that opens with it drops its copy
     actors = "".join(
         f'<a class="ui-actor" id="{wid}-actor-{a["id"]}" href="#{spot_fragment(wid, a["id"])}"{rpg_kind(a["id"])} aria-label="{escape(a["label"], quote=True)}">'
         f'<span>{escape(a["emoji"])}</span></a>' for a in f["actors"])

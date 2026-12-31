@@ -722,6 +722,7 @@ def test_a_mark_is_an_emoji_in_place_of_the_dot_scaled_by_the_world():
     html = W.world_html(W.example_data("cities"))
     assert 'style="--mark-x:1.5;--mark-y:1.5"' in html
     assert "top:1232px;--mark:'🎫'\"" in html and "--mark:'🛗'" not in html           # 🛗 is the footer's: an exit is a ticket gate
+    assert re.search(r"--mark:'🐱'\"[^>]*>案内猫ミョン</a>", W.world_html(W.example_data("overworld")))   # the mark leads the name once: the label's own copy is dropped on the map
     css = W.world_css(W.example_data("cities"))
     assert 'content:var(--mark,"●")' in css and "transform:scale(var(--mark-x,1),var(--mark-y,1))" in css
     spec = W.example_data("school")
