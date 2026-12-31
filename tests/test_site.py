@@ -2044,6 +2044,8 @@ def test_model_studio_workspace_state_and_commands():
         'id="model-marker"', 'id="model-marker-start"', 'id="model-marker-point"', 'data-chrome-private',
     ):
         assert token in page
+    assert page.count('class="ui-rotary-dial"') == 2
+    assert page.count('.ui-rotary-dial{') == 1
 
     if not shutil.which("node"):
         pytest.skip("workspace JS check needs Node")

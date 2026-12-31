@@ -647,7 +647,7 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
     # ☎️ One dial for each set of symbols: the digits serve the phone and, for a plain solid, its angle.
     rotary = "".join(
         f'<div data-dial="{html.escape(symbols, quote=True)}"{" hidden" if symbols != DIGITS else ""}>'
-        + rotary_dial_html(element_id=f"model-rotary-{n}", symbols=symbols, words={**said, "label": words["rotary_summary"]}) + "</div>"
+        + rotary_dial_html(element_id=f"model-rotary-{n}", symbols=symbols, words={**said, "label": words["rotary_summary"]}, include_style=n == 0) + "</div>"
         for n, symbols in enumerate(dict.fromkeys([DIGITS, *(tool["dial"] for tool in tools)]))
     ) + f'<button type="button" class="ui-button" id="model-rotary-apply">{esc["rotary_apply"]}</button>'
     carriers = "".join(f'<button type="button" class="ui-button" data-tool="{n}">{html.escape(tool["name"])}</button>' for n, tool in enumerate(tools))
