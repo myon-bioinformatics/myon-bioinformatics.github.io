@@ -1044,9 +1044,13 @@ def test_a_line_lasts_until_its_voice_ends_and_carries_what_is_shown_over_it() -
 
     page = motion_lab.studio_js()
     script = ('const mediaDurationUs = tracks => tracks.reduce((end, track) => track.clips.reduce((last, clip) => Math.max(last, clip.start_us + clip.duration_us), end), 0);'
-              + between(page, "const extraKind", "const trackLabel") + between(page, "const voiceUs", "const sfxPlan")
-              + 'process.stdout.write(JSON.stringify(JSON.parse(require("fs").readFileSync(0,"utf8")).map(({voices, plan}) => {'
-              'voiceUs.clear(); for (const [text, us] of voices) voiceUs.set(text, us); return voicedPlan(plan); })))')
+              + between(page, "const extraKind", "const trackLabel")
+              + between(page, "const defaultSpeechVoice", "const voiceLabel")
+              + between(motion_lab.SPEECH_MJS, "export function voiceRecipe", "/** An explicit synthesis").replace("export ", "")
+              + between(page, "const voiceForPlan", "const sfxPlan")
+              + 'const durations = new Map(); const narrationAssets = {durationOf: recipe => durations.get(voiceAssetKey(recipe)) ?? 0};'
+              'process.stdout.write(JSON.stringify(JSON.parse(require("fs").readFileSync(0,"utf8")).map(({voices, plan}) => {'
+              'durations.clear(); for (const [text, us] of voices) durations.set(voiceAssetKey(voiceRecipe(defaultSpeechVoice,text)), us); return voicedPlan(plan); })))')
     draw = random.Random(20261229)
     span = lambda: draw.randint(40, 4000) * 1000   # noqa: E731
 
@@ -1086,10 +1090,13 @@ def test_a_line_lasts_until_its_voice_ends_and_carries_what_is_shown_over_it() -
 def test_plans_open_or_are_refused_by_the_page_s_own_check() -> None:
     page = motion_lab.studio_js()
     check = between(page, "    if (plan?.schema !==", "    stopPlayback();\n    if (state.source)")
-    script = (between(page, "const extraKind", "const trackLabel") + between(page, "const MARKS", "const addMarkFields") + "const read = plan => {" + check
+    script = (between(page, "const extraKind", "const trackLabel") + between(page, "const MARKS", "const addMarkFields")
+              + between(page, "const defaultSpeechVoice", "const voiceLabel")
+              + 'const ensureSpeechVoices = async () => speechVoices;'  # the real catalogue and choice path are separately exercised in Chromium
+              + "const read = async plan => {" + check
               + 'return {speech, kinds: savedTracks.map(row => extraKind(row.id))}};'
-              'const rows = JSON.parse(require("fs").readFileSync(0,"utf8")).map(plan => { try { return read(plan) } catch (error) { return {error: error.message} } });'
-              'process.stdout.write(JSON.stringify({rows, marks: MARKS, fields: Object.keys(markFields)}))')
+              'Promise.all(JSON.parse(require("fs").readFileSync(0,"utf8")).map(async plan => { try { return await read(plan) } catch (error) { return {error: error.message} } }))'
+              '.then(rows => process.stdout.write(JSON.stringify({rows, marks: MARKS, fields: Object.keys(markFields)})))')
     rows = [(row, parse(row["write"])) for row in taken("motion", "#video-open-plan")]
     plans = [(row, plan) for row, plan in rows if "diagram" not in plan and "diagram_type" not in plan]
     out = run_node(script, [plan for _, plan in plans])

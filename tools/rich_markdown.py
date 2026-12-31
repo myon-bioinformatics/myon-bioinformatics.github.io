@@ -2654,6 +2654,9 @@ const pdfFrameDrag=(a,dx,dy,mode,dim,rect)=>{
 PDF_STUDIO_JS = r"""
 import { pythonRoom } from "./vendor/pswb/js/async-task.js";
 import { bindHand } from "./vendor/pswb/js/hand.js";
+import { bindArtifactTabs } from "./vendor/pswb/js/artifact-tabs.js";
+import { pagerSet } from "./vendor/pswb/js/pager.js";
+import { bindOperationBar } from "./vendor/pswb/js/ui.js";
 const panel = document.getElementById('pdf-studio-panel');
 const config = JSON.parse(panel.querySelector('#pdf-studio-config').textContent);
 const fieldsPanel = panel.querySelector('#pdf-studio-fields'), fieldForm = panel.querySelector('#pdf-studio-field-form');
@@ -2787,7 +2790,7 @@ const update = () => {
     readText();
   }
   source.value = item.source; // immutable source; edited values are saved as a separate exported TOON
-  preview.srcdoc = projection(false);
+  refreshPreview();
 };
 textChoice.addEventListener("change",()=>{++editRevision;readText();});
 for (const choice of [viewFrames, textVisible]) choice.addEventListener("change",()=>{++editRevision;reviewInvalidateOutput();update();});
@@ -2795,8 +2798,8 @@ unlock.addEventListener("change",()=>{++editRevision;update();});
 for (const node of valuePanels) {
   const form = node.querySelector("form");
   form.addEventListener("submit",event=>event.preventDefault());
-  form.addEventListener("input",()=>{++editRevision;preview.srcdoc=projection(false);status.textContent="プレビューに反映しました。未入力の欄は印刷で空欄です。";});
-  form.addEventListener("reset",()=>{++editRevision;setTimeout(()=>{preview.srcdoc=projection(false);status.textContent="";},0);});
+  form.addEventListener("input",()=>{++editRevision;refreshPreview();status.textContent="プレビューに反映しました。未入力の欄は印刷で空欄です。";});
+  form.addEventListener("reset",()=>{++editRevision;setTimeout(()=>{refreshPreview();status.textContent="";},0);});
 }
 textValue.addEventListener("input",()=>{
   const row=currentText(),item=geometryCase();
@@ -2807,7 +2810,7 @@ textValue.addEventListener("input",()=>{
   if (textValue.value===row.text) edits.delete(row.id);else edits.set(row.id,textValue.value);
   textValue.placeholder = edits.has(row.id) && textValue.value === "" ? "（空文字に修正済み）" : row.text;
   // Avoid resetting the selector, input focus or original on each edit.
-  reviewInvalidateOutput();preview.srcdoc=projection(false);
+  reviewInvalidateOutput();refreshPreview();
 });
 textPanel.querySelector("[data-pdf-text-reset]").addEventListener("click",()=>{
   const row=currentText(),item=geometryCase();if(!unlock.checked||!row||!item)return;
@@ -2815,7 +2818,7 @@ textPanel.querySelector("[data-pdf-text-reset]").addEventListener("click",()=>{
   const edits=editsFor(item);
   edits.delete(row.id);
   if(!edits.size)textEdits.delete(item.id);
-  readText();reviewInvalidateOutput();preview.srcdoc=projection(false);
+  readText();reviewInvalidateOutput();refreshPreview();
 });
 picker.addEventListener('change', () => {++editRevision;unlock.checked=false;frameUnlock.checked=false;update();});
 // A geometry-only manual action is an explicit request to see that control.
@@ -2939,28 +2942,59 @@ frameUnlock.addEventListener("change",()=>{++editRevision;bindFrameEditor();});
 frameReset.addEventListener("click",()=>currentFrame?.reset());
 frameNext.addEventListener("click",()=>currentFrame?.next());
 
+// The completed artifact rail projects the actual iframe sections. One selected ID follows its viewport;
+// the native pager and direct tabs use exactly the same operation, with no second document model.
+const pageToc=panel.querySelector("#pdf-studio-page-toc"), pagePager=panel.querySelector("#pdf-studio-page-pager");
+let pageDoc=null,pageItems=[],pageSelected=null,pagePending=false;
+const pageTarget=id=>{
+  const section=pageDoc?.getElementById(id),win=pageDoc?.defaultView,scroller=pageDoc?.scrollingElement;
+  return section&&win&&scroller ? Math.max(0,Math.min(scroller.scrollHeight-scroller.clientHeight,section.getBoundingClientRect().top+win.scrollY)) : null;
+};
+const syncPageControls=()=>{
+  pageTabs.render();pagerSet(pagePager,Math.max(0,pageItems.findIndex(item=>item.id===pageSelected)),Math.max(1,pageItems.length));
+};
+const selectPdfPage=id=>{
+  if(pagePending||preview.contentDocument!==pageDoc||!pageItems.some(item=>item.id===id)){syncPageControls();return;}
+  const target=pageTarget(id);if(target===null)return;
+  const hostX=window.scrollX,hostY=window.scrollY;
+  pageSelected=id;pageDoc.defaultView.scrollTo({top:target,behavior:"instant"});
+  syncPageControls();window.scrollTo(hostX,hostY);
+};
+const pageTabs=bindArtifactTabs(pageToc.querySelector("[data-ui-artifact-tabs]"),{
+  read:()=>({items:pageItems,selected:pageSelected,blocked:pagePending}),select:selectPdfPage
+});
+const pageBar=bindOperationBar(pagePager.closest("[data-ui-operation-bar]"));
+pagePager.addEventListener("ui-pager",event=>{
+  if(event.target===pagePager&&pageItems[event.detail.index])selectPdfPage(pageItems[event.detail.index].id);
+});
+const followPdfScroll=()=>{
+  if(pagePending||preview.contentDocument!==pageDoc||!pageItems.length)return;
+  const y=pageDoc.defaultView.scrollY,held=pageTarget(pageSelected);
+  if(held!==null&&Math.abs(y-held)<=1)return; // retain an explicit selection when several final pages share the scroll limit
+  let nearest=pageSelected,distance=Infinity;
+  for(const item of pageItems){const target=pageTarget(item.id);if(target===null)continue;
+    const delta=Math.abs(y-target);if(delta<distance){distance=delta;nearest=item.id;}}
+  if(nearest!==pageSelected){pageSelected=nearest;syncPageControls();}
+};
+const refreshPreview=()=>{
+  const markup=projection(false);
+  pagePending=true;syncPageControls();preview.srcdoc=markup;
+};
 preview.addEventListener('load', () => {
   bindFrameEditor();
-  const body = preview.contentDocument?.body;
-  if (body) {
-    preview.style.height = Math.max(320, body.scrollHeight + 32) + 'px';   // 📏 up to the frame's own max-height, then it scrolls inside
-    // Derive navigation from the actual paged preview, not a second page list.
-    const toc = panel.querySelector("#pdf-studio-page-toc ol");
-    toc.replaceChildren(...[...body.querySelectorAll(".markdown-page")].map((section,index)=>{
-      const li=document.createElement("li"), button=document.createElement("button");
-      button.type="button";button.className="ui-button";
-      const heading=section.querySelector("h1,h2,h3")?.textContent?.trim();
-      button.textContent=(index+1)+"頁"+(heading?" "+heading:"");
-      button.dataset.pdfPage=section.id;
-      // 📄 scroll the preview's own frame to the page; the screen around it stays where it is (#808 #832)
-      button.addEventListener("click",event=>{event.preventDefault();
-        const hostX=window.scrollX, hostY=window.scrollY;
-        const doc=preview.contentDocument,page=doc?.getElementById(button.dataset.pdfPage);
-        if(page)doc.defaultView.scrollTo({top:page.getBoundingClientRect().top+doc.defaultView.scrollY});
-        window.scrollTo(hostX, hostY);});
-      li.append(button);return li;
-    }));
-  }
+  pageDoc?.defaultView?.removeEventListener("scroll",followPdfScroll);
+  pageDoc=preview.contentDocument;pagePending=false;
+  const body=pageDoc?.body;
+  if(body)preview.style.height=Math.max(320,body.scrollHeight+32)+'px'; // the iframe owns its vertical scroll
+  const sections=[...(body?.querySelectorAll(".markdown-page[id]")??[])];
+  pageItems=sections.map((section,index)=>{
+    const heading=section.querySelector("h1,h2,h3")?.textContent?.trim();
+    return {id:section.id,label:(index+1)+"頁"+(heading?" "+heading:"")};
+  });
+  pageSelected=pageItems[0]?.id??null;
+  pageToc.hidden=!pageItems.length;
+  if(pageItems.length){syncPageControls();followPdfScroll();pageDoc.defaultView.addEventListener("scroll",followPdfScroll,{passive:true});}
+  else {pageBar(false);syncPageControls();}
 });
 let busy = false;
 const textFile = panel.querySelector('#pdf-studio-text-file');
@@ -3355,7 +3389,7 @@ def pdf_panel(ui, guide=None):
     from pswlib import shared as _psw_shared
     from pswlib import forms as psw_forms
     from pswlib import theme as psw_theme
-    from pswlib import chrome as psw_chrome, page as psw_page
+    from pswlib import chrome as psw_chrome, page as psw_page, controls as psw_controls, sources as psw_sources
     import ascii_artist as aa
     import markdown as md
     from pswlib import render_market as market
@@ -3445,8 +3479,11 @@ def pdf_panel(ui, guide=None):
         + '<button type="button" class="ui-button" id="pdf-studio-frame-reset" disabled>選んだ枠線を原本位置に戻す</button>'
         + '<button type="button" class="ui-button" id="pdf-studio-frame-next" disabled>重なる枠線を選び直す</button>'
         '<p>枠線を1本ずつ選んでドラッグ、青い丸で端・角を調整。隣の線・項目名・記入欄・頁の実寸は自動で変えません。編集を終了すると通常のスクロールに戻ります。</p></div>'
-        f'<h2{psw_theme.design_label_attrs("📑 改ページプレビュー")}>📑 改ページプレビュー</h2><nav id="pdf-studio-page-toc" aria-label="ページ目次"><ol></ol></nav>'
-        '<div class="ui-studio-output" data-ui-studio-output><iframe id="pdf-studio-preview" title="帳票プレビュー" sandbox="allow-same-origin" data-ui-reloads></iframe></div>'
+        f'<h2{psw_theme.design_label_attrs("📑 改ページプレビュー")}>📑 改ページプレビュー</h2><nav id="pdf-studio-page-toc" aria-label="ページ目次" hidden>'
+        + psw_controls.artifact_tabs_html(label="完成した頁", rail_id="pdf-studio-page-rail", wrap_layout=True)
+        + psw_controls.operation_bar_html(psw_controls.pager_html(1, id="pdf-studio-page-pager", label="ページ移動",
+              words={"prev":"前の頁","next":"次の頁","page":"頁"}), label="ページ移動", pin_label="ページ移動を浮かせる")
+        + '</nav><div class="ui-studio-output" data-ui-studio-output><iframe id="pdf-studio-preview" title="帳票プレビュー" sandbox="allow-same-origin" data-ui-reloads></iframe></div>'
     )
     original = (
         '<details id="pdf-studio-original-edit"><summary>⋯ 原稿（Markdown＋TOON）の編集</summary>'
@@ -3479,6 +3516,7 @@ def pdf_panel(ui, guide=None):
         + '</main>'
     )
     page = psw_page.render_document(title="📄 申請・PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS + assistance.CSS +
+                              "\n".join(psw_sources.css_source(name) for name in ("artifact-tabs.css","operation-bar.css","pager.css")) +
                               "#pdf-studio-panel{min-width:0;--ui-max:72rem}"
                               "#pdf-studio-workspace>*{min-width:0}"
                               # 📝 | 📑 the fields beside their preview, and the preview a window of one height that scrolls inside
@@ -3494,7 +3532,6 @@ def pdf_panel(ui, guide=None):
                               "#pdf-studio-text,#pdf-studio-workspace+details{margin-block-start:8px}#pdf-studio-text{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}"
                               "#pdf-studio-text :is(select,input:not([type=checkbox])){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
                               "#pdf-studio-workspace h2{margin:0}#pdf-studio-status{margin:0}"
-                              "#pdf-studio-page-toc ol{display:flex;gap:8px;list-style:none;margin:8px 0;padding:0 0 8px;overflow-x:auto}#pdf-studio-page-toc li{flex:none}"
                               "#pdf-studio-text-file,#pdf-studio-original-file{min-width:0;max-width:100%;box-sizing:border-box}"
                               "#pdf-studio-review{min-width:0;max-width:100%;overflow-wrap:anywhere}"
                               "#pdf-studio-review :is(select,textarea,input[type=file]){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
@@ -3506,11 +3543,7 @@ def pdf_panel(ui, guide=None):
                               # 📱 #842: on a narrow screen the form alone fills the first view, so 📑 改ページプレビュー
                               # comes first there; the authored DOM order (form, preview) stays for wider screens and readers.
                               "@media(max-width:900px){#pdf-studio-workspace{display:flex;flex-direction:column}#pdf-studio-preview{max-height:480px}"
-                              "#pdf-studio-workspace>[data-ui-design-region=preview]{order:-1}}"
-                              # Page navigation is host UI: unlike the preview, it must not require horizontal panning.
-                              "@media(max-width:900px){#pdf-studio-page-toc ol{flex-wrap:wrap;overflow-x:visible}"
-                              "#pdf-studio-page-toc li{min-width:0;max-width:100%}"
-                              "#pdf-studio-page-toc button{display:block;min-width:0;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;text-align:start}}" + ("#procedure-guide-fold:not([open])> :not(summary){display:none}" + guide[1] if guide else ""))
+                              "#pdf-studio-workspace>[data-ui-design-region=preview]{order:-1}}" + ("#procedure-guide-fold:not([open])> :not(summary){display:none}" + guide[1] if guide else ""))
     return psw_page.add_part(page, {"js": PAGED_SAVE_JS + PDF_FIELD_JS + PDF_LOCAL_REVIEW_HELPERS_JS + PDF_FRAME_HELPERS_JS + PDF_STUDIO_JS + assistance.SCRIPT + document_design_js(design, "pdf-studio-panel")})
 
 

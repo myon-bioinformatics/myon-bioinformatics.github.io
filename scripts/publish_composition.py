@@ -100,6 +100,7 @@ def editor_html():
     """Render the composer with the pinned PSWB provider when mounting it."""
     from pswlib.forms import input_enterkeyhint
     from pswlib.theme import design_label_attrs
+    from pswlib.controls import artifact_tabs_html, operation_bar_html
 
     w = _said
     orders = WORDS["song_orders"].split("、")
@@ -117,15 +118,16 @@ def editor_html():
     <datalist id="song-order-presets">""" + "".join(f'<option value="{escape(order, quote=True)}">' for order in orders) + f"""</datalist>
   </div>
   <div id="song-audio" class="ui-studio-row" hidden>
-    <button class="ui-button" type="button" id="song-play" disabled{design_label_attrs(WORDS["studio_play"])}>{w("studio_play")}</button>
-    <button class="ui-button" type="button" id="song-preview" disabled{design_label_attrs("🔍 " + WORDS["song_timeline"])}>🔍 {w("song_timeline")}</button>
+""" + operation_bar_html(f'''<button class="ui-button" type="button" id="song-play" disabled{design_label_attrs(WORDS["studio_play"])}>{w("studio_play")}</button>
     <button class="ui-button" type="button" id="song-stop"{design_label_attrs(WORDS["studio_stop"])}>{w("studio_stop")}</button>
-    <label class="ui-button" title="{w("song_repeat")}"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" switch aria-label="{w("song_repeat")}"> 🔁 {w("song_repeat_label")}</label>
+    <label class="ui-button" title="{w("song_repeat")}"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" switch aria-label="{w("song_repeat")}"> 🔁 {w("song_repeat_label")}</label>''', label=WORDS["song_title"]) + f"""
+    <button class="ui-button" type="button" id="song-preview" disabled{design_label_attrs("🔍 " + WORDS["song_timeline"])}>🔍 {w("song_timeline")}</button>
     <button class="ui-button" type="button" id="song-save" data-chrome-io="{w("song_export")}" title="{w("song_export")}">💾</button>
     <label class="ui-button" title="{w("song_import")}">📂<input type="file" id="song-open" accept=".musicxml,.xml" data-chrome-io="{w("song_import")}" hidden></label>
     <button class="ui-button" type="button" id="song-save-toon" data-chrome-io="{w("song_export_toon")}" title="{w("song_export_toon")}">💾 TOON</button>
     <label class="ui-button" title="{w("song_import_toon")}">📂 TOON<input type="file" id="song-open-toon" accept=".toon,text/plain" data-chrome-io="{w("song_import_toon")}" hidden></label>
   </div>
+""" + artifact_tabs_html(label=WORDS["studio_track_choose"], rail_id="song-track-tabs") + f"""
   <div class="listen-grid" data-song-tracks role="group" aria-label="{w("studio_track_choose")}">
 """ + "".join(_track_fieldset(index, track) for index, track in enumerate(song()["tracks"])) + f"""  </div>
   <div class="ui-studio-row">
@@ -326,7 +328,8 @@ import {downloadText} from "../vendor/pswb/js/records.js";
 import {pythonRoom} from "../vendor/pswb/js/async-task.js";
 import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";
 import {createMediaTimeline, mediaAudioTrack, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
-import {keeper} from "../vendor/pswb/js/ui.js";
+import {keeper, bindOperationBar} from "../vendor/pswb/js/ui.js";
+import {bindArtifactTabs} from "../vendor/pswb/js/artifact-tabs.js";
 import {wavBlob} from "../vendor/pswb/js/sfx.js";
 import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances, appearanceFontCss} from "../vendor/pswb/js/element-appearance.js";
 
@@ -351,7 +354,8 @@ const paintTrackFont = (root, appearance) => {
 const words = SONG_WORDS, word = (name, values) => words[name].replace(/[{](\w+)[}]/g, (_, key) => values[key]);
 let report = () => {};
 let position, active, last;
-const home = document.getElementById("song-audio").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
+const home = document.getElementById("song-audio").closest("main") ?? document;
+const songTransport=bindOperationBar(home.querySelector("#song-play").closest("[data-ui-operation-bar]"));   // ♻️ the view's own nodes, in the page or held out of it while another view shows
 const timelineHost = document.getElementById("song-timeline");
 const timelineStatus = document.getElementById("song-timeline-status");
 const timeline = timelineHost && createMediaTimeline(timelineHost);
@@ -364,7 +368,7 @@ const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), u
   },
   end: () => {                          // 🔁 the song again, as it was played, until it is stopped
     if (last && home.querySelector("#song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));
-    else report(words.song_ended);
+    else {songTransport(false);report(words.song_ended);}
   },
 }, {gateRatio: 1}); // The editor's duration already includes its articulation; keep it unchanged.
 // 🎛 The voices MAKIMONO's Tone build registers: its receipt lists them, so every track offers them before Tone loads
@@ -553,7 +557,8 @@ const voicesLoaded = fetch(new URL("../vendor/tone-studio.build.json", import.me
   }
   onVoices();
 }).catch(() => {});
-const stop = () => {
+const stop = (repeating=false) => {
+  if(!repeating)songTransport(false);
   player.stop();
   timeline?.position(null); // also resets a play cancelled before the player starts watching
   active = null;
@@ -591,7 +596,8 @@ const renderSongTimeline = detail => {
   }
 };
 document.addEventListener("studio-audio-play", async ({detail}) => {
-  stop();
+  const repeating=detail===last; // a natural loop keeps its existing surface; never steals another owner's pin
+  stop(repeating);
   ({report, position} = last = detail);
   const said = report, request = {};
   active = request;
@@ -622,7 +628,7 @@ document.addEventListener("studio-audio-play", async ({detail}) => {
           stopPadSamples();
           position?.(null);
           if (last && home.querySelector("#song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));
-          else said(words.song_ended);
+          else {songTransport(false);said(words.song_ended);}
           return;
         }
         if (elapsed >= 0) position?.(secondsToMediaUs(elapsed));
@@ -630,7 +636,10 @@ document.addEventListener("studio-audio-play", async ({detail}) => {
       };
       setTimeout(tick, 50);
     }
-    if (active === request && count) said(word("song_playing", {count}));
+    if(active===request){
+      if(count){if(!repeating)songTransport(true);said(word("song_playing",{count}));}
+      else songTransport(false);
+    }
   } catch (error) {
     if (active !== request) return; // a cancelled audition cannot overwrite its successor's status
     stop();
@@ -762,6 +771,7 @@ if (editor) {
     return box;
   };
   const syncChannels = () => {
+    trackTabs.render(); // membership, names and restored stable IDs use the same projection as the channel list
     const select = $("song-channel");
     if (!select) return;
     const chosen = select.value;
@@ -1489,10 +1499,28 @@ if (editor) {
   };
   // 🎯 Input can target several tracks explicitly; otherwise the last touched track stays the default.
   let current = trackBoxes()[0];
+  // Navigate the already-authored tracks without changing their input routes, solo/mute, notes or simultaneous playback.
+  const trackTabs=bindArtifactTabs($("song-track-tabs").closest("[data-ui-artifact-tabs]"),{
+    read:()=>{
+      const boxes=trackBoxes(),items=boxes.map((box,index)=>({id:box.dataset.trackId,
+        label:box.querySelector("[data-track-name]").value.trim()||box.dataset.songTrack||word("song_track_default",{n:index+1})}));
+      // An invalid local draft is not a second identity model: refuse its ambiguous rail rather than invent IDs.
+      if(items.some(item=>!item.id)||new Set(items.map(item=>item.id)).size!==items.length)return{items:[],selected:null};
+      return {items,selected:(boxes.includes(current)?current:boxes[0])?.dataset.trackId??null};
+    },
+    select:id=>{
+      const box=trackBoxes().find(node=>node.dataset.trackId===id);if(!box)return;
+      touch(box);
+      const grid=box.parentElement,b=box.getBoundingClientRect(),r=grid.getBoundingClientRect();
+      if(b.left<r.left)grid.scrollLeft+=b.left-r.left;
+      else if(b.right>r.right)grid.scrollLeft+=b.right-r.right;
+    }
+  });
   const touch = box => {
     if (!box || box === current) return;
     current?.removeAttribute("data-current");
     (current = box).setAttribute("data-current", "");
+    trackTabs.render();
   };
   current.setAttribute("data-current", "");
   const inputTracks = () => {
@@ -1924,7 +1952,7 @@ def publish(site):
         print("⏸ 🎵 the composer is not staged (no listen panel in this build)")
         return False
     required = (PLAYER, "tools/vendor/pswb/js/element-appearance.js", "tools/vendor/pswb/js/studio-audio.js", "tools/vendor/pswb/js/media-timeline.js", "tools/vendor/pswb/js/sfx.js",
-                "tools/listen/python.json",
+                "tools/vendor/pswb/js/artifact-tabs.js", "tools/vendor/pswb/js/pager.js", "tools/listen/python.json",
                 # 🎸 🥁 🐕 the recordings' licences (CC BY 3.0, CC0) travel with them
                 *(f"tools/vendor/{folder}.LICENSE.txt" for folder in ("guitar-acoustic", "sonic-pi", "esc-10")))
     for asset in required:

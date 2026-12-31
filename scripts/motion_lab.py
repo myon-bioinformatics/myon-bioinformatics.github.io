@@ -74,6 +74,7 @@ CSS = """
 #video-lab :is(.ui-studio-row,.ui-studio-track-appearance) :is(.ui-button,select,input:not([type=checkbox],[type=color],[type=file])){block-size:48px;padding-block:0;box-sizing:border-box}
 #video-lab :is(.ui-studio-row,.ui-studio-track-appearance) .ui-button{display:inline-flex;align-items:center}
 #video-lab .ui-studio-track-appearance select{padding:8px}
+#video-lab [data-video-voice]{max-inline-size:100%;min-inline-size:0}
 #video-lab .ui-studio-track-appearance input[type=number]{width:8ch;min-width:0}
 #video-lab .ui-studio-track-appearance input[type=text]{width:16ch}
 #video-lab input[type=color]{flex:none;inline-size:48px;block-size:48px;padding:0}
@@ -143,6 +144,7 @@ EDITOR_HTML = """
     <fieldset class="ui-field" data-video-track="speech" style="--studio-track-color:{speech_color}">
       <legend>{speech}</legend>
       <p class="ui-muted">{speech_note}</p>
+      <label class="ui-studio-row">{speech_voice}<select class="ui-input" data-video-voice aria-label="{speech_voice}"></select></label>
       <textarea class="ui-input" id="video-speech" aria-label="{speech}" data-ui-draft="portfolio-video-speech" rows="5" autocomplete="off" autocapitalize="sentences" placeholder="{speech_example}">{speech_example}</textarea>
     </fieldset>
     <div id="video-extra-speech"></div>
@@ -196,7 +198,8 @@ def studio_js() -> str:
     return r"""import {createMediaTimeline, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
 import {downloadText} from "../vendor/pswb/js/records.js";
 import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances, appearanceFontCss} from "../vendor/pswb/js/element-appearance.js";
-import {loadSpeech, speechBuffer} from "./speech.mjs";
+import {waveformCodec} from "../vendor/pswb/js/sfx.js";
+import {voiceRecipe, voiceAssetKey, createSpeechAssets, speechPcmBuffer} from "./speech.mjs";
 
 const editor = document.querySelector("[data-video-editor]");
 if (!editor) throw new Error("video editor missing");
@@ -244,10 +247,37 @@ const textPlan = (value, id) => {
 };
 
 const speechPlan = () => textPlan($("video-speech").value, "speech");
+const defaultSpeechVoice=Object.freeze({id:"openjtalk:mei_normal",engine:"openjtalk",voice:"mei_normal",label:"Mei",languages:["ja"],speech:true,wav:true,singing:false,pitch:false,license_file:"speech/LICENSE.mei_normal.htsvoice"});
+let speechVoices=[defaultSpeechVoice], speechVoiceReady=null;
+const voiceById=id=>speechVoices.find(row=>row.id===id);
+const voiceLabel=row=>row.label+" · "+(row.languages.length===1&&row.languages[0]==="en" ? words.speech_voice_en_only :
+  row.languages.includes("ja")&&row.languages.includes("en") ? words.speech_voice_bilingual : words.speech_voice_ja);
+const fillVoiceSelect=(select, selected=select.value||defaultSpeechVoice.id)=>{
+  select.replaceChildren(...speechVoices.map(row=>new Option(voiceLabel(row),row.id)));
+  select.value=voiceById(selected)?selected:defaultSpeechVoice.id;
+};
+const ensureSpeechVoices=()=>speechVoiceReady??=import("../vendor/voice.mjs").then(({voiceCatalogue})=>{
+  const rows=voiceCatalogue();
+  if(!Array.isArray(rows)||rows.some(row=>!row.speech||!row.wav||row.singing||row.pitch||
+      row.id!==row.engine+":"+row.voice||row.engine!=="mame"||!Array.isArray(row.languages))||
+      new Set(rows.map(row=>row.id)).size!==rows.length)throw Error("voice catalogue");
+  speechVoices=[defaultSpeechVoice,...rows];editor.querySelectorAll("[data-video-voice]").forEach(select=>fillVoiceSelect(select));
+  return speechVoices;
+}).catch(error=>{speechVoiceReady=null;throw error;});
+const openVoiceCatalogue=()=>ensureSpeechVoices().catch(()=>say(words.speech_voice_unavailable));
+const mainVoice=editor.querySelector('[data-video-track="speech"] [data-video-voice]');
+fillVoiceSelect(mainVoice); mainVoice.addEventListener("change",()=>refreshPreview());
+editor.querySelector("[data-video-sound]").addEventListener("toggle",event=>{if(event.target.open)openVoiceCatalogue();});
+const chosenVoice=id=>editor.querySelector('[data-video-track="'+id+'"] [data-video-voice]')?.value||defaultSpeechVoice.id;
+const ownVoice=id=>{const choice=chosenVoice(id);return choice===defaultSpeechVoice.id?{}:{voice:choice};};
+const voiceForPlan=(plan,id)=>{const choice=plan.tracks.find(row=>row.id===id)?.voice??defaultSpeechVoice.id;
+  const voice=voiceById(choice);if(!voice)throw Error("unknown narration voice");return voice;};
 
 // 🗣️ How long each line's voice is, known once ▶ or 💾 has made it. A written or guessed length is the shortest a line lasts.
-const voiceUs = new Map();
-const narrationOf = plan => [...plan.speech, ...(plan.text_tracks ?? []).filter(row => extraKind(row.id) === "narration").flatMap(row => row.clips)];
+const narrationOf = plan => {
+  const project=(clips,id)=>clips.map(clip=>({...clip,recipe:voiceRecipe(voiceForPlan(plan,id),clip.text)}));
+  return [...project(plan.speech,"speech"),...(plan.text_tracks??[]).filter(row=>extraKind(row.id)==="narration").flatMap(row=>project(row.clips,row.id))];
+};
 // The plan as it is heard: a line shorter than its voice is stretched to it, and the pictures, texts and marks over that line
 // with it; a 💿 keeps its own length. 🧾 keeps the lengths as written.
 const voicedPlan = plan => {
@@ -256,7 +286,7 @@ const voicedPlan = plan => {
   const spans = points.slice(1).map((point, index) => point - points[index]);
   for (const clip of lines) {
     const from = points.indexOf(clip.start_us), to = points.indexOf(ends(clip));
-    const grow = (voiceUs.get(clip.text) ?? 0) / spans.slice(from, to).reduce((sum, span) => sum + span, 0);
+    const grow = narrationAssets.durationOf(clip.recipe) / spans.slice(from, to).reduce((sum, span) => sum + span, 0);
     if (grow > 1) for (let index = from; index < to; index++) spans[index] *= grow;
   }
   const at = us => {
@@ -371,6 +401,14 @@ const addTextTrack = (kind, saved = null) => {
   entry.addEventListener("input", refreshPreview);
   const row = {box, entry, kind};
   box.append(legend, entry);
+  if(kind==="narration"){
+    const label=document.createElement("label"),select=document.createElement("select");
+    label.className="ui-studio-row";label.textContent=words.speech_voice;
+    select.className="ui-input";select.dataset.videoVoice="";select.setAttribute("aria-label",legend.textContent+" "+words.speech_voice);
+    fillVoiceSelect(select,saved?.voice??defaultSpeechVoice.id);select.addEventListener("change",refreshPreview);
+    label.append(select);box.insertBefore(label,entry);
+    if(!saved)openVoiceCatalogue();
+  }
   if (kind === "display" || kind === "annotation") {
     row.handButton = document.createElement("button");
     row.handButton.type = "button";
@@ -452,6 +490,7 @@ const buildPlan = ({assets = false} = {}) => {
   });
   // A track's appearance in the plan is only what was set (its own); the preview reads the resolved one (readVideoAppearance).
   const lane = (id, clips) => ({id, label: trackLabel(id), appearance: keptAppearance(look.own.get(id)),
+    ...(id==="speech"||extraKind(id)==="narration"?ownVoice(id):{}),
     clips: clips.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
   if (speech.length) tracks.push(lane("speech", speech));
   if (sfx.length) tracks.push(lane("sfx", sfx));
@@ -602,20 +641,29 @@ const exportStatus = (status, progress = null) => {
   document.dispatchEvent(new CustomEvent("ui-operation", {detail:control}));
 };
 const stopPlayback = (position_us = null) => {
+  const pending=state.turn?.audioCtx;
   state.turn = null;
   if (state.playing?.raf) cancelAnimationFrame(state.playing.raf);
   for (const audio of state.playing?.audios || []) { try { audio.pause(); } catch {} }
-  for (const source of state.playing?.sources || []) { try { source.stop(); } catch {} }
   const capture = state.playing;
+  for (const source of capture?.sources || []) { source.onended=null;try { source.stop(); } catch {}try { source.disconnect(); } catch {} }
+  if(capture?.sources)capture.sources.length=0;
   if (capture?.record) {
     if ($("video-export").dataset.uiOperationState === "doing") exportStatus("cancelled");
     if (capture.recorder.state !== "inactive") capture.recorder.stop();
     capture.stream.getTracks().forEach(track => track.stop());
     capture.audioCtx?.close().catch(() => {});
   } else capture?.audioCtx?.close().catch(() => {});
+  if(pending&&pending!==capture?.audioCtx)pending.close().catch(()=>{});
   state.playing = null;
   timeline?.position(position_us);
 };
+// A preview is local to this workshop. Deliberate recording retains its existing background
+// operation until completion/explicit stop, but an actual page departure cancels it as well.
+for(const name of ["ui-view-loading","ui-chrome-view"])document.addEventListener(name,event=>{
+  if(event.detail?.name!=="motion"&&state.turn&&!state.turn.record){stopPlayback();say(words.studio_stopped);}
+});
+window.addEventListener("pagehide",()=>stopPlayback());
 
 const renderTimeline = plan => {
   if (!timeline) return;
@@ -665,7 +713,7 @@ const refreshPreview = () => {
 
 const playPlan = async ({record = false, format = "webm"} = {}) => {
   stopPlayback();
-  const turn = state.turn = {};
+  const turn = state.turn = {record,audioCtx:null};
   const written = buildPlan({assets:true});
   let plan = voicedPlan(written);
   if (!plan.duration_us) return say(words.empty);
@@ -678,29 +726,38 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
   const sounded = new Set();
   const sources = [];
   let stream, recorder, chunks = [], audioCtx = null;
+  const horizon=2_000_000, initialVoices=[];let cursor=0;
   if (narration.length) {
     say(words.preparing_speech);
     try {
-      const speak = await loadSpeech();
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      audioCtx = new AudioCtx();
+      audioCtx = turn.audioCtx = new AudioCtx();
       if (audioCtx.state === "suspended") await audioCtx.resume();
-      const buffers = new Map();
-      for (const {text} of narration) {
-        if (buffers.has(text)) continue;
-        const buffer = speechBuffer(audioCtx, await speak(text));
-        buffers.set(text, buffer);
-        voiceUs.set(text, Math.ceil(buffer.duration * 1e6));
+      const assets = new Map(); let activeStoredBytes=0;
+      for (const {recipe} of narration) {
+        const key=voiceAssetKey(recipe);
+        if(assets.has(key))continue;
+        const asset=await narrationAssets.prepare(recipe,()=>state.turn===turn);
+        activeStoredBytes+=asset.storedBytes;
+        if(activeStoredBytes>narrationAssets.limit)throw Error(words.speech_voice_budget);
+        assets.set(key,asset);
       }
-      if (state.turn !== turn) return await audioCtx.close();   // ■, or a newer ▶, came while the voices were made
-      plan = voicedPlan(written);   // 🗣️ each line now lasts until its voice ends
-      narration = narrationOf(plan).map(clip => ({...clip, _speech: buffers.get(clip.text)}));
+      if (state.turn !== turn) return await audioCtx.close();
+      plan = voicedPlan(written);
+      narration = narrationOf(plan).map(clip => ({...clip, _asset: assets.get(voiceAssetKey(clip.recipe))})).sort((a,b)=>a.start_us-b.start_us);
       renderTimeline(plan);
+      // Prepare only the initial horizon before recording starts, so no decode delay enters the export.
+      while(cursor<narration.length&&narration[cursor].start_us<=horizon){
+        const clip=narration[cursor++],pcm=await narrationAssets.restore(clip._asset,{active:()=>state.turn===turn});
+        initialVoices.push({clip,buffer:speechPcmBuffer(audioCtx,pcm,clip._asset.sampleRate,clip._asset.sampleFormat)});
+      }
     } catch (error) {
       try { await audioCtx?.close(); } catch {}
-      return say(words.cannot_play + (error?.message || error));
+      if(state.turn===turn)return say(words.cannot_play + (error?.message || error));
+      return;
     }
   }
+  if(state.turn!==turn){try{await audioCtx?.close();}catch{}return;}
   if (record) {
     let dest;
     try {
@@ -712,7 +769,7 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
       }
       if (plan.sfx.length || narration.length) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!audioCtx) audioCtx = new AudioCtx();
+        if (!audioCtx) audioCtx = turn.audioCtx = new AudioCtx();
         if (audioCtx.state === "suspended") await audioCtx.resume();
         dest = audioCtx.createMediaStreamDestination();
         for (const clip of plan.sfx) {
@@ -746,6 +803,9 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
       try { await audioCtx?.close(); } catch {}
       throw error;
     }
+    if(state.turn!==turn){
+      stream.getTracks().forEach(track=>track.stop());try{await audioCtx?.close();}catch{}return;
+    }
     recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
     const done = new Promise(resolve => { recorder.onstop = () => resolve(new Blob(chunks, {type: recorder.mimeType || "video/webm"})); });
     try { recorder.start(50); }
@@ -764,22 +824,38 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
   }
 
   const active = state.playing;
-  // ⏱ The clock starts here, after the voices are made. They are all placed on the sound's own clock at once, so a late frame cannot
-  // push one line's voice onto the next.
-  const started = performance.now(), sounds = audioCtx?.currentTime;
-  for (const clip of narration) {
-    const source = audioCtx.createBufferSource();
-    source.buffer = clip._speech;
-    source.connect(active.dest ?? audioCtx.destination);
-    source.start(sounds + clip.start_us / 1e6);
-    sources.push(source);
-  }
+  // Restore only the upcoming phrases, on the existing audio clock. No independent playback timer.
+  let sounds=null,started=null;
+  const isActive=()=>state.playing===active&&state.turn===turn;
+  const queueVoice=async(position,initial=false)=>{
+    const ready=initial?initialVoices.splice(0):[];
+    while(!initial&&cursor<narration.length&&narration[cursor].start_us<=position+horizon){
+      const clip=narration[cursor++];
+      const pcm=await narrationAssets.restore(clip._asset,{active:isActive});
+      if(!isActive())throw new DOMException("Speech playback stopped","AbortError");
+      const buffer=speechPcmBuffer(audioCtx,pcm,clip._asset.sampleRate,clip._asset.sampleFormat);
+      ready.push({clip,buffer});
+    }
+    if(initial){started=performance.now();sounds=audioCtx?.currentTime;}
+    for(const {clip,buffer} of ready){
+      const when=sounds+clip.start_us/1e6;
+      // A missed clock deadline is an explicit failure, never a silently shifted sentence/export.
+      if(!initial&&when<audioCtx.currentTime)throw Error(words.speech_voice_late);
+      const source=audioCtx.createBufferSource();source.buffer=buffer;source.playbackRate.value=1;
+      source.connect(active.dest??audioCtx.destination);sources.push(source);
+      source.onended=()=>{source.onended=null;try{source.disconnect();}catch{}const index=sources.indexOf(source);if(index>=0)sources.splice(index,1);};
+      source.start(when);
+    }
+  };
+  try{await queueVoice(0,true);}catch(error){if(isActive()){if(record)exportStatus("failed");stopPlayback();say(words.cannot_play+(error?.message||error));}return;}
+  // No narration: use the same visual timeline clock as before.
   const tick = async now => {
     if (state.playing !== active || active.busy) return;
     state.playing.busy = true;
     try {
       const elapsed = Math.max(0, now - started);  // The first frame timestamp can precede the click timestamp.
       const position_us = secondsToMediaUs(elapsed / 1000);
+      if(cursor<narration.length){await queueVoice(secondsToMediaUs(Math.max(0,audioCtx.currentTime-sounds)));if(!isActive())return;}
       if (record) exportStatus("doing", Math.min(100, Math.floor(position_us / plan.duration_us * 100)) + "%");
       if (position_us >= plan.duration_us) {
         timeline?.position(plan.duration_us);
@@ -953,6 +1029,34 @@ const inRoom = async ([module, name], ...args) => {
   });
   return JSON.parse(await (await python).call("invoke_json", [module, name, JSON.stringify({args})]));
 };
+// Byte transfer stays at the shared provider boundary. Cache the encoded binary bodies, not their base64 expansion.
+const voiceMeta=meta=>({frames:meta.frames,sampleRate:meta.sample_rate,channels:meta.channels,sampleWidth:meta.sample_width,signed:meta.signed,sampleFormat:"pcm16"});
+const floatMeta=source=>({frames:source.frames,sampleRate:source.sampleRate,channels:source.channels,sampleWidth:4,signed:null,sampleFormat:"float32-scaled"});
+const voiceCodec=waveformCodec(inRoom);
+const narrationAssets=createSpeechAssets({
+  async pack(source){
+    const options=source.format==="pcm"?{sample_width:source.sampleWidth,channels:source.channels,sample_rate:source.sampleRate,signed:source.signed}:{};
+    const packed=await voiceCodec.pack(source.raw,options);
+    if(source.format==="opaque"&&packed.meta.format!=="opaque")throw Error("unexpected floating speech format");
+    if(source.format!=="opaque"&&packed.meta.format!==source.format)throw Error("unexpected speech format");
+    return {...packed,...(source.format==="opaque"?floatMeta(source):voiceMeta(packed.meta))};
+  },
+  async restore(storage,request){
+    const {start,stop,sourceSha256,sampleFormat}=request;
+    if(sampleFormat==="float32-scaled"){
+      // Canonical opaque restore verifies the complete phrase. It makes no range or WAV claim.
+      const decoded=await voiceCodec.restore(storage,{expected_source_sha256:sourceSha256});
+      if(decoded.meta.format!=="opaque")throw Error("unexpected floating speech format");
+      return {...floatMeta(request),pcm:decoded.raw,start,stop,sourceSha256:decoded.source_sha256,
+        sliceSha256Verified:decoded.source_sha256_verified,encodedSha256Verified:decoded.encoded_sha256_verified,
+        sourceSha256Verified:decoded.source_sha256_verified};
+    }
+    const decoded=await voiceCodec.restore(storage,{start,stop,expected_source_sha256:sourceSha256});
+    return {...voiceMeta(decoded),pcm:decoded.pcm,start:decoded.start,stop:decoded.stop,
+      sourceSha256:decoded.source_sha256,sliceSha256Verified:decoded.sliceSha256Verified,
+      encodedSha256Verified:decoded.encoded_sha256_verified,sourceSha256Verified:decoded.source_sha256_verified};
+  }
+});
 const scenesOf = async text => text === example ? JSON.parse(script.dataset.scenes) : inRoom(["rich_markdown", "motion"], text);
 // 🎨 The manuscript's ``video:`` TOON block is the tracks' appearance (one set per track, 🌐 for all of them).
 const lookOf = async text => text === example ? JSON.parse(script.dataset.look) : inRoom(["rich_markdown", "motion_look"], text);
@@ -1182,6 +1286,8 @@ $("video-save-plan").onclick = async () => {
     if (keptAppearance(record) && !plan.tracks.some(track => track.id === id))
       plan.tracks.push({id, label: trackLabel(id), appearance: keptAppearance(record), clips: []});
   }
+  if(chosenVoice("speech")!==defaultSpeechVoice.id&&!plan.tracks.some(row=>row.id==="speech"))
+    plan.tracks.push({id:"speech",label:trackLabel("speech"),...ownVoice("speech"),clips:[]});
   try {
     keep("video-plan.toon", new Blob([await inRoom(["ironlib.json_structure", "dump_toon"], plan)], {type: "text/plain"}));
     say(words.saved_plan);
@@ -1212,15 +1318,26 @@ $("video-open-plan").addEventListener("change", async event => {
     for (const row of savedTracks)
       if (extraKind(row.id) === "annotation" && (!markSettings(row.annotation) || row.text.length > 256))
         throw new Error("annotation");
+    // Resolve all saved voice choices before mutating any existing manuscript or UI.
+    const voices=new Map();
+    if(Array.isArray(plan.tracks)&&plan.tracks.some(row=>row?.voice!==undefined)){
+      await ensureSpeechVoices();
+      for(const row of plan.tracks.filter(row=>row?.voice!==undefined)){
+        if((row.id!=="speech"&&(!ids.has(row.id)||extraKind(row.id)!=="narration"))||
+           voices.has(row.id)||!voiceById(row.voice))throw Error("voice");
+        voices.set(row.id,row.voice);
+      }
+    }
     const speech = (plan.speech || []).map(c => `${c.text}|${Math.round(c.duration_us / 1000)}`).join("\n");
     stopPlayback();
     if (state.source) returnToTimeline();
     $("video-speech").value = speech;
+    fillVoiceSelect(mainVoice,voices.get("speech")??defaultSpeechVoice.id);
     closeVideoHandwriting();
     for (const row of extraTracks.values()) row.box.remove();
     extraTracks.clear();
     nextTrack = 0;
-    for (const row of savedTracks) addTextTrack(extraKind(row.id), row);
+    for (const row of savedTracks) addTextTrack(extraKind(row.id), {...row,voice:voices.get(row.id)});
     hydrateVideoAppearances(plan);
     syncVideoTrackChrome();
     appearancePicker?.syncFields();
@@ -1249,7 +1366,7 @@ def editor_html(gif_maker: str = "", picker: str = "") -> str:
     for name in ("studio_play", "studio_stop", "draw", "script"):
         text[name+"_attrs"] = psw_theme.design_label_attrs(WORDS[name])
     scenes = _RM.motion(EXAMPLE, draw=lambda body: _RM.render_fragment(body, build_time={}))
-    room = {"pyodide": _RM._module("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": _RM.room_addresses()}
+    room = {"pyodide": _RM._module("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": [*_RM.room_addresses(), "motion/voice-python.json"]}
     attribute = lambda value: html.escape(json.dumps(value, ensure_ascii=False, separators=(",", ":")), quote=True)
     colors = VIDEO_TRACK_COLORS
     return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(WORDS), room=attribute(room),
@@ -1346,28 +1463,170 @@ const start = async () => {
   }
   const engine = await createOpenJTalkModule({locateFile: file => new URL(file, BASE).href});
   engine.configureMemory(files, voice);
-  const spoken = new Map();
   return async text => {
-    if (!spoken.has(text)) {
-      const result = engine.synthesize(text, "{}");
-      if (!result?.pcm?.length || !result.sampleRate) throw new Error(text);
-      spoken.set(text, {pcm: Float32Array.from(result.pcm), sampleRate: result.sampleRate});
-    }
-    return spoken.get(text);
+    const result = engine.synthesize(text, "{}");
+    if (!result?.pcm?.length || !result.sampleRate) throw new Error(text);
+    // The caller owns the sample's lifetime. Do not keep a second uncompressed voice cache here.
+    return {pcm: Float32Array.from(result.pcm), sampleRate: result.sampleRate};
   };
 };
 
 export const loadSpeech = () => ready ??= start();
 
-export const speechBuffer = (context, audio) => {
-  const buffer = context.createBuffer(1, audio.pcm.length, audio.sampleRate);
-  const channel = buffer.getChannelData(0);
-  for (let index = 0; index < audio.pcm.length; index++) {
-    channel[index] = Math.max(-1, Math.min(1, audio.pcm[index] / 32768));
+/** The exact selected voice, text and settings identify one asset; no implicit pitch change. */
+export function voiceRecipe(voice, text, speed = 1) {
+  if (!voice || typeof text !== "string" || !text.trim() ||
+      typeof voice.engine !== "string" || typeof voice.voice !== "string" ||
+      voice.id !== voice.engine + ":" + voice.voice ||
+      !Number.isFinite(speed) || speed < .25 || speed > 4 ||
+      (voice.engine === "openjtalk" && (voice.voice !== "mei_normal" || speed !== 1)) ||
+      !["openjtalk","mame"].includes(voice.engine)) throw new TypeError("invalid narration recipe");
+  return Object.freeze({engine:voice.engine,voice:voice.voice,text,speed,pitch:false});
+}
+export const voiceAssetKey = recipe => JSON.stringify([recipe.engine,recipe.voice,recipe.text,recipe.speed,recipe.pitch]);
+
+/** An explicit synthesis produces an original byte object. The shared codec, not this player, owns its storage. */
+export async function synthVoiceAsset(recipe) {
+  if (recipe.engine === "openjtalk" && recipe.voice === "mei_normal" && recipe.speed === 1) {
+    const {pcm,sampleRate} = await (await loadSpeech())(recipe.text);
+    // Open JTalk returns scaled FLOAT32 values, not integer PCM. Preserve every original bit
+    // as the provider's opaque exact bytes; the existing playback normalization is unchanged.
+    const raw=new Uint8Array(pcm.length*4),view=new DataView(raw.buffer);
+    for(let i=0;i<pcm.length;i++){
+      if(!Number.isFinite(pcm[i]))throw Error("invalid speech sample");
+      view.setFloat32(4*i,pcm[i],true);
+    }
+    return {raw,format:"opaque",sampleFormat:"float32-scaled",frames:pcm.length,sampleRate,channels:1,sampleWidth:4,signed:null};
+  }
+  if (recipe.engine === "mame") {
+    const {speak,voiceCatalogue} = await import("../vendor/voice.mjs");
+    if(!voiceCatalogue().some(row=>row.engine===recipe.engine&&row.voice===recipe.voice&&row.wav))throw Error("voice unavailable");
+    const result=await speak([[[recipe.text,null]]],{engine:recipe.engine,voice:recipe.voice,speed:recipe.speed});
+    if(!result.wav?.length||!Number.isFinite(result.seconds)||result.seconds<=0)throw Error(result.refused||"speech unavailable");
+    return {raw:result.wav,format:"wav",sampleFormat:"pcm16",frames:Math.round(result.seconds*24000),sampleRate:24000,channels:1,sampleWidth:2,signed:true};
+  }
+  throw Error("voice unavailable");
+}
+
+const checkedAsset = source => {
+  const isFloat=source.format==="opaque"&&source.sampleFormat==="float32-scaled";
+  const isInt=["pcm","wav"].includes(source.format)&&source.sampleFormat==="pcm16";
+  if(!(source.raw instanceof Uint8Array)||!source.raw.length||!(isFloat||isInt)||
+     !Number.isSafeInteger(source.frames)||source.frames<=0||!Number.isSafeInteger(source.sampleRate)||source.sampleRate<=0||
+     source.channels!==1||source.sampleWidth!==(isFloat?4:2)||source.signed!==(isFloat?null:true)||
+     (source.format!=="wav"&&source.raw.byteLength!==source.frames*source.sampleWidth))throw Error("invalid speech source");
+  return Object.freeze({frames:source.frames,sampleRate:source.sampleRate,channels:1,
+    sampleWidth:source.sampleWidth,signed:source.signed,sampleFormat:source.sampleFormat});
+};
+
+/** Session-local asset view. Only the provider-encoded object is retained between plays.
+ * The provider contract is injected: no local substitute codecs, resynthesis, or playback clocks.
+ * Entries are bounded by the provider's complete encoded size, including its receipt. */
+export function createSpeechAssets({synthesize=synthVoiceAsset,pack,restore,maxStoredBytes=16*1024*1024}={}) {
+  if(typeof synthesize!=="function"||typeof pack!=="function"||typeof restore!=="function"||
+     !Number.isSafeInteger(maxStoredBytes)||maxStoredBytes<1)throw TypeError("speech asset codec required");
+  const entries=new Map();let storedBytes=0;
+  const checkActive=active=>{if(!active())throw new DOMException("Speech preparation stopped","AbortError")};
+  const touch=(key,entry)=>{entries.delete(key);entries.set(key,entry);};
+  return {
+    async prepare(recipe, active=()=>true){
+      checkActive(active);
+      const checked=voiceRecipe({engine:recipe.engine,voice:recipe.voice,id:recipe.engine+":"+recipe.voice},recipe.text,recipe.speed);
+      if(recipe.pitch!==false)throw TypeError("narration pitch is off");
+      const key=voiceAssetKey(checked), old=entries.get(key);
+      if(old){touch(key,old);return old;}
+      let source=await synthesize(checked);checkActive(active);
+      const metadata=checkedAsset(source), sourceBytes=source.raw.byteLength;
+      const encoded=await pack(source);
+      source=null;checkActive(active);
+      if(!encoded||encoded.storage==null||!Number.isSafeInteger(encoded.storedBytes)||encoded.storedBytes<1||
+         encoded.sourceBytes!==sourceBytes||encoded.sourceSha256Verified!==true||
+         typeof encoded.sourceSha256!=="string"||!/^[0-9a-f]{64}$/.test(encoded.sourceSha256)||
+         !Number.isSafeInteger(encoded.transportBytes)||encoded.transportBytes<encoded.storedBytes||
+         !Number.isSafeInteger(encoded.identityTransportBytes)||encoded.identityTransportBytes<encoded.transportBytes||
+         !Object.keys(metadata).every(name=>metadata[name]===encoded[name]))throw Error("invalid encoded speech receipt");
+      if(encoded.storedBytes>maxStoredBytes)throw Error("encoded narration exceeds local cache capacity");
+      // Do not retain raw, decoded PCM, AudioBuffer, or unmeasured candidate objects.
+      const entry=Object.freeze({key,storage:encoded.storage,storedBytes:encoded.storedBytes,
+        sourceBytes,transportBytes:encoded.transportBytes,identityTransportBytes:encoded.identityTransportBytes,sourceSha256:encoded.sourceSha256,
+        ...metadata,durationUs:Math.ceil(metadata.frames*1e6/metadata.sampleRate)});
+      while(storedBytes+entry.storedBytes>maxStoredBytes&&entries.size){
+        const first=entries.keys().next().value;storedBytes-=entries.get(first).storedBytes;entries.delete(first);
+      }
+      // If overlapping explicit jobs prepared the same recipe, the latest verified bytes replace its one entry.
+      if(entries.has(key)){storedBytes-=entries.get(key).storedBytes;entries.delete(key);}
+      entries.set(key,entry);storedBytes+=entry.storedBytes;return entry;
+    },
+    async restore(entry,{start=0,stop=entry.frames,active=()=>true}={}){
+      checkActive(active);
+      if(!Number.isSafeInteger(start)||!Number.isSafeInteger(stop)||start<0||stop<start||stop>entry.frames)throw RangeError("speech frames");
+      if(entry.sampleFormat==="float32-scaled"&&(start!==0||stop!==entry.frames))throw RangeError("opaque speech requires a whole phrase");
+      const decoded=await restore(entry.storage,{start,stop,sourceSha256:entry.sourceSha256,
+        frames:entry.frames,sampleRate:entry.sampleRate,channels:entry.channels,sampleWidth:entry.sampleWidth,
+        signed:entry.signed,sampleFormat:entry.sampleFormat});checkActive(active);
+      if(!decoded||!(decoded.pcm instanceof Uint8Array)||decoded.pcm.byteLength!==(stop-start)*entry.sampleWidth||
+         decoded.start!==start||decoded.stop!==stop||decoded.sourceSha256!==entry.sourceSha256||
+         decoded.encodedSha256Verified!==true||typeof decoded.sourceSha256Verified!=="boolean"||
+         (start===0&&stop===entry.frames&&!decoded.sourceSha256Verified)||
+         !["frames","sampleRate","channels","sampleWidth","signed","sampleFormat"].every(name=>decoded[name]===entry[name])||
+         decoded.sliceSha256Verified!==true)throw Error("invalid restored speech receipt");
+      checkActive(active);return decoded.pcm;
+    },
+    clear(){entries.clear();storedBytes=0;},
+    durationOf(recipe){return entries.get(voiceAssetKey(recipe))?.durationUs??0;},
+    get limit(){return maxStoredBytes;},get size(){return entries.size;},get storedBytes(){return storedBytes;}
+  };
+}
+
+/** Existing AudioContext conversion, only when playback requests this exact sample span. */
+export function speechPcmBuffer(context,pcm,sampleRate,sampleFormat="pcm16") {
+  const isFloat=sampleFormat==="float32-scaled",width=isFloat?4:2;
+  if(!(pcm instanceof Uint8Array)||!pcm.byteLength||pcm.byteLength%width||(!isFloat&&sampleFormat!=="pcm16"))throw Error("invalid speech samples");
+  const buffer=context.createBuffer(1,pcm.byteLength/width,sampleRate),channel=buffer.getChannelData(0),
+        view=new DataView(pcm.buffer,pcm.byteOffset,pcm.byteLength);
+  for(let i=0;i<channel.length;i++){
+    const value=isFloat?view.getFloat32(i*4,true):view.getInt16(i*2,true);
+    if(!Number.isFinite(value))throw Error("invalid speech sample");
+    channel[i]=Math.max(-1,Math.min(1,value/32768));
   }
   return buffer;
-};
+}
 """
+
+
+def voice_room_bundle() -> str:
+    """Exact official waveform bridge in the existing motion PythonRoom; common CCCC/CLI bytes are aliases, not downloads."""
+    import hashlib
+    root = ROOT / "vendor/talkcompress"
+    wanted = {"talkcompress.py", "RulePeerCodec/snapshot_delta.py", "RulePeerCodec/numeric_rows.py",
+              "RulePeerCodec/predictive_rows.py", "RulePeerCodec/waveform.py", "RulePeerCodec/waveform_json.py",
+              "shared/__init__.py", "LICENSE"}
+    files = {}
+    locked = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
+    for row in locked:
+        path = ROOT / row["destination"]
+        if not path.is_relative_to(root):
+            continue
+        rel = path.relative_to(root).as_posix()
+        if rel not in wanted or rel in files or row["repository"] != "myon-bioinformatics/TalkCompress" or row["source"] != rel:
+            raise ValueError("unexpected voice-room provider file")
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != row["sha256"]:
+            raise ValueError("voice-room locked source mismatch: " + rel)
+        files[rel] = raw.decode("utf-8")
+    if set(files) != wanted:
+        raise ValueError("voice-room source closure missing")
+    files["talkcompress.LICENSE"] = files.pop("LICENSE")
+    existing = _RM.room_paths()
+    aliases = {
+        "vendor/cli_args.py": ("cli_args.py", "33060cc21f4e9ab959da532ae6f5ad3c8c6d73fe95cecafbdc9ef6cdca9460cb"),
+        "vendor/makimonolib/_cacherecycle.py": ("pswlib/cacherecycle.py", "39180474b70981cbe960c972029a3914711ced78a77a35501861717ebdfcc3f5"),
+    }
+    for destination, (target, digest) in aliases.items():
+        if hashlib.sha256(Path(existing[target]).read_bytes()).hexdigest() != digest:
+            raise ValueError("voice-room shared source differs from official TalkCompress pin: " + target)
+        files[destination] = {"same": target}
+    return json.dumps(files, ensure_ascii=False)
 
 
 def motion_panel(ui) -> dict[str, str | bytes]:
@@ -1375,6 +1634,7 @@ def motion_panel(ui) -> dict[str, str | bytes]:
     speech = ROOT / "vendor/speech"
     made: dict[str, str | bytes] = {
         PANEL: motion_document(ui), PLAYER: studio_js(), "tools/motion/speech.mjs": SPEECH_MJS,
+        "tools/motion/voice-python.json": voice_room_bundle(),
         # The pinned wrapper is written out as .js at stage; the checkout keeps it under another suffix.
         "tools/vendor/speech/openjtalk-wasm-wrapper.js": (speech / "openjtalk-wasm-wrapper.source").read_bytes(),
     }

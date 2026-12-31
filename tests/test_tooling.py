@@ -1340,6 +1340,10 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
     with pytest.raises(ValueError, match=r'pswb/js/sfx\.js'):                                 # 💥 no effects' module
         publish(tmp_path)
     (tmp_path / 'tools/vendor/pswb/js/sfx.js').write_text('', encoding='utf-8')
+    for module in ("artifact-tabs", "pager"):
+        with pytest.raises(ValueError, match=module + r'\.js'):
+            publish(tmp_path)
+        (tmp_path / f'tools/vendor/pswb/js/{module}.js').write_text('', encoding='utf-8')
     with pytest.raises(ValueError, match=r'listen/python\.json'):                             # 🐍 no song model for the room
         publish(tmp_path)
     (tmp_path / 'tools/listen/python.json').write_text('', encoding='utf-8')
@@ -1364,6 +1368,9 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     lab = listen_document(ui, {"rate": 8000, "clips": []}).encode()
     lab, panel = lab[lab.index(b'<main'):], b'<details class="ui-panel listen-preview"'
     assert lab.index(b'id="song-play"') < lab.index(panel) < lab.index(b'/tools/listen/audition.mjs') < lab.index(b'</body>')
+    transport = re.search(rb'<div class="ui-operation-bar"[^>]*>(.*?)</div>', lab, re.S)[1]
+    assert set(re.findall(rb'id="(song-[^"]+)"', transport)) == {b"song-play", b"song-stop", b"song-loop"}
+    assert b'id="song-track-tabs"' in lab and b'data-ui-artifact-rail' in lab
     assert b'model.js' not in lab and b'workbench-shell' not in lab and b'data-ui-draft="portfolio-song-' not in lab.replace(b'portfolio-song-octave', b'').replace(b'portfolio-song-mark', b'').replace(b'portfolio-song-loop"', b'')
     player = audition_js('https://runtime.example/pyodide/')
     assert 'import {pythonRoom} from "../vendor/pswb/js/async-task.js";' in player and '.mjs"' not in player.replace('audition.mjs', '')
