@@ -912,7 +912,8 @@ def test_workshop_room_ships_the_exact_locked_ssis_primitives(tmp_path) -> None:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(source, encoding="utf-8")
     # Fresh interpreter with only the shipped room sources, not the checkout or installed FFSS/SSIS.
-    for topic, given in (("decay-chain", {"T_A": 6, "T_B": 6}), ("oral-dose", {"T": 1, "k_a": math.log(2)})):
+    for topic, given in (("decay-chain", {"T_A": 6, "T_B": 6}), ("oral-dose", {"T": 1, "k_a": math.log(2)}),
+                         ("resonance", {"m": 2, "c": .7, "k": 25, "ω": 3.5, "F": 3})):
         spec = specs[topic]
         code = ("import sys; sys.path.insert(0, sys.argv[1]); "
                 "from makimono_pyodide import invoke_json; "

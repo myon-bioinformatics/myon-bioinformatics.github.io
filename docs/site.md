@@ -21265,8 +21265,8 @@ estimate:
     duration_s: 40
     steps: 8000
     mass_kg: =m
-    damping_c: =c
-    spring_k: =k
+    damping_newtons_times_seconds_per_meter: =c
+    stiffness_newtons_per_meter: =k
     drive_force_n: =F
     drive_omega_rad_s: =ω
     sample_count: 801
