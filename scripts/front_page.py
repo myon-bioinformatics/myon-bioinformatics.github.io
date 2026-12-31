@@ -403,11 +403,9 @@ def manuscript(root: Path | None = None) -> dict:
         raise ValueError(f'{MANUSCRIPT}: profile is name, headline, about, motto, links, skills, career, currentFocus')
     projects = data.get('projects')
     if not isinstance(projects, list) or not all(
-            isinstance(row, dict) and isinstance(row.get('name'), str) and row['name']
-            and isinstance(row.get('desc', ''), str) and isinstance(row.get('emoji', ''), str) and isinstance(row.get('topics', []), list)
-            and all(isinstance(topic, str) and topic for topic in row.get('topics', [])) for row in projects):
-        raise ValueError(f'{MANUSCRIPT}: projects is a list of name, desc, topics, emoji')
-    return data
+            isinstance(row, dict) and row.get('name') and all(isinstance(value, str) for value in row.values()) for row in projects):
+        raise ValueError(f'{MANUSCRIPT}: projects is a table of name, emoji, desc, topics (spaces between them)')
+    return data | {'projects': [{**row, 'topics': row['topics'].split()} if 'topics' in row else row for row in projects]}
 
 
 def _portal() -> list[dict]:

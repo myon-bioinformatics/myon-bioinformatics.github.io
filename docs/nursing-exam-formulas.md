@@ -1,8 +1,12 @@
 # 看護師国家試験で使う式
 
-看護師国家試験の計算でよく出る式を、キーのない `toon` フェンスの1行で書いた学習用ノートです。過去問そのものではなく、式の読み方を残すための見本です。単位や項目名は `" "` で囲んで立体にします。単位には色と太字が自動で付きます。単位は式の中に書きます。SI の基本単位のうち、ここでは [m]{単位}、kg、[s]{単位}、mol を出します。打ち消す単位は `~~ ~~` で取り消し線にします。
+看護師国家試験の計算でよく出る式を読む、学習用のノートです。過去問そのものではありません。
 
 このノートは数式表記の見本であり、臨床的な妥当性は未検証です。実際の投薬・治療・酸素供給の判断には使わないでください。
+
+:::details ✍️ 式の書き方
+式は、キーのない `toon` フェンスに1行で書いています。単位や項目名は `" "` で囲んで立体にします。単位には色と太字が自動で付きます。単位は式の中に書きます。SI の基本単位のうち、ここでは [m]{単位}、kg、[s]{単位}、mol を出します。打ち消す単位は `~~ ~~` で取り消し線にします。
+:::
 
 ## 点滴
 
@@ -315,7 +319,7 @@ Mosteller の体表面積です。身長は cm、体重は kg です。
 blocks[1]:
   - type: pager
     prev: 💊 薬剤師国家試験の式
-    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/pharmacist-exam-formulas.md"
+    prev_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/pharmacist-exam-formulas.md
     next: 🤲 介護福祉士試験の式
-    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/care-worker-exam-formulas.md"
+    next_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/care-worker-exam-formulas.md
 ```

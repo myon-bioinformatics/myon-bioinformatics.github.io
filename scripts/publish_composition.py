@@ -1459,7 +1459,7 @@ if (editor) {
     if ($("song-cochlea-canvas")?.closest("details")?.open) startCochleaLoop((dur + 0.1) * 1000);
     $("song-soundtest-status").textContent = sweep
       ? words.song_sweeping
-      : (pan < 0 ? words.song_left_playing : words.song_right_playing);
+      : word("song_tone_playing", {side: pan < 0 ? words.song_left : words.song_right});
   };
   if ($("song-test-left")) $("song-test-left").onclick = () => playOutputTest(-1, false);
   if ($("song-test-right")) $("song-test-right").onclick = () => playOutputTest(1, false);

@@ -121,7 +121,7 @@ def _random_panel(words):
     # first problem. Each new problem clones it, then PSWB binds the session.
     spec = dict(id="pixel-toy-random", title=words["answer"], questions=[dict(
         kind="choice", question=words["random_question"], answer=0,
-        choices=[words[f"random_card_{letter}"] for letter in "abc"],
+        choices=[f'{words["random_card"]} {letter}' for letter in "ABC"],
         explain=words["random_explain"], hint=words["random_hint"])])
     return (f'<li><section class="ui-card" id="pixel-toy-random"><h3>{html.escape(words["random_title"])}</h3>'
             f'<button type="button" class="ui-button" data-random-new disabled>{html.escape(words["random_new"])}</button>'
@@ -268,12 +268,12 @@ export function bindRandomShapeToy(root, {pixel, palettes, bindQuiz, words, rand
 """
 
 
-def _random_script(ui, words):
+def _random_script(words, palettes):
     # Only the provider palettes and local module URL travel to the browser.
     # The freshly generated shape and quiz state live in the current DOM.
     from pswlib import shared as _psw_shared
     words = {name: words[f"random_{name}"] for name in ("ready", "error", "correct", "row")} | {"target": words["target"]}
-    palettes = [pixel_grid.PIXEL_GRID_PALETTES[key][1] for key in ("C01", "C02", "C09", "C10")]
+    palettes = [pixel_grid.PIXEL_GRID_PALETTES[key][1] for key in palettes]
     return RANDOM_SCRIPT + "\n" + r"""
 {
   const root = document.getElementById("pixel-toy-random");
@@ -295,7 +295,8 @@ def pixel_toy_panel(ui):
 
     manuscript = rich.read(f"docs/site.md#{APP}")
     title, words, _ = rich.app_words(manuscript, APP)
-    records = puzzle_records(rich.app_data(manuscript, APP))
+    data = rich.app_data(manuscript, APP)
+    records = puzzle_records(data)
     fixed = [_random_panel(words)]
     component = None
     for record in records:
@@ -317,4 +318,4 @@ def pixel_toy_panel(ui):
     body = (f'<main class="ui-page" id="pixel-toy-panel"><h1>{html.escape(title)}</h1><h2 id="pixel-toy-fixed">{html.escape(words["fixed"])}</h2>'
             f'<ul class="ui-shelf-row" tabindex="0" aria-labelledby="pixel-toy-fixed">{"".join(fixed)}</ul></main>')
     page = psw_page.render_document(title=title, trusted_html=body, css=psw_sources.bundled_css() + CSS)
-    return psw_page.add_part(page, {"css": component["css"], "js": component["js"] + "\n" + _random_script(ui, words)})
+    return psw_page.add_part(page, {"css": component["css"], "js": component["js"] + "\n" + _random_script(words, [row["id"] for row in data["palettes"]])})

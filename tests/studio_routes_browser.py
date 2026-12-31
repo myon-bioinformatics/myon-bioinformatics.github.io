@@ -1212,7 +1212,12 @@ def test_the_restore_spell_code_carries_the_site_to_another_browser(engine, play
         cast(landed)
 
         # 📷 the camera: the code small, turned and noisy in a 1280 × 720 frame
-        seer = visit("/tools/", {})
+        # The QR settings are global across tool routes. Use a static view:
+        # the home route independently warms the chat's Pyodide worker on idle.
+        # No request is excluded from the camera privacy assertion below.
+        seer = visit("/tools/#examples", {})
+        seer.wait_for_function("uiViews.current === 'examples'")
+        assert seer.evaluate("document.documentElement.dataset.chatReady !== 'true'")
         unfold(seer)
         seer.evaluate("""([picture, turn, side, noise]) => {const canvas = document.createElement('canvas'), image = new Image(), ctx = canvas.getContext('2d');canvas.width = 1280;canvas.height = 720;
           image.onload = () => setInterval(() => {ctx.setTransform(1, 0, 0, 1, 0, 0);ctx.fillStyle = '#b9b4a8';ctx.fillRect(0, 0, 1280, 720);ctx.translate(640, 360);ctx.rotate(turn);ctx.drawImage(image, -side / 2, -side / 2, side, side);
@@ -1847,9 +1852,9 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
                 settings.locator("> summary").click()
             settings.locator("[data-ui-theme-switch]").select_option(theme)
             for design, order, label, gap in (
-                ("editing", ["preview","source"], "プレビュー更新", "16px"),
-                ("inspection", ["preview","source"], "プレビュー更新", "12px"),
-                ("standard", ["preview","source"], "▶️ プレビュー更新", "12px"),
+                ("editing", ["preview","source"], "プレビュー更新", "24px"),
+                ("inspection", ["preview","source"], "プレビュー更新", "16px"),
+                ("standard", ["preview","source"], "▶️ プレビュー更新", "16px"),
             ):
                 choose_design.select_option(design)
                 expect(root).to_have_attribute("data-ui-design", design)
@@ -4142,7 +4147,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                 toon_examples = toon_examples.replace("frac[2]: x,2", "frac[2]: x,3").replace("（TOON）", "（TOON編集）")
                 box.fill(toon_examples + "\n## toon-" + heading + "\n")
                 expect(frame.locator("h2", has_text="toon-" + heading)).to_be_visible(timeout=60000)
-                expect(frame.locator("mfrac mn").first).to_have_text("3")
+                expect(frame.locator("mfrac > mn", has_text=re.compile(r"^3$")).first).to_be_visible()   # the edited `math:` tree, after the one-line formulas
                 expect(frame.locator("figure.dragowing-figure svg")).to_have_count(1)
                 expect(frame.locator(".ascii-artist-card-diagram")).to_have_count(1)
                 expect(frame.locator(".ascii-artist-card-diagram")).to_contain_text("検証済み結果復元")

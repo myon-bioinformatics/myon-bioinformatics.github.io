@@ -56,7 +56,7 @@ def example_entries(tool: str, within: str = "", *, gathered: bool = True) -> li
             value = rich_markdown.example_set(rich_markdown._toon().parse_toon(body)["examples"])
             assert value["tool"] == tool
             at = {key: value[key] for key in ("into", "run", "file")}
-            found += [{**row, **at, "into": group["into"], "title": group["title"], "language": "", "said": ""}
+            found += [{**row, **at, "into": group["into"], "run": group["run"], "title": group["title"], "language": "", "said": ""}
                       for group in value["groups"] for row in group["rows"]]
         elif not body.startswith("gather:"):
             found.append({"write": body.rstrip("\n"), "shows": "", "note": "", "language": language.strip(), "title": title,
@@ -75,6 +75,35 @@ def test_every_tool_has_a_section_in_the_shelf_s_order_and_its_examples_go_where
     assert len(re.findall(r"^## ", rich_markdown._outside_examples(text), re.M)) == len(tools)
     for tool in tools:
         assert example_entries(tool), tool
+
+
+def test_a_folded_row_of_examples_has_as_many_as_its_name_says() -> None:
+    """🔢 「…（37）」 is the number of examples in the fold (a ``gather`` counts as one), or of its cards (📄: the fields they are for)."""
+    counted = 0
+    for tool in rich_markdown.example_sections(rich_markdown.read("docs/site.md#examples")):
+        section = example_section(tool)
+        for colons, name, said, body in re.findall(r"^(:{3,})details ([^\n]*)（(\d+)組?）\n(.*?)^\1$", section, re.M | re.S):
+            sizes = [[len(group["rows"]) for group in rich_markdown.example_set(toon(fence)["examples"])["groups"]] if fence.startswith("examples:")
+                     else [1] for _, _, fence in rich_markdown.FENCE.findall(body)]
+            assert int(said) in (sum(map(sum, sizes)), sum(map(len, sizes))), f"{tool}: {name}"
+            counted += 1
+    assert counted > 60
+
+
+def test_what_the_procedure_guide_reads_of_its_examples_is_what_they_say() -> None:
+    """🧭 The events each sentence ticks, in the page's order, and one answer it takes from the words."""
+    sys.path.insert(0, str(ROOT / "vendor"))
+    from scripts import procedure_guide
+
+    guide = procedure_guide.Guide(procedure_guide.tables(ROOT))
+    rows = [row for row in example_entries("pdf-studio") if row["into"] == "#procedure-guide-text"]
+    for row in rows:
+        facts = procedure_guide.step(guide, procedure_guide.start(), {"kind": "consult", "text": row["write"]})["facts"]
+        assert row["shows"] == "／".join(event["label"] for name, event in guide.events.items() if name in facts), row["write"]
+        answers = [procedure_guide.said_value(guide, name, value) for name, value in facts.items() if name not in guide.events]
+        quoted = re.findall("「(.+?)」", row["note"])
+        assert any(answer in row["note"] or any(word in answer for word in quoted) or answer == "はい" for answer in answers), (row["write"], answers)
+    assert len(rows) >= 9
 
 
 def test_the_catalogue_shows_one_kind_at_a_time_with_every_sample_it_took_over_from_the_handbook() -> None:

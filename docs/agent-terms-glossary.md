@@ -28,7 +28,7 @@ blocks[1]:
 
 ```toon
 graph:
-  nodes[9]: parent,invoke,spawn,fork,event,hook,webhook,pad_top,pad_bottom
+  nodes[7]: parent,invoke,spawn,fork,event,hook,webhook
   edges[5]:
     - [2]: parent,invoke
     - [2]: parent,spawn
@@ -43,8 +43,6 @@ graph:
     event[2]: 0.6,0.4
     hook[2]: 5.2,1.4
     webhook[2]: 5.2,0.4
-    pad_top[2]: 0.6,4.6
-    pad_bottom[2]: 0.6,-0.4
   node_labels:
     parent: 呼ぶ側
     invoke: 待って戻り値
@@ -53,11 +51,8 @@ graph:
     event: 出来事
     hook: 自分の中で呼ぶ
     webhook: 外から HTTP
-    pad_top: ​
-    pad_bottom: ​
   edge_labels[5]: Invoke,Spawn,Fork,Hook,Webhook
   directed: true
-  node_colors[9]: "#1f9e89","#1f9e89","#1f9e89","#1f9e89","#1f9e89","#1f9e89","#1f9e89","#E5ECF6","#E5ECF6"
   margin:
     l: 72
     r: 72

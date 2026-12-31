@@ -264,18 +264,16 @@ def python_sources(root: Path = ROOT) -> dict[str, str]:
 
 
 def formula_cases(data: dict, calc) -> dict:
-    """Read the authored formula cases once, validating their default values with the canonical evaluator."""
+    """Read the authored formula cases (id: a ``calculation``) once, validating their default values with the canonical evaluator."""
     import re
 
     cases = {}
-    for case in data.get("formulas", []):
-        if not isinstance(case, dict) or set(case) != {"id", "calculation"} or not isinstance(case["id"], str) or not re.fullmatch(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*", case["id"]) or case["id"] in cases:
-            raise ValueError("計算例には一意な id と calculation が必要")
-        source = case["calculation"]
+    for ident, source in data["formulas"].items():
         checked = calc.calculate(source)
-        if checked["graph"]["nodes"][0]["id"] != "id" or not checked["symbols"] or not any(row["role"] == "variable" for row in checked["symbols"]) or not all(row["ok"] for row in checked["results"]):
-            raise ValueError(f"📐 初期値を検算できない式: {case['id']}")
-        cases[case["id"]] = (source, checked)
+        if (not re.fullmatch(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*", ident) or checked["graph"]["nodes"][0]["id"] != "id"
+                or not any(row["role"] == "variable" for row in checked["symbols"]) or not all(row["ok"] for row in checked["results"])):
+            raise ValueError(f"📐 初期値を検算できない式: {ident}")
+        cases[ident] = (source, checked)
     return cases
 
 
