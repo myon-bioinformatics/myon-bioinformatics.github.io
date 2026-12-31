@@ -19,7 +19,7 @@ signs:
     switches: 🔘 オン・オフ
     settings: ⚙️ 全体設定
     notices: 🔔 通知
-    places: 🗒️ 行き先の一覧
+    places: ═ 行き先の一覧
     chat: 💬 チャット | チャットを開く | 横断チャット
     open: 📂 ファイルを開く | 開く
     save: 💾 このページを保存
@@ -28,7 +28,7 @@ signs:
     links: 🔗 関連リンク
     help: ❓ 使い方
     hints: 💡 ヒント
-    screen: ⋯ この画面の操作
+    screen: ⋮ この画面の操作
   switch:
     si: 🧭 SI 基本単位での値
     warm: 🔥 先に温める | 温める

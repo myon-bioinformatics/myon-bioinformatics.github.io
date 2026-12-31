@@ -2284,6 +2284,99 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_model_studio_spatial_workspace_drag_stow_recall_and_rotary_dial(molecule_chromium, width):
+    """Spatial workspace: drag keeps local shape intact, stow preserves object, '戻ってきて' restores it, rotary dial commits on stopper release."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 848}, accept_downloads=True) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#model-studio")
+        status = page.locator("#model-status")
+        source = page.locator("#model-source")
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        original_source = source.input_value()
+
+        # Drag object on the SVG floor pad and confirm local shape is untouched.
+        stage = page.locator("#model-stage")
+        stage.scroll_into_view_if_needed()
+        stage_box = stage.bounding_box()
+        assert stage_box and stage_box["width"] >= 200
+        cx, cy = stage_box["x"] + stage_box["width"] / 2, stage_box["y"] + stage_box["height"] / 2
+        page.mouse.move(cx, cy)
+        page.mouse.down()
+        page.mouse.move(cx + stage_box["width"] * 0.15, cy - stage_box["height"] * 0.1, steps=6)
+        page.mouse.up()
+        expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
+        assert source.input_value() == original_source
+        moved_pose = page.locator("#model-pose-summary").inner_text()
+        assert "(0, 0, 0)" not in moved_pose
+
+        # Drag beyond the floor border into the stow rim (preserves object & pre-drag pose).
+        stage.scroll_into_view_if_needed()
+        stage_box = stage.bounding_box()
+        cx, cy = stage_box["x"] + stage_box["width"] / 2, stage_box["y"] + stage_box["height"] / 2
+        page.mouse.move(cx + stage_box["width"] * 0.15, cy - stage_box["height"] * 0.1)
+        page.mouse.down()
+        page.mouse.move(stage_box["x"] + stage_box["width"] * 0.94, cy, steps=8)
+        page.mouse.up()
+        expect(status).to_contain_text("退避しました")
+        expect(page.locator("#model-stowed")).to_be_visible()
+        expect(page.locator("#model-view")).to_have_attribute("data-state", "stowed")
+
+        # Voice-precursor text command recalls the preserved object back onto the floor.
+        page.locator("#model-cmd").fill("戻ってきて")
+        page.locator("#model-cmd-run").click()
+        expect(status).to_have_text("✅ 退避した物体をすべて呼び戻しました。")
+        expect(page.locator("#model-stowed")).to_be_hidden()
+        assert page.locator("#model-pose-summary").inner_text() == moved_pose
+
+        # Duplicate and align evenly via command, then undo.
+        page.locator("#model-add-obj").click()
+        expect(page.locator("[data-model-obj]")).to_have_count(2)
+        page.locator("#model-cmd").fill("並べて 4")
+        page.locator("#model-cmd-run").click()
+        expect(status).to_have_text("✅ 有効な物体を等間隔に並べました。")
+        page.locator("#model-undo").click()
+        expect(status).to_have_text("↩️ 1つ前の操作に戻しました。")
+
+        # Open rotary dial, drag digit '4' clockwise past stopper, release to commit, then apply.
+        page.locator("#model-rotary-panel > summary").click()
+        dial_svg = page.locator(".ui-rotary-svg")
+        dial_svg.scroll_into_view_if_needed()
+        dial_box = dial_svg.bounding_box()
+        hole_box = page.locator('[data-rotary-digit="4"]').bounding_box()
+        dcx = dial_box["x"] + dial_box["width"] / 2
+        dcy = dial_box["y"] + dial_box["height"] / 2
+        hx = hole_box["x"] + hole_box["width"] / 2
+        hy = hole_box["y"] + hole_box["height"] / 2
+        import math
+        start_rad = math.atan2(hy - dcy, hx - dcx)
+        r = math.hypot(hx - dcx, hy - dcy)
+        page.mouse.move(hx, hy)
+        page.mouse.down()
+        for step in range(1, 13):
+            a = start_rad + math.radians(130 * step / 12)
+            page.mouse.move(dcx + r * math.cos(a), dcy + r * math.sin(a))
+        page.mouse.up()
+        expect(page.locator("#model-rotary-out")).to_have_text("4")
+        page.locator("#model-rotary-apply").click()
+        expect(page.locator("#model-yaw-out")).to_have_text("4°")
+
+        # Save workspace as TOON (or JSON fallback) and confirm zero overflow / errors.
+        save = page.locator('#tools-chrome [data-menu="save"]')
+        save_summary = save.locator("> summary")
+        save_summary.scroll_into_view_if_needed()
+        save_summary.click()
+        with page.expect_download() as download:
+            save.locator('[data-chrome-io-row]').get_by_role("button", name="💾 作業空間 TOON").click()
+        assert download.value.suggested_filename in ("model-workspace.toon", "model-workspace.json")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert not errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
 @pytest.mark.parametrize("failure", ["webgl", "module"])
 @pytest.mark.parametrize("width", [320, 1280])
 def test_model_studio_says_it_cannot_draw_without_webgl(molecule_chromium, failure, width):
