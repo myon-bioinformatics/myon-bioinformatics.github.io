@@ -1,6 +1,6 @@
 # 🏫 Quiz School
 
-5つのエリアを歩いて、話しかけ、落ちているどうぐを拾い、宝箱のクイズに答える学校です。この原稿が 🪐 仮想・拡張エリアの Quiz School そのものです。最初の TOON がワールド全体（名前・🛗 の順・ツール・時間割）、`##` ごとの TOON が1フロア（床・家具・話しかける相手・宝箱）です。フロアを足すときは `##` を1つ足し、`education.floors` に id を加えます。表の `""` は「その項目なし」です。
+5つのエリアを歩いて、話しかけ、落ちているどうぐを拾い、宝箱のクイズに答える学校です。この原稿が 🪐 仮想・拡張エリアの Quiz School そのものです。最初の TOON がワールド全体（名前・🛗 の順・ツール・時間割）、`##` ごとの TOON が1フロア（床・家具・話しかける相手・宝箱）です。フロアを足すときは `##` を1つ足し、`education.floors` に id を加えます。表の `""` は「その項目なし」、`item:` に `label` が無ければ場所の名前がそのまま道具の名前です。
 
 ```toon
 world:
@@ -8,6 +8,7 @@ world:
   title: Quiz School
   education:
     floors[5]: classroom,yard,lab,library,computer-lab
+    title: 学習手帳
   avatars[18]: 🙂,😎,🤓,🐱,🐶,🐰,🦊,🐼,🐸,🦄,🐙,🌸,⭐,🍎,⚽,🚀,先生,A
   tools:
     🗺️:
@@ -16,13 +17,14 @@ world:
       spots[5]: classroom-board,flowers,lab-scientist,lib-owl,comp-guide
     🏫:
       label: Quiz School
-      body: 教室・校庭・理科室・図書室・情報実習室の5エリアがあります。歩くと会話が始まり、落ちているどうぐや宝箱のクイズで学びながら集められます（フッターの🛗で移動）。
+      label_en: Quiz School
+      body: 教室・校庭・理科室・図書室・情報実習室の5エリアがあります。歩くと会話が始まり、落ちているどうぐや宝箱のクイズで学びながら集められます（地図の下の 🛗 で移動）。
     🧰:
       label: 関連ツール
       label_en: Portfolio Tools
       links[4]{label,href}:
         💬 横断チャット,"https://myon-bioinformatics.github.io/tools/#chat"
-        🗺️ 地図URL・ピン留め,"https://myon-bioinformatics.github.io/tools/#maps"
+        📍 地図・座標生成工房,"https://myon-bioinformatics.github.io/tools/#maps"
         🎬 動画・GIF工房,"https://myon-bioinformatics.github.io/tools/#motion"
         🏠 Tools 一覧,"https://myon-bioinformatics.github.io/tools/"
   board:
@@ -55,7 +57,7 @@ floor:
       body: 今日の連絡と探検目標が書かれています。5つのエリアを巡って、落ちているどうぐと宝箱の知識を集めよう！
       talk:
         speaker: 📋 黒板
-        lines[2]: 【今日のめあて】歩いて話しかけ、落ちているどうぐを拾い、宝箱のクイズに挑戦しよう！,フッターの 🛗 から 🌿 校庭・🔬 理科室・📚 図書室・💻 情報実習室 へ移動できるよ。
+        lines[2]: 【今日のめあて】歩いて話しかけ、落ちているどうぐを拾い、宝箱のクイズに挑戦しよう！,地図の下の 🛗 から 🌿 校庭・🔬 理科室・📚 図書室・💻 情報実習室 へ移動できるよ。
     - id: classroom-teacher
       label: 先生の机
       category: npc
@@ -73,7 +75,7 @@ floor:
       category: guide
       x: 192
       y: 432
-      body: 廊下や特別教室へつながる出入口です。画面下の 🛗 プルダウンからフロアを移動できます。
+      body: 廊下や特別教室へつながる出入口です。地図の下の 🛗 からフロアを移動できます。
     - id: classroom-mate
       label: クラスメイト
       category: npc
@@ -83,7 +85,7 @@ floor:
       body: ノートを広げているクラスメイト。学園のヒミツを知っています。
       talk:
         speaker: 🧑‍🎓 クラスメイト
-        lines[2]: ねえ知ってる？この学校は外部サーバーなしで、1枚の静的HTMLだけで動いてるんだって！,左前の通路に『🔑 理科室の鍵』が落ちてたよ。理科室の鍵付き宝箱に使えるらしい！
+        lines[2]: ねえ知ってる？この学校は外部サーバーなしで、開いたページの中だけで動いてるんだって！,左前の通路に『🔑 理科室の鍵』が落ちてたよ。理科室の鍵付き宝箱に使えるらしい！
         if_item: classroom-key
         has_lines[1]: あ、その『🔑 理科室の鍵』！さっそく 🛗 で 🔬 理科室 に行って、鍵付きの宝箱をあけてみよう！
     - id: classroom-note
@@ -242,7 +244,7 @@ floor:
       speed: 32
       talk:
         speaker: 🐦 とり
-        lines[2]: チュン！空から見ると、教室・理科室・図書室・情報実習室が全部つながって見えるよ。,右上の 🏆 学習手帳 を開くと、まだ見つけていない宝箱への矢印が出るんだって！
+        lines[2]: チュン！空から見ると、教室・理科室・図書室・情報実習室が全部つながって見えるよ。,地図の上の 🏆 学習手帳 を開くと、まだ見つけていない宝箱への矢印が出るんだって！
 ```
 
 ## 🔬 理科室
@@ -294,7 +296,7 @@ floor:
         speaker: 🧪 バイオ研究員
         lines[2]: ようこそ理科室へ！ここではバイオインフォマティクスと流体実験を学べるよ。,左の実験台のそばに『🧬 DNA塩基カード』が落ちているから拾ってみて！
         if_item: lab-dna-card
-        has_lines[1]: 『🧬 DNA塩基カード』を見つけたね！教室の『🔑 理科室の鍵』があれば、右奥の鍵付き流体宝箱もあけられるよ！
+        has_lines[1]: 『🧬 DNA塩基カード』を見つけたね！教室の『🔑 理科室の鍵』があれば、右下の鍵付き流体宝箱もあけられるよ！
     - id: lab-dna-card
       label: DNA塩基カード
       category: drop
@@ -533,9 +535,9 @@ floor:
       body: CLI・セキュリティ・MCP・ブラウザ自動テストを案内するロボット。
       talk:
         speaker: 🤖 システム案内人
-        lines[2]: ピポッ！情報実習室へようこそ。CLI・セキュリティ・MCP・静的WebUIの工房だよ。,落ちている『🧷 ワンライナー辞典』を拾って、右奥の『👑 卒業認定の宝箱』をめざそう！
+        lines[2]: ピポッ！情報実習室へようこそ。CLI・セキュリティ・MCP・静的WebUIの工房だよ。,落ちている『🧷 ワンライナー辞典』を拾って、右上の『👑 卒業認定の宝箱』をめざそう！
         if_item: comp-grad-chest
-        has_lines[1]: おめでとう！Quiz Schoolの卒業認定をクリアしたね！右上の 🏆 学習手帳 で全コンプリートも確認してみよう！
+        has_lines[1]: おめでとう！Quiz Schoolの卒業認定をクリアしたね！地図の上の 🏆 学習手帳 で全コンプリートも確認してみよう！
     - id: comp-oneliner
       label: ワンライナー辞典
       category: drop

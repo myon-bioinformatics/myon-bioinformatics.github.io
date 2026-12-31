@@ -2,6 +2,7 @@
 
 ワールドの chrome（ヘッダー・サイド・フッターと場面のボタン）の、ワールド自身の言葉です。
 画面にはアイコンが出て、ここに書いた言葉は `aria-label` とツールチップになります。
+住人や場所の名前（`散歩猫`・`草原` など）も、画面の文字が `ja` と同じなら 🌐 で一緒に替わります。名前を直したら、ここも同じに直します。
 🌐 で選ぶ11言語（`ja`・`en`・`fr`・`es`・`pt`・`ar`・`zh`・`ru`・`id`・`de`・`sw`）の順に、
 1行が1つの言葉（`key`）です。ページ自身の言葉は `ja` で、🌐 を切り替えるまでマークアップに残ります。
 
@@ -12,7 +13,7 @@ PySaiyanWeBoo のカタログ（`chrome_word`）が正本で、ここには書�
 形（キーの重複なし、全言語そろっていること）を確かめて `WORLD_TEXT` になります。
 
 ```toon
-text[71]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+text[68]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   avatar,絵文字を変える,Change emoji,Changer d'emoji,Cambiar emoji,Mudar emoji,تغيير الرمز التعبيري,更换表情,Сменить эмодзи,Ganti emoji,Emoji ändern,Badilisha emoji
   zoom,ズーム（回して拡大・縮小）,Zoom (turn to zoom in or out),Zoom (tournez pour agrandir ou réduire),Zoom (gira para acercar o alejar),Zoom (gire para aproximar ou afastar),التكبير (أدر للتكبير أو التصغير),缩放（旋转以放大或缩小）,"Масштаб (поверните, чтобы приблизить или отдалить)",Zum (putar untuk memperbesar atau memperkecil),Zoom (drehen zum Vergrößern oder Verkleinern),Kuza (zungusha kukuza au kupunguza)
   overlay,地図の上の操作類の透け具合,How see-through the controls over the map are,Transparence des commandes sur la carte,Transparencia de los controles sobre el mapa,Transparência dos controles sobre o mapa,شفافية عناصر التحكم فوق الخريطة,地图上控件的透明度,Прозрачность элементов управления над картой,Transparansi kontrol di atas peta,Durchsichtigkeit der Bedienelemente über der Karte,Uwazi wa vidhibiti juu ya ramani
@@ -36,7 +37,6 @@ text[71]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   take,どうぐに出し入れする,Add or remove item,Ajouter ou retirer l'objet,Añadir o quitar objeto,Adicionar ou remover item,إضافة أو إزالة أداة,放入或取出道具,Добавить или убрать предмет,Tambah atau hapus barang,Gegenstand hinzufügen oder entfernen,Ongeza au ondoa kifaa
   self,自分,Me,Moi,Yo,Eu,أنا,我,Я,Saya,Ich,Mimi
   world,ワールド,World,Monde,Mundo,Mundo,العالم,世界,Мир,Dunia,Welt,Ulimwengu
-  spaces,空間一覧,Spaces,Espaces,Espacios,Espaços,المساحات,空间列表,Пространства,Ruang,Räume,Nafasi
   adventure,冒険ステータス,Adventure status,Statut d'aventure,Estado de la aventura,Status da aventura,حالة المغامرة,冒险状态,Статус приключения,Status petualangan,Abenteuerstatus,Hali ya safari
   notebook,冒険手帳（クエスト・実績・図鑑）,"Adventure notebook (quests, achievements, field guide)","Carnet d'aventure (quêtes, succès, bestiaire)","Cuaderno de aventura (misiones, logros, guía)","Caderno de aventura (missões, conquistas, guia)",دفتر المغامرة (المهام والإنجازات والدليل),冒险手册（任务、成就、图鉴）,"Дневник приключений (квесты, достижения, справочник)","Buku petualangan (misi, pencapaian, ensiklopedia)","Abenteuerbuch (Quests, Erfolge, Lexikon)","Daftari la safari (kazi, mafanikio, viumbe)"
   dragonCare,竜の育成手帳,Dragon care notebook,Carnet d'élevage des dragons,Cuaderno de crianza de dragones,Caderno de criação de dragões,دفتر تربية التنانين,龙的饲养手册,Дневник ухода за драконами,Buku pemeliharaan naga,Drachenzuchtheft,Daftari la kulea majoka
@@ -48,7 +48,7 @@ text[71]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   detectiveJournal,浪速探偵手帳（事件ファイル・バッジ・どうぐ・緑化）,Osaka detective journal,Carnet du détective d’Osaka,Cuaderno del detective de Osaka,Diário do detetive de Osaka,دفتر محقق أوساكا,大阪侦探手册,Дневник детектива Осаки,Jurnal detektif Osaka,Tagebuch des Osaka-Detektivs,Daftari la mpelelezi wa Osaka
   detectiveRadar,一番近い謎・事件現場へ急行する,Go to the nearest case,Aller vers l’affaire la plus proche,Ir al caso más cercano,Ir ao caso mais próximo,انتقل إلى أقرب قضية,前往最近的案件现场,Перейти к ближайшему делу,Menuju kasus terdekat,Zum nächsten Fall gehen,Nenda kwenye kesi iliyo karibu zaidi
   cat,散歩猫,Strolling cat,Chat en balade,Gato paseando,Gato passeando,قطة تتنزه,散步的猫,Гуляющий кот,Kucing jalan-jalan,Spazierkatze,Paka anayetembea
-  watchdog,村の番犬,Village watchdog,Chien de garde du village,Perro guardián del pueblo,Cão de guarda da vila,كلب حراسة القرية,村里的看门狗,Сторожевой пёс деревни,Anjing penjaga desa,Dorfwachhund,Mbwa mlinzi wa kijiji
+  guide_dog,村の道案内犬,Village guide dog,Chien guide du village,Perro guía del pueblo,Cão-guia da vila,كلب مرشد القرية,村里的向导犬,Собака-проводник деревни,Anjing pemandu desa,Dorfführhund,Mbwa mwongozaji wa kijiji
   pigeon,伝令バト,Messenger pigeon,Pigeon messager,Paloma mensajera,Pombo-correio,حمامة زاجلة,信鸽,Почтовый голубь,Merpati pos,Brieftaube,Njiwa mjumbe
   child,こども,Child,Enfant,Niño,Criança,طفل,孩子,Ребёнок,Anak,Kind,Mtoto
   dog,いぬ,Dog,Chien,Perro,Cão,كلب,狗,Собака,Anjing,Hund,Mbwa
@@ -58,9 +58,7 @@ text[71]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   talk,会話,Dialogue,Dialogue,Diálogo,Diálogo,حوار,对话,Диалог,Dialog,Dialog,Mazungumzo
   ask,何を聞いてみる？,What will you ask?,Que voulez-vous demander ?,¿Qué quieres preguntar?,O que você quer perguntar?,ماذا تريد أن تسأل؟,想问什么？,О чём спросить?,Mau tanya apa?,Was möchtest du fragen?,Ungependa kuuliza nini?
   scroll,竜の巻物,Dragon scroll,Parchemin du dragon,Pergamino del dragón,Pergaminho do dragão,لفيفة التنين,龙之卷轴,Свиток дракона,Gulungan naga,Drachenschriftrolle,Hati-kunjo ya joka
-  tools,道具,Tools,Outils,Herramientas,Ferramentas,أدوات,工具,Инструменты,Alat,Werkzeuge,Zana
   guide,攻略ガイド,Strategy guide,Guide stratégique,Guía de estrategia,Guia de estratégia,دليل الاستراتيجية,攻略指南,Руководство,Panduan strategi,Lösungshilfe,Mwongozo wa mbinu
-  nothing,まだありません,Nothing yet,Rien pour l'instant,Nada todavía,Nada ainda,لا شيء بعد,还没有,Пока ничего,Belum ada,Noch nichts,Bado hakuna
   effect,効果,Effect,Effet,Efecto,Efeito,التأثير,效果,Эффект,Efek,Wirkung,Athari
   village,村,Village,Village,Pueblo,Vila,القرية,村庄,Деревня,Desa,Dorf,Kijiji
   tokyo,パラレル東京,Parallel Tokyo,Tokyo parallèle,Tokio paralelo,Tóquio paralela,طوكيو الموازية,平行东京,Параллельный Токио,Tokyo Paralel,Paralleles Tokio,Tokyo sambamba
@@ -80,7 +78,7 @@ text[71]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   real_space,実空間×仮想,Real × virtual,Réel × virtuel,Real × virtual,Real × virtual,الواقع × الافتراضي,实景×虚拟,Реальность × виртуальность,Nyata × virtual,Real × virtuell,Halisi × pepe
   progress,学習手帳,Study log,Carnet d'étude,Cuaderno de estudio,Caderno de estudo,دفتر التعلم,学习手册,Дневник обучения,Catatan belajar,Lernheft,Daftari la masomo
   next,つぎへ,Next,Suivant,Siguiente,Próximo,التالي,下一句,Далее,Lanjut,Weiter,Inayofuata
-  open_chest,宝箱をあける,Open chest,Ouvrir le coffre,Abrir el cofre,Abrir o baú,فتح الصندوق,打开宝箱,Открыть сундук,Buka peti,Truhe öffnen,Fungua sanduku
+  open_chest,宝箱を開ける,Open chest,Ouvrir le coffre,Abrir el cofre,Abrir o baú,فتح الصندوق,打开宝箱,Открыть сундук,Buka peti,Truhe öffnen,Fungua sanduku
   quiz,クイズ,Quiz,Quiz,Cuestionario,Quiz,اختبار,问答,Викторина,Kuis,Quiz,Jaribio
   ownHome,このワールドのホーム,This world's home,Accueil de ce monde,Inicio de este mundo,Início deste mundo,بداية هذا العالم,本世界的首页,Начало этого мира,Beranda dunia ini,Start dieser Welt,Mwanzo wa ulimwengu huu
   ownSettings,このワールドの設定,This world's settings,Réglages de ce monde,Ajustes de este mundo,Configurações deste mundo,إعدادات هذا العالم,本世界的设置,Настройки этого мира,Pengaturan dunia ini,Einstellungen dieser Welt,Mipangilio ya ulimwengu huu

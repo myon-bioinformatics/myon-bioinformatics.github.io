@@ -1,6 +1,6 @@
 # 🌆 パラレルな街（東京・大阪・ロンドン・パリ）
 
-実在の街の、もうひとつの姿を4つ歩くエリアです。この原稿が 🪐 仮想・拡張エリアの 🗼 パラレル東京・🏮 せやかて大阪・🎡 Reverse London・🥖 Fake Paris そのものです。最初の TOON がワールド全体、`##` ごとの TOON が `floor:` なら1つの街、`education:`・`rpg:`・`rescue:`・`detective:` ならその街の遊びです。表の `""` は「その項目なし」です。
+実在の街の、もうひとつの姿を4つ歩くエリアです。この原稿が 🪐 仮想・拡張エリアの 🗼 パラレル東京・🏮 せやかて大阪・🎡 Reverse London・🥖 Fake Paris そのものです。最初の TOON がワールド全体、`##` ごとの TOON が `floor:` なら1つの街、`education:`・`rpg:`・`rescue:`・`detective:` ならその街の遊びです。`points:`（場所）と `nodes:`（人・道具）は、分類ごとに1つの表で、`links` は歩ける道です。表の `""` は「その項目なし」です。
 
 ```toon
 world:
@@ -214,7 +214,7 @@ floor:
             kind: drop
             xp: 30
           link:
-            label: 💬 PortfolIO Chat (相談AI)
+            label: 💬 横断チャット
             href: "https://myon-bioinformatics.github.io/tools/#chat"
         - id: ginza
           label: 銀座
@@ -567,7 +567,7 @@ detective:
         ty: 14
         emoji: 🧢
         label: 助手アヤカ
-        greeting: ヘイタ先輩の助手をやってますアヤカです！右上のコンパス🧭を見れば、一番近い未解明の影の方向と距離が一発で分かりますよ！
+        greeting: ヘイタ先輩の助手をやってますアヤカです！地図の上のコンパス🧭を見れば、一番近い未解明の影の方向と距離が一発で分かりますよ！
         lines[2]: 聞き込みの記録には、誰がどこで見たことかを添えてくださいね。,現場へ急行するときは、コンパスボタンを直接クリック・タップすれば自動で一番近い影へ歩いて誘導してくれますよ！
       - id: npc-semba
         tx: 17
@@ -632,7 +632,7 @@ detective:
     q-open-chest,名探偵装備の獲得,街の宝箱を開けて調査靴やトレンチコートを装備する。,chest,1,25,20,""
     q-stand-refill,捜査の合間にひと休み,捜査の合間に茶房や研究所で休憩する。,refill,1,15,10,""
     q-solve-quiz,城東の目撃証言,暗号解読士の紙片と目撃通報を照合し、矛盾する供述を特定する。,quiz,1,20,15,""
-    q-boss-shadow,怪盗黒幕シャドウ完全解決,"城東奥地の怪盗黒幕シャドウ(32, 33)のトリックを完全看破する！",boss_clue,1,80,60,""
+    q-boss-shadow,怪盗黒幕シャドウ完全解決,城東奥地の怪盗黒幕シャドウのトリックを完全看破する！,boss_clue,1,80,60,""
   badges[7]{id,kind,count,emoji,label,desc}:
     b-first-clue,clue,1,🌱,初動解決,最初の影を解明し街に花を咲かせた
     b-clue-five,clue,5,🌷,名推理エキスパート,5箇所以上の影を解明した
@@ -802,7 +802,7 @@ rpg:
       cross_effect:
         atk: 12
         mp: 15
-        skill_label: 📐 幾何三角撃
+        skill_label: 幾何三角撃
         skill_emoji: 📐
         skill_mp: 5
         skill_mult_pct: 220
@@ -821,7 +821,7 @@ rpg:
       cross_effect:
         atk: 18
         hp: 25
-        skill_label: 🪽 ドラゴウィング嵐
+        skill_label: ドラゴウィング嵐
         skill_emoji: 🪽
         skill_mp: 6
         skill_mult_pct: 240
@@ -840,7 +840,7 @@ rpg:
       cross_effect:
         def: 14
         mp: 20
-        skill_label: 💎 高速クエリ波
+        skill_label: 高速クエリ波
         skill_emoji: 💎
         skill_mp: 6
         skill_mult_pct: 210
@@ -859,7 +859,7 @@ rpg:
       cross_effect:
         hp: 30
         def: 12
-        skill_label: ♾️ キャッシュ再生
+        skill_label: キャッシュ再生
         skill_emoji: ♾️
         skill_mp: 5
         skill_mult_pct: 100
@@ -895,13 +895,13 @@ rpg:
       favorite_item: サツマイモ
       relic_label: 始祖龍ノガードの逆鱗
       relic_emoji: 👑
-      relic_desc: 最古の守護龍ノガードの神聖なる逆鱗。異界で最大HP+40、ATK+20、究極奥義『リバース・ドラグーン』を解放する！
+      relic_desc: 最古の守護龍ノガードの神聖なる逆鱗。異界で最大HP+40、ATK+22、究極奥義『リバース・ドラグーン』を解放する！
       cross_effect:
         atk: 20
         def: 15
         hp: 40
         mp: 25
-        skill_label: 🐉 リバース・ドラグーン
+        skill_label: リバース・ドラグーン
         skill_emoji: 🐉
         skill_mp: 8
         skill_mult_pct: 320
@@ -1097,7 +1097,7 @@ rescue:
         ty: 7
         emoji: 📡
         label: 通信士エミール
-        greeting: 司令室からの情報電波をキャッチしています！右上のコンパス🧭を見れば、最も近い火災への方向と距離が一目で分かりますよ。
+        greeting: 司令室からの情報電波をキャッチしています！地図の上のコンパス🧭を見れば、最も近い火災への方向と距離が一目で分かりますよ。
         lines[2]: この情報通信ネットワークは、会話を短く圧縮して送る高速通信プロトコル設計を応用しているんです。,火災現場へ急行するときは、コンパスボタンを直接クリック・タップするだけでも自動誘導してくれます！
       - id: npc-baker
         tx: 12
@@ -1128,7 +1128,7 @@ rescue:
         emoji: 🧑‍✈️
         label: 駅長ベルナール
         greeting: モンパルナス方面の警備を担当しているベルナールだ。左岸の奥地に最大級の大火災インフェルノ🌋が発生しているとの報告がある！
-        lines[2]: 大火災に挑む前に、街角の宝箱から耐熱スーツ🦺やセーヌ大容量タンク𛠢を手に入れておくと安全だ。,さらに東の区画には3箇所以上の消火で封印が解ける黄金の消防ヘルメット⛑️の宝箱があるらしい！
+        lines[2]: 大火災に挑む前に、街角の宝箱から耐熱スーツ🦺やセーヌ大容量タンク🛢️を手に入れておくと安全だ。,さらに東の区画には3箇所以上の消火で封印が解ける黄金の消防ヘルメット⛑️の宝箱があるらしい！
     hydrant[4]{id,tx,ty,emoji,label,greeting}:
       hydrant-nord,22,5,🚰,北駅給水栓,北駅前の高圧消火栓だ。タンクの水路弁を開いて満タンまで急速補給した！
       hydrant-ouest,12,9,🚰,西区給水栓,サン・ラザール西区の消火栓だ。清涼な水でタンクを満タンまで補給した！
@@ -1154,14 +1154,14 @@ rescue:
     shop-water,🧯,高圧消火ボンベ,12,water,0,32,0,加圧消火ボンベ。水タンク+32。
     shop-cryo,🧊,液体窒素クール弾,18,bomb,0,0,30,瞬時に大熱を奪う冷却弾。炎に30ダメージ。
   quests[8]{id,title,desc,kind,count,reward_exp,reward_medals,target}:
-    q-talk-captain,マルゴ隊長へ着任報告,"マルゴ隊長(24, 5)に話しかけて消火任務の説明を受ける。",talk,1,15,10,npc-captain
+    q-talk-captain,マルゴ隊長へ着任報告,マルゴ隊長に話しかけて消火任務の説明を受ける。,talk,1,15,10,npc-captain
     q-first-fire,初めての消火活動,フェイクパリの火災を1箇所鎮火する。村で手に入る癒しの水で消しても達成。,fire,1,25,15,""
     q-three-fires,街角の火災鎮圧,火災を3箇所以上消火してヘルメット宝箱の封印を解く。,fire,3,40,25,""
     q-find-drop,消火道具の拾得,路上に落ちている消火カプセルやパンを拾って道具箱に入れる。,drop,1,15,10,""
     q-open-chest,消防装備の獲得,街の宝箱を開けて放水ノズルや耐熱スーツを装備する。,chest,1,25,20,""
     q-hydrant-refill,消火栓で急速補給,街の給水栓やセーヌ水路で水タンクを満タンにする。,refill,1,15,10,""
     q-solve-quiz,巡回隊の補給,消火で水を使ったあと、消火栓か給水所でタンクを補充する。,replenish,1,20,15,""
-    q-boss-inferno,大火災インフェルノ鎮火,"左岸奥地の大火災インフェルノ(21, 31)を完全鎮圧する！",boss_fire,1,80,60,""
+    q-boss-inferno,大火災インフェルノ鎮火,左岸奥地の大火災インフェルノを完全鎮圧する！,boss_fire,1,80,60,""
   badges[7]{id,kind,count,emoji,label,desc}:
     b-first-fire,fire,1,🌱,初動消火,最初の火災を消火し街に花を咲かせた
     b-fire-five,fire,5,🌷,消火エキスパート,5箇所以上の火災を消火した

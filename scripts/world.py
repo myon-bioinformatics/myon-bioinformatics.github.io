@@ -2568,7 +2568,7 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
     """A world's map keeps the page short and says it with icons (the words are the aria-label and title, in 11 languages):
 
     header  the board and the tools of the whole world: 🛖 home, ⭐ favourites, 🕹️ settings, and any emoji of your own (``tools``)
-    side    ☰ the places of this floor, ⁝ the controls of this screen; 48px buttons whose panel opens over the map
+    side    📍 the places of this floor, ⁝ the controls of this screen; 48px buttons whose panel opens over the map
     footer  🛗 the pulldown that moves between floors (plain floor labels stand in for it until JS runs)
 
     ``embedded``: a screen's header has its own 🏠 ⚙️ and 🌐, so 🛖 and 🕹️ say "this world's" and there is no second 🌐

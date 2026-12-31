@@ -1342,8 +1342,9 @@ def test_spot_item_validates_and_renders_bag_menu():
     html = W.world_html(checked)
     assert 'data-menu="bag"' in html and 'class="ui-world-rows ui-world-bag"' in html
     assert 'class="ui-world-take"' in html and 'data-item-emoji="🍠"' in html and 'data-item-label="サツマイモ"' in html
-    spot = {**_world()["floors"][0]["spots"][0], "item": {"emoji": "🍠"}}   # an item with no name of its own is what its spot shows
-    named = W.world_validate({**_world(), "floors": [{**_world()["floors"][0], "spots": [spot]}]})["floors"][0]["spots"][0]
+    unnamed = _world()                                              # an item with no name of its own is what its spot shows
+    unnamed["floors"][0]["spots"][0]["item"] = {"emoji": "🍠"}
+    named = W.world_validate(unnamed)["floors"][0]["spots"][0]
     assert named["item"] == {"emoji": "🍠", "label": named["label"], "body": named["body"]}
     for bad in ({}, {"label": "x"}, {"emoji": "x", "label": "y"}, {"emoji": "🍠", "label": "y", "extra": 1}, "🍠"):
         bad_spec = _world()

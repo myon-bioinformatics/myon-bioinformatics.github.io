@@ -1,9 +1,8 @@
-# World motion and clock ownership
+# 🚶 World motion and clock ownership
 
 All runtime source remains in `scripts/world.py` (stdlib only, on PySaiyanWeBoo's web UI). The existing
 `world/1` `actors`, `player`, and `board` fields remain supported.
-No Rust/C, browser Python interpreter, new server, dependency or persistent
-storage is added.
+No Rust/C, browser Python interpreter, server or extra dependency is needed.
 
 ## Python and static Pages
 
@@ -35,7 +34,7 @@ server, intentionally not introduced here.
 ## Interaction and accessibility
 
 Blank-map taps walk to the tapped point on the active floor. Spot activation
-still opens its sheet and requests walking. Drag, pinch, cancellation, and
+opens its sheet and requests walking (with `move: confirm`, the sheet's 🚶 button does). Drag, pinch, cancellation, and
 clicking an actor do not accidentally request a blank-space walk. Each floor
 retains its own player state. The labeled X/Y form is a keyboard alternative.
 The stop/resume button exposes `aria-pressed` and pauses villagers and board
@@ -67,17 +66,15 @@ UTC+09:00. Omit it (or use `None`) to retain the author’s browser-local timezo
 the browser passes its current offset explicitly to the same arithmetic helper.
 A fixed offset does not infer daylight-saving transitions or named timezones.
 
-The existing opt-in visitor note form remains **this-page-only DOM text**. It is
+The opt-in visitor note form (`board.post`) is **this-page-only DOM text**. It is
 not shared messaging: no network write, backend, localStorage or reload persistence.
-Its bounded-list repair is retained unchanged.
 
 ## Verification
 
-`PYTHONPATH=. python -m pytest tests/test_worlds.py` covers finite limits,
+`python -m pytest tests/test_world.py` covers finite limits,
 constant speed, seeded continuous loops, retarget/pause/arrival, daily boundaries,
 UTC offsets, Node numerical parity, and a deterministic DOM/clock event harness.
 The harness covers tap, drag/pinch/cancel, keyboard form, floor switching,
 reduced-motion and removal cleanup. **It is not Chromium/browser rendering QA.**
 The Node tests use an existing Node 26+, otherwise explicitly skip; no installer
-runs. Existing browser integration assertions retain travel duration/destination
-and board text checks; those must run in the authorized hosted browser CI lane.
+runs. In Chromium, `tests/world_browser.py` checks that each area opens and draws.
