@@ -684,6 +684,12 @@ def test_studio_has_one_tools_destination(browser, studio_origin, mobile, route)
         assert links == 1
         home = page.locator(".ui-chrome a.ui-world-home")
         expect(home).to_be_visible()
+        icon = home.locator("img.ui-world-favicon")
+        expect(icon).to_be_visible()
+        expect(icon).to_have_attribute("alt", "")
+        page.wait_for_function("() => document.querySelector('img.ui-world-favicon')?.naturalWidth === 32")
+        assert icon.evaluate("e => [e.width, e.height]") == [24, 24]
+        assert home.get_attribute("aria-label")
         home.click()
         page.wait_for_url(target)
     finally:
