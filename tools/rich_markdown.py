@@ -120,7 +120,7 @@ CSS = """
 #rich-markdown-exchange textarea{display:block;width:100%;min-height:5rem;resize:vertical}
 #rich-markdown-document h1{font-size:clamp(1.5rem,5vw,2rem)}
 #rich-markdown-document h2{margin-top:2rem}
-#rich-markdown-document table{width:100%;border-collapse:collapse;table-layout:fixed}
+#rich-markdown-document table{border-collapse:collapse}
 #rich-markdown-document th,#rich-markdown-document td{padding:8px;text-align:left;vertical-align:top;border:1px solid var(--ui-border)}
 #rich-markdown-document .rich-markdown-math-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 #rich-markdown-document .rich-markdown-math-grid>.ui-card{min-width:0;margin:0;display:grid;grid-template-rows:auto 1fr auto;gap:.75rem}
@@ -150,7 +150,7 @@ PREVIEW_CSS = """
 """
 
 # 📏 A manuscript on a tool's page keeps RenderMarket's narrow-page contract (its render_document's ``main.ui-page``): code at
-# its native width scrolls in place and tables wrap, so a long line never widens the page.
+# its native width scrolls in place, and each native table has its own scroll region instead of widening the page.
 MANUSCRIPT_CSS = (".manuscript-panel{min-width:0;overflow-wrap:anywhere}.manuscript-panel pre{max-width:100%;overflow-x:auto}"
                   # ✏️ beside the text, not on a line of its own under the screen's corner (#627): a flex row puts the pencil at the
                   # end of the manuscript's first line and the article beside it, so the two never lie on each other
@@ -159,7 +159,6 @@ MANUSCRIPT_CSS = (".manuscript-panel{min-width:0;overflow-wrap:anywhere}.manuscr
                   ".manuscript-edit{order:1;flex:none;margin:0;line-height:32px}.manuscript-edit a{text-decoration:none}"
                   # 📐 no lone "す。" or one-character heading line (#627): the browser balances headings and evens out paragraphs
                   ".manuscript-panel :is(h1,h2,h3,h4,h5,h6){text-wrap:balance}.manuscript-panel :is(p,li,figcaption){text-wrap:pretty}"
-                  ".manuscript-panel table{width:100%;max-width:100%;table-layout:fixed}"
                   # ↔️ figures in a row (figure_strip) keep a readable width and move sideways in their own box, never the page:
                   # the next one peeks in at the edge, and the strip shows where the keyboard is. It is the containing block of
                   # what a figure places absolutely (a card diagram's lines), so that is clipped and scrolled with it too
@@ -193,7 +192,7 @@ body{margin:0;padding:1rem}
 # Alerts and footnotes are drawn by markdown; its stylesheet is added only when the drawn HTML has them, so a document without
 # them keeps the same CSS byte for byte. The light colors of the stylesheet follow the page's own colors here.
 ALERT_MARK, FOOTNOTE_MARK = 'class="markdown-alert', 'class="footnotes"'
-SPAN_MARK = ' class="md-'  # 🖍️ a span ([文]{赤}) or a unit, in a sentence or in a formula: Markdown's stylesheet has its colors
+SPAN_MARK, HIGHLIGHT_MARK = ' class="md-', '<mark>'  # 🖍️ spans, units, and ==text== share Markdown's stylesheet
 FIGURE_MARK = "<figure><im"  # a figure that opens with its image: the image_figures / captions markup
 ALERT_THEME_CSS = (
     ".markdown-alert[data-alert-flavor]{background:color-mix(in srgb,currentColor 6%,transparent);min-width:0;overflow-wrap:anywhere}"
@@ -247,7 +246,7 @@ UNIT_SI_SWITCH_CSS = ':root[data-ui-off~="si"] .md-unit-si{display:none}'
 
 
 def notation_css(fragment, markdown, typed=False):
-    """The alert, footnote, bracketed-span and captioned-figure styles for the HTML a document drew: empty when it has none.
+    """The alert, footnote, bracketed-span, highlight and captioned-figure styles for the HTML a document drew: empty when it has none.
     ``typed``: the editing page, where a badge, a tone or a captioned figure can be typed into any document (the room draws it
     after the build, so nothing the build drew says whether it will come), always carries the span and figure styles."""
     css = ""
@@ -257,7 +256,7 @@ def notation_css(fragment, markdown, typed=False):
         css += markdown.cards_stylesheet()
     if FOOTNOTE_MARK in fragment:
         css += markdown.footnote_stylesheet() + FOOTNOTE_THEME_CSS
-    if typed or SPAN_MARK in fragment:
+    if typed or SPAN_MARK in fragment or HIGHLIGHT_MARK in fragment:
         css += markdown.span_stylesheet()
     if typed or 'class="md-unit-si"' in fragment:
         css += UNIT_SI_SWITCH_CSS
@@ -814,9 +813,9 @@ def document_html(text, fence_renderers=None, words=None):
     import markdown as md
     from pswlib import render_market as market
 
-    return market.nav_sections(md.markdown_to_html(text, raw_html=True, reserved_ids=RESERVED_IDS, heading_ids=True,
-                                                   fence_renderers=fence_renderers, definition_lists=True,
-                                                   **notation_options(words=readings(text) if words is None else words)))
+    return market.scroll_markdown_tables(market.nav_sections(md.markdown_to_html(
+        text, raw_html=True, reserved_ids=RESERVED_IDS, heading_ids=True, fence_renderers=fence_renderers,
+        definition_lists=True, **notation_options(words=readings(text) if words is None else words))))
 
 
 @functools.cache
@@ -1559,7 +1558,7 @@ def preview(text, languages=(), paged=False):
     # 📜 before any figure, as in _dragowing: DRAgoWing's Ironmate copy reuses this same codec, and so does the room's
     # ascii_artist.py, which comes alone (a TOON ascii-figure fence looks for its codec by this name first)
     sys.modules.setdefault(aa._TOON_MODULE, _toon_codec())
-    drawn, live = _drawn(), _fence_renderers(md, ascii_artist=aa, dragowing=dragowing)
+    drawn, live = _drawn(), _fence_renderers(md, ascii_artist=aa, dragowing=dragowing, blocks="prose")
     deferred = set(languages) - set(live)
 
     def owner(language):
@@ -1576,6 +1575,8 @@ def preview(text, languages=(), paged=False):
                 fallback = md.markdown_to_html(md.code_block(body, language))
                 if isinstance(error, (ImportError, FileNotFoundError)):
                     reason = "この図に必要な描画機能を読み込めません。"
+                elif language == "toon" and str(error) == "live prose blocks allow only text and table":
+                    reason = "編集中のブロックは本文（text）と表（table）のみ対応しています。"
                 elif language == "toon" and str(error) == "TOON fence byte limit exceeded":
                     reason = f"画像・スライドは原稿の{MANUSCRIPT_MIB} MiB以内、他は1ブロック65,536バイト以内にしてください。"
                 elif language == "toon" and isinstance(error, _toon_codec().ToonDecodeError) and error.line:
@@ -3370,6 +3371,9 @@ def panel(ui):
                             selected=page_key(SOURCE), library=library)
     drawn_html = "".join(fragments.values())
     shared_css = market.fragment_css(drawn_html, ascii_artist=aa) + notation_css(drawn_html, md, typed=True)
+    # A new table may be typed into a document before any selected preset has one.
+    if market.table_scroll_css() not in shared_css:
+        shared_css += market.table_scroll_css()
     # 🧺 a document drawn heavier than the one that opens is not shipped with the screen: it is fetched when it is chosen
     far = {path: f"rich-markdown/{page_key(path)}.json" for path, markup in fragments.items()
            if path != SOURCE and path not in whole_site and len(markup) > len(fragments[SOURCE])}
@@ -4078,7 +4082,8 @@ def help_parts(ui, text, key):
         if mark == "❓":
             if key != EXAMPLES and key in {row["id"] for row in _site_written()[1]}:   # 🗃️ the manual says how it is used, that page how it is written
                 body = body.rstrip() + "\n\n" + md.make_link("🗃️ 書き方と操作の例", f"#{EXAMPLES}-{key}") + "\n"
-            fragment = render_fragment(body, build_time={}).strip()
+            from pswlib import render_market as market
+            fragment = market.scroll_markdown_tables(render_fragment(body, build_time={}).strip())
             # Standalone mock sheets may be hosted inside Ironmate's strict-CSP frame.
             # Move only an exact, provider-owned stylesheet into the host part;
             # PSWB add_part registers its hash without allowing inline styles.
@@ -4091,7 +4096,6 @@ def help_parts(ui, text, key):
             for tag in reversed(shared):   # 🎨 only the provider's own <style> elements leave, never the same text shown as an example
                 fragment = fragment[:tag.start()] + fragment[tag.start() + len(embedded):]
             sheet = _psw_components.component_parts("sheet", fragment, id=f"{key}-manual", title=f"❓ {title}", open_label=f"❓ {title}", close_label="閉じる", chrome_help=True)
-            from pswlib import render_market as market
             # 🎨 the manual is a rendered fragment like the page around it: its alerts, footnotes, badges and captioned figures bring their styles (#867)
             sheet["css"] += market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + studio_css(fragment) + shared_mock_css
             parts.append(sheet)
@@ -4315,21 +4319,16 @@ def simulation_cases(source=None, *, text=None):
 
 ESTIMATE_TRANSITION_CSS = (
     '#simulation [data-estimate-transition] [data-ui-scroll="row"] > figure.dragowing-figure{width:max-content;max-width:none;overflow:visible;flex:0 0 auto;margin:0}'
-    '#simulation [data-estimate-transition] [data-ui-scroll="table"] > table{width:max-content;min-width:100%;table-layout:auto}'
-    '#simulation [data-estimate-transition] [data-ui-scroll="table"] :is(th,td){white-space:nowrap;overflow-wrap:normal}'
 )
 
 
 def estimate_transition_html(source, ui):
-    from pswlib import parts as psw_parts
-    fragment = render_fragment(source, build_time={}, ffss_all_axes=True)
+    from pswlib import parts as psw_parts, render_market as market
+    fragment = market.scroll_markdown_tables(render_fragment(source, build_time={}, ffss_all_axes=True))
     figures = re.compile(r'(?:<figure class="dragowing-figure">.*?</figure>\s*)+', re.S)
-    tables = re.compile(r'<table\b[^>]*>.*?</table>', re.S)
     fragment, chart_regions = figures.subn(
         lambda match: psw_parts.scroll_html(match[0], label="図（横送り）", kind="row"), fragment)
-    fragment, table_regions = tables.subn(
-        lambda match: psw_parts.scroll_html(match[0], label="観測条件・数値・単位（横送り）", kind="table"), fragment)
-    if chart_regions != 1 or table_regions != 1:
+    if chart_regions != 1 or fragment.count('data-ui-scroll="table"') != 1:
         raise ValueError("expected a single observed figure row and data table")
     return '<section data-estimate-transition>' + fragment + '</section>'
 
@@ -4380,6 +4379,7 @@ def around_app(ui, page, source, tool):
             picker = tool == "simulation" and where == "bottom"
             if picker:
                 fragment = simulation_library_html(source) + fragment
+            fragment = market.scroll_markdown_tables(fragment)
             section = (f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
                        f'data-at="{where}">{edit_link(source) if where == "top" else ""}<article>{fragment}</article></section>')
             headed = where == "top" and re.search(r"<main\b(?:(?!<script|<article|</main>).)*?</h1>", page, re.S)   # 🏷️ the title, then what the tool is
@@ -4407,7 +4407,8 @@ def manuscript_panel(ui, source):
     if not title:
         raise ValueError(f"🧰 {source} opens with its # title")
     notes = catalog_notes()
-    fragment = figure_strips(render_fragment(gathered_markdown(text, notes), build_time={}, ffss_all_axes=True))
+    fragment = market.scroll_markdown_tables(figure_strips(render_fragment(
+        gathered_markdown(text, notes), build_time={}, ffss_all_axes=True)))
     page = psw_page.render_document(title=title[1].strip(), theme="github-like",
                               trusted_html='<main class="ui-page manuscript-panel">' + edit_link(source) + '<article>' + fragment + "</article></main>",
                               css=market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS + studio_css(fragment))

@@ -51,7 +51,7 @@ MEASURE = """themes => {
     document.body.dataset.uiTheme = theme;
     paint(getComputedStyle(probe).backgroundColor);
     const ground = read();
-    for (const el of document.querySelectorAll('#rich-markdown-document :is([class*="md-tone-"], .md-badge, .md-unit)')) {
+    for (const el of document.querySelectorAll('#rich-markdown-document :is([class*="md-tone-"], .md-badge, .md-unit, mark, .md-marker)')) {
       const chain = []; let opaque = 1, image = false;
       for (let up = el; up; up = up.parentElement) {
         const style = getComputedStyle(up);
@@ -63,7 +63,7 @@ MEASURE = """themes => {
       const own = getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)';
       const context = el.closest('.markdown-alert') ? 'alert' : el.closest('blockquote') ? 'blockquote' : el.closest('td') ? 'td' : 'p';
       const name = [...el.classList].find(c => c.startsWith('md-tone-'))?.slice(8) ?? (el.classList.contains('md-unit') ? 'unit' : 'none');
-      rows.push({theme, kind: el.classList.contains('md-badge') ? 'badge' : 'tone', tone: name, context, ratio: ratio(text, bg),
+      rows.push({theme, kind: el.matches('mark,.md-marker') ? 'marker' : el.classList.contains('md-badge') ? 'badge' : 'tone', tone: name, context, ratio: ratio(text, bg),
                  text, bg, own, flat: opaque === 1 && !image});
     }
   }
@@ -95,7 +95,7 @@ def _unavailable(reason):
     pytest.skip(reason)
 
 
-def _measured(document, themes, scheme):
+def _measured(document, themes, scheme, width=800):
     try:
         from playwright import sync_api
     except ImportError as exc:
@@ -106,7 +106,7 @@ def _measured(document, themes, scheme):
             browser = gif_recorder.launch_chromium(playwright)
         except Exception as exc:  # noqa: BLE001 - no browser on this machine
             _unavailable(f"Chromium is not installed: {exc}")
-        context = browser.new_context(viewport={"width": 800, "height": 800}, color_scheme=scheme)
+        context = browser.new_context(viewport={"width": width, "height": 800}, color_scheme=scheme)
         tab = context.new_page()
         tab.set_content(document)
         rows = tab.evaluate(MEASURE, list(themes))
@@ -221,5 +221,28 @@ def test_the_check_can_fail_with_the_light_colors_alone_in_chromium(monkeypatch,
 def test_the_stylesheet_comes_only_with_a_marked_text_and_its_colors_are_told_apart():
     draw = lambda text: RICH.notation_css(RICH.render_fragment(text, build_time={}), md)
     assert draw("[注意]{札 黄}\n") == draw("水 5 kg\n") == draw('```toon\n5*"kg"\n```\n') == md.span_stylesheet()
+    assert draw("==確認==\n") == md.span_stylesheet()
     assert draw("通常の本文\n") == draw('```toon\n5*"個"\n```\n') == ""
     assert all(len({pair[ground] for pair in COLORS.values()}) == len(COLORS) for ground in (0, 1))   # seven looks, seven colors on each ground
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+@pytest.mark.parametrize("width", (320, 1280))
+def test_table_markers_and_nested_units_read_at_aa_on_every_theme(monkeypatch, tmp_path, scheme, width):
+    native = ("\n" + "```toon\nblocks[1]:\n  - type: table\n    headers[2]: 量,値\n    rows[3]:\n"
+              '      - [2]: 圧力,"[101325 Pa]{黄 マーカー}"\n'
+              '      - [2]: 周波数,"==261.63 Hz=="\n'
+              '      - [2]: 時間,"[0.5 s]{緑 マーカー}"\n```\n')
+    source = ("| 量 | 値 |\n|---|---|\n| 圧力 | [101325 Pa]{黄 マーカー} |\n"
+              "| 周波数 | ==261.63 Hz== |\n| 時間 | [0.5 s]{緑 マーカー} |\n" + native)
+    shown = RICH.render_fragment(source, build_time={})
+    assert shown.count("<table") == 2 and shown.count("<mark>") == 2
+    monkeypatch.setitem(globals(), "_fragment", lambda: shown)
+    rows = _measured(_page(monkeypatch, tmp_path), THEMES, scheme, width=width)
+    assert len(rows) == 12 * len(THEMES)
+    assert all(row["ratio"] >= AA and row["flat"] for row in rows), [row for row in rows if row["ratio"] < AA]
+    assert all(row["own"] for row in rows if row["kind"] == "marker")
+    units = [row for row in rows if row["tone"] == "unit"]
+    assert len(units) == 6 * len(THEMES)
+    for row in units:
+        assert row["text"] == _rgb(COLORS["unit"][_dark(row["theme"], scheme)])

@@ -229,16 +229,18 @@ def _drawn_conditions(spec, rng):
 
 
 def test_the_workshops_steps_have_the_units_and_values_aoi_calculates() -> None:
-    """📐 Every step written as plain arithmetic, its numbers with their units, given to Aoi: the same value, in the unit the row says.
-    Aoi has no ln or exp, counts (人・個・滴…) are plain numbers, a day or a year stands as one hour, and money, ℃ and the regression's coefficients carry no dimension to check."""
+    """📐 Project arithmetic and supported functions with actual units to Aoi; compare with the existing SSIS/FFSS replay values.
+    Counts (人・個・滴・世代…) are plain numbers; days and years use their canonical Aoi units.
+    Unprojected rows are accounted for by reason rather than counted as numeric checks."""
     import ast
     lab, specs = _estimates()
     signs = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Div: "/", ast.Pow: "^"}
-    checked = {}
+    checked, required, remaining = {}, set(), {}
+    functions = {"ln", "log10", "exp", "sin", "cos"}
 
     def measure(value, unit):
         unit = re.sub(r"^1/(.+)", r"/\1", unit or "")
-        for said, plain in (("人/人", ""), ("滴/mL", "/mL"), ("滴/min", "/min"), ("s/滴", "s"), ("1/匹", ""), ("/匹", ""), ("年", "h"), ("日", "h"), ("MΩ", "Mohm"),
+        for said, plain in (("人/人", ""), ("ターン", ""), ("世代目", ""), ("世代", ""), ("回目", ""), ("滴/mL", "/mL"), ("滴/min", "/min"), ("s/滴", "s"), ("1/匹", ""), ("/匹", ""), ("年", "yr"), ("日", "d"), ("MΩ", "Mohm"),
                             *((count, "") for count in "人個匹回滴")):
             unit = unit.replace(said, plain)
         if unit == "%":
@@ -247,8 +249,14 @@ def test_the_workshops_steps_have_the_units_and_values_aoi_calculates() -> None:
             return f"({value * 1e6!r} ohm)"
         return f"({value!r}{unit if unit.startswith('/') else ' ' + unit})" if unit else f"({value!r})"
 
+    def in_unit(expression, unit):
+        goal = measure(1, unit)[1:-1]
+        to = "" if goal in ("1", "1/100") else f" -> {goal[2:]}^-1" if goal.startswith("1/") else " -> " + goal.split(" ", 1)[1]
+        return _aoi(expression + to) * (100 if goal == "1/100" else 1e-6 if "ohm" in goal else 1)
+
     for topic, spec in specs.items():
-        names, _ = lab.worked(spec)
+        names, run = lab.worked(spec)
+        lines = {ast.unparse(lab._tree(line["key"])): line["unit"] for line in spec["lines"]}
         rows = {row["name"]: row for row in [*spec["params"], *spec["values"]]}
 
         def said(node):
@@ -258,24 +266,153 @@ def test_the_workshops_steps_have_the_units_and_values_aoi_calculates() -> None:
                 return "pi" if node.id == "pi" else measure(names[node.id], rows[node.id].get("unit"))
             if isinstance(node, ast.BinOp):
                 return f"({said(node.left)}{signs[type(node.op)]}{said(node.right)})"
-            if isinstance(node, ast.Call) and node.func.id == "sqrt":
-                return f"sqrt({said(node.args[0])})"
-            raise LookupError
+            if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+                return f"(-{said(node.operand)})"
+            if isinstance(node, ast.Call) and node.func.id in functions | {"sqrt"}:
+                return f"{node.func.id}({said(node.args[0])})"
+            if isinstance(node, ast.Call) and node.func.id == "log_ratio_over_diff":
+                # Cross-check the existing stable SSIS divided difference at
+                # these declared rates; keep the provider's limiting algorithm.
+                left, right = [said(arg) for arg in node.args]
+                a, b = [lab.number(ast.unparse(arg), names) for arg in node.args]
+                if a == b:
+                    agreement = rich_markdown._equation_unitcalc().answer(f"{left} = {right}")
+                    if agreement["ok"] and agreement["equal"] is True:
+                        return f"(1/{left})"
+                return f"(ln({left}/{right})/({left}-{right}))"
+            if isinstance(node, ast.Call) and node.func.id in {"at", "last", "first", "peak", "trough", "when_peak", "crossing"}:
+                # Read the real FFSS/SSIS trajectory through Run.read; only
+                # declared line/axis units can be attached to that observation.
+                args = [ast.unparse(arg) for arg in node.args]
+                if args[0] not in lines:
+                    raise LookupError("undeclared observation unit")
+                x_unit, line_unit = spec["x"]["unit"], lines[args[0]]
+                if node.func.id in {"at", "crossing"}:
+                    target_unit = x_unit if node.func.id == "at" else line_unit
+                    target = in_unit(said(node.args[1]), target_unit)
+                    assert target == pytest.approx(lab.number(args[1], names), rel=1e-9, abs=1e-12)
+                observed = run.read(node.func.id, args, names)
+                assert math.isfinite(observed), (topic, node.func.id, args)
+                return measure(observed, x_unit if node.func.id in {"when_peak", "crossing"} else line_unit)
+            raise LookupError(node.func.id if isinstance(node, ast.Call) else type(node).__name__)
         for row in spec["values"]:
             unit, tree = row.get("unit", ""), lab._tree(row["formula"])
             units = [unit, *(rows[node.id].get("unit", "") for node in ast.walk(tree) if isinstance(node, ast.Name) and node.id in rows)]
-            if topic == "creatinine-clearance" or any(one in ("円", "℃") for one in units) or isinstance(tree, ast.Constant) or (topic, row["name"]) == ("interest", "r"):
+            if any(isinstance(node, ast.Call) and node.func.id in functions for node in ast.walk(tree)):
+                required.add((topic, row["name"]))
+            reason = ("empirical medical model" if topic == "creatinine-clearance"
+                      else "affine temperature" if "℃" in units
+                      else "financial convention" if topic == "interest"
+                      else "literal definition" if isinstance(tree, ast.Constant)
+                      else None)
+            if reason:
+                remaining[(topic, row["name"])] = reason
                 continue
             try:
                 expression = said(tree)
-            except LookupError:   # a logarithm, an exponential or a reading of the figure
+            except LookupError as error:
+                remaining[(topic, row["name"])] = str(error)
                 continue
-            goal = measure(1, unit)[1:-1]
-            to = "" if goal in ("1", "1/100") else f" -> {goal[2:]}^-1" if goal.startswith("1/") else " -> " + goal.split(" ", 1)[1]
-            got = _aoi(expression + to) * (100 if goal == "1/100" else 1e-6 if "ohm" in goal else 1)
+            got = in_unit(expression, unit)
             assert got == pytest.approx(names[row["name"]], rel=1e-9, abs=1e-12), (topic, row["name"], expression)
             checked.setdefault(topic, []).append(row["name"])
-    assert len(checked) >= 24 and sum(map(len, checked.values())) >= 48, checked
+    finished = {(topic, name) for topic, names in checked.items() for name in names}
+    assert len(required) >= 17 and required <= finished, required - finished
+    assert len(finished) >= 118 and len(checked) >= 33, checked
+    assert len(finished) + len(remaining) == sum(len(spec["values"]) for spec in specs.values())
+    # These rows are not claimed to be Aoi-validated: the result fields belong
+    # to the simulator; the other three calls are not Aoi calculator functions.
+    assert set(remaining.values()) <= {"empirical medical model", "affine temperature", "financial convention",
+                                      "literal definition", "result", "abs", "max", "floor"}, remaining
+
+
+def test_remaining_estimate_rows_have_separate_numeric_evidence() -> None:
+    """Default-only arithmetic/observations: this is not clinical, financial or empirical validation."""
+    from fractions import Fraction
+    from fluidlib.brusselator_sim import simulate_brusselator
+
+    lab, specs = _estimates()
+    defaults = {key: lab.worked(specs[key]) for key in (
+        "heat", "double-pendulum", "beat", "brusselator", "neuron", "creatinine-clearance",
+        "forest", "planet-temperature", "altitude", "queue", "brown", "nursery-staff", "interest"
+    )}
+
+    def agrees(topic, row, expression):
+        assert defaults[topic][0][row] == pytest.approx(_aoi(expression), rel=1e-9, abs=1e-12)
+
+    # Literal constants are only checked as declared units, not as measured physical quantities.
+    agrees("heat", "L", "32 cm -> cm")
+    agrees("double-pendulum", "g", "9.8 m/s^2 -> m/s^2")
+    agrees("beat", "fb", "sqrt((440 Hz - 444 Hz)^2) -> Hz")
+
+    # Cockcroft–Gault: arithmetic for the manuscript's own empirical coefficients only.
+    # Numerical inputs in the specified units, relative to explicit reference quantities.
+    agrees("creatinine-clearance", "年齢項", "140-65")
+    clinical = "(140-65)*(60 kg/1 kg)/(72*(1 mg/dL)/(1 mg/dL))"
+    agrees("creatinine-clearance", "男性", clinical)
+    agrees("creatinine-clearance", "Ccr", clinical + "*1")
+    assert _aoi(clinical + "*0.85") == 53.125
+    assert _aoi("(140-65)*(60000 g/1 kg)/(72*(10 mg/L)/(1 mg/dL))") == 62.5
+
+    # Absolute temperatures and differences are distinct; the pressure power uses a positive
+    # dimensionless ratio and a dimensionless exponent, not Celsius values.
+    planet = defaults["planet-temperature"][0]
+    agrees("planet-temperature", "t_s", f"{planet['T_s']} K -> degC")
+    altitude = defaults["altitude"][0]
+    agrees("altitude", "t_h", "15 degC - 6.5 K/km*3776 m -> degC")
+    agrees("altitude", "P_h", f"1013 hPa*exp({altitude['指数']}*ln(263.606 K/288.15 K)) -> hPa")
+    uc = rich_markdown._equation_unitcalc()
+    for invalid in ("15 degC + 5 degC", "2*1 degC", "-274 degC -> K"):
+        assert not uc.answer(invalid)["ok"], invalid
+
+    # Annual rate and compounding period are normalized separately. Currency is a
+    # counted dimension for this arithmetic only; no contract/tax/rounding assumptions.
+    agrees("interest", "r", "3/100/1 yr -> yr^-1")
+    reg = uc.Reg()
+    reg.add_dim("円")
+    rate = "(3/100/1 yr)"
+    simple = f"100000 円*(1+{rate}*(10 yr))"
+    compound = f"100000 円*(1+{rate}*(1 yr))^(10 yr/1 yr)"
+    for name, expr in (("単利", simple), ("複利", compound), ("差", f"({compound})-({simple})")):
+        _, result = uc.run(expr + " -> 円", reg)
+        assert result["ok"]
+        assert defaults["interest"][0][name] == pytest.approx(float(Fraction(result["mid"])), rel=1e-9)
+
+    # FFSS owns these outputs; reconstruct them from its actual observations, not
+    # from the declared outcome. The Brusselator range includes every integration step.
+    names, run = defaults["brusselator"]
+    spec = specs["brusselator"]
+    args = {key: lab.number(value[1:], names) if isinstance(value, str) and value.startswith("=") else value
+            for key, value in spec["args"].items()}
+    full = simulate_brusselator(**(args | {"sample_count": args["steps"] + 1}))
+    xs = [row["x"] for row in full["samples"]]
+    assert len(xs) == args["steps"] + 1
+    assert names["振れ幅"] == pytest.approx(max(xs) - min(xs), abs=1e-12)
+    assert names["振れ幅"] == pytest.approx(run.results["max_x"] - run.results["min_x"], abs=1e-12)
+    assert "全観測時間" in next(row["label"] for row in spec["values"] if row["name"] == "振れ幅")
+    names, run = defaults["neuron"]
+    assert names["回数_図"] == run.rows[-1]["spike_count"]
+    names, run = defaults["forest"]
+    assert names["燃えた"] == sum(row.count(2) for frame in run.results["frames"] for row in frame)
+    names, run = defaults["brown"]
+    estimated = sum(row["time_s"] * row["msd_um2"] for row in run.rows) / sum(
+        row["time_s"] ** 2 for row in run.rows
+    ) / 4
+    assert names["D_推定"] == pytest.approx(estimated, abs=1e-12)
+    assert names["ずれ"] == pytest.approx((estimated - names["D"]) / names["D"] * 100, abs=1e-12)
+
+    # The ordinary floor and absolute-value expressions use existing Aoi primitives.
+    agrees("nursery-staff", "人数", "(6/3 + 12/6 + 15/15 + 40/25 + 1/2)//1")
+    agrees("queue", "いつ", "(18-6)//2+2")
+    names, run = defaults["queue"]
+    assert names["いつ"] == next(row["step"] for row in run.rows if row["dropped"] > 0)
+    # A nonpositive net surplus is outside this closed-form prediction's domain.
+    for arrivals in (4, 2):
+        names, run = lab.worked(specs["queue"], {"届く": arrivals, "処理": 4})
+        assert math.isnan(names["いつ"])
+        assert not any(row["dropped"] for row in run.rows)
+    names, run = lab.worked(specs["queue"], {"届く": 6, "処理": 4, "置き場": 5})
+    assert names["いつ"] == next(row["step"] for row in run.rows if row["dropped"] > 0) == 1
 
 
 def test_the_workshops_figures_agree_with_their_exact_solutions_and_laws() -> None:
@@ -548,7 +685,7 @@ def test_the_workshops_models_no_longer_change_when_their_steps_are_halved() -> 
 
 
 def test_the_theory_charts_are_their_formulas_at_every_written_point() -> None:
-    """📈 The handbook's five theory charts against the formula each names (Aoi has no sin or exp: ``math`` says them)."""
+    """📈 The handbook's five theory charts against the formula each names (independent Python ``math`` reference)."""
     from math import expm1, pi, sin
     h, c, k = 6.62607015e-34, 299792458, 1.380649e-23                                    # 📏 SI 2019, exact
     airy = lambda r: lambda x: 1 / (1 + 4 * r / (1 - r) ** 2 * sin(pi * x) ** 2)
@@ -566,18 +703,19 @@ def test_the_theory_charts_are_their_formulas_at_every_written_point() -> None:
 
 
 def test_the_log_and_exponential_rows_agree_with_the_laws_they_come_from() -> None:
-    """🧮 The exam rows Aoi can only check for units: pH from mass action, and what is left after the note's own half-life, at A×10^-N."""
+    """🧮 Independent Python reference: pH from mass action and what is left after the note's own half-life, at A×10^-N."""
     import random
     from math import exp, log10
 
     text = (ROOT / "docs/pharmacist-exam-formulas.md").read_text(encoding="utf-8").replace("~~", "")
     rows = dict(re.findall(r"^(.+?) = (.+)\n```$", text, re.M))
-    value = lambda row, **given: eval(re.sub(r'"[^"]*"', "1", row.replace('"log"', "log10").replace("^(", "**(")),   # a unit left in quotes is 1
+    value = lambda row, **given: eval(re.sub(r'"[^"]*"', "1", row.replace("^(", "**(")),   # a unit left in quotes is 1
                                       {"log10": log10, "e": exp(1), **given})
     acid, = re.findall(r'^"pH" = "pK"_a \+ (.+"HA".+)$', text, re.M)
     blood, = re.findall(r'^"pH" = (6\.1 .+)$', text, re.M)
+    rng = random.Random(710)
     for _ in range(20):
-        ka, ha, salt, ke = (random.uniform(1, 10) * 10 ** -random.randint(0, 6) for _ in range(4))
+        ka, ha, salt, ke = (rng.uniform(1, 10) * 10 ** -rng.randint(0, 6) for _ in range(4))
         assert value(acid.replace('"A"^-', "A").replace('"HA"', "HA"), A=salt, HA=ha) - log10(ka) == pytest.approx(-log10(ka * ha / salt))
         half = value(rows['t_(1/2)*"h"'], k_e=ke)
         assert value(rows['C*"mg/L"'], C_0=1, k_e=ke, t=half) == pytest.approx(.5, rel=2e-4)          # 0.693 for ln 2
@@ -839,6 +977,29 @@ def test_a_dragowing_figure_fence_written_as_toon_draws_what_its_json_draws() ->
     assert done.stdout.strip() == str(ROOT / "vendor/toon_format/__init__.py")
 
 
+def test_named_graph_styles_in_catalogue_render_same_as_the_explicit_fields(monkeypatch) -> None:
+    monkeypatch.setattr(rich_markdown, "_drawn", lambda: {})
+    monkeypatch.syspath_prepend(str(ROOT / "vendor/dragowing"))
+    codec = rich_markdown._toon()
+    named, = [codec.parse_toon(body)["graph"] for body in rich_markdown.TOON_FENCE.findall(rich_markdown.catalogue())
+              if body.startswith("graph:") and "  node_styles" in body]
+    assert named["title"] == "原稿から公開へ（名前付きスタイル）"
+    explicit = dict(named)
+    for key in ("styles", "node_styles", "edge_styles"):
+        explicit.pop(key)
+    explicit.update(node_colors=["#2563eb", "#2563eb", "#16a34a"],
+                    edge_colors=["#16a34a", "#16a34a", "#b87c2d"],
+                    edge_dashes=["solid", "solid", "dash"], edge_widths=[3, 3, 2])
+    fence = lambda data: md.code_block(codec.dump_toon({"graph": data}).rstrip(), "toon")
+    authored, plain = fence(named), fence(explicit)
+    shown = rich_markdown.preview(authored)
+    assert 'class="dragowing-figure"' in shown and "language-toon" not in shown
+    assert shown == rich_markdown.preview(plain)
+    assert rich_markdown.render_terminal(authored, color=False, width=120) == rich_markdown.render_terminal(
+        plain, color=False, width=120)
+    assert "language-toon" in rich_markdown.preview(fence(dict(named, node_styles=["unknown"] * 3)))
+
+
 def test_exam_formula_notes_distinguish_units_from_volume_and_label_scope() -> None:
     for name in (
         "nursing-exam-formulas.md",
@@ -882,7 +1043,7 @@ EMPIRICAL = {
 def test_every_exam_formula_balances_in_aoi_s_unit_calculation() -> None:
     """📐 Each formula of the five exam notes, read from its fence and handed to Aoi's unitcalc (no copy of a formula, no second
     calculator). Numbers only: exact equality. Named expressions: deterministic samples check dimensional and scale consistency,
-    not independent equality or correctness of coefficients. Unsupported log/power arguments are checked for dimensionlessness.
+    not independent equality or correctness of coefficients. Explicit-base logarithms and normalized positive-base powers use Aoi itself.
     The separate bound-value checks below establish exact speed conversion and concentration round trips."""
     import random
 
@@ -906,7 +1067,16 @@ def test_every_exam_formula_balances_in_aoi_s_unit_calculation() -> None:
             return f"({values.setdefault(match[0], f'{rng.randint(1, 999)}e-{rng.randint(0, 6)}')})"
         return name.sub(one, text)
 
-    seen, unbalanced, lacks = {"numbers": 0, "names": 0, "chemistry": 0}, set(), {"log": 0, "power": 0}
+    seen, unbalanced, transcendental = {"numbers": 0, "names": 0, "chemistry": 0}, set(), {"log": 0, "power": 0}
+
+    def normalized(formula):
+        # The manuscript keeps recognizable powers. Aoi bounds general rational
+        # powers (denominator <= 64); for these positive normalized inputs use
+        # the exact identity x^a = exp(a*ln(x)), not a replacement coefficient.
+        formula = re.sub(r'("Scr"|"age")\^\((-?\d+\.\d+)\)',
+                         r'exp(\2*ln(\1))', formula)
+        formula = formula.replace("e^(-k_e*t)", "exp(-k_e*t)")
+        return re.sub(r'\(1/2\)\^\((.*)\)$', r'exp(ln(1/2)*(\1))', formula)
     for note in EXAM_NOTES:
         for line in re.findall(r"^```toon\n(.+)\n```$", (ROOT / "docs" / note).read_text(encoding="utf-8"), re.M):
             formula = line.replace("~~", "")
@@ -914,14 +1084,10 @@ def test_every_exam_formula_balances_in_aoi_s_unit_calculation() -> None:
                 seen["chemistry"] += 1                                       # H₂O, Na⁺: a formula of a substance, no equation
                 continue
             values, empirical = {}, {piece for piece in EMPIRICAL if piece in formula}
-            while lacking := re.search(r'"log"\(|\^\(', formula):
-                start, opened = lacking.span()
-                end = next(i for i in range(opened + 1, len(formula) + 1) if formula[opened - 1:i].count("(") == formula[opened - 1:i].count(")"))
-                plain = uc.evaluate(written(formula[opened:end - 1], {}, units=True), reg)[0]
-                assert plain.d == uc.DIM0, (note, line)
-                kind = lacking[0].strip('"^(') or "power"
-                lacks[kind] += 1
-                formula = formula[:start] + (f'"log {lacks[kind]}"' if kind == "log" else "^2") + formula[end:]
+            transcendental["log"] += formula.count("log10(")
+            transcendental["power"] += formula.count("^(")
+            formula = normalized(formula)
+            assert '"log"(' not in formula and "^(" not in formula, (note, line)
             left, right = formula.split(" = ")
             for _ in range(3):
                 values.clear()
@@ -938,7 +1104,57 @@ def test_every_exam_formula_balances_in_aoi_s_unit_calculation() -> None:
             seen["names" if values else "numbers"] += 1
             unbalanced |= empirical
     assert unbalanced == set(EMPIRICAL)                                      # an exception no note uses any more goes
-    assert seen == {"numbers": 22, "names": 202, "chemistry": 11} and lacks == {"log": 5, "power": 6}, (seen, lacks)
+    assert seen == {"numbers": 22, "names": 202, "chemistry": 11} and transcendental == {"log": 5, "power": 6}, (seen, transcendental)
+
+    # Bind real source equations to independent educational sample values.
+    # Approximate transcendental values are compared to math without accepting
+    # an ambiguous calculator equality result as numerical proof.
+    from fractions import Fraction
+
+    pharmacy = (ROOT / "docs/pharmacist-exam-formulas.md").read_text(encoding="utf-8")
+    equations = [line.replace("~~", "") for line in re.findall(r"^```toon\n(.+)\n```$", pharmacy, re.M)]
+
+    def evaluate_rhs(prefix, bound, expected, unit=None):
+        line, = ([line for line in equations if line == prefix] or
+                 [line for line in equations if line.startswith(prefix)])
+        provided = dict(bound)
+        expression = written(normalized(line.split(" = ", 1)[1]), provided, units=True)
+        assert provided == bound, (line, provided)
+        if unit:
+            expression += " -> " + unit
+        result = uc.run(expression, reg)[1]
+        assert float(Fraction(result["mid"])) == pytest.approx(expected, rel=1e-10, abs=1e-10), (line, result)
+
+    evaluate_rhs('"pH" = -log10', {'"H"^+': '1e-7'}, 7)
+    evaluate_rhs('"pOH" = -log10', {'"OH"^-': '1e-7'}, 7)
+    evaluate_rhs('"pH" = "pK"_a + log10("A"^-', {'"pK"_a': '4.75', '"A"^-': '0.1', '"HA"': '0.01'}, 5.75)
+    evaluate_rhs('"pH" = "pK"_a + log10("B"', {'"pK"_a': '9.25', '"B"': '0.01', '"BH"^+': '0.1'}, 8.25)
+    evaluate_rhs('"pH" = 6.1', {'"HCO"_3^-': '24', '"PCO"_2': '40'}, 6.1 + math.log10(20))
+    evaluate_rhs('C*"mg/L" = C_0', {'C_0': '8', 'k_e': '0.25', 't': '4'}, 8 * math.exp(-1), "mg/L")
+    evaluate_rhs('A*"Bq" = A_0', {'A_0': '64', 't': '6', 't_(1/2)': '2'}, 8, "Bq")
+    # Matsuo Eq. 4: authored empirical powers are applied to dimensionless
+    # normalized inputs.  The index result retains its standardized clinical
+    # label; this arithmetic test does not validate applicability or dosing.
+    egfr = '"eGFR"*"mL/min/1.73m²" = 194*"Scr"^(-1.094)*"age"^(-0.287)'
+    for creatinine in ("1 mg/dL", "10 mg/L"):
+        bound = {'"Scr"': f"({creatinine})/(1 mg/dL)", '"age"': "(50 yr)/(1 yr)"}
+        evaluate_rhs(egfr, bound, 194 * 50 ** -0.287)
+        evaluate_rhs(egfr + "*0.739", bound, 194 * 50 ** -0.287 * .739)
+    for creatinine, age in (("0 mg/dL", "50 yr"), ("-1 mg/dL", "50 yr"),
+                            ("1 mg/dL", "0 yr"), ("1 mg/dL", "-50 yr"),
+                            ("1 mg", "50 yr"), ("1 mg/dL", "50 m")):
+        with pytest.raises(uc.CalcError):
+            evaluate_rhs(egfr, {'"Scr"': f"({creatinine})/(1 mg/dL)",
+                                '"age"': f"({age})/(1 yr)"}, 0)
+    # The current pinned Aoi handles these functions directly; do not
+    # mistake the old dimension-only adapter for a provider limitation.
+    for expression, expected in (("ln(2)", math.log(2)), ("log10(1000)", 3), ("log2(8)", 3),
+                                 ("exp(1)", math.e), ("sin(pi/6)", .5), ("cos(pi/3)", .5), ("tan(pi/4)", 1)):
+        assert _aoi(expression) == pytest.approx(expected, rel=1e-10, abs=1e-10), expression
+    # Keep the domain and dimensional gates intact.
+    for invalid in ("log(10)", "log10(0)", "log10(-1)", "log10(1 mol/L)", "exp(1 s)", "log10((1 mol/L)/(0 mol/L))", "exp(NaN)"):
+        with pytest.raises(uc.CalcError):
+            uc.run(invalid, reg)
 
     # Exact named equality is checked with independent values, not the cross-product test above.
     source = (ROOT / "docs/civil-service-exam-formulas.md").read_text(encoding="utf-8")

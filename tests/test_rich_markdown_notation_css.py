@@ -40,7 +40,7 @@ def test_only_the_catalogue_draws_an_alert_and_no_document_a_footnote():
     for path, text in RICH.preset_documents().items():
         shown = _drawn(text)
         assert RICH.ALERT_MARK not in shown and RICH.FOOTNOTE_MARK not in shown, path
-        marked = SPAN_CSS if RICH.SPAN_MARK in shown else ""   # 📐 a document with a unit, or a colored word
+        marked = SPAN_CSS if RICH.SPAN_MARK in shown or RICH.HIGHLIGHT_MARK in shown else ""   # 📐 a document with a unit, or a colored word
         si = RICH.UNIT_SI_SWITCH_CSS if 'class="md-unit-si"' in shown else ""
         cards = md.cards_stylesheet() if 'class="markdown-cards' in shown else ""   # ▦ a document with card rows (📱 the screen samples)
         assert RICH.notation_css(shown, md) == cards + marked + si + (RICH.EQUATION_CSS if 'class="reviewed-equation"' in shown else ""), path
@@ -123,10 +123,10 @@ def test_the_screen_carries_the_styles_in_the_page_and_in_the_paged_export(monke
 BADGE = "[注意]{札 黄}\n"
 TONE = "[低]{紫}\n"
 FIGURE = "![図](f.png)\nFigure: 説明\n"
-QUIET = "{漢字|かんじ} H~2~O x^2^ ==強調== ++Ctrl++\n\n| a | b |\n|--:|:-:|\n| 1 | 2 |\nTable: 表\n\n*[HTML]: HyperText\n\nHTML\n"
+QUIET = "{漢字|かんじ} H~2~O x^2^ ++Ctrl++\n\n| a | b |\n|--:|:-:|\n| 1 | 2 |\nTable: 表\n\n*[HTML]: HyperText\n\nHTML\n"
 
 
-@pytest.mark.parametrize("source", [BADGE, TONE, BADGE + TONE])
+@pytest.mark.parametrize("source", [BADGE, TONE, BADGE + TONE, "==確認==", BADGE + "==確認=="])
 def test_a_badge_or_a_tone_brings_the_span_stylesheet_once_and_nothing_else(source):
     css = RICH.notation_css(_drawn(source), md)
     assert css == SPAN_CSS and ".markdown-alert" not in css and ".footnotes" not in css
@@ -303,3 +303,66 @@ def test_the_handbook_formulas_written_one_tag_per_line_lay_out_in_chromium():
     assert fraction and cells == [3, 3]
     target = gif_recorder.gif_targets(ROOT / "test-results/rich-markdown", ["nested-mathml"], run_details=["timestamp"])
     target["nested-mathml"].write_bytes(gif_recorder.encode_gif(cam.shots, width=480))
+
+
+def test_native_toon_table_and_markdown_share_highlights_and_units():
+    text = RICH.catalogue()
+    match = re.search(r"^```toon\n(blocks\[1\]:\n  - type: table\n    headers\[2\]: 量,値\n.*?^)```$", text, re.M | re.S)
+    assert match, "the catalogue carries a native TOON table example"
+    source = "```toon\n" + match[1] + "```\n"
+    rows = RICH._toon().parse_toon(match[1])["blocks"][0]["rows"]
+    assert rows == [["[圧力]{青 太字}", "[101325 Pa]{黄 マーカー}"],
+                    ["周波数", "==261.63 Hz=="], ["時間", "[0.5 s]{緑 マーカー}"]]
+    markdown = "| 量 | 値 |\n|---|---|\n" + "".join("| " + " | ".join(row) + " |\n" for row in rows)
+    for given in (source, markdown):
+        shown = RICH.render_fragment(given, build_time={})
+        assert "<table" in shown and "language-toon" not in shown
+        assert '<span class="md-tone-info md-bold">圧力</span>' in shown
+        assert '<span class="md-tone-warning md-marker">101325 <span class="md-unit">Pa</span>' in shown
+        assert '<mark>261.63 <span class="md-unit">Hz</span>' in shown
+        assert '<span class="md-tone-success md-marker">0.5 <span class="md-unit">s</span>' in shown
+        assert RICH.notation_css(shown, md).count(SPAN_CSS) == 1
+        plain = RICH.render_terminal(given, color=False, width=80)
+        assert all(value in plain for value in ("101325 Pa", "261.63 Hz", "0.5 s"))
+        assert "\x1b" not in plain and "{黄 マーカー}" not in plain
+        colored = RICH.render_terminal(given, color=True, width=80)
+        assert all("\x1b[1;38;5;30m" + unit in colored for unit in ("Pa", "Hz", "s"))
+    assert RICH.notation_css(_drawn("`==確認==`"), md) == ""
+    assert RICH.notation_css(_drawn("[文]{style=evil}"), md) == ""
+    hostile = _drawn("[<img src=x onerror=x>]{黄 マーカー}")
+    assert "<img" not in hostile and "&lt;img" in hostile
+
+
+def test_uncached_toon_text_and_table_in_live_editor_are_safe_and_shared(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "vendor/dragowing"))
+    monkeypatch.setattr(RICH, "_drawn", lambda: {})
+    source = """```toon
+blocks[2]:
+  - type: text
+    text: "[確認]{赤 太字}"
+  - type: table
+    headers[2]: 量,値
+    rows[2]:
+      - [2]: 圧力,"[101325 Pa]{黄 マーカー}"
+      - [2]: 周波数,"==261.63 Hz=="
+```
+"""
+    expected = RICH.render_fragment(source, build_time={}, heading_ids=True)
+    live = RICH.preview(source)
+    assert expected == live
+    assert '<span class="md-tone-danger md-bold">確認</span>' in live
+    assert '<span class="md-tone-warning md-marker">101325 <span class="md-unit">Pa</span>' in live
+    assert '<mark>261.63 <span class="md-unit">Hz</span>' in live
+    assert '<span class="md-tone-warning md-marker">123456 <span class="md-unit">Pa</span>' in RICH.preview(source.replace("101325", "123456"))
+    assert '<mark>261.63 <span class="md-unit">Hz</span>' in RICH.preview(source, paged=True)
+    hostile = RICH.preview(source.replace("[確認]{赤 太字}",
+                           '<iframe src=x>[外部](https://example.invalid) ![画像](https://example.invalid/x.png)'))
+    assert "&lt;iframe" in hostile and "<iframe" not in hostile
+    # Links and image syntax in editable native prose are words, no operation or fetch.
+    assert "外部" in hostile and "画像" in hostile and "example.invalid" not in hostile
+    assert "<a " not in hostile and "<img" not in hostile
+    for bad in ("search", "screen", "params", "image", "tool-screen"):
+        refused = RICH.preview(source.replace("type: text", f"type: {bad}"))
+        assert "本文（text）と表（table）のみ対応" in refused
+        assert "rich-fence-error" in refused and "language-toon" in refused
+        assert '<table' not in refused

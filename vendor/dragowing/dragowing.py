@@ -3418,13 +3418,52 @@ def archify_tree(nodes, edges, *, title, node_labels=None):
     return {"schema_version": 1, "diagram_type": "tree", "meta": {"title": title}, "nodes": rows}
 
 
+def _graph_style_arrays(styles, node_styles, edge_styles, node_count, edge_count):
+    """Expand named display styles into the existing graph input arrays, without changing topology."""
+    if (not isinstance(styles, dict) or not 1 <= len(styles) <= 64
+            or node_styles is None and edge_styles is None):
+        raise ValueError("graph styles needs 1..64 definitions and node_styles or edge_styles")
+    for name, style in styles.items():
+        if (not isinstance(name, str) or not re.fullmatch(r"[\w-]{1,64}", name)
+                or not isinstance(style, dict) or "color" not in style
+                or set(style) - {"color", "dash", "width"}):
+            raise ValueError("graph style needs a name and color, with optional dash and width")
+    used = set()
+
+    def resolve(refs, count, field):
+        if refs is None:
+            return None
+        if (not isinstance(refs, (list, tuple)) or len(refs) != count
+                or any(not isinstance(ref, str) or ref not in styles for ref in refs)):
+            raise ValueError(f"{field} needs one defined style name per input item")
+        used.update(refs)
+        return [styles[ref] for ref in refs]
+
+    node_defs = resolve(node_styles, node_count, "node_styles")
+    edge_defs = resolve(edge_styles, edge_count, "edge_styles")
+    if used != set(styles):
+        raise ValueError("unused graph style definition")
+    if node_defs is not None and any(set(style) != {"color"} for style in node_defs):
+        raise ValueError("node styles only support color")
+    node_colors = None if node_defs is None else [style["color"] for style in node_defs]
+    edge_colors = None if edge_defs is None else [style["color"] for style in edge_defs]
+    dashes = ([style.get("dash", "solid") for style in edge_defs]
+              if edge_defs and any("dash" in style for style in edge_defs) else None)
+    widths = None
+    if edge_defs and any("width" in style for style in edge_defs):
+        if not all("width" in style for style in edge_defs):
+            raise ValueError("edge style widths must be specified for every styled edge")
+        widths = [style["width"] for style in edge_defs]
+    return node_colors, edge_colors, dashes, widths
+
+
 def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False,
                  spine=None, labels="all", node_labels=None, edge_labels=None,
                  node_colors=None, edge_colors=None, margin=None,
                  edge_dashes=None, annotations=None, center=None, steps=None,
                  layout=None, shell=None, edge_widths=None, node_size=None,
                  legend=None, legend_orientation=None, edge_opacity=None, edge_outline=None, text_halo=None,
-                 width=None, height=None, font_size=None):
+                 width=None, height=None, font_size=None, styles=None, node_styles=None, edge_styles=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
@@ -3437,6 +3476,10 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     node_labels は ID から表示名への対応、edge_labels は入力辺と同順の関係名。表示だけを変え、関係・方向は推論しない。
     Optional node_colors and edge_colors are explicit #RRGGBB lists in input order;
     colored edge traces retain original indices and the existing sampled routes.
+    styles defines reusable named {color} (nodes) or {color, optional dash and width} (edges);
+    node_styles / edge_styles reference them in input order. Named styles expand to the same explicit arrays.
+    Omitted edge dash means solid when some styles specify a dash; explicit width is required on every edge
+    when any edge style specifies width. A named style must not conflict with an explicit array.
     edge_dashes is an optional solid/dash/dot/dashdot/longdash list in edge order.
     edge_widths is an optional line width (px, 0.5..16) per edge in edge order, e.g. a probability
     the caller has already scaled; arrowheads keep their edge's width. Nothing is inferred from it.
@@ -3501,6 +3544,17 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     render_width, render_height = width or 700, height or 500
     size = font_size or 12
     nodes, edges, index = _graph_inputs(nodes, edges, node_labels, dims)
+    if styles is not None or node_styles is not None or edge_styles is not None:
+        named_nodes, named_edges, named_dashes, named_widths = _graph_style_arrays(
+            styles, node_styles, edge_styles, len(nodes), len(edges))
+        if any(named is not None and explicit is not None for named, explicit in (
+                (named_nodes, node_colors), (named_edges, edge_colors),
+                (named_dashes, edge_dashes), (named_widths, edge_widths))):
+            raise ValueError("graph styles conflict with explicit color, dash or width arrays")
+        node_colors = named_nodes if named_nodes is not None else node_colors
+        edge_colors = named_edges if named_edges is not None else edge_colors
+        edge_dashes = named_dashes if named_dashes is not None else edge_dashes
+        edge_widths = named_widths if named_widths is not None else edge_widths
     if edge_labels is not None:
         if (not isinstance(edge_labels, (list, tuple)) or len(edge_labels) != len(edges)
                 or any(not isinstance(v, str) or not v.strip() for v in edge_labels)):

@@ -1386,6 +1386,49 @@ def test_text_art_box_cells_are_aligned_and_all_styles_reachable(engine, playwri
 
 
 @pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["terminal", "github-like"])
+def test_named_graph_styles_are_visible_in_examples(engine, playwright, request, width, theme):
+    """The TOON example draws its named node colours and two edge styles in the existing SVG."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    browser = getattr(playwright, engine).launch()
+    try:
+        page = browser.new_page(viewport={"width": width, "height": 800},
+                                has_touch=width == 320, is_mobile=width == 320 and engine != "firefox")
+        assert page.goto(origin + "/tools/#examples").ok
+        page.wait_for_function("uiViews.current === 'examples'")
+        href = page.locator('#examples a[href^="#examples-graph"]').first.get_attribute("href")
+        assert href
+        page.goto(origin + "/tools/" + href)
+        section = page.locator('#examples details:has(h3[id^="examples-graph"])').last
+        figure = section.locator('figure.dragowing-figure svg[aria-label="原稿から公開へ（名前付きスタイル）"]')
+        expect(figure).to_be_visible(timeout=60000)
+        page.locator("[data-ui-theme-switch]").first.evaluate(
+            "(select, theme) => { select.value = theme; select.dispatchEvent(new Event('change')); }", theme)
+        figure.scroll_into_view_if_needed()
+        expect(figure.locator("text")).to_have_text(
+            ["原稿から公開へ（名前付きスタイル）", "原稿", "確認", "公開", "進む・完了", "再確認"])
+        assert figure.locator('circle[fill="#2563eb"]').count() == 2
+        assert figure.locator('circle[fill="#16a34a"]').count() == 2  # a node and its legend
+        assert figure.locator('path[stroke-width="3"]:not([stroke-dasharray])').count() == 4  # two edges and arrows
+        assert figure.locator('path[stroke-width="2"][stroke-dasharray="6,6"]').count() == 2
+        result = figure.evaluate("""svg => {
+          const circles = Array.from(svg.querySelectorAll("circle"), n => getComputedStyle(n).fill);
+          const dashed = Array.from(svg.querySelectorAll("path[stroke-dasharray]"), n => getComputedStyle(n).strokeDasharray);
+          const r = svg.getBoundingClientRect();
+          return {circles, dashed, visible: r.width > 0 && r.height > 0 &&
+            Math.min(r.right, innerWidth) > Math.max(r.left, 0) &&
+            Math.min(r.bottom, innerHeight) > Math.max(r.top, 0)};
+        }""")
+        assert result["visible"], result
+        assert result["circles"] == ["rgb(37, 99, 235)"] * 2 + ["rgb(22, 163, 74)"] * 2, result
+        assert all(value != "none" for value in result["dashed"]), result
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    finally:
+        browser.close()
+
+
+@pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
 def test_a_site_that_takes_the_clipboard_draws_its_figures_in_the_pages_colours(engine, playwright, request):
     """🌗 On the same three engines: with a light device on the site's dark default, then on a light theme, a handbook figure's
     words are the page's text colour and a line dark paper would hide takes the shade written for the side it is on (WebKit
@@ -6100,3 +6143,34 @@ def test_pdf_studio_application_assistance_manuscript_editor(staged_chromium, re
         expect(state).to_contain_text("⚠️",timeout=120000)
         expect(frame.locator("svg text").filter(has_text=label+"（編集）")).to_have_count(1)
         assert page.evaluate("Object.values(localStorage).every(value => !value.includes('DEMO-PDF') && !value.includes('文化財資料：編集後の台帳'))")
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged MAKIMONO modules")
+@pytest.mark.parametrize("width", [320, 390, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_rich_markdown_native_tables_scroll_in_place_in_build_and_live(staged_chromium, width, scheme):
+    from btklib.platform_adapter import horizontal_scroll_checkpoint
+
+    with staged_chromium.new_context(viewport={"width": width, "height": 848}, color_scheme=scheme) as context:
+        page = context.new_page()
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#better-than-word").ok
+        static = page.locator('#rich-markdown-document .markdown-card [data-ui-scroll="table"]')
+        expect(static.first).to_be_attached(timeout=60000)
+        page.locator("#rich-markdown-workspace details > summary").first.click()
+        values = ("n * R_gas * T / p", "101325 Pa", "24.4654 L/mol", "0.0489308 m³")
+        source = (":::cards 数値\n| 記号 | 量 | 式 | 数値 | 差 | SI |\n|---|---|---|---|---|---|\n"
+                  "| p | 圧力 | `" + values[0] + "` | " + " | ".join(values[1:]) + " |\n---\n次のカード\n:::\n")
+        page.locator("#rich-markdown-source").fill(source)
+        frame = page.frame_locator("#rich-markdown-live")
+        region = frame.locator('.markdown-card [data-ui-scroll="table"]')
+        expect(region).to_be_visible(timeout=90000)
+        assert region.locator("td").all_inner_texts() == ["p", "圧力", *values]
+        state = horizontal_scroll_checkpoint(region, require_scroll=width < 400)
+        assert state["ok"] and state["restored"], state
+        for cell in region.locator("td").all()[2:]:
+            assert cell.evaluate("""e => {const r = document.createRange(); r.selectNodeContents(e);
+                const rs = [...r.getClientRects()].filter(b=>b.width>0);
+                return rs.length>0 && Math.max(...rs.map(b=>b.top))-Math.min(...rs.map(b=>b.top)) < parseFloat(getComputedStyle(e).lineHeight)/2}""")
+        region.evaluate("e=>e.scrollLeft=e.scrollWidth-e.clientWidth")
+        assert region.locator("td").last.evaluate("""e=>{const r=e.getBoundingClientRect(), b=e.closest('[data-ui-scroll]').getBoundingClientRect();return r.right<=b.right+1&&r.left>=b.left-1}""")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
