@@ -20273,7 +20273,6 @@ words:
   check: ⚠️ 確かめること
   sources: 📚 根拠
   as_of: ページの基準日
-  as_of_unknown: 基準日未確認（最新とは限りません）
   checked: 確認日
   count: ✅ 見込みあり {likely}件・❔ 要確認 {confirm}件・🚫 対象外 {away}件
   waiting: （選んでいない出来事の手続きが、ほかに{0}件）
@@ -21185,9 +21184,9 @@ library[59]{case,category,note}:
   thin-lens-imaging,physics,物体距離と焦点距離から実像・虚像と倍率の符号を確かめる
   bernoulli-streamline,physics,同じ高さの理想流線で速度と静圧の関係を確かめる
   ising-chain,physics,隣とそろう磁石の列で、エネルギーと磁化の動きを見る
-  magsafe,physics,磁石の輪のずれと回転が、中心と縦向きへ引き戻される力を見る
-  central-force,physics,中心力の指数で、回り続ける軌道とらせん落下が分かれるのを見る
-  brunelleschi-dome,physics,ドームの膜力の符号が変わる所と、チェーンが受ける外向きの推力を見る
+  magsafe,physics,ずれと回転が中心と縦へ戻る力を見る
+  central-force,physics,指数で回る軌道とらせん落下が分かれる
+  brunelleschi-dome,physics,膜力の符号反転とチェーンの推力を見る
   titration,chemistry,pH が急に変わる所と、式で求めた当量点が重なるのを見る
   reversible,chemistry,進む速さと戻る速さから、落ち着く濃度を見積もる
   brusselator,chemistry,条件がしきい値を超えると、濃度がひとりでに振動し始める
