@@ -4315,8 +4315,8 @@ def simulation_cases(source=None, *, text=None):
 
 ESTIMATE_TRANSITION_CSS = (
     '#simulation [data-estimate-transition] [data-ui-scroll="row"] > figure.dragowing-figure{width:max-content;max-width:none;overflow:visible;flex:0 0 auto;margin:0}'
-    '#simulation [data-estimate-transition] [data-ui-scroll="table"] > table{width:max-content;min-width:100%;table-layout:auto}'
-    '#simulation [data-estimate-transition] [data-ui-scroll="table"] :is(th,td){white-space:nowrap;overflow-wrap:normal}'
+    '#simulation [data-ui-scroll="table"] > table{width:max-content;min-width:100%;table-layout:auto}'
+    '#simulation [data-ui-scroll="table"] :is(th,td){white-space:nowrap;overflow-wrap:normal}'
 )
 
 
@@ -4338,6 +4338,7 @@ def simulation_library_html(source=None):
     """🪄 Each library entry, rendered as written and hidden until the pull-down at the top of the page picks it
     (``library_picker`` in the app's panel, ``scripts/pocket_lab.py``)."""
     import pysaiyanweboo as ui
+    from pswlib import parts as psw_parts
 
     articles = []
     projections = estimate_transition_scroll_projections()
@@ -4351,7 +4352,9 @@ def simulation_library_html(source=None):
                      + figure_strips(render_fragment(after, build_time={}, ffss_all_axes=True)))
         else:
             drawn = figure_strips(render_fragment(body, build_time={}, ffss_all_axes=True))
-        drawn = _without_note_title(drawn)
+        # 🧮 a calculation's table (the one with 式) runs sideways on a phone: its formulas and δ stay on one line
+        drawn = re.sub(r"<table>\s*<thead>\s*<tr>(?:\s*<th>[^<]*</th>)*?\s*<th>式</th>.*?</table>",
+                       lambda match: psw_parts.scroll_html(match[0], label="🧮 計算（横送り）", kind="table"), _without_note_title(drawn), flags=re.S)
         articles.append(f'<article data-library-of="simulation-case" data-library-case="{html.escape(key, quote=True)}" hidden>{drawn}</article>')
     return '<section data-simulation-library>' + "".join(articles) + "</section>"
 

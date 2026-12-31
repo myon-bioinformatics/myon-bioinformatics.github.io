@@ -53,7 +53,7 @@ graph:
 checked-equation:
   title: 熱収支
   condition: 定常サイクル、冷媒に入る熱と仕事は正。周囲との未計上の熱・仕事がない理想化。
-  source: "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/pull/122"
+  source: https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/pull/122
   equation: H=L+W
   symbols[3]{symbol,label,unit,minimum,exclusive}:
     H,室外へ放出する熱流率,W,"0",false
@@ -68,7 +68,7 @@ checked-equation:
 checked-equation:
   title: 冷房の成績係数
   condition: 冷房のCOPは室内から取り込む熱流率を正の投入仕事率で割った比。運転可能性・カルノー限界は別の温度条件で判断する。
-  source: "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/pull/122"
+  source: https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/pull/122
   equation: C=L/W
   symbols[3]{symbol,label,unit,minimum,exclusive}:
     C,冷房の成績係数 COP,"1","0",false
@@ -83,7 +83,7 @@ checked-equation:
 blocks[1]:
   - type: pager
     prev: 📐 振子と壁の接触
-    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/pendulum-wall.md"
+    prev_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/pendulum-wall.md
     next: ⚡ 高電圧送電と電力損失
-    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/ac-transmission.md"
+    next_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/ac-transmission.md
 ```

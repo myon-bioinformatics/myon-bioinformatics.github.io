@@ -1,8 +1,12 @@
 # 保育士試験で使う式
 
-保育士試験の計算でよく出る式を、キーのない `toon` フェンスの1行で書いた学習用ノートです。過去問そのものではなく、式の読み方を残すための見本です。単位や項目名は `" "` で囲んで立体にします。単位には色と太字が自動で付きます。単位は式の中に書きます。SI の基本単位のうち、ここでは [m]{単位}、kg、[s]{単位} を出します。打ち消す単位は `~~ ~~` で取り消し線にします。
+保育士試験の計算でよく出る式を読む、学習用のノートです。過去問そのものではありません。
 
-このノートは数式表記の見本であり、臨床的な妥当性は未検証です。配置や面積の基準は改正と経過措置で変わるので、実際の職員配置や保育の判断には使わないでください。2024年以降の表記例では、0歳児は子ども3人に保育士1人、1・2歳児は6人に1人、3歳児は15人に1人、4・5歳児は25人に1人です。経過措置では、3歳児20人に1人、4・5歳児30人に1人も残ります。出典：[こども家庭庁・保育所の基礎資料（2026年4月）](https://www.cfa.go.jp/assets/contents/node/basic_page/field_ref_resources/e4b817c9-5282-4ccc-b0d5-ce15d7b5018c/afa1235c/20260401_policies_hoiku_198.pdf#page=3)。3歳児の経過措置は同資料では令和9年度末まで、最低配置人数など別条件もあります。
+このノートは数式表記の見本であり、臨床的な妥当性は未検証です。配置や面積の基準は改正と経過措置で変わるので、実際の職員配置や保育の判断には使わないでください。
+
+:::details ✍️ 式の書き方
+式は、キーのない `toon` フェンスに1行で書いています。単位や項目名は `" "` で囲んで立体にします。単位には色と太字が自動で付きます。単位は式の中に書きます。SI の基本単位のうち、ここでは [m]{単位}、kg、[s]{単位} を出します。打ち消す単位は `~~ ~~` で取り消し線にします。
+:::
 
 ## 発育
 
@@ -55,6 +59,10 @@
 ```
 
 ## 職員の配置
+
+:::details 📏 基準と経過措置
+2024年以降の表記例では、0歳児は子ども3人に保育士1人、1・2歳児は6人に1人、3歳児は15人に1人、4・5歳児は25人に1人です。経過措置では、3歳児20人に1人、4・5歳児30人に1人も残ります。出典：[こども家庭庁・保育所の基礎資料（2026年4月）](https://www.cfa.go.jp/assets/contents/node/basic_page/field_ref_resources/e4b817c9-5282-4ccc-b0d5-ce15d7b5018c/afa1235c/20260401_policies_hoiku_198.pdf#page=3)。3歳児の経過措置は同資料では令和9年度末まで、最低配置人数など別条件もあります。
+:::
 
 0歳児の保育士数の目安は、子ども3人に1人です。
 
@@ -307,7 +315,7 @@ mL を [L]{単位} に直します。mL は打ち消します。
 blocks[1]:
   - type: pager
     prev: 🤲 介護福祉士試験の式
-    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/care-worker-exam-formulas.md"
+    prev_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/care-worker-exam-formulas.md
     next: 🏛️ 公務員試験の式
-    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/civil-service-exam-formulas.md"
+    next_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/civil-service-exam-formulas.md
 ```

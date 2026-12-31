@@ -1,6 +1,8 @@
 # 化学と物理の代表的な式
 
-一般式・成立条件・記号の意味を先に読みます。数値を置くのは開閉式の例題だけです。単位の恒等式は定義値なので本文に残します。記載された検算条件で左右の値と次元が厳密に一致したものだけ数式を表示します。有限個の例は物理法則の一般証明ではありません。単位・定数の参照：[BIPM 国際単位系（SI）第9版](https://www.bipm.org/en/publications/si-brochure)。実際の実験条件や安全の判断には使いません。
+成立条件と記号の意味を先に読み、数値は式の下の「例題・検算を開く」で確かめます。実際の実験条件や安全の判断には使わないでください。
+
+表示するのは、記載した条件で左右の値と次元が厳密に一致した式だけです。有限個の例は、物理法則の一般証明ではありません。単位と定数は [BIPM 国際単位系（SI）第9版](https://www.bipm.org/en/publications/si-brochure) によります。
 
 ## 単位をそろえる
 
@@ -10,31 +12,31 @@
 checked-equation:
   title: 時と分
   condition: 同じ経過時間の単位換算。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: 1*h=60*min
-  symbols: []
-  examples: []
+  symbols[0]:
+  examples[0]:
 ```
 
 ```toon
 checked-equation:
   title: 分と秒
   condition: 同じ経過時間の単位換算。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: 1*min=60*s
-  symbols: []
-  examples: []
+  symbols[0]:
+  examples[0]:
 ```
 
 ```toon
 checked-equation:
   title: 時から秒へ
   condition: 同じ経過時間を h と s で表す。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: x*h=y*s
-  symbols[2]{symbol,label,unit,minimum,exclusive}:
-    x,経過時間の時表示,"1","0",false
-    y,同じ時間の秒表示,"1","0",false
+  symbols[2]{symbol,label,unit,minimum}:
+    x,経過時間の時表示,"1","0"
+    y,同じ時間の秒表示,"1","0"
   examples[2]{label,premise,values{x,y}}:
     基本例,経過時間を2時間と仮定する。,"2","7200"
     別条件,経過時間を半時間と仮定する。,"0.5","1800"
@@ -44,11 +46,11 @@ checked-equation:
 checked-equation:
   title: 距離の換算
   condition: 同じ距離を km と m で表す。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: x*km=y*m
-  symbols[2]{symbol,label,unit,minimum,exclusive}:
-    x,距離のキロメートル表示,"1","0",false
-    y,距離のメートル表示,"1","0",false
+  symbols[2]{symbol,label,unit,minimum}:
+    x,距離のキロメートル表示,"1","0"
+    y,距離のメートル表示,"1","0"
   examples[2]{label,premise,values{x,y}}:
     基本例,道の長さを1.5 kmと仮定する。,"1.5","1500"
     別条件,道の長さを0.2 kmと仮定する。,"0.2","200"
@@ -62,7 +64,7 @@ checked-equation:
 checked-equation:
   title: 平均の速さ
   condition: 移動距離 d と経過時間 t（正）を使用する定義。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: v=d/t
   symbols[3]{symbol,label,unit,minimum,exclusive}:
     v,平均の速さ,m/s,"0",false
@@ -77,11 +79,11 @@ checked-equation:
 checked-equation:
   title: 速さの単位換算
   condition: 同じ速さを m/s と km/h で表す。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: v=u
-  symbols[2]{symbol,label,unit,minimum,exclusive}:
-    v,時速,km/h,"0",false
-    u,秒速,m/s,"0",false
+  symbols[2]{symbol,label,unit,minimum}:
+    v,時速,km/h,"0"
+    u,秒速,m/s,"0"
   examples[2]{label,premise,values{v,u}}:
     基本例,秒速10 mの速さを換算する。,"36","10"
     別条件,秒速5 mの速さを換算する。,"18","5"
@@ -95,7 +97,7 @@ checked-equation:
 checked-equation:
   title: 平均加速度
   condition: 速度変化を経過時間（正）で割る。一方向の符号付き成分。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: a=d/t
   symbols[3]{symbol,label,unit,minimum,exclusive}:
     a,平均加速度,m/s^2,null,false
@@ -110,7 +112,7 @@ checked-equation:
 checked-equation:
   title: 合力
   condition: 一定質量・慣性系で、速度が非相対論的な運動を扱う。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: F=m*a
   symbols[3]{symbol,label,unit,minimum,exclusive}:
     F,合力,N,null,false
@@ -125,10 +127,10 @@ checked-equation:
 checked-equation:
   title: ニュートンの定義
   condition: SI組立単位 N の定義。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: N=kg*m/s^2
-  symbols: []
-  examples: []
+  symbols[0]:
+  examples[0]:
 ```
 
 ## エネルギー
@@ -139,7 +141,7 @@ checked-equation:
 checked-equation:
   title: 運動エネルギー
   condition: 一定質量の非相対論的な並進運動。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: E=m*v^2/2
   symbols[3]{symbol,label,unit,minimum,exclusive}:
     E,運動エネルギー,J,"0",false
@@ -154,17 +156,17 @@ checked-equation:
 checked-equation:
   title: ジュールの定義
   condition: SI組立単位 J の定義。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: J=kg*m^2/s^2
-  symbols: []
-  examples: []
+  symbols[0]:
+  examples[0]:
 ```
 
 ```toon
 checked-equation:
   title: 経過時間
   condition: 距離と正の一定速度（または平均の速さ）が既知。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: t=d/v
   symbols[3]{symbol,label,unit,minimum,exclusive}:
     t,経過時間,s,"0",false
@@ -183,7 +185,7 @@ checked-equation:
 checked-equation:
   title: オームの法則
   condition: オーム性抵抗、同じ条件の電圧と電流。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: V=I*R
   symbols[3]{symbol,label,unit,minimum,exclusive}:
     V,電圧,V,null,false
@@ -198,10 +200,10 @@ checked-equation:
 checked-equation:
   title: ボルトの定義
   condition: SI組立単位 V の定義。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: V=kg*m^2/(s^3*A)
-  symbols: []
-  examples: []
+  symbols[0]:
+  examples[0]:
 ```
 
 ## 温度
@@ -212,11 +214,11 @@ checked-equation:
 checked-equation:
   title: セルシウス温度から熱力学温度へ
   condition: T は熱力学温度、t はセルシウス温度の数値（℃）。両辺は無次元の温度表示値。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: T/K=t+273.15
-  symbols[2]{symbol,label,unit,minimum,exclusive}:
-    T,熱力学温度,K,"0",false
-    t,セルシウス温度の数値（℃）,"1","-273.15",false
+  symbols[2]{symbol,label,unit,minimum}:
+    T,熱力学温度,K,"0"
+    t,セルシウス温度の数値（℃）,"1","-273.15"
   examples[3]{label,premise,values{T,t}}:
     基本例,室温を25 ℃と仮定する。,"298.15","25"
     別条件,0 ℃の定義値を使う。,"273.15","0"
@@ -227,11 +229,11 @@ checked-equation:
 checked-equation:
   title: 温度差の換算
   condition: セルシウス温度の差と熱力学温度の差は同じ大きさ。絶対温度の原点差を足さない。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: D/K=d
-  symbols[2]{symbol,label,unit,minimum,exclusive}:
-    D,熱力学温度差,K,null,false
-    d,セルシウス温度差の数値（℃）,"1",null,false
+  symbols[2]{symbol,label,unit}:
+    D,熱力学温度差,K
+    d,セルシウス温度差の数値（℃）,"1"
   examples[2]{label,premise,values{D,d}}:
     基本例,24 ℃から25 ℃へ上がった温度差を比べる。,"1","1"
     別条件,10 ℃から8 ℃へ下がった温度差を比べる。,"-2","-2"
@@ -245,7 +247,7 @@ checked-equation:
 checked-equation:
   title: 物質量
   condition: 同じ物質の質量 m と正のモル質量 M を用いる。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: n=m/M
   symbols[3]{symbol,label,unit,minimum,exclusive}:
     n,物質量,mol,"0",false
@@ -260,7 +262,7 @@ checked-equation:
 checked-equation:
   title: モル濃度
   condition: 溶液の体積 V は正で、物質量 n に対応する。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: c=n/V
   symbols[3]{symbol,label,unit,minimum,exclusive}:
     c,モル濃度,mol/L,"0",false
@@ -279,7 +281,7 @@ checked-equation:
 checked-equation:
   title: 理想気体の状態方程式
   condition: 理想気体近似・熱力学平衡、体積と熱力学温度は正。R_gas はSI定義値から決まるモル気体定数。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: p*V=n*R_gas*T
   symbols[4]{symbol,label,unit,minimum,exclusive}:
     p,絶対圧力,Pa,"0",false
@@ -295,10 +297,10 @@ checked-equation:
 checked-equation:
   title: パスカルの定義
   condition: SI組立単位 Pa の定義。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: Pa=kg/(m*s^2)
-  symbols: []
-  examples: []
+  symbols[0]:
+  examples[0]:
 ```
 
 ## 光度
@@ -309,7 +311,7 @@ checked-equation:
 checked-equation:
   title: 光度比
   condition: 同じ方向の光度 I と正の基準光度 B を比較する。
-  source: "https://www.bipm.org/en/publications/si-brochure"
+  source: https://www.bipm.org/en/publications/si-brochure
   equation: r=I/B
   symbols[3]{symbol,label,unit,minimum,exclusive}:
     r,光度比,"1","0",false

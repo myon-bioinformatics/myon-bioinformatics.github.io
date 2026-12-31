@@ -7388,7 +7388,7 @@ def test_pocket_computes_each_note_as_its_hand_chart_and_its_exact_curve():
               for markdown in drawn]
     assert len(charts) == 2
     nephron = (ROOT / 'docs/nephron-filtration.md').read_text(encoding='utf-8')            # 💧 the engine redraws the note's own chart
-    hand = rich._toon().parse_toon(re.search(r'^```toon\n("multi-series":.*?)^```$', nephron, re.M | re.S)[1])['multi-series']
+    hand = rich._toon().parse_toon(re.search(r'^```toon\n("?multi-series"?:.*?)^```$', nephron, re.M | re.S)[1])['multi-series']
     assert [(s['name'], s['x']) for s in charts[0]['series']] == [(s['name'], s['x']) for s in hand['series']]
     assert all(math.isclose(a, b, abs_tol=1e-3) for s, h in zip(charts[0]['series'], hand['series']) for a, b in zip(s['y'], h['y']))
     assert charts[1]['axes']['x'] == {'label': '経過時間', 'unit': 'ms', 'type': 'continuous'}

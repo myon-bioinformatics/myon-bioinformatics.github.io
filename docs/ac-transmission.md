@@ -49,7 +49,7 @@ graph:
 ## ジュール熱と変圧器の式
 
 ```toon
-math: P_loss = (P/V)^2 R ; V_2/V_1 = N_2/N_1
+P_loss = (P/V)^2 R ; V_2/V_1 = N_2/N_1
 ```
 
 ```toon
@@ -99,7 +99,7 @@ calculation:
 blocks[1]:
   - type: pager
     prev: ❄️ エアコンのヒートポンプ
-    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/heat-pump.md"
+    prev_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/heat-pump.md
     next: 🔎 薄レンズの実像・虚像と倍率
-    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/thin-lens-imaging.md"
+    next_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/thin-lens-imaging.md
 ```
