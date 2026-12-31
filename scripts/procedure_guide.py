@@ -363,7 +363,7 @@ def view(guide: Guide, state: dict, words: dict, *, preview: str | None = None) 
             there += f'<p class="guide-mark">{e(words["local_confirm"])}</p>'
         source_rows = [*program["sources"], *(place["sources"] if place else [])]
         sources = "".join(f'<li><a target="_blank" rel="noopener noreferrer" href="{e(one["url"])}">{e(one["title"])}</a><br><small>'
-                          + (f'{e(words["as_of"])}: {e(one["as_of"])}・' if one["as_of"] else "") + f'{e(words["checked"])}: {e(one.get("seen") or one["checked"])}'
+                          + f'{e(words["as_of"])}: {e(one["as_of"] or words["as_of_unknown"])}・{e(words["checked"])}: {e(one.get("seen") or one["checked"])}'
                           + (f'・{e(words[one.get("observation", "unverified")])}' if one.get("observation", "unverified") != "same" else "")
                           + (f'・{e(words["observed"])}: {e(one["observed_on"])}' if one.get("observed_on") and not one.get("seen") else "")
                           + "</small></li>" for one in source_rows)
@@ -781,7 +781,7 @@ def guide_parts() -> tuple[str, str, dict]:
             f'<details><summary>{w("gone")}</summary><div id="{TOOL}-away"></div></details></section>'
             f'<noscript>{w("noscript")}</noscript></section>')
     rooms = rich.room_bundles(python_sources(), ROOM)
-    config = json.dumps({"initial": start(), "words": words, "programs": [row["id"] for row in data["programs"]], "sources": ["./" + path.removeprefix("tools/") for path in rooms],
-                         "pyodide": rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]}, ensure_ascii=False).replace("</", "<\\/")
+    config = _psw_shared.script_json({"initial": start(), "words": words, "programs": [row["id"] for row in data["programs"]], "sources": ["./" + path.removeprefix("tools/") for path in rooms],
+                         "pyodide": rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]})
     return (body + f'<script type="application/json" id="{TOOL}-config">{config}</script>' + _psw_shared.module_script(SCRIPT),
             CSS + "#pdf-studio-panel #procedure-guide-text{min-height:4rem}", rich.room_files(rooms))

@@ -3027,7 +3027,8 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         assert all(f'href="{row["href"]}"' in foot[2] for row in PAGES._front_module().about()['links']), name
         assert f'<a class="ui-world-home" href="{prefix}index.html#tools"' in page, name
         chrome = page[body.end():page.index('<div class="ui-world-side">', body.end())]          # the board and the header's tools; ☰ follows
-        assert '<img' not in chrome and 'lab-execution-link' not in chrome, name   # 🔌 the lab's logo and links go to the lab's own <header>
+        assert chrome.count('<img') == 1 and 'lab-execution-link' not in chrome, name  # only the common home favicon; lab logos stay in their own header
+        assert f'<img class="ui-world-favicon" src="{prefix}assets/brand/favicon-32x32.png" width="24" height="24" alt="">' in chrome, name
         assert page.count('<button type="button" class="ui-gaze"') == 1 and '</div><button type="button" class="ui-gaze"' in chrome, name   # 🫧 after the board
         items = re.findall(r'<span class="ui-board-item"[^>]*>(.*?)</span>', chrome)
         half = len(items) // 2
@@ -8484,6 +8485,7 @@ def test_a_source_that_loses_its_sentence_holds_the_estimate(guide):
     assert tool.results(tool.Guide(published), state)["likely"][0]["amounts"] == []
     cards = tool.view(tool.Guide(published), state, tool.guide_words())["cards"]
     assert "data-guide-detail" in cards and "data-guide-source-state=\"unmatched\"" in cards
+    assert "ページの基準日: 基準日未確認（最新とは限りません）" in cards   # 🧭 an empty as_of is shown unverified, never silently current (#1100)
     assert "200,000" not in cards and "20万円" not in cards
     unknown = tool.published(data, {})["programs"][0]
     unread = tool.published(data, away)["programs"][0]

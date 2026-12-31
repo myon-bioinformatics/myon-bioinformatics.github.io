@@ -218,10 +218,9 @@ def stick_panel(ui):
             + psw_page.tabs_html([(words["plan"], rehearsal), (words["poses"], poses)], id=TOOL)
             + f'<noscript>{w("noscript")}</noscript></main>')
     rooms = rich.room_bundles(python_sources(), ROOM)
-    cfg = json.dumps(dict(initial=state,turns=got["attention"]["can_turn"],
+    cfg = _psw_shared.script_json(dict(initial=state,turns=got["attention"]["can_turn"],
                           pyodide=rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
-                          sources=["./"+path.removeprefix("tools/") for path in rooms],words=words),
-                     ensure_ascii=False).replace("</","<\\/")
+                          sources=["./"+path.removeprefix("tools/") for path in rooms],words=words))
     page = psw_page.render_document(title=title, css=psw_sources.bundled_css()+psw_page.tabs_css()+CSS+poses_css,
         trusted_html=body+f'<script type="application/json" id="stick-studio-config">{cfg}</script>'+_psw_shared.module_script(SCRIPT))
     return {"tools/#stick-studio":page, **rich.room_files(rooms)}

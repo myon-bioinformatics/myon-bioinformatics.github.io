@@ -399,10 +399,10 @@ def unit_panel(ui) -> dict[str, str]:
             f'<div class="unit-studio-scroll"><table class="unit-studio-table"><thead>{head}</thead><tbody>{rows}</tbody></table></div></details></div>'
             f'<noscript><p>{said["noscript"]}</p></noscript></main>')
     rooms = rich.room_bundles(python_sources(), SOURCES)   # 📦 the room module is the bundle other rooms load too
-    config = json.dumps({"pyodide": rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
+    config = _psw_shared.script_json({"pyodide": rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": ["./" + path.removeprefix("tools/") for path in rooms],   # 🧰 from tools/
                          "formulas": {key: source for key, (source, _) in formulas.items()},
-                         "words": {name: words[name] for name in ("booting", "failed", "prefix", "copied", "not_copied", "formula_pending", "formula_invalid", "formula_updated")}}, ensure_ascii=False).replace("</", "<\\/")
+                         "words": {name: words[name] for name in ("booting", "failed", "prefix", "copied", "not_copied", "formula_pending", "formula_invalid", "formula_updated")}})
     page = psw_page.render_document(
         title=title, css=psw_sources.bundled_css() + rich.notation_css(body, md) + CSS + rich.LIBRARY_PICKER_CSS + design["css"],
         trusted_html=body + f'<script type="application/json" id="unit-studio-config">{config}</script>'

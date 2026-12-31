@@ -33,6 +33,20 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     assert sources["cli-args-dev"]["branch"] == "main"
 
 
+def test_every_vendor_locked_destination_is_text_pinned():
+    # 🪟 A Windows checkout must not CRLF-rewrite a digest-pinned vendor copy:
+    # every vendor.lock.json destination is covered by a `-text` rule.
+    import fnmatch
+    rules = [line.split() for line in (ROOT / ".gitattributes").read_text(encoding="utf-8").splitlines()
+             if line.strip() and not line.startswith("#")]
+    patterns = [pattern for pattern, *attrs in rules if "-text" in attrs]
+    destinations = [row["destination"] for row in json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]]
+    uncovered = [path for path in destinations
+                 if not any(fnmatch.fnmatch(path, pattern) or fnmatch.fnmatch(path, pattern.removesuffix("/**") + "/*")
+                            for pattern in patterns)]
+    assert uncovered == [], uncovered
+
+
 def test_parent_workflow_references_use_reviewed_rollout_commit():
     pins = fleet.parent_refs(ROOT, skip=(".vendor-sync-tools",))
     assert set(pins) == {"main", PARENT_EVIDENCE_COMMIT_PIN,
