@@ -78,7 +78,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 - **Vendor lock**（[`.github/workflows/vendor-lock.yml`](.github/workflows/vendor-lock.yml)）— `vendor.lock.json` の固定ベースライン検証と定期同期確認。
 - **Stagehand v4 dual-SDK reference**（[`.github/workflows/stagehand-v4-reference.yml`](.github/workflows/stagehand-v4-reference.yml)）— Stagehand v4 参照ワークフロー。
 
-🚀 リポジトリの棚は、公開中のリポジトリ 1 つにゲーム機（🎮）1 台です。画面にはそのリポジトリの絵文字（`docs/site.md` の 📦 Projects の `emoji`、なければ 🎮）か動く見本、下に最初の 2 つのトピックを出します。アーカイブ済みの公開リポジトリはカタログに残っても、棚には出しません。
+🚀 リポジトリの棚は、公開中のリポジトリ 1 つにゲーム機（🎮）1 台です。画面にはそのリポジトリの絵文字（`docs/site.md` の 📦 Projects の `emoji`、なければ 🎮）か動く見本を出します。アーカイブ済みの公開リポジトリはカタログに残っても、棚には出しません。
 
 ## 🧰 Tools
 

@@ -4,7 +4,7 @@ I started in bioinformatics and moved into security and backend development. I b
 
 ## 🗺️ Page
 
-The front page is three pages of this one manuscript, split by `---`: its displayed sections are 🧰 the tools, 🚀 the repositories (📦 Projects), then 🧑‍💻 the profile. The first two are 🎮 rows of consoles swiped sideways that open their own long screens (GitHub, Pages, a tool). `layout` gives each built-in section (`profile`, `projects`, `tools`, each once, and `intro` if the 👋 above should also stand on the page) its heading (`title`, and `title_ja` when the Japanese differs) and an optional line under it (`note`, `note_ja`); a row with `source` places a reviewed `docs/*.md` (up to eight). Repository search, topic filtering, full descriptions, all GIF links and AI highlights remain available in compact disclosures; the weekly note links to its parent repository. `view` is the first display mode of the profile (`modern`, `xml-like`, `json`, `markdown`, `github-like`); ⚙️ 🎛️ switches it.
+The front page is three pages of this one manuscript, split by `---`: its displayed sections are 🧰 the tools, 🚀 the repositories (📦 Projects), then 🧑‍💻 the profile. The first two are 🎮 rows of consoles swiped sideways that open their own long screens (GitHub, Pages, a tool). `layout` gives each built-in section (`profile`, `projects`, `tools`, each once, and `intro` if the 👋 above should also stand on the page) its heading (`title`, and `title_ja` when the Japanese differs) and an optional line under it (`note`, `note_ja`); a row with `source` places a reviewed `docs/*.md` (up to eight). Repository search, topic filtering, full descriptions and all GIF links remain available in compact disclosures; the weekly note links to its parent repository. `view` is the first display mode of the profile (`modern`, `xml-like`, `json`, `markdown`, `github-like`); ⚙️ 🎛️ switches it.
 
 ```toon
 view: modern
@@ -517,8 +517,8 @@ checked-equation:
   condition: 同じ長さの換算（SI定義）。
   source: https://www.bipm.org/en/publications/si-brochure
   equation: 1*km=1000*m
-  symbols[0]:
-  examples[0]:
+  symbols: []
+  examples: []
 ```
 ````
 
@@ -1122,7 +1122,7 @@ diagram:
 panel:
   title: RCC-5の集合関係（模式）
   columns: 2
-  figures[5]{"set-relation"{title,a,b,relation}}:
+  figures[5]{set-relation{title,a,b,relation}}:
     一致,分類A,分類B,equal
     真部分集合,分類A,分類B,proper_subset
     真上位集合,分類A,分類B,proper_superset
@@ -1907,16 +1907,16 @@ GIF
 ---
 **表の列揃え**
 
-区切り行の `:--` で左、`--:` で右、`:-:` で中央に揃えます。
+区切り行の `:---` で左、`---:` で右、`:---:` で中央に揃えます（`-` は3つ以上）。
 
 ````markdown
 | 項目 | 数 | 備考 |
-|:--|--:|:-:|
+| :--- | ---: | :---: |
 | 記事 | 12 | 月間 |
 ````
 
 | 項目 | 数 | 備考 |
-|:--|--:|:-:|
+| :--- | ---: | :---: |
 | 記事 | 12 | 月間 |
 ---
 **表の番号つき見出し**
@@ -2049,7 +2049,7 @@ Figure: 利用者の割合
 ---
 **ルビ**
 
-`{漢字|よみ}` でふりがなが付きます（表のセルの中では、次の登録を使います）。
+`{漢字|よみ}` でふりがなが付きます（表のセルの中では `{漢字\|よみ}` と書くか、次の登録を使います）。
 
 ````markdown
 {名古屋|なごや}の{栄|さかえ}
@@ -13643,9 +13643,9 @@ route:
 ```text
 app: maps
 design[3]{id,label,labels,map-space}:
-  standard,標準（コンパクト）,iconic,0.75rem
-  reading,読みやすさ優先（縦並び・広めの間隔）,words,1.25rem
-  wide,ゆったり,words,2rem
+  standard,標準（コンパクト）,iconic,16px
+  reading,読みやすさ優先（縦並び・広めの間隔）,words,24px
+  wide,ゆったり,words,32px
 ```
 :::
 ::::
@@ -14092,10 +14092,10 @@ floor:
       sanjusangendo,三十三間堂,34.9879,135.7717,temple,長いお堂。
       kiyomizu,清水寺,34.994856,135.785046,temple,坂の上にある。
     meters: 120
-    links[3]:
-      - [2]: station,toji
-      - [2]: station,sanjusangendo
-      - [2]: sanjusangendo,kiyomizu
+    links[3]{from,to}:
+      station,toji
+      station,sanjusangendo
+      sanjusangendo,kiyomizu
 ```
 ````
 
@@ -14124,15 +14124,15 @@ floor:
     start: station
     meters: 100
     tile: 32
-    links[2]:
-      - [2]: station,sanjusangendo
-      - [2]: sanjusangendo,kiyomizu
+    links[2]{from,to}:
+      station,sanjusangendo
+      sanjusangendo,kiyomizu
     rivers[1]:
       - width: 1
-        line[3]:
-          - [2]: 34.9958,135.7681
-          - [2]: 34.9893,135.7677
-          - [2]: 34.98,135.7675
+        line[3]{lat,lon}:
+          34.9958,135.7681
+          34.9893,135.7677
+          34.98,135.7675
     marks:
       station: 🚉
       temple: 🏯

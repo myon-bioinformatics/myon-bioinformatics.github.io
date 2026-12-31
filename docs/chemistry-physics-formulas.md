@@ -14,8 +14,8 @@ checked-equation:
   condition: 同じ経過時間の単位換算。
   source: https://www.bipm.org/en/publications/si-brochure
   equation: 1*h=60*min
-  symbols[0]:
-  examples[0]:
+  symbols: []
+  examples: []
 ```
 
 ```toon
@@ -24,8 +24,8 @@ checked-equation:
   condition: 同じ経過時間の単位換算。
   source: https://www.bipm.org/en/publications/si-brochure
   equation: 1*min=60*s
-  symbols[0]:
-  examples[0]:
+  symbols: []
+  examples: []
 ```
 
 ```toon
@@ -129,8 +129,8 @@ checked-equation:
   condition: SI組立単位 N の定義。
   source: https://www.bipm.org/en/publications/si-brochure
   equation: N=kg*m/s^2
-  symbols[0]:
-  examples[0]:
+  symbols: []
+  examples: []
 ```
 
 ## エネルギー
@@ -158,8 +158,8 @@ checked-equation:
   condition: SI組立単位 J の定義。
   source: https://www.bipm.org/en/publications/si-brochure
   equation: J=kg*m^2/s^2
-  symbols[0]:
-  examples[0]:
+  symbols: []
+  examples: []
 ```
 
 ```toon
@@ -202,8 +202,8 @@ checked-equation:
   condition: SI組立単位 V の定義。
   source: https://www.bipm.org/en/publications/si-brochure
   equation: V=kg*m^2/(s^3*A)
-  symbols[0]:
-  examples[0]:
+  symbols: []
+  examples: []
 ```
 
 ## 温度
@@ -299,8 +299,8 @@ checked-equation:
   condition: SI組立単位 Pa の定義。
   source: https://www.bipm.org/en/publications/si-brochure
   equation: Pa=kg/(m*s^2)
-  symbols[0]:
-  examples[0]:
+  symbols: []
+  examples: []
 ```
 
 ## 光度
