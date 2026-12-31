@@ -35,7 +35,7 @@
  },
  "https://jsite.mhlw.go.jp/hiroshima-roudoukyoku/content/contents/002238494.pdf": {
   "state": "unread",
-  "on": "2026-12-31",
+  "on": "2027-01-01",
   "found": [],
   "missing": [
    "自営を開始、または自営準備に専念する方",
@@ -47,7 +47,7 @@
  },
  "https://jsite.mhlw.go.jp/hokkaido-hellowork/list/sapporo/kyusyokusya/hokenzyukyu/ippan/3-2.html": {
   "state": "unread",
-  "on": "2026-12-31",
+  "on": "2027-01-01",
   "found": [],
   "missing": [
    "受給期間の最後の日から起算して1か月を経過する日までに手続きをしてください。",
@@ -103,7 +103,7 @@
  },
  "https://kouhoushi.city.kobe.lg.jp/202307-kosodatenavi/": {
   "state": "unread",
-  "on": "2026-12-31",
+  "on": "2027-01-01",
   "found": [],
   "missing": [
    "月2回まで1日最大400円"
@@ -145,22 +145,24 @@
   "missing": []
  },
  "https://www.bousai.go.jp/oyakudachi/pdf/202606_kyuujo_d_A2.pdf": {
-  "state": "unmatched",
-  "on": "2026-12-31",
+  "state": "unread",
+  "on": "2027-01-01",
   "found": [],
   "missing": [
    "修理や片付けをしてしまってからでは",
    "市町村職員による住宅の被害認定調査が行われ"
-  ]
+  ],
+  "error": "SourceUnreadableTextError"
  },
  "https://www.bousai.go.jp/oyakudachi/pdf/kyuujo_d2.pdf": {
-  "state": "unmatched",
-  "on": "2026-12-31",
+  "state": "unread",
+  "on": "2027-01-01",
   "found": [],
   "missing": [
    "交付窓口は、各市町村です。",
    "手続には、申請書、身分証明書等が必要です。"
-  ]
+  ],
+  "error": "SourceUnreadableTextError"
  },
  "https://www.bousai.go.jp/pdf/241108_syomeisyo.pdf": {
   "state": "same",
@@ -883,21 +885,18 @@
   "missing": []
  },
  "https://www.gikai.metro.tokyo.lg.jp/record/welfare/2024-16.html": {
-  "state": "unmatched",
-  "on": "2026-12-31",
+  "state": "unread",
+  "on": "2027-01-01",
   "found": [],
   "missing": [
    "義務教育就学児医療費助成は、二十三区は全て所得制限なし、自己負担なし。",
    "高校生等医療費助成は、二十三区は全て所得制限なし、自己負担なし。"
   ],
-  "now": {
-   "義務教育就学児医療費助成は、二十三区は全て所得制限なし、自己負担なし。": "ただ今メンテナンス中です|東京都議会局現在、システム運用上の都合により、一時的にサイトを停止しております。ご不便をおかけいたしますが、ご理解のほど、何",
-   "高校生等医療費助成は、二十三区は全て所得制限なし、自己負担なし。": "ただ今メンテナンス中です|東京都議会局現在、システム運用上の都合により、一時的にサイトを停止しております。ご不便をおかけいたしますが、ご理解のほ"
-  }
+  "error": "SourceMaintenanceError"
  },
  "https://www.gov-online.go.jp/article/201001/entry-7801.html": {
   "state": "unread",
-  "on": "2026-12-31",
+  "on": "2027-01-01",
   "found": [],
   "missing": [
    "65歳以上の高齢者が属する「高齢者世帯」",
@@ -909,7 +908,7 @@
  },
  "https://www.gov-online.go.jp/tokusyu/jidoteate/": {
   "state": "unread",
-  "on": "2026-12-31",
+  "on": "2027-01-01",
   "found": [],
   "missing": [
    "今後は所得にかかわらず全額支給されます",
@@ -1031,7 +1030,7 @@
  },
  "https://www.ideco-koushiki.jp/faq/": {
   "state": "unread",
-  "on": "2026-12-31",
+  "on": "2027-01-01",
   "found": [],
   "missing": [
    "加入者本人の掛金しか所得控除の対象となりません。",
@@ -1070,7 +1069,7 @@
  },
  "https://www.kaigokensaku.mhlw.go.jp/commentary/fee.html": {
   "state": "unread",
-  "on": "2026-12-31",
+  "on": "2027-01-01",
   "found": [],
   "missing": [
    "140,100円(世帯)",
@@ -1082,7 +1081,7 @@
  },
  "https://www.kaigokensaku.mhlw.go.jp/commentary/flow.html": {
   "state": "unread",
-  "on": "2026-12-31",
+  "on": "2027-01-01",
   "found": [],
   "missing": [
    "お住まいの市区町村の窓口で要介護認定",
@@ -1284,7 +1283,7 @@
  },
  "https://www.kyoukaikenpo.or.jp/g1/r7-12/7121001/": {
   "state": "unread",
-  "on": "2026-12-31",
+  "on": "2027-01-01",
   "found": [],
   "missing": [
    "標準報酬月額の上限は、32万円となります"
@@ -1512,7 +1511,7 @@
  },
  "https://www.mhlw.go.jp/content/001768162.pdf": {
   "state": "unread",
-  "on": "2026-12-31",
+  "on": "2027-01-01",
   "found": [],
   "missing": [
    "原則14日以内（調査に日時を要する特別な理由がある場合は最長30日）"
@@ -1677,15 +1676,13 @@
   "missing": []
  },
  "https://www.mhlw.go.jp/file/06-Seisakujouhou-12300000-Roukenkyoku/2gou_leaflet.pdf": {
-  "state": "unmatched",
-  "on": "2026-12-31",
+  "state": "unread",
+  "on": "2027-01-01",
   "found": [],
   "missing": [
    "加齢に伴う疾病（特定疾病※）が原因で"
   ],
-  "now": {
-   "加齢に伴う疾病（特定疾病※）が原因で": "ΈΜͳͰࢧ͑߹͏հޢ͔ͭͯ͸ɺࢠͲ΋΍Ո଒͕ߦ͏΋ͷͱ͞Ε͍ͯͨ਌ͷհޢͰ͕͢ɺߴྸԽ͕ਐΉʹͭΕɺհޢΛඞཁͱ͢Δ"
-  }
+  "error": "SourceUnreadableTextError"
  },
  "https://www.mhlw.go.jp/hellotraining/support/": {
   "state": "same",
@@ -1698,7 +1695,7 @@
  },
  "https://www.mhlw.go.jp/hourei/doc/tsuchi/T260121S0030.pdf": {
   "state": "unread",
-  "on": "2026-12-31",
+  "on": "2027-01-01",
   "found": [],
   "missing": [
    "改正政令は、令和８年４月１日から施行すること。",
@@ -2547,8 +2544,8 @@
   "missing": []
  },
  "https://www.npa.go.jp/higaisya/kyuhu/pdf/hankyuu.pdf": {
-  "state": "unmatched",
-  "on": "2026-12-31",
+  "state": "unread",
+  "on": "2027-01-01",
   "found": [],
   "missing": [
    "その理由のやんだ日から６か月以内に申請をすることができます。",
@@ -2556,12 +2553,7 @@
    "発生を知った日から２年を経過したとき",
    "過失による交通事故の被害には、給付金は支給されません。"
   ],
-  "now": {
-   "その理由のやんだ日から６か月以内に申請をすることができます。": "൜ࡑඃ֐ʹ͋ΘΕͨํɾ͝Ҩ଒ͷํ΁൜ࡑඃ֐ʹ͋ΘΕͨํɾ͝Ҩ଒ͷํ΁൜ࡑඃڅ֐෇੍౓ͷ͝Ҋ಺൜ࡑඃڅ֐෇੍౓ͷ͝Ҋ಺ྩ࿨̒೥̒\u0016\u0012݄೔Ҏ߱ൃ",
-   "加療１月以上、かつ、入院３日以上を要した負傷又は疾病": "൜ࡑඃ֐ʹ͋ΘΕͨํɾ͝Ҩ଒ͷํ΁൜ࡑඃ֐ʹ͋ΘΕͨํɾ͝Ҩ଒ͷํ΁൜ࡑඃڅ֐෇੍౓ͷ͝Ҋ಺൜ࡑඃڅ֐෇੍౓ͷ͝Ҋ಺ྩ࿨̒೥̒\u0016\u0012݄",
-   "発生を知った日から２年を経過したとき": "൜ࡑඃ֐ʹ͋ΘΕͨํɾ͝Ҩ଒ͷํ΁൜ࡑඃ֐ʹ͋ΘΕͨํɾ͝Ҩ଒ͷํ΁൜ࡑඃڅ֐෇੍౓ͷ͝Ҋ಺൜ࡑඃڅ֐෇੍౓ͷ͝Ҋ಺",
-   "過失による交通事故の被害には、給付金は支給されません。": "൜ࡑඃ֐ʹ͋ΘΕͨํɾ͝Ҩ଒ͷํ΁൜ࡑඃ֐ʹ͋ΘΕͨํɾ͝Ҩ଒ͷํ΁൜ࡑඃڅ֐෇੍౓ͷ͝Ҋ಺൜ࡑඃڅ֐෇੍౓ͷ͝Ҋ಺ྩ࿨̒೥̒\u0016\u0012݄೔"
-  }
+  "error": "SourceUnreadableTextError"
  },
  "https://www.npa.go.jp/policies/application/form/09/02.html": {
   "state": "same",
