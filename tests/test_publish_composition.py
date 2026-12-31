@@ -923,6 +923,15 @@ def test_vocal_room_uses_one_canonical_bundle_and_exact_shared_aliases():
     assert page.count('id="song-vocal-import"') == 1 and page.count('id="song-vocal-pitch"') == 1
     assert re.search(r'<input[^>]*id="song-vocal-pitch"[^>]*disabled', page)
     assert not re.search(r'<input[^>]*id="song-vocal-pitch"[^>]*checked', page)
+    import html
+    vocal_note = re.search(r"""id="song-vocal-note" data-texts='([^']*)'""", page)
+    texts = json.loads(html.unescape(vocal_note[1]))
+    assert texts == {"ja": music.WORDS["song_vocal_note"], "en": music.WORDS["song_vocal_note_en"]}
+    assert "利用許諾" in texts["ja"] and "音階OFF" in texts["ja"]
+    assert "not embedded in TOON or MusicXML" in texts["en"]
+    assert "credits separately" in texts["en"]
+    assert re.search(r'<input[^>]*id="song-vocal-import"[^>]*aria-describedby="song-vocal-note"', page)
+
 
 
 def test_vocal_decode_budget_counts_unique_samples_before_decoding():

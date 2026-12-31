@@ -187,9 +187,10 @@ def editor_html():
       <label title="{w("song_sample_title")}"><input type="checkbox" switch id="song-sample-use" disabled> {w("song_sample_use")}</label>
       <button class="ui-button" type="button" id="song-pad-register">{w("song_pad_register")}</button>
       <button class="ui-button" type="button" id="song-sample-track" disabled>{w("song_sample_track")}</button>
-      <label class="ui-button">{w("song_vocal_import")}<input id="song-vocal-import" type="file" accept=".wav,audio/wav,audio/x-wav" hidden data-chrome-io="{w("song_vocal_import")}"></label>
+      <label class="ui-button">{w("song_vocal_import")}<input id="song-vocal-import" type="file" aria-describedby="song-vocal-note" accept=".wav,audio/wav,audio/x-wav" hidden data-chrome-io="{w("song_vocal_import")}"></label>
       <label title="{w("song_vocal_pitch_note")}"><input type="checkbox" switch id="song-vocal-pitch" disabled> {w("song_vocal_pitch")}</label>
     </div>
+    <p class="ui-muted" id="song-vocal-note" data-texts='{_texts("song_vocal_note")}'>{w("song_vocal_note")}</p>
     <p class="ui-status" id="song-sample-status" role="status">{w("song_sample_hint")}</p>
     <p class="ui-status" id="song-pad-status" role="status">{w("song_pad_hint")}</p>
   </details>

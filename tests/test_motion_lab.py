@@ -200,6 +200,14 @@ class MotionLabTests(unittest.TestCase):
             card = card[:card.index("</fieldset>")]
             self.assertIn(f'id="{button}"', card)
             self.assertIn(html.escape(self.lab.WORDS[f"{track}_open"], quote=True), card[:card.index(f'id="{button}"')])
+        # External voice files use the existing timed clip input; the plan does not carry the assets.
+        sfx = self.page.split('data-video-track="sfx"', 1)[1].split("</fieldset>", 1)[0]
+        note_texts = json.loads(html.unescape(re.search(r"data-texts='([^']*)'", sfx)[1]))
+        self.assertEqual(note_texts, {lang: self.lab.WORDS["sfx_note" + suffix] for lang, suffix in (("ja", ""), ("en", "_en"))})
+        self.assertIn("利用許諾", note_texts["ja"])
+        self.assertIn("計画保存に含まれない", note_texts["ja"])
+        self.assertIn("credits separately", note_texts["en"])
+        self.assertEqual(sfx.count('id="video-sfx-files"'), 1)
         # 🎨 the appearance row's 🌐 option has its words (an empty first option read as a blank <select>), no math glyphs
         said = json.loads(html.unescape(re.search(r'data-words="([^"]*)"', self.page)[1]))
         self.assertTrue(said["studio_appearance_all"])

@@ -150,7 +150,7 @@ EDITOR_HTML = """
     <div id="video-extra-speech"></div>
     <fieldset class="ui-field" data-video-track="sfx" style="--studio-track-color:{sfx_color}">
       <legend>{sfx}</legend>
-      <p class="ui-muted">{sfx_note}</p>
+      <p class="ui-muted" data-texts='{sfx_note_texts}'>{sfx_note}</p>
       <div class="ui-studio-row">
         <label class="ui-button">{sfx_open}<input type="file" id="video-sfx-files" accept="audio/*" multiple hidden data-chrome-io="{sfx_io}"></label>
       </div>
@@ -1382,7 +1382,8 @@ def editor_html(gif_maker: str = "", picker: str = "") -> str:
                                        example=html.escape(EXAMPLE, quote=False), gif_maker=gif_maker, picker=picker,
                                        handwriting_panel=handwriting_panel_html(mode="text"),
                                        examples=attribute([text for _, text in EXAMPLES]),
-                                       speech_color=colors["speech"], sfx_color=colors["sfx"], gif_color=colors["gif"]))
+                                       speech_color=colors["speech"], sfx_color=colors["sfx"], gif_color=colors["gif"],
+                                       sfx_note_texts=attribute({"ja": WORDS["sfx_note"], "en": WORDS["sfx_note_en"]})))
 
 
 def motion_document(ui) -> str:
