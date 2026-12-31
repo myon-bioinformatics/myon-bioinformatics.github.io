@@ -274,7 +274,8 @@ def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = T
     if doors is None:
         doors = front_doors(samples=frozenset(samples))
     return {'home': prefix + 'index.html#tools' if home else False,
-            'favicon': prefix + 'assets/brand/favicon-32x32.png', 'tools': tools or {},
+            'favicon': prefix + 'assets/brand/favicon-32x32.png',
+            **({'face_preference': 'myon-portfolio'} if home else {}), 'tools': tools or {},
             'items': [{'text': card['title']} for card in _front_module().PORTAL], 'words': tools_words(),
             'door': [{'emoji': '🏠', 'label': 'Tools', 'href': prefix + 'index.html#tools'},         # 🌐 the names are the chrome's words (data-words)
                      *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in doors)],

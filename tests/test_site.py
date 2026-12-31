@@ -3036,6 +3036,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         chrome = page[body.end():page.index('<div class="ui-world-side">', body.end())]          # the board and the header's tools; ☰ follows
         assert chrome.count('<img') == 1 and 'lab-execution-link' not in chrome, name  # only the common home favicon; lab logos stay in their own header
         assert f'<img class="ui-world-favicon" src="{prefix}assets/brand/favicon-32x32.png" width="24" height="24" alt="">' in chrome, name
+        assert 'data-face-preference="myon-portfolio"' in chrome and 'data-header-face' in chrome, name
         assert page.count('<button type="button" class="ui-gaze"') == 1 and '</div><button type="button" class="ui-gaze"' in chrome, name   # 🫧 after the board
         items = re.findall(r'<span class="ui-board-item"[^>]*>(.*?)</span>', chrome)
         half = len(items) // 2
