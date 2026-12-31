@@ -1361,7 +1361,7 @@ def molecule_panel(ui) -> dict[str, str]:
             '<p class="ui-muted">{deposited_note}</p>'
             '<ol id="molecule-deposited-list" aria-label="{deposited_list}"></ol></details>'
             '<p class="ui-muted">{sources_note}</p></section></section></div>'
-            '<section aria-label="{measuring}"><p id="molecule-measured" class="ui-muted" role="status"></p>'
+            '<section aria-label="{measure}"><p id="molecule-measured" class="ui-muted" role="status"></p>'
             '<p id="molecule-picked" class="ui-muted" role="status"></p>'
             '<div id="molecule-figures"></div>'
             '<details id="molecule-relationships" hidden><summary id="molecule-relationship-count">{relationships}</summary>'

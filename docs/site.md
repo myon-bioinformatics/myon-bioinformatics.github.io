@@ -18907,10 +18907,7 @@ words:
     explain: ぬられたマスの場所がおなじです。
     correct: "せいかい:"
     row: だんめ
-    card:
-      a: カード A
-      b: カード B
-      c: カード C
+    card: カード
 ```
 ---
 **🧩 4つの問題のところ**
@@ -20378,11 +20375,10 @@ design[2]{id,label,labels,motion-gap,motion-tracks}:
 words:
   replace_sample: 編集中の原稿を選んだ見本に置き換えますか？
   audio_exporting: 💾 音声のみの WebM を書き出し中…
-  audio_saved: 💾 audio-kobo.webm を書き出しました。
-  mp4_export: MP4を書き出す
-  mp4_exporting: 💾 MP4を書き出し中…
-  mp4_saved: 💾 video-kobo.mp4を書き出しました。
-  mp4_unavailable: このブラウザ・設定ではMP4に書き出せません。WebMを使ってください。
+  saved: 💾 {name} を書き出しました。
+  mp4_export: MP4 を書き出す
+  mp4_exporting: 💾 MP4 を書き出し中…
+  mp4_unavailable: このブラウザ・設定では MP4 に書き出せません。WebM を使ってください。
   add_annotation: ＋ 注釈
   annotation: 注釈
   annotation_text: 文字・絵文字
@@ -20455,7 +20451,6 @@ words:
   exporting: 💾 WebM を書き出し中…（字幕・注釈・読み上げ音声・効果音）
   playing: ▶ 再生中
   no_webm: WebM を書けませんでした（このブラウザでは録画できません）。
-  saved_webm: 💾 video-kobo.webm を書き出しました。
   ended: 再生が終わりました。
   cannot_play: "再生できません: "
   hold_of: {name} の表示時間（ms）
@@ -20481,8 +20476,8 @@ blocks[3]:
       🎞,GIF・画像,メニューの 📂 で追加した順に並ぶ。コマごとに表示時間（ms）を指定,"#video-hold-ms"
       ▶,再生・■ 停止,タイムラインを動かす,"#video-transport"
       🎞,GIF にする,📐 大きさ・⏱ 長さ・🔁 順・🏷 字幕・💨 にじみ・👆 指し示し → ▶ つくる → ⬇ 保存,"#gif-make"
-      💾,WebM,字幕・注釈・読み上げ音声・効果音ごと書き出す。効果音だけなら映像のない WebM になる,""
-      ➕,トラック,画面の文字・読み上げ・注釈を別々に足す。長さの書き方は 🗣️ と同じ,"#video-add-display"
+      💾,WebM・MP4,字幕・注釈・読み上げ音声・効果音ごと書き出す。効果音だけなら映像のない WebM になる。MP4 は、対応するブラウザで効果音がないときに出る,""
+      ➕,トラック,画面の文字・読み上げ・注釈を別々に足す。長さの書き方は 🗣️ と同じ。注釈を足すと「注釈つきGIF」も作れる,"#video-add-display"
       🧾,計画・📂,計画を TOON で保存し、TOON・JSON を開く（画像や音声は選び直す）,""
   - type: notice
     title: 🎨 見た目
@@ -22432,8 +22427,7 @@ words:
     song_sweep: 〰️ スイープ (100–3800 Hz)
     song_mic_level: 🎙 マイクレベル確認
     song_soundtest_hint: L/R・スイープ出力やマイク入力レベル（dBFS / クリップ）を確認できます。
-    song_left_playing: ◀ 左 (L) 440 Hz 再生中
-    song_right_playing: ▶ 右 (R) 440 Hz 再生中
+    song_tone_playing: {side} 440 Hz 再生中
     song_sweeping: 〰️ 100 → 3800 Hz スイープ再生中
     song_level_stop: ⏹ レベル確認を止める
     song_mic_test_stopped: マイクテストを停止しました。
@@ -22581,8 +22575,8 @@ song:
 | ▶ ■ 🔁 | 再生・停止・繰り返し |
 | トラックの音 | 札の並び。度数（I〜VII。音階の外の音は ♭ を付け、♯ は使わない）、4 でないときの小さなオクターブの番号、長さの音符。札を押して選ぶと ⌫ でその音だけ消せる。札に触れると、いまのキーで鳴る音名が出る |
 | パート | 名前の欄にパート名（曲順に書く名前）を入れ、➕ で次のパートを足す。➖ でそのパートを消す。名前がなければパート分けなし |
-| トラックのスイッチ | 🎚 オクターブ移動（−2〜+2）、🎹 コードを1音ずつ、🔁 曲の長さまで繰り返す、🎧 ソロ、🔇 ミュート、➖ 削除 |
-| ✍️ 入力 | オンにすると 🎹 鍵盤が開き、鍵盤・数字キーの音が最後に触れたトラック（枠が付く）へ度数で足される |
+| トラックのスイッチ | 🎚 オクターブ移動（−2〜+2）、🎹 コードを1音ずつ、🔁 曲の長さまで繰り返す、🎹 入力先（複数選べる）、🎧 ソロ、🔇 ミュート、➖ 削除 |
+| ✍️ 入力 | オンにすると 🎹 鍵盤が開き、鍵盤・数字キーの音が入力先のトラックへ度数で足される。入力先がすべてオフなら、最後に触れたトラック（枠が付く）へ |
 | 🎹 鍵盤 | 押すと鳴る。オクターブと音の長さを選び、I〜vii・null（休符）のボタンでも足せる。🎹 コードのトラックでは「コード」で 7・m7 など、「on」で低音（I on III）を付ける。⌫ で音を消す |
 | 🥁 と 💿 | ドラムは数字キー 1〜9 がキットの音で、札には `kick`・`snare` などの名前が出る。効果音は C の度数。キーを変えても同じ音 |
 | 🎛 キー割当 | 好きな PC キーを鍵盤（C〜B）に割り当てる |
@@ -22691,7 +22685,6 @@ words:
   deposited_note: ファイルの記録をそのまま写しています。記録がなくても、結合がないとは限りません。記録された種類も、実験で確かめた結合とは限りません。
   deposited_list: 登録された接続の一覧
   sources_note: RCSB の公式記録と、この画面が座標から計算した候補は別のものです。端末から開いたファイルが公式の登録かどうかや、結合の種類は判定しません。
-  measuring: 📏 計測
   relationships: 原子間の関係（候補）
   relationships_note: 元のファイルの座標から計算し、近い順に300件まで出します。表示していないモデルも含みます。結合の証明ではありません。
   kinds: 接触の分類
@@ -22801,7 +22794,7 @@ hints[3]{target,title,text}:
 
 # 🔺 アルゴリズム可視化工房
 
-48本の棒を18種のソートで並べ替える途中と操作回数を、同じ標準表示で見られます。グラフ探索と数学の例題もあります。
+48本の棒を18種のソートで並べ替え、途中の並びと操作回数を見比べます。グラフ探索と数学の例題もあります。
 
 ```toon
 app: pyramid-sort-wave
@@ -22822,61 +22815,61 @@ words:
   graph_open: 🕸️ 最短経路（Dijkstra）
   graph_help: 矢印の数字は、その道のコストです。緑は確定した点、橙はいま調べた矢印、— は未到達です。↔️ 横に送ると1コマずつ追えます。
   graph_initial: 初期状態
-  graph_settle: "{node} を確定（距離 {cost}）"
-  graph_stale: "{node} の古いキュー項目（{cost}）を捨てる"
-  graph_relax_yes: "{source} → {target} の距離を {candidate} に更新"
-  graph_relax_no: "{source} → {target} は改善なし（候補 {candidate}）"
-  graph_parent: "先行ノード：{predecessor}"
-  graph_result: "終点 {goal} の最短距離：{cost}"
-  graph_unreachable: "終点 {goal} に到達できません"
+  graph_settle: {node} を確定（距離 {cost}）
+  graph_stale: {node} の古いキュー項目（{cost}）を捨てる
+  graph_relax_yes: {source} → {target} の距離を {candidate} に更新
+  graph_relax_no: {source} → {target} は改善なし（候補 {candidate}）
+  graph_parent: 先行ノード：{predecessor}
+  graph_result: 終点 {goal} の最短距離：{cost}
+  graph_unreachable: 終点 {goal} に到達できません
   astar_open: 🕸️ A* 探索
-  astar_help: "g は始点からの距離、h はゴールへの見積り。緑は確定、橙はいま調べた辺、— は未到達です。見積りを全辺で検証し、ゴール確定で止まります。↔️ 横に送ると優先度 g+h と処理順を追えます。"
-  astar_settle: "{node} を確定（g={cost}、g+h={priority}）"
-  astar_stale: "{node} の古いキュー項目（g={cost}、g+h={priority}）を捨てる"
-  astar_result: "最短経路：{path} · 距離 {cost}"
+  astar_help: g は始点からの距離、h はゴールへの見積り。緑は確定、橙はいま調べた辺、— は未到達です。見積りを全辺で検証し、ゴール確定で止まります。↔️ 横に送ると優先度 g+h と処理順を追えます。
+  astar_settle: {node} を確定（g={cost}、g+h={priority}）
+  astar_stale: {node} の古いキュー項目（g={cost}、g+h={priority}）を捨てる
+  astar_result: 最短経路：{path} · 距離 {cost}
   forest_open: 🕸️ 全域森（Kruskal）
-  forest_help: "重みの合計が最小の全域森を作ります。無向辺を重み順に調べ、閉路を作らない辺だけを採用します。緑は採用済み、橙はいま調べた辺です。孤立点も成分数に含みます。↔️ 横に送ると1コマずつ追えます。"
-  forest_accept: "{source} — {target}（重み {weight}）を採用"
-  forest_skip: "{source} — {target}（重み {weight}）は閉路になるため見送る"
-  forest_state: "採用辺の合計重み：{weight} · 成分数 {components}"
-  forest_result: "最小全域森の合計重み：{weight} · 成分数 {components}"
+  forest_help: 重みの合計が最小の全域森を作ります。無向辺を重み順に調べ、閉路を作らない辺だけを採用します。緑は採用済み、橙はいま調べた辺です。孤立点も成分数に含みます。↔️ 横に送ると1コマずつ追えます。
+  forest_accept: {source} — {target}（重み {weight}）を採用
+  forest_skip: {source} — {target}（重み {weight}）は閉路になるため見送る
+  forest_state: 採用辺の合計重み：{weight} · 成分数 {components}
+  forest_result: 最小全域森の合計重み：{weight} · 成分数 {components}
   bfs_open: 🕸️ 幅優先（BFS）
   bfs_help: 始点から近い点を先に訪れます。緑は訪問済み、青は順番待ち、橙はいま調べたところです。↔️ 横に送ると1コマずつ追えます。
   dfs_open: 🕸️ 深さ優先（DFS）
   dfs_help: 行けるところまで進み、行き止まりで戻ります。緑は訪問済み、橙はいま調べたところです。↔️ 横に送ると1コマずつ追えます。
-  search_start: "{node} から探索を始める"
-  search_visit: "{parent} から {node} を訪れる（深さ {depth}）"
-  search_discover: "{parent} の隣 {node} を見つけてキューに入れる（深さ {depth}）"
-  search_seen_bfs: "{parent} の隣 {node} は発見済みなので入れない"
-  search_seen_dfs: "{parent} から積んだ {node} は訪問済みなので飛ばす"
+  search_start: {node} から探索を始める
+  search_visit: {parent} から {node} を訪れる（深さ {depth}）
+  search_discover: {parent} の隣 {node} を見つけてキューに入れる（深さ {depth}）
+  search_seen_bfs: {parent} の隣 {node} は発見済みなので入れない
+  search_seen_dfs: {parent} から積んだ {node} は訪問済みなので飛ばす
   search_none: 訪問順：まだなし
-  search_result: "訪問順：{order}"
+  search_result: 訪問順：{order}
   math_open: 🧮 数学
   math_help: 演算の手順と収束を見る、計算済みの例題です。↔️ 横に送ると、途中の値を1つずつ見られます。
   math_sum: 総和 Σ
   math_product: 総積 Π
   math_initial: 初期値
-  math_term: "項 {term}"
+  math_term: 項 {term}
   math_value: 累積値
   math_step: 項数
   math_matrix: 行列の低ランク近似
   math_matrix_source: 元の行列
-  math_rank: "ランク {rank}"
+  math_rank: ランク {rank}
   math_within: 許容値以内
   math_exceeds: 許容値を超過
-  math_error: "最大絶対誤差 {error} / 許容値 {budget} · {verdict}"
+  math_error: 最大絶対誤差 {error} / 許容値 {budget} · {verdict}
   math_limit: 極限への数値的な収束
   math_limit_note: n を大きくすると n ln(1+1/n) が 1 に近づき、exp で戻した (1+1/n)ⁿ は e に近づきます。横軸も ln n（自然対数）にして、大きな n の変化を見やすくしました。図は log1p による安定した数値例で、極限の証明ではありません。
   math_limit_log: 自然対数の収束
   math_limit_log_value: n ln(1+1/n)
-  math_limit_log_reference: "まず自然対数を見ます。点線が基準 {reference} です。数学的には n/(n+1) ≤ n ln(1+1/n) ≤ 1 なので、はさみうちで 1 に収束します。"
+  math_limit_log_reference: まず自然対数を見ます。点線が基準 {reference} です。数学的には n/(n+1) ≤ n ln(1+1/n) ≤ 1 なので、はさみうちで 1 に収束します。
   math_limit_exp: e への収束
   math_limit_exp_value: (1+1/n)ⁿ
-  math_limit_exp_reference: "exp の連続性により e に収束します。点線は e ≈ {reference:.10g}。誤差は下のカードで比較できます。"
+  math_limit_exp_reference: exp の連続性により e に収束します。点線は e ≈ {reference:.10g}。誤差は下のカードで比較できます。
   math_limit_log_error: 1 との絶対誤差
   math_limit_error: e との絶対誤差
   math_partition: 分配関数の総和（有限鎖）
-  math_partition_note: "条件：{n} スピン・周期境界・ゼロ外場、T={t} K、J={j:.6g} J。全状態の分配関数 Z={z:.12g}。重みに単位はありません。"
+  math_partition_note: 条件：{n} スピン・周期境界・ゼロ外場、T={t} K、J={j:.6g} J。全状態の分配関数 Z={z:.12g}。重みに単位はありません。
   math_weight: Boltzmann重み
   math_bonds: 1状態の結合重みの積
   math_metropolis: Metropolis法の提案・受理・棄却
@@ -22889,21 +22882,21 @@ en:
   graph_open: 🕸️ Shortest path (Dijkstra)
   graph_help: The number on an arrow is the cost of that road. Green is settled, orange is the current arrow, and — is unreached. Swipe to follow each step.
   graph_initial: Initial state
-  graph_settle: "Settle {node} (distance {cost})"
-  graph_stale: "Discard stale entry for {node} ({cost})"
-  graph_relax_yes: "Update distance {source} → {target} to {candidate}"
-  graph_relax_no: "No improvement {source} → {target} (candidate {candidate})"
+  graph_settle: Settle {node} (distance {cost})
+  graph_stale: Discard stale entry for {node} ({cost})
+  graph_relax_yes: Update distance {source} → {target} to {candidate}
+  graph_relax_no: No improvement {source} → {target} (candidate {candidate})
   graph_parent: "Predecessors: {predecessor}"
   graph_result: "Shortest distance to {goal}: {cost}"
-  graph_unreachable: "Goal {goal} is unreachable"
+  graph_unreachable: Goal {goal} is unreachable
   astar_open: 🕸️ A* search
-  astar_help: "g is the distance from the start and h is the estimate to the goal. Green is settled, orange is the current edge, and — is unreached. The estimate is validated on all edges; the search stops at the settled goal. Swipe to follow the priority g+h and the actual steps."
-  astar_settle: "Settle {node} (g={cost}, g+h={priority})"
-  astar_stale: "Discard stale entry for {node} (g={cost}, g+h={priority})"
+  astar_help: g is the distance from the start and h is the estimate to the goal. Green is settled, orange is the current edge, and — is unreached. The estimate is validated on all edges; the search stops at the settled goal. Swipe to follow the priority g+h and the actual steps.
+  astar_settle: Settle {node} (g={cost}, g+h={priority})
+  astar_stale: Discard stale entry for {node} (g={cost}, g+h={priority})
   astar_result: "Shortest path: {path} · distance {cost}"
   forest_open: 🕸️ Minimum spanning forest (Kruskal)
-  forest_help: "Examine undirected edges in weight order and accept only edges that do not close a cycle. Green is accepted and orange is the current edge. Isolated vertices count as components. Swipe to follow each decision."
-  forest_accept: "Accept {source} — {target} (weight {weight})"
+  forest_help: Examine undirected edges in weight order and accept only edges that do not close a cycle. Green is accepted and orange is the current edge. Isolated vertices count as components. Swipe to follow each decision.
+  forest_accept: Accept {source} — {target} (weight {weight})
   forest_skip: "Skip {source} — {target} (weight {weight}): closes a cycle"
   forest_state: "Accepted weight: {weight} · components {components}"
   forest_result: "Minimum spanning forest weight: {weight} · components {components}"
@@ -22911,9 +22904,9 @@ en:
   bfs_help: Visit the vertices nearest to the start first. Green is visited, blue is waiting in the queue, and orange is the current one. Swipe to follow each step.
   dfs_open: 🕸️ Depth-first search (DFS)
   dfs_help: Go as far as possible and turn back at a dead end. Green is visited and orange is the current one. Swipe to follow each step.
-  search_start: "Start the search from {node}"
-  search_visit: "Visit {node} from {parent} (depth {depth})"
-  search_discover: "Find {node} next to {parent} and add it to the queue (depth {depth})"
+  search_start: Start the search from {node}
+  search_visit: Visit {node} from {parent} (depth {depth})
+  search_discover: Find {node} next to {parent} and add it to the queue (depth {depth})
   search_seen_bfs: "{node} next to {parent} is already found: not added"
   search_seen_dfs: "{node} stacked from {parent} is already visited: skipped"
   search_none: "Visited: none yet"
@@ -22955,7 +22948,7 @@ blocks[1]:
   - type: accordion
     one: true
     items[3]{text,note}:
-      🔀 18種のソート,Pancake・Tim・Odd-Even・Merge・Patience・Comb・PDQ・Selection・Bogo・Bubble・Insertion・Heap・Quick・Shell・Counting・Radix・Cocktail・Gnome。Bogo Sort は1000回で打ち切ります。
+      🔀 18種のソート,名前は 🔀 の一覧に並びます。Bogo Sort だけは終わらないので、1000回で打ち切ります。
       📼 再生のしくみ,同じ並びから始めた18種の実記録を再生します。棒の高さは値、白は直前の記録から値が変わった位置です。操作回数は方式が記録した比較・移動・分配などの回数で、実行時間とは異なります。
       🕸️ グラフ探索の決まり,同じ2点を結ぶ矢印が複数あるときは、いちばん小さいコストを使います。コストが同じなら、先に見つけた道を残します。つながっていない点は「未到達」のままです。A* は見積りを使い、Kruskal は無向辺の採否を見ます。
 ```
@@ -23072,9 +23065,7 @@ words:
   random_explain: お手本と、向きも塗られたマスの位置も同じです。
   random_correct: "正解:"
   random_row: 行
-  random_card_a: かたち A
-  random_card_b: かたち B
-  random_card_c: かたち C
+  random_card: かたち
   fixed: 🧩 5つの問題（↔️ 横に送れます）
   target: お手本
   answer: どのカードかな？
@@ -23305,42 +23296,32 @@ words:
 
 ### 🧪 仮定と条件
 
-```toon
-blocks[1]:
-  - type: accordion
-    items[4]:
-      - text: 🔸 物体の仮定（実物を測った値ではない）
-        blocks[1]:
-          - type: list
-            items[4]{text,note,href}:
-              球（鉄球）,見た目だけ鉄球風の、中まで一様な球。0.10 kg・半径 0.025 m,""
-              鉄の実物との違い,鉄の密度に基づく値ではない（約 1.528 g/cm³）。NIST の鉄 7.874 g/cm³ なら同じ半径で約 0.515 kg,"https://physics.nist.gov/cgi-bin/Star/compos.pl?matno=026&refer=ap"
-              ハンドスピナー,3つの点に重さがある仮定。各 0.02 kg・中心軸から 0.03 m,""
-              任意の外観・黄金比の長方形,慣性モーメント 0.00005 kg m² の仮定。文字や画像の形からは推定しません,""
-      - text: 🧪 計算の条件
-        blocks[1]:
-          - type: list
-            items[5]{text,note,href}:
-              回り方,軸は固定。最初の角速度 12 rad/s・観測 3 s,""
-              式,I dω/dt = −bω。エネルギー E(t) = Iω(t)²/2、損失 E(0)−E(t),""
-              抵抗の4条件,b/I = 0・0.001・0.4・2 s⁻¹,""
-              そろえているもの,減衰率 b/I。抵抗係数 b そのものではないので、慣性が違うとエネルギーと損失も違います,""
-              計算の記録,閉じた式と数値計算（RK4）を同じ時刻で比べた記録,"https://github.com/myon-bioinformatics/Aoi/blob/main/research/rotor_replay.md"
-      - text: ⚠️ 理想と実物の違い
-        blocks[1]:
-          - type: list
-            items[4]{text,note}:
-              b = 0,外へ仕事を取り出さない限り、回転もエネルギーも減らない理想の模型です
-              b > 0,抵抗がどんなに小さくても減ります
-              真空,真空だけでは、軸受・接触・磁気などの損失はゼロになりません
-              言えないこと,無限に仕事を得る装置や実機の証明ではありません。見たのは3秒間だけです
-      - text: 🟨 黄金比と周期
-        blocks[1]:
-          - type: list
-            items[2]{text,note}:
-              黄金比 φ=(1+√5)/2≈1.618,見た目の比で、抵抗が消える条件ではありません。同じ I・初期角速度・b なら任意の外観と観測値が一致します
-              抵抗ゼロの向き,θ(t) mod 2π。周期 T=2π/12=π/6≈0.523599 s
-```
+:::details 🔸 物体の仮定（実物を測った値ではない）
+- **球（鉄球）:** 見た目だけ鉄球風の、中まで一様な球。0.10 kg・半径 0.025 m
+- **鉄の実物との違い:** 鉄の密度に基づく値ではない（約 1.528 g/cm³）。[NIST の鉄 7.874 g/cm³](https://physics.nist.gov/cgi-bin/Star/compos.pl?matno=026&refer=ap) なら同じ半径で約 0.515 kg
+- **ハンドスピナー:** 3つの点に重さがある仮定。各 0.02 kg・中心軸から 0.03 m
+- **任意の外観・黄金比の長方形:** 慣性モーメント 0.00005 kg·m² の仮定。文字や画像の形からは推定しません
+:::
+
+:::details 🧪 計算の条件
+- **回り方:** 軸は固定。最初の角速度 12 rad/s・観測 3 s
+- **式:** $I (d ω)/(d t) = -b ω$。エネルギーは $E(t) = I ω(t)^2/2$、損失は $E(0) - E(t)$
+- **抵抗の4条件:** $b/I$ が 0・0.001・0.4・2 s⁻¹
+- **そろえているもの:** 減衰率 $b/I$。抵抗係数 b そのものではないので、慣性が違うとエネルギーと損失も違います
+- **計算の記録:** [閉じた式と数値計算（RK4）を同じ時刻で比べた記録](https://github.com/myon-bioinformatics/Aoi/blob/main/research/rotor_replay.md)
+:::
+
+:::details ⚠️ 理想と実物の違い
+- **b = 0:** 外へ仕事を取り出さない限り、回転もエネルギーも減らない理想の模型です
+- **b > 0:** 抵抗がどんなに小さくても減ります
+- **真空:** 真空だけでは、軸受・接触・磁気などの損失はゼロになりません
+- **言えないこと:** 無限に仕事を得る装置や実機の証明ではありません。見たのは3秒間だけです
+:::
+
+:::details 🟨 黄金比と周期
+- **黄金比 $φ = (1+sqrt(5))/2$ ≈ 1.618:** 見た目の比で、抵抗が消える条件ではありません。同じ I・初期角速度・b なら任意の外観と観測値が一致します
+- **抵抗ゼロの向き:** 角度は 2π で一周し、周期は $T = (2π)/12 = π/6$ ≈ 0.523599 s
+:::
 
 ## 💡 ヒント
 
@@ -23356,8 +23337,6 @@ hints[3]{target,title,text}:
 # ⚖️ 多角的判断工房
 
 質問の根拠になりそうな記事を探し、置いた資料から本文らしい行を選び出します。資料の中身は端末の外へ出ません。
-
-⚠️ 記事の数や順位、行のスコアは、事実の確率ではありません。
 
 ```toon
 app: judgment
@@ -23415,14 +23394,14 @@ vlm:
   weights: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/Qwen3VL-2B-Instruct-Q8_0.gguf"
   mmproj: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf"
   quant: Q8_0
-  prompt: "画像の文字をそのまま書き写す。要約・翻訳・修正はしない。見出し・箇条書き・空行・コードの字下げを残し、コードはフェンスに入れる。アイコン・カーソル・コピーボタンは書かない。Markdown だけを返す。"
-  pdf_prompt: "このページの画像と、下の文字レイヤーを一緒に使う。文字レイヤーが空でも画像を読む。要約・翻訳・修正はしない。見出し・箇条書き・空行・コードの字下げを残し、コードはフェンスに入れる。Markdown だけを返す。"
+  prompt: 画像の文字をそのまま書き写す。要約・翻訳・修正はしない。見出し・箇条書き・空行・コードの字下げを残し、コードはフェンスに入れる。アイコン・カーソル・コピーボタンは書かない。Markdown だけを返す。
+  pdf_prompt: このページの画像と、下の文字レイヤーを一緒に使う。文字レイヤーが空でも画像を読む。要約・翻訳・修正はしない。見出し・箇条書き・空行・コードの字下げを残し、コードはフェンスに入れる。Markdown だけを返す。
 pdf:
   runtime: "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.min.mjs"
   worker: "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.min.mjs"
 judge:
-  keep: "この行は判断する材料の本文である"
-  drop: "この行は画面のボタンや飾りである"
+  keep: この行は判断する材料の本文である
+  drop: この行は画面のボタンや飾りである
 ```
 
 ## ❓ 使い方
@@ -23480,7 +23459,7 @@ blocks[1]:
     one: true
     items[4]{text,note}:
       📎 テキスト・HTML,置いた文字を行ごとに判定します。HTML は見えている文字だけを取り出し、script は動かしません。
-      🖼️ 画像・PDF,"⚖️ 資料の行を判定を押したときだけ、文字を読み取るモデル（計約 2.28 GB）を取ります。メモリが4 GiB未満か、量が分からない端末では読みません。\n\n画像は ✂️ で範囲を切ると、その範囲だけを読みます。PDF はページごとに、文字の情報とページの画像を合わせて読みます。途中で失敗しても、読み終えたページの文字は残ります。"
+      🖼️ 画像・PDF,"「⚖️ 資料の行を判定」を押したときだけ、文字を読み取るモデル（計約 2.28 GB）を取ります。メモリが4 GiB未満か、量が分からない端末では読みません。\n\n画像は ✂️ で範囲を切ると、その範囲だけを読みます。PDF はページごとに、文字の情報とページの画像を合わせて読みます。途中で失敗しても、読み終えたページの文字は残ります。"
       🔎 根拠の集め方,"Wikipedia の記事の抜粋（出典リンク付き、CC BY-SA）と、Wikidata の概念の候補を取ります。記事にほかの検索概念を含む行があればその行を、なければ冒頭を出します。\n\n候補は質問の単語をそのまま使います。言い換えや比べる相手は、検索概念の欄に足せます。平均と最大、対象の集団、単位、因果関係は、出典で確かめてください。"
       📜 TOON の読み方,"判定していない行のスコアは null です。source_index は entries の何番目（0 から）を選んでいるかで、資料がなければ null です。ページの read は、成功が true、失敗が false、まだなら null です。\n\nresearch には、質問・検索概念・観点・結果と出典が入ります。"
 ```
@@ -23506,7 +23485,7 @@ hints[5]{target,title,text}:
 
 ## 🧱 制約と負債
 
-現時点の制約と、解消した移管の記録（2026-12-29 確認）です。件数は 🔎 点検 の観測原本に従います。
+現時点の制約（2026-12-31 確認）と、完了した移管の記録（2026-12-29 確認）です。件数は 🔎 点検 の観測原本に従います。
 
 ```toon
 blocks[1]:
@@ -23514,12 +23493,12 @@ blocks[1]:
     label: 種類で絞る
     tags[4]: 📱 実行環境,🧱 負債,🔎 検証課題,✅ 移管完了
     items[11]{text,note,href,tags}:
-      wllama,端末内推論。メモリ概算だけで拒否せず軽量経路と /find を案内する。実機の動作は別に確認が必要。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/831",📱 実行環境
+      wllama,端末内推論。メモリ概算だけで拒否せず軽量経路と /find を案内する。実機の確認は見送り（12/30）で、動作は未確認。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/831",📱 実行環境
       PySaiyanWeBoo,画面の共通部品は正規提供元の固定版を利用する。修正があっても利用側への同期と実ブラウザ検査が必要。,"https://github.com/myon-bioinformatics/PySaiyanWeBoo",🧱 負債
       vendor.lock.json,固定コピーは再現性を保つが最新版とは異なりうる。SHA と実内容の照合後に更新する。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/vendor.lock.json",🧱 負債
-      公開 HTML・通信量,重複資産の削減を進めている。容量・実際の通信量・表示速度は別指標。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/853",🔎 検証課題
-      CI と公開記録,実行中・取消・取得不能と失敗を区別する。正式 CI と本番の一致は別に確認する。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/871",🔎 検証課題
-      工房の操作性,スマホ・複数ブラウザ・テーマの確認と実機確認を区別する。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/848",🔎 検証課題
+      公開 HTML・通信量,重複資産を減らす監査は完了（12/29）。容量・実際の通信量・表示速度は別指標。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/853",🔎 検証課題
+      CI と公開記録,監査は完了（12/29）。実行中・取消・取得不能と失敗を区別する。正式 CI と本番の一致は別に確認する。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/871",🔎 検証課題
+      工房の操作性,監査は完了（12/30）。スマホ・複数ブラウザ・テーマの確認と実機確認を区別する。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/848",🔎 検証課題
       markdown#271,Markdown 処理の正規 API への移管 Issue は完了。,"https://github.com/myon-bioinformatics/markdown/issues/271",✅ 移管完了
       Err-o-RoadRunner#262,JUnit 履歴・差分・報告機能の正規提供元への移管 Issue は完了。,"https://github.com/myon-bioinformatics/Err-o-RoadRunner/issues/262",✅ 移管完了
       Ironmate#451,SVG 解析と検査境界の移管 Issue は完了。,"https://github.com/myon-bioinformatics/Ironmate/issues/451",✅ 移管完了
