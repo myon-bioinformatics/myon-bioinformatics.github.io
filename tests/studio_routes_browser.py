@@ -670,6 +670,95 @@ def test_the_one_slide_editor_opens_a_deck_and_exports_pptx(browser, studio_orig
         page.context.close()
 
 
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["modern", "github-like"])
+def test_slide_tabs_share_the_deck_and_history(browser, studio_origin, width, theme):
+    """The published iframe uses PSWB's tabs, the actual Ironmate deck, and one history."""
+    page = _page(browser, studio_origin, mobile=width == 320)
+    page.set_viewport_size({"width": width, "height": 900})
+    try:
+        studio = _studio(page, studio_origin, "slide-studio")
+        studio.wait_for_function("() => !!window.IronmateSlideStudio")
+        page.click('.ui-chrome [data-menu="settings"] > summary')
+        page.select_option(".ui-chrome [data-ui-theme-switch]", theme)
+        expect(studio.locator("body")).to_have_attribute("data-ui-theme", theme)
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        if settings.get_attribute("open") is not None:
+            settings.locator("summary").first.click()
+
+        slide_tabs = studio.locator("[data-slide-tab]")
+        add = studio.locator("#slides-tab-add")
+        def act(name, value=None):
+            return studio.evaluate("([n,v]) => v === null ? IronmateSlideStudio.act(n) : IronmateSlideStudio.act(n,v)", [name, value])
+        def order():
+            return studio.evaluate("IronmateSlideStudio.deck.slides.map(s => s.layers.map(l => l.text))")
+        def active():
+            return studio.evaluate("IronmateSlideStudio.active")
+
+        act("emoji", "A")
+        for title in ("B", "C"):
+            add.click()
+            act("emoji", title)
+        assert order() == [["A"], ["B"], ["C"]] and active() == 2
+        expect(slide_tabs.nth(2)).to_have_attribute("aria-current", "page")
+        studio.locator('[data-act="slide-up"]').click()
+        assert order() == [["A"], ["C"], ["B"]] and active() == 1
+        act("undo")
+        assert order() == [["A"], ["B"], ["C"]] and active() == 2
+        act("redo")
+        assert order() == [["A"], ["C"], ["B"]] and active() == 1
+
+        studio.locator("#slides-tab-list").click()
+        expect(studio.locator("#slides-pages")).to_be_visible()
+        studio.locator("#slides-pages button").last.click()
+        expect(studio.locator("#slides-pages")).to_be_hidden()
+        assert active() == 2
+        slide_tabs.nth(2).press("ArrowRight")  # wraps once, focus stays on the chosen tab
+        assert active() == 0
+        expect(slide_tabs.nth(0)).to_be_focused()
+        if width == 1280:
+            slide_tabs.nth(0).drag_to(slide_tabs.nth(2))
+            assert order() == [["C"], ["B"], ["A"]] and active() == 2
+            act("undo")
+            assert order() == [["A"], ["C"], ["B"]]
+        else:
+            # Real Chromium touch input over the blank upper part of the frame's stage.
+            stage = studio.locator("#slides-stage")
+            stage.scroll_into_view_if_needed()
+            box = stage.bounding_box()
+            x, y = box["x"] + .82 * box["width"], box["y"] + .1 * box["height"]
+            session = page.context.new_cdp_session(page)
+            session.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+            session.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x - 64, "y": y}]})
+            session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+            session.detach()
+            studio.wait_for_function("IronmateSlideStudio.active === 1")
+        act("slide-copy")
+        assert len(order()) == 4
+        studio.locator("[data-slide-close]:visible").click()
+        assert len(order()) == 3
+        expected, index = order(), active()
+        # The existing original/export and reload must retain the reordered deck.
+        with page.expect_download() as pending:
+            act("toon")
+        saved = json.loads(pending.value.path().read_bytes())
+        assert [[l["text"] for l in s["layers"]] for s in saved["slides"]] == expected
+        page.reload()
+        page.wait_for_function("() => document.querySelector('#slide-studio iframe')?.dataset.ready")
+        studio = page.locator("#slide-studio iframe").element_handle().content_frame()
+        studio.wait_for_function("() => !!window.IronmateSlideStudio")
+        assert order() == expected and active() == index
+        for _ in range(17):
+            act("slide-add")
+        expect(studio.locator("#slides-tab-add")).to_be_disabled()
+        assert len(order()) == 20
+        assert studio.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+        if width == 320:
+            assert studio.locator("#slides-tabs").evaluate("el => el.scrollWidth > el.clientWidth")
+    finally:
+        page.context.close()
+
+
 @pytest.mark.parametrize("mobile", [False, True], ids=["desktop", "touch-390"])
 def test_slide_editor_alternate_toon_layout_preserves_native_actions(browser, tmp_path, monkeypatch, mobile):
     """Rebuild the existing workbench with a changed manuscript order; no additional public route."""
