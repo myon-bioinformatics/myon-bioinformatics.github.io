@@ -20783,6 +20783,13 @@ words:
   preparing_speech: 🗣️ 読み上げを音声にしています…
   sound: 🔊 サウンド
   speech: 🗣️ 読み上げ
+  speech_voice: 読み上げの声
+  speech_voice_ja: 日本語
+  speech_voice_bilingual: 日本語・英語
+  speech_voice_en_only: 英語学習の声
+  speech_voice_unavailable: 音声の一覧を読み込めませんでした。
+  speech_voice_budget: 読み上げの保存データが端末内の上限を超えました。
+  speech_voice_late: 読み上げの復元が予定時刻に間に合いませんでした。
   speech_note: 1行が1フレーズ、`|1200` は長さ（ms）です。声のほうが長い行は、▶ や 💾 のときに声が終わるまで延びます。
   speech_example: "画面右上の共有ボタンを押します|4000\nPDF形式を選んで保存します|4000\n保存したファイルを確認します|4000"
   sfx: 💿 効果音
@@ -20811,6 +20818,14 @@ words:
   saved_plan_json: 🧾 TOON を書けなかったので video-plan.json を書き出しました。
   restored: 計画の読み上げを復元しました。GIF／効果音ファイルは改めて📂してください。
   unreadable_plan: 計画（TOON・JSON）を読めませんでした。
+en:
+  speech_voice: Narration voice
+  speech_voice_ja: Japanese
+  speech_voice_bilingual: Japanese and English
+  speech_voice_en_only: Voice trained in English
+  speech_voice_unavailable: Voice catalogue unavailable.
+  speech_voice_budget: The stored narration exceeds local capacity.
+  speech_voice_late: Narration restoration missed its scheduled time.
 ```
 
 ## ❓ 使い方

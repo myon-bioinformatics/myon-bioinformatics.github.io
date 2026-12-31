@@ -690,7 +690,7 @@ def test_slide_tabs_share_the_deck_and_history(browser, studio_origin, width, th
         if settings.get_attribute("open") is not None:
             settings.locator("summary").first.click()
 
-        slide_tabs = studio.locator("[data-slide-tab]")
+        slide_tabs = studio.locator("[data-ui-artifact-tab]")
         add = studio.locator("#slides-tab-add")
         def act(name, value=None):
             return studio.evaluate("([n,v]) => v === null ? IronmateSlideStudio.act(n) : IronmateSlideStudio.act(n,v)", [name, value])
@@ -720,6 +720,15 @@ def test_slide_tabs_share_the_deck_and_history(browser, studio_origin, width, th
         slide_tabs.nth(2).press("ArrowRight")  # wraps once, focus stays on the chosen tab
         assert active() == 0
         expect(slide_tabs.nth(0)).to_be_focused()
+        pager = studio.locator("#slides-pager")
+        pin = pager.locator("xpath=..").locator("[data-ui-operation-pin]")
+        pin.click()
+        pager.locator('[data-ui-pager-part="next"]').click()
+        assert active() == 1
+        expect(slide_tabs.nth(1)).to_have_attribute("aria-current", "page")
+        pager.locator('[data-ui-pager-part="prev"]').click()
+        assert active() == 0
+        pin.click()
         if width == 1280:
             slide_tabs.nth(0).drag_to(slide_tabs.nth(2))
             assert order() == [["C"], ["B"], ["A"]] and active() == 2
@@ -739,7 +748,7 @@ def test_slide_tabs_share_the_deck_and_history(browser, studio_origin, width, th
             studio.wait_for_function("IronmateSlideStudio.active === 1")
         act("slide-copy")
         assert len(order()) == 4
-        studio.locator("[data-slide-close]:visible").click()
+        studio.locator("[data-ui-artifact-close]:visible").click()
         assert len(order()) == 3
         expected, index = order(), active()
         # The existing original/export and reload must retain the reordered deck.
@@ -1998,10 +2007,17 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
         # Continue the existing playback/stop test in the alternate presentation.
         open_song(page, ("A4 C5 E5", "", "", ""))                    # one track sounds; an empty one is silent
         assert chips(tracks.first) == ["VI♪", "I₅♪", "III₅♪"]     # 📥 note names come in as degrees of the key (C)
+        editor.locator("#song-loop").check()
         melody.click()
         expect(editor.locator("#song-status")).to_have_text("3音を再生します。", timeout=WARM_PYODIDE_TIMEOUT_MS)   # ⚡ Pyodide already booted by open_song
+        transport=editor.locator("#song-audio [data-ui-operation-bar]")
+        expect(transport).to_have_attribute("popover","manual")
+        assert transport.locator("#song-play,#song-stop,#song-loop").count()==3
+        assert transport.locator("#song-preview,#song-save,#song-save-toon").count()==0
         editor.locator("#song-stop").click()
         expect(editor.locator("#song-status")).to_have_text("停止しました。")
+        expect(transport).not_to_have_attribute("popover","manual")
+        editor.locator("#song-loop").uncheck()
         assert len(tone_requests) == 1
 
         open_song(page, ("H4", "", "", ""), said="開けません: invalid note: H4")   # what cannot be read is refused at the door, and the song stays
@@ -7801,7 +7817,7 @@ def test_slide_tab_discards_unconfirmed_japanese(staged_chromium, width):
         expect(panel).to_have_count(0)
         assert studio.evaluate("IronmateSlideStudio.deck.slides[0].layers[0].text") == "甲同乙"
         assert studio.evaluate("IronmateSlideStudio.deck.slides[1].layers.length") == 0
-        studio.locator("[data-slide-tab]").first.click()
+        studio.locator("[data-ui-artifact-tab]").first.click()
         assert studio.evaluate("IronmateSlideStudio.active") == 0
         assert studio.evaluate("IronmateSlideStudio.deck.slides[0].layers[0].text") == "甲同乙"
         assert not errors
@@ -7840,3 +7856,118 @@ def test_video_japanese_handwriting_only_updates_text_annotation(staged_chromium
         expect(selected.locator("[data-video-hand-open]")).to_be_hidden()
         expect(first.locator("textarea")).to_have_value("甲同乙")
         assert not errors
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with the licensed local voices and canonical waveform worker")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_video_common_voice_assets_restore_without_resynthesis(staged_chromium, request, width):
+    """Real licensed local voices and the canonical TalkCompress worker; a plan stores only voice ids."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 960}, accept_downloads=True) as context:
+        page = context.new_page()
+        fetched, errors = [], []
+        page.on("request", lambda sent: fetched.append(sent.url))
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script("""(() => {
+          window.voiceCalls={packed:0,restored:0,rates:[],streams:[],closed:0};window.voiceSources=[];window.voicePackInputs=[];
+          const close=AudioContext.prototype.close;
+          AudioContext.prototype.close=function(...args){voiceCalls.closed++;return close.apply(this,args);};
+          const post=Worker.prototype.postMessage;
+          Worker.prototype.postMessage=function(message,...args){
+            const spelling=JSON.stringify(message);
+            if(message?.[1]==="invoke_json"&&message?.[2]?.[0]==="talkcompress"&&message[2][1]==="pack_waveform_json"){
+              voiceCalls.packed++;voicePackInputs.push(JSON.parse(message[2][2]).args[0]);
+            }
+            if(spelling?.includes('restore_waveform_json')&&!spelling.includes('pack_waveform_json'))voiceCalls.restored++;
+            return post.call(this,message,...args);
+          };
+          const start=AudioBufferSourceNode.prototype.start;
+          AudioBufferSourceNode.prototype.start=function(...args){
+            if(this.buffer){voiceCalls.rates.push(this.playbackRate.value);voiceSources.push(this);}
+            return start.apply(this,args);
+          };
+          const Native=window.MediaRecorder;
+          window.MediaRecorder=class extends Native {
+            constructor(stream,options){super(stream,options);voiceCalls.streams.push(stream.getTracks().map(t=>t.kind).sort());}
+          };
+        })()""")
+        page.goto(origin + "/tools/#motion")
+        page.wait_for_function("uiViews.current === 'motion'")
+        main = page.locator("[data-video-track='speech'] select[data-video-voice]")
+        motion_fold(page, "#video-speech")
+        expect(main.locator("option")).to_have_count(5)
+        assert main.locator("option").evaluate_all("els=>els.map(el=>el.value)") == [
+            "openjtalk:mei_normal", "mame:mio", "mame:yamato", "mame:heart", "mame:michael"]
+        expect(main).to_have_value("openjtalk:mei_normal")
+        main.select_option("mame:mio")
+        page.locator("#video-speech").fill("Hello.|1000")
+        motion_fold(page, "#video-add-speech")
+        page.locator("#video-add-speech").click()
+        extra = page.locator("[data-video-track='narration-1']")
+        extra.locator("select[data-video-voice]").select_option("mame:yamato")
+        extra.locator("textarea").fill("Hello.|1000")
+        assert not any(re.search(r"/tools/vendor/(?:mame-tts|kome-tts|speech)/", url) for url in fetched)
+        plan = saved_plan(page)
+        assert {row["id"]: row["voice"] for row in plan["tracks"] if "voice" in row} == {
+            "speech": "mame:mio", "narration-1": "mame:yamato"}
+        assert page.evaluate("voiceCalls.packed") == 0
+        assert not any(re.search(r"/tools/vendor/(?:mame-tts|kome-tts|speech)/", url) for url in fetched)
+        page.locator("#video-open-plan").set_input_files({
+            "name": "voice-plan.json", "mimeType": "application/json", "buffer": json.dumps(plan).encode()})
+        expect(page.locator("#video-status")).to_contain_text("計画の読み上げを復元しました")
+        expect(main).to_have_value("mame:mio")
+        expect(extra.locator("select[data-video-voice]")).to_have_value("mame:yamato")
+        bad = {**plan, "tracks": [{**row, "voice": "unknown:removed"} if row.get("id") == "speech" else row
+                                     for row in plan["tracks"]]}
+        page.locator("#video-open-plan").set_input_files({
+            "name": "unknown-voice.json", "mimeType": "application/json", "buffer": json.dumps(bad).encode()})
+        expect(page.locator("#video-status")).to_contain_text("計画（TOON・JSON）を読めませんでした")
+        expect(main).to_have_value("mame:mio")
+        expect(extra.locator("select[data-video-voice]")).to_have_value("mame:yamato")
+        page.locator("#video-play").click()
+        page.wait_for_function("voiceCalls.rates.length===2", timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        assert page.evaluate("voiceCalls")["packed"] == 2
+        assert page.evaluate("new Set(voicePackInputs).size") == 2
+        assert page.evaluate("voiceCalls")["restored"] == 2
+        assert page.evaluate("voiceCalls.rates") == [1, 1]
+        page.evaluate("location.hash='home'")
+        page.wait_for_function("uiViews.current==='home'")
+        page.wait_for_function("voiceCalls.closed>=1")
+        assert page.evaluate("voiceSources.every(source=>source.onended===null)")
+        assert page.evaluate("voiceCalls.rates.length") == 2
+        page.evaluate("location.hash='motion'")
+        page.wait_for_function("uiViews.current==='motion'")
+        expect(main).to_have_value("mame:mio")
+        page.locator("#video-play").click()
+        page.wait_for_function("voiceCalls.rates.length===4", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        assert page.evaluate("voiceCalls.packed") == 2
+        assert page.evaluate("voiceCalls.restored") == 4
+        page.locator("#video-stop").click()
+        page.locator("#video-speech").fill("A new original sentence for stop.|1000")
+        page.locator("#video-play").click()
+        expect(page.locator("#video-status")).to_contain_text("音声にしています")
+        page.evaluate("location.hash='home'")
+        page.wait_for_function("uiViews.current==='home'")
+        page.wait_for_function("voiceCalls.closed>=3")
+        page.evaluate("location.hash='motion'")
+        page.wait_for_function("uiViews.current==='motion'")
+        expect(page.locator("#video-status")).to_contain_text("停止")
+        assert page.evaluate("voiceCalls.rates.length") == 4
+        page.locator("#video-speech").fill("Hello.|1000")
+        menu = page.locator('#tools-chrome [data-menu="save"]')
+        if menu.get_attribute("open") is None:
+            menu.locator(":scope > summary").click()
+        with page.expect_download(timeout=60000) as recorded:
+            menu.locator("[data-chrome-io-row] button").filter(
+                has_text=page.locator("#video-export").get_attribute("data-chrome-io")).click()
+            page.wait_for_function("voiceCalls.rates.length===6", timeout=WARM_PYODIDE_TIMEOUT_MS)
+            page.evaluate("location.hash='home'")
+        assert recorded.value.suggested_filename == "video-kobo.webm"
+        assert Path(recorded.value.path()).read_bytes()[:4] == b"\x1aE\xdf\xa3"
+        # An already-started aborted third-voice pack may complete; the original
+        # two cached voices still must not be synthesized again by export.
+        assert page.evaluate("voicePackInputs.slice(2).every(raw=>!voicePackInputs.slice(0,2).includes(raw))")
+        assert page.evaluate("voiceCalls.restored") == 6
+        assert page.evaluate("voiceCalls.rates") == [1] * 6
+        assert page.evaluate("voiceCalls.streams") == [["audio", "video"]]
+        assert not errors, errors
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")

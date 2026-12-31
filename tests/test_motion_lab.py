@@ -177,7 +177,7 @@ class MotionLabTests(unittest.TestCase):
         self.assertIn('id="video-clips"', self.page)
         self.assertIn('id="video-export"', self.page)
         self.assertIn(f'src="/{self.lab.PLAYER}"', self.page)
-        self.assertEqual(set(self.parts), {self.lab.PANEL, self.lab.PLAYER, "tools/motion/speech.mjs",
+        self.assertEqual(set(self.parts), {self.lab.PANEL, self.lab.PLAYER, "tools/motion/speech.mjs", "tools/motion/voice-python.json",
                                            "tools/vendor/speech/openjtalk-wasm-wrapper.js",
                                            *("tools/vendor/speech/" + name for name in self.lab.SPEECH_FILES)})
         self.assertIn("configureMemory", self.parts["tools/vendor/speech/openjtalk-wasm-wrapper.js"].decode())
@@ -263,7 +263,10 @@ class MotionLabTests(unittest.TestCase):
         self.assertIn("captureStream", self.player)
         self.assertIn("MediaRecorder", self.player)
         self.assertIn('from "./speech.mjs"', self.player)
-        self.assertIn("loadSpeech", self.player)
+        self.assertIn("createSpeechAssets", self.player)
+        self.assertIn("loadSpeech", self.lab.SPEECH_MJS)
+        self.assertIn("waveformCodec(inRoom)", self.player)
+        self.assertIn("data-video-voice", self.page)
         self.assertNotIn("speechSynthesis", self.player)   # 🗣️ the voice is the workshop's own, on every device
         self.assertIn("portfolio-video-plan/1", self.player)
         self.assertIn("requestAnimationFrame(tick)", self.player)
@@ -332,8 +335,15 @@ frames:
         self.assertIn("再生", framed[0]["mocks"][1])
         self.assertTrue(all(frame.startswith("data:image/svg+xml,%3Csvg ") for scene in scenes for frame in scene["frames"]))
         # 🐍 the room 📝 Better than Word ships: the bundles other rooms load too, then its own
-        self.assertEqual(room["sources"], _load("portfolio_rich_markdown_rooms", "tools/rich_markdown.py").room_addresses())
-        self.assertEqual(room["sources"][-1], "rich-markdown/python.json")
+        self.assertEqual(room["sources"], [*_load("portfolio_rich_markdown_rooms", "tools/rich_markdown.py").room_addresses(), "motion/voice-python.json"])
+        self.assertEqual(room["sources"][-2], "rich-markdown/python.json")
+        voice = json.loads(self.parts["tools/motion/voice-python.json"])
+        self.assertEqual(voice["vendor/cli_args.py"], {"same": "cli_args.py"})
+        self.assertEqual(voice["vendor/makimonolib/_cacherecycle.py"], {"same": "pswlib/cacherecycle.py"})
+        for name, body in voice.items():
+            if isinstance(body, str):
+                provider = "LICENSE" if name == "talkcompress.LICENSE" else name
+                self.assertEqual(body, (self.lab.ROOT / "vendor/talkcompress" / provider).read_text(encoding="utf-8"))
         for piece in ('["rich_markdown", "motion"', 'module: "makimono_pyodide"', "new DataTransfer()", '$("gif-names").checked = true'):
             self.assertIn(piece, self.player)
 

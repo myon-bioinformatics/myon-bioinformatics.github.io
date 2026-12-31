@@ -259,3 +259,17 @@ console.log("frame edit tests passed");
     done = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
     assert done.returncode == 0, done.stderr
     assert "frame edit tests passed" in done.stdout
+
+
+def test_pdf_completed_pages_use_the_canonical_artifact_tabs_and_pager():
+    from scripts import project_pages
+    panel = RICH["pdf_panel"](ui)
+    assert panel.count('id="pdf-studio-page-rail"') == 1
+    assert panel.count('id="pdf-studio-page-pager"') == 1
+    assert 'data-ui-artifact-wrap' in panel and 'data-ui-operation-pin' in panel
+    assert 'data-pdf-page' not in panel and '#pdf-studio-page-toc ol' not in panel
+    assert 'sandbox="allow-same-origin"' in panel
+    assets = project_pages.render(ui)
+    from pswlib.sources import js_source
+    for name in ("artifact-tabs.js", "pager.js"):
+        assert assets[project_pages.ASSET_BASE + "js/" + name] == js_source(name).encode()

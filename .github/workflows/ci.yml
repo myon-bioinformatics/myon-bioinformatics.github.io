@@ -116,7 +116,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: 9ff282ea2748f8046203a4189b4d053a1441a7ad
+          ref: 515634f168e77504a24cc4148074330c428f3f7a
           path: .test-deps/MAKIMONO
           persist-credentials: false
       # The original #127 public corpus is a fixed acceptance fixture, not a second checked-in ledger.
@@ -212,7 +212,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: 9ff282ea2748f8046203a4189b4d053a1441a7ad
+          ref: 515634f168e77504a24cc4148074330c428f3f7a
           path: .test-deps/MAKIMONO
           persist-credentials: false
       # 🖥️ The runner's CPU model, cores and threads per core: the same lane takes up to 1.7 times longer on some runners.

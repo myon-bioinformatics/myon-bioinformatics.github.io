@@ -997,6 +997,8 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/speech/LICENSE.mei_normal.htsvoice', 'vendor/speech/COPYING.open_jtalk_dic', 'vendor/speech/NOTICE',                         # 🗣️ narration audio the workshop publishes
         *(row['destination'] for row in json.loads((ROOT / 'vendor.lock.json').read_text())['files']
           if row['destination'].startswith('vendor/dragowing/')),  # same locked drawing layout as the editor room
+        *(row['destination'] for row in json.loads((ROOT / 'vendor.lock.json').read_text())['files']
+          if row['destination'].startswith('vendor/talkcompress/')),  # the same fixed voice-room sources in this isolated build
         'vendor/quiz-ui.toon',  # FFSS's generated quiz UI payload
         'vendor/ontolib/knowledgegraph.py',                                                     # 🕸️ ONTO checks an onto fence
         'vendor/onto.py', 'vendor/ontolib/graph_algorithms.py',                                # 📈 ONTO scores each subpage from the published links
@@ -1340,6 +1342,10 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
     with pytest.raises(ValueError, match=r'pswb/js/sfx\.js'):                                 # 💥 no effects' module
         publish(tmp_path)
     (tmp_path / 'tools/vendor/pswb/js/sfx.js').write_text('', encoding='utf-8')
+    for module in ("artifact-tabs", "pager"):
+        with pytest.raises(ValueError, match=module + r'\.js'):
+            publish(tmp_path)
+        (tmp_path / f'tools/vendor/pswb/js/{module}.js').write_text('', encoding='utf-8')
     with pytest.raises(ValueError, match=r'listen/python\.json'):                             # 🐍 no song model for the room
         publish(tmp_path)
     (tmp_path / 'tools/listen/python.json').write_text('', encoding='utf-8')
@@ -1364,11 +1370,15 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     lab = listen_document(ui, {"rate": 8000, "clips": []}).encode()
     lab, panel = lab[lab.index(b'<main'):], b'<details class="ui-panel listen-preview"'
     assert lab.index(b'id="song-play"') < lab.index(panel) < lab.index(b'/tools/listen/audition.mjs') < lab.index(b'</body>')
+    transport = re.search(rb'<div class="ui-operation-bar"[^>]*>(.*?)</div>', lab, re.S)[1]
+    assert set(re.findall(rb'id="(song-[^"]+)"', transport)) == {b"song-play", b"song-stop", b"song-loop"}
+    assert b'id="song-track-tabs"' in lab and b'data-ui-artifact-rail' in lab
     assert b'model.js' not in lab and b'workbench-shell' not in lab and b'data-ui-draft="portfolio-song-' not in lab.replace(b'portfolio-song-octave', b'').replace(b'portfolio-song-mark', b'').replace(b'portfolio-song-loop"', b'')
     player = audition_js('https://runtime.example/pyodide/')
     assert 'import {pythonRoom} from "../vendor/pswb/js/async-task.js";' in player and '.mjs"' not in player.replace('audition.mjs', '')
     assert 'from "../vendor/pswb/js/element-appearance.js";' in player and 'portfolio-studio-appearance' not in player
     assert 'id: track.id || box.dataset.trackId' in player
+    assert player.index('const trackTabs=bindArtifactTabs(') < player.index('  syncChannels();', player.index('  const selectedChannel = '))
     assert player.index('const restored = boxes.map(') < player.index('trackAppearances.clear();')
     assert player.index('trackAppearances.set(id, appearance);') < player.index('applyTrack(box, restored[index].track)')
     assert 'id: id || ("track-" + index)' in player
