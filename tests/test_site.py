@@ -1912,6 +1912,8 @@ def test_the_voice_mode_is_off_until_pressed_and_names_where_the_sound_goes():
     ends = set(re.findall(r'"(denied|silent|network|missing|unavailable|quiet)"', source))
     assert len(ends) == 6 and all(words["voice_" + key] for key in {*ends, "preparing", "fetching", "live", "heard", "lost", *("note_" + place for place in ("device", "outside", "none"))})
     assert all("提供元" in words["voice_note_" + place] for place in ("device", "outside"))
+    lead = SITE_READ(model.SOURCE).split("入力は端末の外へ出ません", 1)[1].split("。", 1)[0]
+    assert "🌐" in lead   # what may leave the device is not denied above the button
 
 
 def test_a_virtual_tool_is_a_solid_that_remembers_what_was_dialled():

@@ -2806,11 +2806,11 @@ def test_model_studio_voice_is_pressed_on_heard_at_once_and_stopped(molecule_chr
         expect(heard).to_have_text("🤔「そうですね」は動かし方の言葉にありません。")
         assert pose.inner_text() == moved
         # 👁️ the sign that it listens, which is also the way out, stays in sight beside the solid and beside the box below it
-        for part in ("#model-view", "#model-cmd"):
-            page.locator(part).evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+        for part, block in (("#model-view", "center"), ("#model-view", "end"), ("#model-cmd", "center")):   # "end": above the page's own foot
+            page.locator(part).evaluate("(el, block) => el.scrollIntoView({block, behavior: 'instant'})", block)
             page.wait_for_timeout(200)
             expect(ear).to_be_in_viewport(ratio=1)
-            assert ear.evaluate("el => { const b = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)); }"), part
+            assert ear.evaluate("el => { const b = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)); }"), (part, block)
         # ✋ the hand finishes first, then what was said is done
         if not touch:
             page.locator("#model-stage").evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
