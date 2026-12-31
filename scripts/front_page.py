@@ -74,6 +74,7 @@ WIRING = {
  'etch-sketch': {'make': 'scripts/sort_wave_lab.py:etch_panel'},
  'pixel-toy': {'make': 'scripts/pixel_toy.py:pixel_toy_panel'},
  'stick-studio': {'make': 'scripts/stick_studio.py:stick_panel'},
+ 'round-face-studio': {'make': 'scripts/sort_wave_lab.py:face_panel'},
  'rotation-studio': {'make': 'scripts/rotation_lab.py:rotation_panel'},
  'judgment': {'make': 'scripts/search_tool.py:search_panel'}}
 LANGUAGES = ('en', 'fr', 'es', 'pt', 'ar', 'zh', 'ru', 'id', 'de', 'sw')   # 🌐 the order of a ``names`` or ``words`` row
