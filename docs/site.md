@@ -20337,6 +20337,25 @@ words:
   editable: 編集と 💾 保存は続けられます。
   too_large: 256 KiB 以下の TOON または JSON を開いてください。
   toon_unavailable: TOON を読み書きできません。JSON は使えます（💾 も JSON になります）。
+  unit_label: 単位
+  ground_label: 床に接地（min=0）
+  inspect: 📏 実寸・造形チェック
+  inspecting: ⏳ 計算中…
+  inspected: ✅ 実寸と造形適性を確認しました。
+  save_glb: 💾 GLB (AR用)
+  save_stl: 💾 STL (3Dプリント用)
+  exported_glb: ✅ GLB（AR用・Y-up・m）を書き出しました。
+  exported_stl: ✅ STL（3Dプリント用・Z-up・mm）を書き出しました。
+  python_unavailable: 計算の実行環境を起動できませんでした。
+  metric_size: 外接寸法
+  metric_ar_size: AR 実寸 (m)
+  metric_area: 表面積
+  metric_volume: 体積 (cm³)
+  metric_printable: 3Dプリント適性
+  metric_ar: AR適性
+  state_ok: 可
+  state_open: 非閉立体 / 反転 / 非多様体
+  state_not_ready: 不可（退化面など）
 ```
 
 ## ❓ 使い方
@@ -20347,9 +20366,11 @@ words:
 | 面 | i・j・k に頂点の番号（0 から）を並べる。1つの面は異なる3頂点 |
 | ▶️ プレビュー更新 | 編集した立体を描く。ドラッグで回転、ホイールやピンチで拡大 |
 | 📂 / 💾 | TOON か、Plotly の mesh3d の JSON を開く。保存は TOON（TOON を使えないときは JSON） |
+| 📏 実寸・造形チェック | 選んだ単位で外接寸法・AR 実寸（m）・表面積・体積・閉立体/多様体の適性を確認する |
+| 💾 GLB / 💾 STL | GLB（AR用・Y-up・メートル）または Binary STL（3Dプリント用・Z-up・mm）を書き出す |
 | ⚙️ 画面デザイン | 標準・編集優先（原稿を広く）・観察優先（立体を広く）を切り替える。入力は変わらない |
 
-1,000 頂点・2,000 三角形、256 KiB までです。CAD・テクスチャ・骨組み（リギング）・STL／OBJ には対応していません。
+1,000 頂点・2,000 三角形、256 KiB までです。CAD・テクスチャ・骨組み（リギング）・OBJ には対応していません。📏 実寸・造形チェックと、GLB（AR用・Y-up・メートル）／STL（3Dプリント用・Z-up・mm）への書き出しに対応します。
 
 ### 毛束の見本
 

@@ -812,6 +812,15 @@
       "sha256": "21e9cbc1bf6e5e0d808eb77065530b3d6a923d5c22ee2959e843f9a6166926e9"
     },
     {
+      "repository": "myon-bioinformatics/Aoi",
+      "ref": "main",
+      "commit": "bfa0a9c30c3bb2a826ff827b9d00191e2e3e29b8",
+      "source": "triglib/mesh3d.py",
+      "destination": "vendor/aoi_mesh3d.py",
+      "blob_sha": "7593c870e773f544777fee2b393fcbb7564c877e",
+      "sha256": "9bb1a67172f30c7e5efb393cf79a554b5b8cac077b6ed0063ef42f07e472db4d"
+    },
+    {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
       "ref": "main",
       "commit": "eb8e6bbbac54da6830b7ef24a22e61e56e42d9bb",
