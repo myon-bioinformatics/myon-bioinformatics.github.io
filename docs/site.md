@@ -20299,7 +20299,6 @@ words:
   check: ⚠️ 確かめること
   sources: 📚 根拠
   as_of: ページの基準日
-  as_of_unknown: 基準日未確認（最新とは限りません）
   checked: 確認日
   count: ✅ 見込みあり {likely}件・❔ 要確認 {confirm}件・🚫 対象外 {away}件
   waiting: （選んでいない出来事の手続きが、ほかに{0}件）
@@ -23787,6 +23786,14 @@ words:
 | size・label | 大きさと名前を付ける |
 | TOON | 顔の原稿。書き換えると顔が変わり、読めない行は知らせる |
 | TOONをコピー | 作った TOON を写す |
+
+## 💡 ヒント
+
+```toon
+hints[2]{target,title,text}:
+  "#round-face-studio-panel [data-face-preview]",🙂 顔,選んだ表情・形・色がここに出ます。TOON を書き換えても変わります。
+  "#round-face-studio-panel [data-face-toon]",📜 TOON,顔の原稿です。写して文書の face 部品に貼れます。読めない行は知らせます。
+```
 
 ---
 
