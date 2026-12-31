@@ -29,31 +29,29 @@ series:
 ## 分離条件と初期縮み量
 
 ```toon
-math: N = -k x/2 ≥ 0 ; v_sep = π g sqrt(m/k)
+N = -k x/2 ≥ 0 ; v_sep = π g sqrt(m/k)
 ```
 
-## パラメータと代表値（m = 1.0 kg, k = 40 N/m）
+## 数値で確かめる
 
-重ねた 2 物体の条件（表の値は固定です）。
-
-| 条件 | 値 |
-| --- | --- |
-| ばね定数 k | 40 N/m |
-| 質量 m (各) | 1.0 kg |
-| 重力加速度 g | 9.8 m/s² |
-
-| 代表値 | 値 |
-| --- | --- |
-| 分離位置 | x = 0 (自然長) |
-| 単振動周期 T | 0.99 s |
-| 分離初速 $v_sep$ | 4.87 m/s |
-| 必要縮み量 d | 1.68 m |
-
-自然長 x = 0 で垂直抗力 N = 0 となり分離し、1 周期後に等質量弾性衝突で速度が入れ替わります。
+```toon
+calculation:
+  title: 分離の初速と、押し縮める量
+  condition: 2物体の質量は等しい。ばねの質量と空気抵抗を無視する。
+  digits: 3
+  symbols[3]{symbol,label,value,unit}:
+    k,ばね定数,40,N/m
+    m,1物体の質量,1,kg
+    g,重力加速度,9.8,m/s²
+  results[3]{symbol,label,expression,unit}:
+    T,分離後の単振動の周期,2 * pi * sqrt(m / k),s
+    v_sep,分離の初速,g * T / 2,m/s
+    d,自然長から押し縮める量,2 * m * g / k * (1 + sqrt(1 + pi^2 / 2)),m
+```
 
 ```toon
 blocks[1]:
   - type: pager
     next: 🎢 半円レールの水平投射・飛距離比
-    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/semicircular-rail.md"
+    next_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/semicircular-rail.md
 ```

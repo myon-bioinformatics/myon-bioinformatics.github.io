@@ -46,58 +46,7 @@ graph:
 ## 運動方程式・駆動力・解析式
 
 ```toon
-math:
-  row[36]:
-    - over[2]:
-        - θ
-        - op: ¨
-    - op: =
-    - op: −
-    - frac[2]:
-        - sqrt:
-            row[3]:
-              - sup[2]: g,2
-              - op: +
-              - sup[2]: a,2
-        - l
-    - sin
-    - op: (
-    - θ
-    - op: −
-    - α
-    - op: )
-    - op: ","
-    - α
-    - op: =
-    - arctan
-    - frac[2]: a,g
-    - op: ","
-    - F
-    - op: =
-    - op: (
-    - M
-    - op: +
-    - m
-    - op: )
-    - a
-    - op: −
-    - m
-    - l
-    - op: (
-    - over[2]:
-        - θ
-        - op: ¨
-    - cos
-    - θ
-    - op: −
-    - sup[2]:
-        - over[2]:
-            - θ
-            - op: ˙
-        - 2
-    - sin
-    - θ
-    - op: )
+θ̈ = -sqrt(g^2 + a^2)/l sin(θ - α), α = arctan(a/g), F = (M + m) a - m l (θ̈ cos θ - θ̇^2 sin θ)
 ```
 
 | 状態・領域 | 平衡角 / 振幅 | 周期・時間発展 | 台を引く力 $F$ |
@@ -110,7 +59,7 @@ math:
 blocks[1]:
   - type: pager
     prev: 📐 振子と壁の接触
-    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/pendulum-wall.md"
+    prev_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/pendulum-wall.md
     next: ❄️ エアコンのヒートポンプ
-    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/heat-pump.md"
+    next_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/heat-pump.md
 ```

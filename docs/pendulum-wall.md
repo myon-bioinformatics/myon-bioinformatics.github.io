@@ -39,7 +39,7 @@ graph:
 ## 反発係数と力積の解析式
 
 ```toon
-math: e = 1/(2 (cos θ - cos θ_0) cos θ), I_wall = (2 m v_0)/(cos θ), I_rod = 2 m v_0 tan θ
+e = 1/(2 (cos θ - cos θ_0) cos θ), I_wall = (2 m v_0)/(cos θ), I_rod = 2 m v_0 tan θ
 ```
 
 | 条件（θ₀ = 90°） | 糸の反発係数 e | 壁からの力積 I_wall（棒・e = 1） | 棒からの力積 I_rod（棒・e = 1） |
@@ -51,7 +51,7 @@ math: e = 1/(2 (cos θ - cos θ_0) cos θ), I_wall = (2 m v_0)/(cos θ), I_rod =
 blocks[1]:
   - type: pager
     prev: 📏 倒立振子の安定化
-    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/inverted-pendulum.md"
+    prev_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/inverted-pendulum.md
     next: ❄️ エアコンのヒートポンプ
-    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/heat-pump.md"
+    next_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/heat-pump.md
 ```

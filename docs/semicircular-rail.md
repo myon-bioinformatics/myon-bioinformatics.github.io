@@ -23,33 +23,35 @@ series:
 ## 力学的エネルギー保存と飛距離比
 
 ```toon
-math: v_T = sqrt(v_0^2 - 4 g R) ; x_T/x_B = sqrt(3) sqrt(1 - (4 g R)/v_0^2)
+v_T = sqrt(v_0^2 - 4 g R) ; x_T/x_B = sqrt(3) sqrt(1 - (4 g R)/v_0^2)
 ```
 
-## パラメータと代表値（v₀ = 10.0 m/s, R = 1.0 m）
+## 数値で確かめる
 
-半円レール 発射条件（表の値は固定です）。
-
-| 条件 | 値 |
-| --- | --- |
-| 初速 v₀ | 10.0 m/s |
-| 半径 R | 1.0 m |
-| 重力加速度 g | 9.8 m/s² |
-
-| 代表値 | 値 |
-| --- | --- |
-| 下端飛距離 $x_B$ | 4.52 m |
-| 上端飛距離 $x_T$ | 6.10 m |
-| 飛距離比 $x_T / x_B$ | 1.351 |
-| 極限比 (v₀→∞) | √3 ≈ 1.732 |
-
-上端通過の条件は v₀² ≥ 5gR（R = 1.0 m で √5gR ≈ 7.0 m/s）。
+```toon
+calculation:
+  title: 下端と上端からの飛距離
+  condition: 空気抵抗と、レールとの摩擦を無視する。
+  digits: 4
+  symbols[3]{symbol,label,value,unit}:
+    v_0,下端での初速,10,m/s
+    R,半径,1,m
+    g,重力加速度,9.8,m/s²
+  results[7]{symbol,label,expression,unit}:
+    "",上端まで接触を保つ初速の下限,sqrt(5 * g * R),m/s
+    t_B,下端からの落下時間,sqrt(2 * R / g),s
+    x_B,下端からの飛距離,v_0 * t_B,m
+    v_T,上端での速さ,sqrt(v_0^2 - 4 * g * R),m/s
+    t_T,上端からの落下時間,sqrt(6 * R / g),s
+    x_T,上端からの飛距離,v_T * t_T,m
+    "",飛距離の比,x_T / x_B,"1"
+```
 
 ```toon
 blocks[1]:
   - type: pager
     prev: 🌀 重ねた 2 物体の分離と再衝突
-    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/stacked-spring.md"
+    prev_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/stacked-spring.md
     next: 📏 倒立振子の安定化
-    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/inverted-pendulum.md"
+    next_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/inverted-pendulum.md
 ```

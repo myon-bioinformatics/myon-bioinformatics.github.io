@@ -1,6 +1,10 @@
 # 公務員試験で使う式
 
-公務員試験の数的処理でよく出る式を、キーのない `toon` フェンスの1行で書いた学習用ノートです。過去問そのものではなく、式の読み方を残すための見本です。単位や項目名は `" "` で囲んで立体にします。単位には色と太字が自動で付きます。単位は式の中に書きます。SI の基本単位のうち、ここでは [m]{単位}、kg、[s]{単位} を出します。打ち消す単位は `~~ ~~` で取り消し線にします。
+公務員試験の数的処理でよく出る式を読む、学習用のノートです。過去問そのものではありません。
+
+:::details ✍️ 式の書き方
+式は、キーのない `toon` フェンスに1行で書いています。単位や項目名は `" "` で囲んで立体にします。単位には色と太字が自動で付きます。単位は式の中に書きます。SI の基本単位のうち、ここでは [m]{単位}、kg、[s]{単位} を出します。打ち消す単位は `~~ ~~` で取り消し線にします。
+:::
 
 ## 割合と資料
 
@@ -309,5 +313,5 @@ m/s を km/h に直します。換算の 3.6 を掛けます。
 blocks[1]:
   - type: pager
     prev: 🧸 保育士試験の式
-    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nursery-teacher-exam-formulas.md"
+    prev_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nursery-teacher-exam-formulas.md
 ```

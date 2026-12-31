@@ -20732,7 +20732,7 @@ library[56]{case,category,note}:
 
 ## 🌡️ 金属板の熱拡散
 
-まん中だけ熱い 32 cm 角の金属板です。縁は 0 ℃ に保ちます。熱は濃い所から薄い所へ広がり、縁から逃げます。残りの熱は、時間がたつと時定数 τ の指数でへります。
+まん中だけ熱い 32 cm 角の金属板です。縁は 0 ℃ に保ちます。熱は熱い所から冷たい所へ広がり、縁から逃げます。残りの熱は、時間がたつと時定数 τ の指数でへります。
 
 ```toon
 "∂T/∂t" = D*("∂²T/∂x²" + "∂²T/∂y²")
@@ -20812,7 +20812,6 @@ estimate:
   x:
     key: t
     label: 時間
-    unit: ""
   params[3]{name,label,unit,value,min,max,step}:
     m3,⭐ 星3の質量,"",1,0.1,3,0.1
     v,🚀 初速の倍率,"",1,0.5,1.5,0.05
@@ -21254,7 +21253,6 @@ estimate:
   x:
     key: time_s
     label: 時間
-    unit: ""
   params[2]{name,label,unit,value,min,max,step}:
     A,🧪 材料 A,"",1,0.5,2,0.1
     B,🧪 材料 B,"",3,0.5,5,0.1
@@ -21581,7 +21579,6 @@ estimate:
   x:
     key: step
     label: ターン
-    unit: ""
   params[4]{name,label,unit,value,min,max,step}:
     密度,🌲 はじめの木の割合,%,60,10,100,1
     成長,🌱 1ターンに生える割合,%,1,0,10,0.5
@@ -21603,7 +21600,6 @@ estimate:
     title: 森のようす
     label: ""
     across: マス
-    across_unit: ""
     colors[3]{at,color,label}:
       0,"#302418",空き地
       1,"#289840",木
@@ -21664,7 +21660,6 @@ estimate:
   check:
     label: 保存される量のずれ
     formula: result(max_invariant_error)
-    unit: ""
 ```
 
 ## 🌍 大気と海の炭素
@@ -21851,7 +21846,6 @@ estimate:
   x:
     key: step
     label: ステップ
-    unit: ""
   params[4]{name,label,unit,value,min,max,step}:
     届く,📥 1回に届く数,個,6,0,20,1
     処理,⚙️ 1回に処理できる数,個,4,0,20,1

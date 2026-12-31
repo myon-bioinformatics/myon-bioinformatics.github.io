@@ -156,7 +156,7 @@ E = E^"∘" - (R T)/(2 F) ln "[Zn²⁺]"/"[Cu²⁺]"
 blocks[1]:
   - type: pager
     prev: 💧 同じ高さの流線と静圧
-    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/bernoulli-streamline.md"
+    prev_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/bernoulli-streamline.md
     next: 🧪 温度変化と一次反応の速度
-    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/arrhenius-ramp.md"
+    next_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/arrhenius-ramp.md
 ```
