@@ -1797,9 +1797,9 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
                 settings.locator("> summary").click()
             settings.locator("[data-ui-theme-switch]").select_option(theme)
             for design, order, label, gap in (
-                ("editing", ["preview","source"], "プレビュー更新", "16px"),
-                ("inspection", ["preview","source"], "プレビュー更新", "12px"),
-                ("standard", ["preview","source"], "▶️ プレビュー更新", "12px"),
+                ("editing", ["preview","source"], "プレビュー更新", "24px"),
+                ("inspection", ["preview","source"], "プレビュー更新", "16px"),
+                ("standard", ["preview","source"], "▶️ プレビュー更新", "16px"),
             ):
                 choose_design.select_option(design)
                 expect(root).to_have_attribute("data-ui-design", design)
