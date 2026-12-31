@@ -35,6 +35,16 @@ def choose_library(page, source_id, value):
     menu.locator(f'[data-library-source="{source_id}"] input[value="{value}"]').click()   # 📚 one press on its row, no pull-down (a kept draft leaves it unchecked)
 
 
+def _undo(page):
+    """↩️ One step back through the shared ⋮ menu, which holds the open studio's own ↩️ ↪️."""
+    menu = page.locator('.ui-chrome [data-menu="more"]')
+    if not menu.evaluate("d => d.open"):
+        menu.locator("> summary").click()
+    menu.locator('[data-chrome-history-act="undo"]').click()
+    if menu.evaluate("d => d.open"):
+        menu.locator("> summary").click()
+
+
 def open_document(page, path):
     """📚 Open a shipped document from its sidebar."""
     choose_library(page, "rich-markdown-case", path.partition('#')[2] or Path(path).stem)
@@ -328,7 +338,7 @@ def test_unified_studio_imports_an_image_and_undoes_it(browser, studio_origin, m
             layer => layer.kind === 'image' && layer.src.startsWith('data:image/png'))""")
         png = _download(page, _studio_action(page, "save", "png"))
         assert png[:8].hex() == "89504e470d0a1a0a"
-        studio.locator('[data-act="undo"]').click()
+        _undo(page)
         studio.wait_for_function("() => IronmateSlideStudio.deck.slides[0].layers.length === 0")
     finally:
         page.context.close()
@@ -353,16 +363,18 @@ def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, stud
         expect(page.locator('[data-library-source="pixel-library"]')).to_have_count(1)
         expect(page.locator('[data-library-source="workbench-design"]')).to_have_count(0)
         choice.select_option("standard")
-        if width > 960:                                  # 📚 #808: the dock's library opens over the slide, not over ↩️ ↪️ beside it
+        if width > 960:                                  # 📚 #808: the dock's library opens over the slide, not over the ⋮ that holds ↩️ ↪️
             library = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator("summary", has_text="📚"))
             library.locator("> summary").click()
             panel = library.locator("> .ui-world-panel")
             expect(panel).to_be_visible()
             shown = panel.bounding_box()
-            for act in ("undo-2", "undo", "redo", "redo-2"):
-                button = studio.locator(f'[data-act="{act}"]').bounding_box()
-                assert (shown["x"] + shown["width"] <= button["x"] or button["x"] + button["width"] <= shown["x"]
-                        or shown["y"] + shown["height"] <= button["y"] or button["y"] + button["height"] <= shown["y"]), (act, shown, button)
+            for act in ("undo-2", "undo", "redo", "redo-2"):     # ⋮ the shared menu shows them, once
+                expect(studio.locator(f'[data-act="{act}"]')).to_be_hidden()
+                expect(page.locator(f'.ui-chrome [data-chrome-history-act="{act}"]')).to_have_count(1)
+            button = page.locator('.ui-chrome [data-menu="more"] > summary').bounding_box()
+            assert (shown["x"] + shown["width"] <= button["x"] or button["x"] + button["width"] <= shown["x"]
+                    or shown["y"] + shown["height"] <= button["y"] or button["y"] + button["height"] <= shown["y"]), (shown, button)
             library.locator("> summary").click()
             expect(panel).to_be_hidden()
         # Capture the actual synthetic file change before the native toolbar clears its input.
@@ -471,7 +483,7 @@ def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, stud
             assert _download(page, _studio_action(page, "save", "png"))[:8].hex() == "89504e470d0a1a0a"
             saved = _download(page, _studio_action(page, "save", "toon"))  # offline JSON fallback is the real native save action
             assert json.loads(saved) == before
-        studio.locator('[data-act="undo"]').click()
+        _undo(page)
         studio.wait_for_function("deck => JSON.stringify(IronmateSlideStudio.deck) !== JSON.stringify(deck)", arg=before)
         _imported(page, "open", {"name": "fixture.json", "mimeType": "application/json", "buffer": saved})
         studio.wait_for_function("""() => IronmateSlideStudio.deck.slides[0].layers.some(
@@ -661,7 +673,7 @@ def test_pixel_art_in_unified_editor_exports_svg_and_undoes(browser, studio_orig
         assert art["kind"] == "image" and art["sampling"] == "pixelated"
         svg = _download(page, _studio_action(page, "save", "svg"))
         assert b"<svg" in svg[:1024]
-        studio.locator('[data-act="undo"]').click()
+        _undo(page)
         studio.wait_for_function(
             """n => IronmateSlideStudio.deck.slides[IronmateSlideStudio.active].layers.length === n""", arg=before
         )
