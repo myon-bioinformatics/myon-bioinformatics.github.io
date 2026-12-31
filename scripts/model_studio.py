@@ -83,7 +83,8 @@ async function mesh(text) {
 SCRIPT = r"""
 import {downloadText} from "./vendor/pswb/js/records.js";
 import {bindDial, dialAngle} from "./vendor/pswb/js/dial.js";
-import {bindHand} from "./vendor/pswb/js/hand.js";
+import {bindHand, trackedHand} from "./vendor/pswb/js/hand.js";
+import {markerCamera} from "./vendor/pswb/js/marker-camera.js";
 import {voiceSession} from "./vendor/pswb/js/voice.js";
 import {keeper} from "./vendor/pswb/js/ui.js";
 const home = document.getElementById("model-source").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
@@ -529,21 +530,21 @@ const clientToWorldXY = event => {
     10 - ((event.clientY - r.top) / r.height) * 20,
   ];
 };
+// The marker and pointer use the same forgiving floor hit test.
+function floorHit(wx, wy) {
+  let id, best = 2.6;
+  for (const obj of workspace?.objects ?? []) {
+    if (obj.stowed) continue;
+    const [cx, cy] = meshFootprint2d(obj.shape, obj.pose).center;
+    const dist = Math.hypot(wx - cx, wy - cy);
+    if (dist <= best) { best = dist; id = obj.id; }
+  }
+  return id;
+}
 stage.addEventListener("pointerdown", event => {
   if (event.button || !workspace) return;
-  const node = event.target.closest?.("[data-model-obj]");
-  let id = node?.dataset.modelObj;
   const [wx, wy] = clientToWorldXY(event);
-  if (!id) {
-    // Forgiving proximity pick so casual finger taps still grab an object.
-    let best = 2.6;
-    for (const obj of workspace.objects) {
-      if (obj.stowed) continue;
-      const [cx, cy] = meshFootprint2d(obj.shape, obj.pose).center;
-      const dist = Math.hypot(wx - cx, wy - cy);
-      if (dist <= best) { best = dist; id = obj.id; }
-    }
-  }
+  const id = event.target.closest?.("[data-model-obj]")?.dataset.modelObj ?? floorHit(wx, wy);
   if (!id) return;
   const obj = workspace.objects.find(o => o.id === id);
   if (!obj || obj.stowed) return;
@@ -662,7 +663,7 @@ function choose(id) {   // the held object becomes the selected one, and its sha
 }
 let over = null, loose = null, settling;
 const settle = () => { clearTimeout(settling); if (!loose) return; const {id, scale} = loose; loose = held = null; choose(id); paintStage(); say(scale ? "ws_scaled" : "ws_rotated"); };
-bindHand(view, {
+const boundHand = bindHand(view, {
   grab(point) {
     settle();
     const look = sight(), got = under(look, point);
@@ -692,6 +693,104 @@ bindHand(view, {
     clearTimeout(settling); settling = setTimeout(settle, 300);
   },
 });
+
+// The optional camera contributes only an explicitly paired marker position.
+// It never presents a video or stores a marker/frame in the workspace or share history.
+const markerBox = $("marker"), markerMake = $("marker-make"), markerStart = $("marker-start"), markerStop = $("marker-stop");
+const markerStatus = $("marker-status"), markerDot = $("marker-point");
+let markerToken = null, markerTarget = null, markerLocate = null, markerEpoch = 0, markerTimer, markerSeen = false;
+const markerTracker = trackedHand(boundHand.hand, {project: p => ({x: p.x * 20 - 10, y: 10 - p.y * 20})});
+const targetActive = () => markerBox.open && markerBox.isConnected && !document.hidden && Boolean(markerTarget &&
+  workspace === markerTarget.state && selectedObj()?.id === markerTarget.id && !selectedObj()?.stowed);
+function markerUI(message) {
+  markerStatus.textContent = words[message];
+  markerStart.disabled = !markerToken || Boolean(markerTarget);
+  markerMake.disabled = Boolean(markerTarget);
+  markerStop.disabled = !markerToken && !markerTarget;
+}
+function finishMarker(message, alreadyStopped = false) {
+  markerEpoch++;
+  clearTimeout(markerTimer);
+  markerTarget = markerToken = markerLocate = null;
+  markerSeen = false;
+  markerTracker.stop(); markerDot.setAttribute("visibility", "hidden");
+  if (!alreadyStopped) markerCapture.stop();
+  markerUI(message);
+}
+const markerCapture = markerCamera({
+  root: markerBox, view: "model-studio", active: targetActive,
+  locate: frame => markerLocate?.(frame, markerToken) ?? null,
+  point(timestamp, point) {
+    if (!targetActive()) return finishMarker("marker_stopped");
+    if (!point) {
+      if (markerSeen) finishMarker("marker_lost");
+      return;
+    }
+    markerSeen = true;
+    markerDot.setAttribute("cx", point.x * 20 - 10);
+    markerDot.setAttribute("cy", point.y * 20 - 10);
+    markerDot.setAttribute("visibility", "visible");
+    markerTracker.sampleMarker(timestamp, point);
+    if (markerTarget && !markerTracker.sweepArmed) finishMarker("marker_lost");
+  },
+  changed(state) {
+    if (!markerTarget) return;
+    if (state === "live") markerUI("marker_live");
+    else if (state === "requesting") markerUI("marker_requesting");
+    else if (state === "unavailable") finishMarker("marker_unavailable", true);
+    else if (state === "idle") finishMarker("marker_stopped", true);
+  },
+});
+markerMake.addEventListener("click", async () => {
+  finishMarker("marker_idle");
+  const mine = markerEpoch;
+  markerMake.disabled = true;
+  try {
+    const mod = await import("./spell.mjs");
+    if (mine !== markerEpoch || !markerBox.open || !markerBox.isConnected || document.hidden) return;
+    const token = "local-marker:" + Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+    const svg = mod.drawQR([[token, "Byte"]]);
+    if (!svg || typeof mod.locateQR !== "function") throw Error("marker");
+    markerLocate = mod.locateQR; markerToken = token;
+    downloadText("local-marker.svg", svg, "image/svg+xml");
+    markerUI("marker_ready");
+  } catch {
+    if (mine === markerEpoch) finishMarker("marker_unavailable");
+  } finally {
+    if (mine === markerEpoch) markerMake.disabled = false;
+  }
+});
+markerStart.addEventListener("click", async () => {
+  const selected = selectedObj();
+  if (!markerToken || !selected || selected.stowed || held || drag || markerTarget) return markerUI("marker_select");
+  markerTarget = {state: workspace, id: selected.id}; markerSeen = false;
+  markerTracker.start();
+  if (!markerTracker.armSweep({
+    active: targetActive,
+    hit: p => floorHit(p.x, p.y) === markerTarget?.id,
+    complete() {
+      if (!targetActive()) return finishMarker("marker_stopped");
+      const id = markerTarget.id;
+      finishMarker("marker_done");
+      runOp({type: "stow", id});
+    },
+  })) return finishMarker("marker_stopped");
+  const mine = markerEpoch;
+  markerUI("marker_requesting");
+  markerTimer = setTimeout(() => { if (mine === markerEpoch) finishMarker("marker_stopped"); }, 10000);
+  const ok = await markerCapture.start();
+  if (!ok && mine === markerEpoch) finishMarker("marker_unavailable");
+});
+markerStop.addEventListener("click", () => finishMarker("marker_stopped"));
+markerBox.addEventListener("toggle", () => {if (!markerBox.open) finishMarker("marker_stopped");});
+// A paired token prepared before asking permission must also leave on navigation.
+for (const name of ["ui-view-loading", "ui-chrome-view"]) document.addEventListener(name, event => {
+  if (event.detail?.name !== "model-studio" || !markerBox.isConnected) finishMarker("marker_stopped");
+});
+document.addEventListener("visibilitychange", () => {if (document.hidden) finishMarker("marker_stopped");});
+window.addEventListener("pagehide", () => finishMarker("marker_stopped"));
+markerUI("marker_idle");
+
 source.addEventListener("input", () => {
   if (source.value === drawn && saved) return syncSample();   // what is shown is what is drawn
   revision++; clearSave(); formatLabel.textContent = ""; syncSample(); say("changed");

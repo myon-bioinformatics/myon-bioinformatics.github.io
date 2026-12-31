@@ -990,7 +990,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/xprobe.py', 'vendor/xprobe-LICENSE',                                      # the chat's canonical search provider
         'vendor/fleet_check.py',                                                          # 🔍 the parent's check_imports: which errlib modules the chat's room needs
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py',   # 🎧 the listen card's maker and what it loads
-        'scripts/motion_lab.py', 'scripts/model_studio.py', 'scripts/model_workspace.py', 'scripts/hair_mesh.py', 'scripts/pocket_lab.py', 'scripts/sort_wave_lab.py',                                                               # 🎬 the video & GIF workshop panel
+        'scripts/motion_lab.py', 'scripts/handwriting_text.py', 'scripts/model_studio.py', 'scripts/model_workspace.py', 'scripts/hair_mesh.py', 'scripts/pocket_lab.py', 'scripts/sort_wave_lab.py',                                                               # 🎬 the video & GIF workshop panel
         'vendor/ssislib/math_primitives.py', 'vendor/ssislib/vacuum_validation.py',  # 🧮 the workshop's exact divided differences
         'vendor/speech/openjtalk-wasm-wrapper.source', 'vendor/speech/openjtalk-wasm.wasm', 'vendor/speech/open_jtalk_dic_utf_8-1.11.tar.gz',
         'vendor/speech/mei_normal.htsvoice', 'vendor/speech/LICENSE.openjtalkjs', 'vendor/speech/LICENSE.hts_engine',
@@ -1006,7 +1006,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/pyramid_sort_wave_ffss.py',                                                     # 🔺 FFSS's sort traces (sort_wave_lab.py)
         'scripts/stick_studio.py', 'vendor/stick_layout.py', 'vendor/stick-experience.md', 'vendor/ssislib/sound_intensity_reference.py',
         'scripts/math_replay.py', 'vendor/math-replay.md', 'scripts/pixel_toy.py', 'vendor/stick-scene-replay.md',                     # verified replay and virtual toy makers
-        'scripts/rotation_lab.py', 'vendor/rotor-replay.md', 'vendor/estimate-transition-scrolls.md',                                  # 🌀 verified Aoi rotor observations
+        'scripts/rotation_lab.py', 'vendor/rotor-replay.md', 'vendor/cyclotomic-replay.md', 'vendor/estimate-transition-scrolls.md',                                  # 🌀 verified Aoi rotor observations
         'vendor/tetris-board-trace.json',                                                      # 🧱 FFSS's board frames (sort_wave_lab.py)
         'scripts/procedure_guide.py', 'docs/procedures.md', 'vendor/pythdragoras_conditions.py', 'vendor/pythdragoras_observable_choice.py',   # 🧭 the procedures guide and PythDRagoras's decisions
         'scripts/unit_studio.py', 'vendor/unitcalc.py', 'vendor/units-in-use.toon', 'vendor/wolfram.py',   # 📐 Aoi's unit calculator, its record of the units in use, 🐺 MAKIMONO's way to Wolfram|Alpha

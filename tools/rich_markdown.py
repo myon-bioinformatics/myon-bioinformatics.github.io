@@ -798,7 +798,7 @@ EXCHANGE_IDS = frozenset({
     "rich-markdown-exchange-forward", "rich-markdown-exchange-reverse", "rich-markdown-exchange-status",
 })
 RESERVED_IDS = EXCHANGE_IDS | frozenset({
-    "tools-chrome", "tools-chat-sheet", "tools-chat-sheet-title", "tools-chat", "tools-chat-log", "tools-chat-input", "home",
+    "tools-chrome", "tools-chat-sheet", "tools-chat-sheet-title", "tools-chat", "tools-chat-log", "tools-chat-input", "tools-read-status", "home",
     "examples",   # 🗃️ the view that stands first on the shelf, ahead of the document (EXAMPLES, below)
     "portfolio-discovery-form", *(f"discovery-{part}" for part in ("heading", "query", "kind", "topic", "status", "results")),
     "chat-command-choice", "chat-command-example", "chat-design-choice", "chat-design-workspace", "judgment-design-choice",

@@ -249,6 +249,62 @@ def test_rotation_replay_uses_same_locked_aoi_records_and_draw():
     assert not (SITE / "tools/rotation-studio/index.html").exists()
 
 
+def test_rotation_cyclotomic_projects_verified_record_without_recalculating():
+    from copy import deepcopy
+    from scripts.cli_support import rich_markdown as rich
+    from scripts.rotation_lab import (read_cyclotomic_record, cyclic_case_source,
+                                      cyclotomic_source, CYCLIC_ASSET, CYCLIC_DEFAULT)
+    record, digest, href = read_cyclotomic_record()
+    _, words, _ = rich.app_words(rich.read("docs/site.md#rotation-studio"), "rotation-studio")
+    assert [a["order"] for a in record["angles"]] == list(range(1,17))
+    assert [a["order"] for a in record["angles"] if "integer_points" in a] == [1,2,3,4,6]
+    for angle in record["angles"]:
+        source = cyclic_case_source(angle, words)
+        body, = rich.TOON_FENCE.findall(source)
+        args = rich._toon().parse_toon(body)["multi-series"]
+        assert args["equal_axes"] and (args["width"],args["height"],args["font_size"]) == (384,420,22)
+        actual = args["series"][0]
+        assert list(map(list,zip(actual["x"],actual["y"]))) == angle["points"]
+        assert angle["phase_indices"] == [*range(angle["order"]),0]
+        assert angle["points"][0] == angle["points"][-1]
+        assert "単位元" in source and "一周後" in source
+        if "integer_points" in angle:
+            assert angle["integer_points"][0] == angle["integer_points"][-1]
+        spec = rich._dragowing().figure_fence_spec(json.dumps({"kind":"multi-series","args":args}),spacing="narrow")
+        assert spec["layout"]["yaxis"]["scaleanchor"] == "x"
+        assert spec["layout"]["yaxis"]["scaleratio"] == 1
+    source = cyclotomic_source(record, words, href)
+    body, = rich.TOON_FENCE.findall(source)
+    monomial = record["monomial"]
+    assert monomial["operator_order"] == 4
+    assert [c["id"] for c in monomial["cases"]] == ["generic","fixed","mixed_scale"]
+    assert [c["return_step"] for c in monomial["cases"]] == [4,1,4]
+    for index, actual in enumerate(rich._toon().parse_toon(body)["multi-series"]["series"]):
+        assert list(map(list,zip(actual["x"],actual["y"]))) == [r["z"][index] for r in monomial["cases"][0]["observations"]]
+    for b in record["bloch"]:
+        for values in (b["reference"]["levels_by_k"],b["walk"]["bloch_energies"]):
+            assert ", ".join(f"{v:.12g}" for v in values) in source
+    assert "1e-12" in source and "作用素の位数" in source and href in source
+    panel = shell_panel("rotation-studio")
+    assert panel.count('id="rotation-cyclotomic"') == 1
+    section = panel.split('id="rotation-cyclotomic"',1)[1]
+    assert section.count('class="dragowing-figure') == 2   # one selected Cn and separate monomial observation
+    assert f'data-record-sha="{digest}"' in section
+    asset = json.loads((SITE / CYCLIC_ASSET).read_text(encoding="utf-8"))
+    assert asset["record_sha256"] == digest
+    assert set(asset["cases"]) == {str(n) for n in range(1,17)} - {str(CYCLIC_DEFAULT)}
+    for n, markup in asset["cases"].items():
+        assert markup.count('class="dragowing-figure') == 1
+        assert f'aria-label="C{n}"' in markup
+        assert "単位元" in markup
+    assert not (SITE / "tools/rotation-studio/index.html").exists()
+    malformed = deepcopy(record["angles"][0])
+    malformed["points"].pop()
+    import pytest
+    with pytest.raises(ValueError,match="invalid canonical cyclic orbit"):
+        cyclic_case_source(malformed,words)
+
+
 def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view():
     panel = PAGES.view_markup(SITE, 'better-than-word')
     article = re.search(r'<article[^>]*id="rich-markdown-document"[^>]*>(.*)</article>', panel, re.S)[1]
@@ -1985,6 +2041,7 @@ def test_model_studio_workspace_state_and_commands():
         'id="model-stage"', 'id="model-stowed"', 'id="model-cmd-form"', 'id="model-cmd"',
         'id="model-yaw"', 'id="model-scale"', 'id="model-rotary-panel"',
         'id="model-save-workspace"', 'data-rotary-rotor', 'data-ui-dial',
+        'id="model-marker"', 'id="model-marker-start"', 'id="model-marker-point"', 'data-chrome-private',
     ):
         assert token in page
 
@@ -2173,6 +2230,10 @@ def test_a_demo_takes_the_english_of_its_words(monkeypatch, app, module, maker, 
     before = make(pysaiyanweboo)
     monkeypatch.setattr(rich, "app_words", with_english)
     page = make(pysaiyanweboo)
+    if isinstance(page, dict):
+        panel_key = f"tools/#{app}"
+        assert {k:v for k,v in page.items() if k!=panel_key} == {k:v for k,v in before.items() if k!=panel_key}
+        before, page = before[panel_key], page[panel_key]
     found = [json.loads(html.unescape(text)) for text in re.findall(r' data-(?:texts|labels)="([^"]*)"', page)]
     assert found and all(row == said for row in found)
     assert re.sub(r' data-(?:texts|labels)="[^"]*"|<span data-texts="[^"]*">([^<]*)</span>', r"\1", page) == before

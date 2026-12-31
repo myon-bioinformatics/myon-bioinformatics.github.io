@@ -1971,7 +1971,7 @@ def test_the_examples_page_holds_no_section_that_no_tool_shows() -> None:
 
 
 MAKE = {"etch-sketch": sort_wave_lab.etch_panel, "tetris-board": sort_wave_lab.tetris_panel, "pixel-toy": pixel_toy.pixel_toy_panel,
-        "stick-studio": lambda ui: stick_studio.stick_panel(ui)["tools/#stick-studio"], "rotation-studio": rotation_lab.rotation_panel}
+        "stick-studio": lambda ui: stick_studio.stick_panel(ui)["tools/#stick-studio"], "rotation-studio": lambda ui: rotation_lab.rotation_panel(ui)["tools/#rotation-studio"]}
 DESIGNED = ("etch-sketch", "tetris-board", "rotation-studio")
 
 
@@ -2068,13 +2068,14 @@ def test_every_field_of_a_page_has_an_example(tool):
 
 @pytest.mark.parametrize("tool,into", [("stick-studio", "#stick-studio-role"), ("stick-studio", "#stick-studio-step"), ("stick-studio", "[data-choice]"),
                                        ("rotation-studio", "[data-rotor-shape]"), ("rotation-studio", "[data-rotor-drag]"),
+                                       ("rotation-studio", "#rotation-cyclic-order"),
                                        *((tool, f"#{tool}-design-choice") for tool in DESIGNED)])
 def test_every_option_of_a_select_has_its_row(tool, into):
     box = re.search(r"<select\b[^>]*" + re.escape(into.strip("#[]")) + r"\b.*?</select>", panel(tool), re.S)[0]
     options = dict(re.findall(r'<option value="([^"]*)"[^>]*>([^<]*)', box))
     given = field_rows(tool, into)
     assert list(given) == list(options)
-    if into == "[data-choice]" or into.endswith("design-choice"):
+    if into in {"[data-choice]", "#rotation-cyclic-order"} or into.endswith("design-choice"):
         assert [row["shows"] for row in given.values()] == list(options.values())
 
 

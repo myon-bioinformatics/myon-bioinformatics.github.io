@@ -1606,9 +1606,50 @@ def _series_shapes(shapes, names):
     return out
 
 
+def _equal_series_axes(spec, equal_axes):
+    """Equal coordinate units for a measured plane, not a new trajectory or clock."""
+    if type(equal_axes) is not bool:
+        raise ValueError("equal_axes must be boolean")
+    if not equal_axes:
+        return
+    layout = spec["layout"]
+    for key in ("x", "y"):
+        axis = layout[key + "axis"]
+        values = [v for trace in spec["data"] for v in trace[key] if v is not None]
+        try:
+            valid = bool(values) and all(type(v) in (int, float) and math.isfinite(v) for v in values)
+        except OverflowError:
+            valid = False
+        if axis.get("type") == "category" or not valid:
+            raise ValueError("equal_axes requires finite numeric coordinate axes")
+        axis["type"] = "linear"
+    layout["yaxis"].update(scaleanchor="x", scaleratio=1)
+
+
+def _series_native_layout(spec, width, height, font_size):
+    """Opt-in native dimensions and typography, with unchanged unqualified figures."""
+    layout = spec["layout"]
+    for key, value, lower, upper in (("width", width, 240, 4096),
+                                      ("height", height, 240, 4096),
+                                      ("font_size", font_size, 8, 48)):
+        if value is None:
+            continue
+        if type(value) is not int or not lower <= value <= upper:
+            raise ValueError(f"{key} must be an integer in {lower}..{upper}")
+        if key != "font_size":
+            layout[key] = value
+    if font_size is not None:
+        layout["font"]["size"] = font_size
+        for title in (layout["title"], layout["xaxis"]["title"], layout["yaxis"]["title"]):
+            title.setdefault("font", {})["size"] = font_size
+    if any(value is not None for value in (width, height, font_size)):
+        return static_svg().apply_spacing(spec, require_plot_area=True)
+    return spec
+
+
 def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="lines+markers",
                   x_guides=None, y_guides=None, point_labels=None, axes=None,
-                  annotations=None) -> dict:
+                  annotations=None, equal_axes=False, width=None, height=None, font_size=None) -> dict:
     """📈 分野を問わない系列の図。順序と欠け（None）をそのまま残す（connectgaps=False）。
 
     Optional numeric axis guides are (lower, center, upper) supplied by the
@@ -1616,6 +1657,8 @@ def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="line
     coincident guides collapse without moving the data. Point labels are
     optional; the caller can omit them in dense plots. annotations are
     optional display-only paper labels (0..1) such as step or metric callouts.
+    equal_axes=True gives numeric Cartesian coordinates equal display scale;
+    the series keeps the supplied observation order, not a time axis.
     """
     x, y = list(x), list(y)
     if len(x) != len(y):
@@ -1660,18 +1703,21 @@ def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="line
     if shapes:
         spec["layout"]["shapes"] = shapes
     _apply_axes(spec, axes)
+    _equal_series_axes(spec, equal_axes)
     _apply_annotations(spec, annotations)
+    spec = _series_native_layout(spec, width, height, font_size)
     json.dumps(spec, allow_nan=False)
     return spec
 
 
 def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None, axes=None,
-                        annotations=None) -> dict:
+                        annotations=None, equal_axes=False, width=None, height=None, font_size=None) -> dict:
     """Compose series_figure traces on one plane, preserving their order and gaps.
 
     Each entry is {x, y[, name, mode, color, dash, point_labels]}: mode as series_figure (default "lines"),
     color #RRGGBB, dash solid/dash/dot/dashdot/longdash. shapes are display-only rect/circle/line marks in data
     coordinates (_series_shapes). Anything else is refused, never drawn as something else.
+    equal_axes=True shares one numeric scale for x and y across all traces.
     """
     traces = []
     if not isinstance(series, (list, tuple)):
@@ -1706,7 +1752,9 @@ def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None
         layout["shapes"] = shapes
     spec = {"data": traces, "layout": layout}
     _apply_axes(spec, axes)
+    _equal_series_axes(spec, equal_axes)
     _apply_annotations(spec, annotations)
+    spec = _series_native_layout(spec, width, height, font_size)
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -4450,7 +4498,9 @@ def _figure_spec(record: dict, spacing: str) -> dict:
     regular = kind in {"series", "multi-series", "bar", "stacked-bar", "matrix", "pie", "sankey", "waterfall"}
     if kind != "graph" and (selected != "normal" or "spacing" in record["args"]):
         spec = static_svg().apply_spacing(spec, selected,
-                    preserve_margin=("margin" in args or not regular))
+                    preserve_margin=("margin" in args or not regular),
+                    require_plot_area=(kind in {"series", "multi-series"} and
+                                       any(args.get(key) is not None for key in ("width", "height", "font_size"))))
     return _ink(spec, ink)
 
 
@@ -4597,7 +4647,8 @@ def _figure_fence_html(record: dict, spec: dict) -> str:
         raw = figure_svg(spec)
         image = figure_themed_svg(spec, label=label, ink=record["args"].get("ink")).replace(
             "<svg ", '<svg style="max-width:100%;height:auto" ', 1)
-    if not animated and record["kind"] in ("series", "multi-series"):
+    if (not animated and record["kind"] in ("series", "multi-series")
+            and not record["args"].get("equal_axes", False)):
         scrub = _series_scrub(spec, raw, image)
         if scrub:
             return scrub
@@ -4974,41 +5025,54 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
         elif len(traces) == 1 and traces[0].get("name") and traces[0]["name"] != (args.get("y_title") or ""):
             lines.append(f"凡例: {traces[0]['name']}")
         lines.append(f"y: {num(lo)} … {num(hi)}" if values else "y: 数値観測なし")
-        # 🎚️ One exact table, read like the page's scroll strip: one x per row, one column per series.
-        # Nothing is sampled or rounded; a series with two points at one x shows both, in input order.
-        xs = list(dict.fromkeys(v for t in traces for v in t["x"]))
-        if spec["layout"]["xaxis"].get("type") != "category" and all(type(v) in (int, float) for v in xs):
-            xs.sort()
-        series_names = ([args.get("y_title") or traces[0].get("name") or "y"] if len(traces) == 1 else
-                 [t.get("name") or f"系列{i + 1}" for i, t in enumerate(traces)])
-        names, columns = [], []
-        for i, trace in enumerate(traces):
-            names.append(series_names[i])
-            entry = args["series"][i] if kind == "multi-series" else args
-            fields = [trace["y"]]
-            if kind != "gif-series" and entry.get("point_labels") is not None:
-                fields.append(entry["point_labels"])
-                names.append("点ラベル" if len(traces) == 1 else series_names[i] + " 点ラベル")
-            for field in fields:
-                at = {}
-                for x, value in zip(trace["x"], field):
-                    at.setdefault(x, []).append(num(value))
-                columns.append(at)
-        x_title = args.get("x_title") or "x"
-        if cells(" | ".join([x_title, *names])) > width:
-            marks = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
-            keys = [marks[i] if i < len(marks) else f"#{i + 1}" for i in range(len(names))]
-            legend = ""
-            for entry in (f"{key} {name}" for key, name in zip(keys, names)):
-                if legend and cells(legend) + 2 + cells(entry) > width:
-                    lines.append(legend)
-                    legend = ""
-                legend = f"{legend}  {entry}" if legend else entry
-            lines.append(legend)
-            names = keys
-        if xs:
-            lines.append("観測値（x ごと・間引きなし）")
-            table([x_title, *names], [(x, *(", ".join(c.get(x, ["·"])) for c in columns)) for x in xs])
+        if args.get("equal_axes", False):
+            # A plane is ordered by the supplied observations, not by x.
+            # Repeated or reversed x coordinates are distinct positions.
+            lines.append("観測値（入力順・間引きなし）")
+            for i, trace in enumerate(traces):
+                entry = args["series"][i] if kind == "multi-series" else args
+                labels = entry.get("point_labels")
+                lines.append(trace.get("name") or f"系列{i + 1}")
+                table(["#", args.get("x_title") or "x", args.get("y_title") or "y", *(
+                        ["点ラベル"] if labels is not None else [])],
+                      [(j, x, y, *([labels[j]] if labels is not None else []))
+                       for j, (x, y) in enumerate(zip(trace["x"], trace["y"], strict=True))])
+        else:
+            # 🎚️ One exact table, read like the page's scroll strip: one x per row, one column per series.
+            # Nothing is sampled or rounded; a series with two points at one x shows both, in input order.
+            xs = list(dict.fromkeys(v for t in traces for v in t["x"]))
+            if spec["layout"]["xaxis"].get("type") != "category" and all(type(v) in (int, float) for v in xs):
+                xs.sort()
+            series_names = ([args.get("y_title") or traces[0].get("name") or "y"] if len(traces) == 1 else
+                     [t.get("name") or f"系列{i + 1}" for i, t in enumerate(traces)])
+            names, columns = [], []
+            for i, trace in enumerate(traces):
+                names.append(series_names[i])
+                entry = args["series"][i] if kind == "multi-series" else args
+                fields = [trace["y"]]
+                if kind != "gif-series" and entry.get("point_labels") is not None:
+                    fields.append(entry["point_labels"])
+                    names.append("点ラベル" if len(traces) == 1 else series_names[i] + " 点ラベル")
+                for field in fields:
+                    at = {}
+                    for x, value in zip(trace["x"], field):
+                        at.setdefault(x, []).append(num(value))
+                    columns.append(at)
+            x_title = args.get("x_title") or "x"
+            if cells(" | ".join([x_title, *names])) > width:
+                marks = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
+                keys = [marks[i] if i < len(marks) else f"#{i + 1}" for i in range(len(names))]
+                legend = ""
+                for entry in (f"{key} {name}" for key, name in zip(keys, names)):
+                    if legend and cells(legend) + 2 + cells(entry) > width:
+                        lines.append(legend)
+                        legend = ""
+                    legend = f"{legend}  {entry}" if legend else entry
+                lines.append(legend)
+                names = keys
+            if xs:
+                lines.append("観測値（x ごと・間引きなし）")
+                table([x_title, *names], [(x, *(", ".join(c.get(x, ["·"])) for c in columns)) for x in xs])
         for axis in ("x", "y"):
             if args.get(axis + "_guides") is not None:
                 lines.append(f"{axis} 基準: " + ", ".join(map(num, args[axis + "_guides"])))
