@@ -27,6 +27,35 @@ PYODIDE_BOOT_TIMEOUT_MS = 180_000   # 🐍 Cold Pyodide / worker boot only
 WARM_PYODIDE_TIMEOUT_MS = 30_000    # ⚡ Already-warm worker, local asset, or non-Pyodide async render
 
 
+def turn_dial(page, panel, symbol, part=None, cdp=None, cam=None):
+    """☎️ A hole of the shared rotary dial turned about the middle, to just past its stopper (or ``part`` of the way), and let go: the mouse, or a finger through ``cdp``."""
+    from pswlib.rotary_dial import rotary_travel
+    travel = rotary_travel(symbol, panel.get_attribute("data-dial"))
+    degrees = travel + 8 if part is None else travel * part
+    panel.locator(".ui-rotary-dial-plate").scroll_into_view_if_needed()
+    page.wait_for_timeout(400)                                                     # the plate has sprung back
+    plate, hole = panel.locator(".ui-rotary-dial-plate").bounding_box(), panel.locator(f'[data-rotary-hole="{symbol}"]').bounding_box()
+    cx, cy = plate["x"] + plate["width"] / 2, plate["y"] + plate["height"] / 2
+    dx, dy = hole["x"] + hole["width"] / 2 - cx, hole["y"] + hole["height"] / 2 - cy
+    for n in range(17):
+        a = math.radians(degrees * n / 16)
+        x, y = cx + dx * math.cos(a) - dy * math.sin(a), cy + dx * math.sin(a) + dy * math.cos(a)
+        if cdp:
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove" if n else "touchStart", "touchPoints": [{"x": x, "y": y, "id": 0}]})
+        else:
+            page.mouse.move(x, y)
+            if n == 0:
+                page.mouse.down()
+        if cam and n % 2 == 0:
+            cam.snap()
+    if cdp:
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    else:
+        page.mouse.up()
+    if cam:
+        cam.hold(300)
+
+
 def choose_library(page, source_id, value):
     menu = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator('summary', has_text="📚"))
     expect(menu).to_be_visible()
@@ -2202,25 +2231,11 @@ def test_model_studio_spatial_workspace_drag_stow_recall_and_rotary_dial(molecul
         page.locator("#model-undo").click()
         expect(status).to_have_text("↩️ 1つ前の操作に戻しました。")
 
-        # Open rotary dial, drag digit '4' clockwise past stopper, release to commit, then apply.
+        # ☎️ With a plain solid selected the shared dial's digits are its angle.
         page.locator("#model-rotary-panel > summary").click()
-        dial_svg = page.locator(".ui-rotary-svg")
-        dial_svg.scroll_into_view_if_needed()
-        dial_box = dial_svg.bounding_box()
-        hole_box = page.locator('[data-rotary-digit="4"]').bounding_box()
-        dcx = dial_box["x"] + dial_box["width"] / 2
-        dcy = dial_box["y"] + dial_box["height"] / 2
-        hx = hole_box["x"] + hole_box["width"] / 2
-        hy = hole_box["y"] + hole_box["height"] / 2
-        start_rad = math.atan2(hy - dcy, hx - dcx)
-        r = math.hypot(hx - dcx, hy - dcy)
-        page.mouse.move(hx, hy)
-        page.mouse.down()
-        for step in range(1, 13):
-            a = start_rad + math.radians(130 * step / 12)
-            page.mouse.move(dcx + r * math.cos(a), dcy + r * math.sin(a))
-        page.mouse.up()
-        expect(page.locator("#model-rotary-out")).to_have_text("4")
+        dial = page.locator('#model-rotary-panel [data-dial="1234567890"]')
+        turn_dial(page, dial, "4")
+        expect(dial.locator("[data-rotary-value]")).to_have_value("4")
         page.locator("#model-rotary-apply").click()
         expect(page.locator("#model-yaw-out")).to_have_text("4°")
 
@@ -2399,6 +2414,62 @@ def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chrom
         cam.hold(300)
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
         name = f"model-hand-{width}"
+        gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_tools_are_dialled_and_remember(molecule_chromium, width):
+    """☎️ The phone and the safe are solids that carry the shared rotary dial: a hole turned to the stopper and let go enters its symbol in the object
+    (a finger at 390, a mouse at 1280; the 0 travels 270°), let go early it enters nothing, and ↩️, a reload and the other tool keep each its own.
+    Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-dial-<width>-<UTC>.gif."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch) as context:
+        page = context.new_page()
+        errors, asked = [], []
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#model-studio")
+        status, pose = page.locator("#model-status"), page.locator("#model-pose-summary")
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        page.on("request", lambda request: asked.append(request.url))
+        cdp, cam = context.new_cdp_session(page) if touch else None, gif_recorder.GifCamera(page)
+        phone, safe = page.locator('#model-rotary-panel [data-dial="1234567890"]'), page.locator('#model-rotary-panel [data-dial="ABCDEF"]')
+        page.locator("#model-workspace-box [data-tool='0']").click()
+        expect(phone).to_be_visible()
+        expect(safe).to_be_hidden()
+        for symbol, shown in (("1", "1"), ("0", "10")):
+            turn_dial(page, phone, symbol, cdp=cdp, cam=cam)
+            expect(pose).to_contain_text(f"☎️ 黒電話「{shown}」")
+        turn_dial(page, phone, "5", part=.5, cdp=cdp, cam=cam)
+        expect(pose).to_contain_text("☎️ 黒電話「10」")
+        page.locator("#model-undo").click()
+        expect(pose).to_contain_text("☎️ 黒電話「1」")
+        expect(phone.locator("[data-rotary-value]")).to_have_value("1")
+        phone.locator("[data-rotary-value]").fill("119")                           # ⌨️ the exact way in changes the same object
+        expect(pose).to_contain_text("☎️ 黒電話「119」")
+        phone.locator("[data-rotary-backspace]").click()
+        expect(pose).to_contain_text("☎️ 黒電話「11」")
+        page.locator("#model-cmd").fill("金庫")
+        page.locator("#model-cmd-run").click()
+        expect(safe).to_be_visible()
+        expect(phone).to_be_hidden()
+        turn_dial(page, safe, "C", cdp=cdp, cam=cam)
+        expect(pose).to_contain_text("🔐 金庫「C」")
+        page.reload()
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        expect(pose).to_contain_text("🔐 金庫「C」")
+        expect(safe.locator("[data-rotary-value]")).to_have_value("C")
+        page.locator("#model-stage [data-model-obj='obj-2']").focus()
+        page.keyboard.press("Enter")
+        expect(pose).to_contain_text("☎️ 黒電話「11」")
+        expect(phone.locator("[data-rotary-value]")).to_have_value("11")
+        assert page.locator("#model-view").evaluate("el => el.data.filter(d => d.type === 'mesh3d').length") == 3
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert all(url.startswith((origin, "blob:", "data:")) or "pyodide" in url for url in asked), asked   # nothing is dialled
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
+        name = f"model-dial-{width}"
         gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
         assert not errors, errors
 

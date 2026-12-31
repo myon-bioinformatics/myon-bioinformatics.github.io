@@ -1,24 +1,18 @@
-"""Reusable spatial workspace state engine and spring-return rotary dial for 3D Studio.
+"""Reusable spatial workspace state engine for 3D Studio.
 
 Separates four responsibilities:
 1. Local object shape (immutable ``mesh3d`` coordinates).
 2. Workspace state (pose, stowed/recall preservation, undo history, single source of truth).
-3. Input adapters (a hand on the 3D view through PSWB ``hand.js``, pointer drag on the floor pad, PSWB ``dial_html`` knobs, SVG rotary dial,
+3. Input adapters (a hand on the 3D view through PSWB ``hand.js``, pointer drag on the floor pad, PSWB ``dial_html`` knobs and ``rotary_dial_html``,
    text/voice-precursor commands). A hand is a ray into the workspace (``pickObject`` / ``followRay``), so a tracked AR hand fits the same place.
 4. Presentation (SVG floor pad, stowed tray, Plotly ``mesh3d`` host in ``scripts/model_studio.py``).
 
-Both ``WORKSPACE_JS`` and ``ROTARY_DIAL_JS`` keep their state/math functions pure so
+``WORKSPACE_JS`` keeps its state/math functions pure so
 they can be unit-tested in Node without DOM globals and reused by future AR/voice adapters.
 """
 from __future__ import annotations
 
 import html
-import math
-
-ROTARY_DIAL_DIGITS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
-ROTARY_STOPPER_DEG = 35
-ROTARY_BASE_SWEEP_DEG = 55
-ROTARY_STEP_DEG = 25
 
 WORKSPACE_CSS = """
 .ui-model-workspace-box{display:grid;gap:.5rem;margin-top:.75rem;padding:.65rem;border:1px solid var(--ui-border,#8888);border-radius:var(--ui-radius,8px);background:var(--ui-panel,transparent);min-width:0;box-sizing:border-box}
@@ -52,31 +46,12 @@ WORKSPACE_CSS = """
 .ui-model-cmd-form .ui-button{flex:0 0 auto;min-height:38px}
 #model-rotary-panel{border:1px solid var(--ui-border,#8888);border-radius:var(--ui-radius,8px);padding:.45rem .6rem;min-width:0}
 #model-rotary-panel>summary{cursor:pointer;font-weight:600;font-size:.9rem}
+#model-rotary-panel>[data-dial]{display:grid;justify-items:center;margin-top:.5rem}
+#model-rotary-panel>[hidden]{display:none}
 @media(max-width:420px){
   .ui-model-stage-wrap{max-width:100%}
   .ui-model-ws-actions .ui-button{flex:1 1 auto}
 }
-"""
-
-ROTARY_DIAL_CSS = """
-.ui-rotary-dial{display:grid;justify-items:center;gap:.5rem;margin-top:.5rem;min-width:0}
-.ui-rotary-svg{width:min(100%,220px);height:auto;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
-.ui-rotary-plate{fill:var(--ui-bg,#f8fafc);stroke:var(--ui-border,#64748b);stroke-width:3}
-.ui-rotary-hub{fill:var(--ui-panel,#e2e8f0);stroke:var(--ui-border,#64748b);stroke-width:2}
-.ui-rotary-number{font-family:var(--ui-font-mono);font-size:15px;font-weight:700;fill:var(--ui-fg,currentColor);text-anchor:middle;dominant-baseline:central;pointer-events:none}
-.ui-rotary-wheel{transform-origin:110px 110px;transform:rotate(var(--ui-rotary-angle,0deg))}
-.ui-rotary-dial[data-rotary-returning="true"] .ui-rotary-wheel{transition:transform 360ms cubic-bezier(.22,1.2,.36,1)}
-@media(prefers-reduced-motion:reduce){
-  .ui-rotary-dial[data-rotary-returning="true"] .ui-rotary-wheel{transition:none}
-}
-.ui-rotary-hole{cursor:grab}
-.ui-rotary-hole:focus-visible circle{stroke:var(--ui-accent,#3b82a0);stroke-width:3.5}
-.ui-rotary-hole circle{fill:color-mix(in srgb,var(--ui-panel,#94a3b8) 38%,transparent);stroke:var(--ui-fg,currentColor);stroke-width:1.8}
-.ui-rotary-dial[data-rotary-hit="true"] .ui-rotary-hole[data-active="true"] circle{fill:color-mix(in srgb,var(--ui-accent,#3b82a0) 40%,transparent);stroke:var(--ui-accent,#3b82a0);stroke-width:2.8}
-.ui-rotary-stopper{fill:var(--ui-accent,#3b82a0);stroke:var(--ui-bg,#fff);stroke-width:1.5;pointer-events:none}
-.ui-rotary-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.4rem;width:100%}
-.ui-rotary-out{font-family:var(--ui-font-mono);font-size:.95rem;min-width:4ch;padding:.2rem .55rem;border:1px solid var(--ui-border,#888);border-radius:var(--ui-radius,6px);text-align:center;background:var(--ui-bg,transparent)}
-.ui-rotary-hint{margin:0;font-size:.8rem;color:var(--ui-muted,inherit);text-align:center;overflow-wrap:anywhere}
 """
 
 WORKSPACE_JS = r"""
@@ -102,6 +77,9 @@ const clonePose = pose => ({
   rotation: [pose.rotation[0], pose.rotation[1], pose.rotation[2]],
   scale: pose.scale,
 });
+// ☎️ A virtual tool is an object that carries a dial: its symbols, and what was entered on it.
+const carried = obj => obj.dial ? {dial: obj.dial, value: obj.value ?? ""} : {};
+const enters = (dial, value) => typeof value === "string" && value.length <= 40 && [...value].every(symbol => dial.includes(symbol));
 const normZero = v => v === 0 ? 0 : v;
 const clampNum = (v, lo, hi) => normZero(Math.min(hi, Math.max(lo, v)));
 const wrapDeg = d => {
@@ -216,6 +194,7 @@ function snapshotWorkspace(state) {
       shape: cloneShape(obj.shape),
       pose: clonePose(obj.pose),
       stowed: Boolean(obj.stowed),
+      ...carried(obj),
     })),
   };
 }
@@ -264,13 +243,29 @@ function applyWorkspaceOp(state, op, {recordHistory = true} = {}) {
     if (next.objects.length >= WORKSPACE_MAX_OBJECTS) return {ok: false, state, errorKey: "too_many_objects"};
     const src = target() ?? next.objects[0];
     const id = `obj-${next.nextId}`;
-    const label = `物体 ${next.nextId}`;
+    const label = src.dial ? `${src.label.replace(/ \d+$/, "")} ${next.nextId}` : `物体 ${next.nextId}`;
     next.nextId += 1;
     const pose = clonePose(src.pose);
     pose.position[0] = clampNum(roundNum(pose.position[0] + 2.5), -WORKSPACE_POS_LIMIT, WORKSPACE_POS_LIMIT);
-    next.objects.push({id, label, shape: cloneShape(src.shape), pose, stowed: false});
+    next.objects.push({id, label, shape: cloneShape(src.shape), pose, stowed: false, ...carried({dial: src.dial})});
     next.selected = id;
     return {ok: true, state: next, messageKey: "copied", detail: {id, label}};
+  }
+  if (op.type === "add_tool") {   // to the right of what stands there
+    if (next.objects.length >= WORKSPACE_MAX_OBJECTS) return {ok: false, state, errorKey: "too_many_objects"};
+    const id = `obj-${next.nextId}`, label = next.objects.some(o => o.label === op.label) ? `${op.label} ${next.nextId}` : op.label, [low] = boxOf(op.shape)[0];
+    const edge = Math.max(...next.objects.filter(o => !o.stowed).map(o => boxOf(applyPoseToMesh(o.shape, o.pose))[0][1])), pose = defaultPose();
+    if (Number.isFinite(edge)) pose.position[0] = clampNum(roundNum(edge - low * 1.5), -WORKSPACE_POS_LIMIT, WORKSPACE_POS_LIMIT);
+    next.nextId += 1;
+    next.objects.push({id, label, shape: cloneShape(op.shape), pose, stowed: false, ...carried(op)});
+    next.selected = id;
+    return {ok: true, state: next, messageKey: "tool_added", detail: {id, label}};
+  }
+  if (op.type === "enter") {
+    const obj = target();
+    if (!obj?.dial || !enters(obj.dial, op.value)) return {ok: false, state, errorKey: "bad_op"};
+    obj.value = op.value;
+    return {ok: true, state: next, messageKey: "entered", detail: {id: obj.id, value: obj.value}};
   }
   if (op.type === "move") {
     const obj = target();
@@ -383,7 +378,7 @@ const numToken = s => {
  * right on the screen. An object named in the text is the one meant, else the selected one. */
 function plainCommand(text, state, say, right) {
   let rest = text.toLowerCase().replace(/\s+/g, "");
-  const named = [...state.objects].map(obj => [normalizeCmdText(obj.label).toLowerCase().replace(/\s+/g, ""), obj]).sort((a, b) => b[0].length - a[0].length).find(([label]) => rest.includes(label));
+  const named = [...state.objects].map(obj => [normalizeCmdText(obj.label).toLowerCase().replace(/[^\p{L}\p{N}-]/gu, ""), obj]).sort((a, b) => b[0].length - a[0].length).find(([label]) => rest.includes(label));
   if (named) rest = rest.replaceAll(named[0], "");
   const obj = named?.[1] ?? findObj(state), id = named?.[1].id, all = /全部|全て|すべて|みんな/.test(rest), numbers = (rest.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number), [n] = numbers;
   const spots = [...rest.matchAll(/([xyz])(?:=|:|は|を)?(-?\d+(?:\.\d+)?)/g)].map(m => ["xyz".indexOf(m[1]), +m[2]]), op = more => ({ok: true, op: {...more, ...id ? {id} : {}}});
@@ -547,6 +542,7 @@ function serializeWorkspace(state) {
       shape: cloneShape(obj.shape),
       pose: clonePose(obj.pose),
       stowed: Boolean(obj.stowed),
+      ...carried(obj),
     })),
   };
 }
@@ -561,6 +557,7 @@ function validateWorkspaceData(data, isValidMeshObj) {
     if (typeof obj.label !== "string" || !obj.label.trim()) return false;
     if (typeof obj.stowed !== "boolean") return false;
     if (!isValidMeshObj(obj.shape)) return false;
+    if ((Object.hasOwn(obj, "dial") || Object.hasOwn(obj, "value")) && !(typeof obj.dial === "string" && obj.dial.length >= 2 && obj.dial.length <= 12 && enters(obj.dial, obj.value))) return false;
     const pose = obj.pose;
     if (!pose || typeof pose !== "object") return false;
     if (!Array.isArray(pose.position) || pose.position.length !== 3 || !pose.position.every(Number.isFinite)) return false;
@@ -587,206 +584,20 @@ function hydrateWorkspace(data) {
       shape: cloneShape(obj.shape),
       pose: clonePose(obj.pose),
       stowed: Boolean(obj.stowed),
+      ...carried(obj),
     })),
     history: [],
   };
 }
 """
 
-ROTARY_DIAL_JS = r"""
-const ROTARY_DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
-const ROTARY_STOPPER_DEG = 35;
-const ROTARY_HIT_RATIO = 0.85;
-
-function rotaryTargetSweep(digit) {
-  const idx = ROTARY_DIGITS.indexOf(String(digit));
-  if (idx < 0) return 0;
-  return 55 + idx * 25;
-}
-
-function rotaryRestAngle(digit) {
-  return ROTARY_STOPPER_DEG - rotaryTargetSweep(digit);
-}
-
-function rotaryClampProgress(rawDeltaDeg, targetDeg) {
-  if (!Number.isFinite(targetDeg) || targetDeg <= 0) return {angle: 0, ratio: 0, hit: false};
-  const safe = Number.isFinite(rawDeltaDeg) ? rawDeltaDeg : 0;
-  const angle = Math.max(0, Math.min(targetDeg, safe));
-  const ratio = angle / targetDeg;
-  return {angle, ratio, hit: ratio >= ROTARY_HIT_RATIO};
-}
-
-function unwrapDeltaDeg(prevDeg, curDeg) {
-  let delta = curDeg - prevDeg;
-  if (delta > 180) delta -= 360;
-  if (delta < -180) delta += 360;
-  return delta;
-}
-
-function bindRotaryDial(root = document) {
-  for (const box of root.querySelectorAll("[data-ui-rotary-dial]")) {
-    if (box.dataset.uiRotaryBound) continue;
-    box.dataset.uiRotaryBound = "true";
-    const svg = box.querySelector(".ui-rotary-svg");
-    const wheel = box.querySelector("[data-rotary-wheel]");
-    const out = box.querySelector("[data-rotary-output]");
-    const clearBtn = box.querySelector("[data-rotary-clear]");
-    let sequence = "";
-    let active = null;
-
-    const showSeq = () => { if (out) out.textContent = sequence || "—"; };
-    const commitDigit = digit => {
-      sequence = (sequence + String(digit)).slice(-4);
-      showSeq();
-      box.dispatchEvent(new CustomEvent("ui-rotary-commit", {
-        bubbles: true,
-        detail: {digit: String(digit), sequence},
-      }));
-    };
-    const angleAt = (clientX, clientY) => {
-      const r = svg.getBoundingClientRect();
-      return Math.atan2(clientY - (r.top + r.height / 2), clientX - (r.left + r.width / 2)) * 180 / Math.PI;
-    };
-    const paintAngle = (angle, hit) => {
-      if (wheel) wheel.style.setProperty("--ui-rotary-angle", `${angle}deg`);
-      box.dataset.rotaryHit = hit ? "true" : "false";
-    };
-    const release = () => {
-      if (!active) return;
-      const done = active;
-      active = null;
-      done.hole.removeAttribute("data-active");
-      box.dataset.rotaryReturning = "true";
-      paintAngle(0, false);
-      if (done.hit) commitDigit(done.digit);
-    };
-
-    for (const hole of box.querySelectorAll("[data-rotary-digit]")) {
-      hole.addEventListener("pointerdown", event => {
-        if (event.button) return;
-        event.preventDefault();
-        const digit = hole.dataset.rotaryDigit;
-        const target = rotaryTargetSweep(digit);
-        active = {
-          pointerId: event.pointerId,
-          hole,
-          digit,
-          target,
-          lastDeg: angleAt(event.clientX, event.clientY),
-          accum: 0,
-          hit: false,
-        };
-        delete box.dataset.rotaryReturning;
-        hole.dataset.active = "true";
-        svg.setPointerCapture?.(event.pointerId);
-        paintAngle(0, false);
-      });
-      hole.addEventListener("keydown", event => {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        event.preventDefault();
-        const digit = hole.dataset.rotaryDigit;
-        const target = rotaryTargetSweep(digit);
-        delete box.dataset.rotaryReturning;
-        hole.dataset.active = "true";
-        paintAngle(target, true);
-        setTimeout(() => {
-          hole.removeAttribute("data-active");
-          box.dataset.rotaryReturning = "true";
-          paintAngle(0, false);
-          commitDigit(digit);
-        }, 90);
-      });
-    }
-    svg.addEventListener("pointermove", event => {
-      if (!active || event.pointerId !== active.pointerId) return;
-      const cur = angleAt(event.clientX, event.clientY);
-      active.accum += unwrapDeltaDeg(active.lastDeg, cur);
-      active.lastDeg = cur;
-      const progress = rotaryClampProgress(active.accum, active.target);
-      active.hit = progress.hit;
-      paintAngle(progress.angle, progress.hit);
-    });
-    for (const kind of ["pointerup", "pointercancel", "lostpointercapture"]) {
-      svg.addEventListener(kind, event => {
-        if (active && event.pointerId === active.pointerId) release();
-      });
-    }
-    if (clearBtn) {
-      clearBtn.addEventListener("click", () => {
-        sequence = "";
-        showSeq();
-      });
-    }
-    showSeq();
-  }
-}
-"""
+DIGITS = "1234567890"
 
 
-def rotary_dial_html(
-    id_prefix: str = "model-rotary",
-    *,
-    label: str = "黒電話式 回転ダイヤル",
-    apply_label: str = "角度へ適用 (°)",
-    clear_label: str = "クリア",
-    hint: str = "数字の穴をストッパーまで時計回りに回して離すと確定します。",
-) -> str:
-    """Render an accessible inline-SVG rotary dial with spring return and stopper hit detection."""
-    cx, cy, radius, hole_r = 110.0, 110.0, 74.0, 15.0
-    printed = []
-    holes = []
-    for idx, digit in enumerate(ROTARY_DIAL_DIGITS):
-        sweep = ROTARY_BASE_SWEEP_DEG + idx * ROTARY_STEP_DEG
-        rest_deg = ROTARY_STOPPER_DEG - sweep
-        rad = math.radians(rest_deg)
-        hx = cx + radius * math.cos(rad)
-        hy = cy + radius * math.sin(rad)
-        printed.append(
-            f'<text class="ui-rotary-number" x="{hx:.2f}" y="{hy:.2f}">{digit}</text>'
-        )
-        aria = html.escape(f"ダイヤル {digit}", quote=True)
-        holes.append(
-            f'<g class="ui-rotary-hole" role="button" tabindex="0" data-rotary-digit="{digit}" aria-label="{aria}">'
-            f'<circle cx="{hx:.2f}" cy="{hy:.2f}" r="{hole_r:.1f}"></circle></g>'
-        )
-    stop_rad = math.radians(ROTARY_STOPPER_DEG - 10)
-    sx0 = cx + 52.0 * math.cos(stop_rad)
-    sy0 = cy + 52.0 * math.sin(stop_rad)
-    sx1 = cx + 98.0 * math.cos(stop_rad)
-    sy1 = cy + 98.0 * math.sin(stop_rad)
-    stop_rad2 = math.radians(ROTARY_STOPPER_DEG - 3)
-    sx2 = cx + 98.0 * math.cos(stop_rad2)
-    sy2 = cy + 98.0 * math.sin(stop_rad2)
-    sx3 = cx + 52.0 * math.cos(stop_rad2)
-    sy3 = cy + 52.0 * math.sin(stop_rad2)
-    esc_label = html.escape(label, quote=True)
-    esc_apply = html.escape(apply_label, quote=True)
-    esc_clear = html.escape(clear_label, quote=True)
-    esc_hint = html.escape(hint, quote=False)
-    esc_prefix = html.escape(id_prefix, quote=True)
-    return (
-        f'<div class="ui-rotary-dial" data-ui-rotary-dial id="{esc_prefix}">'
-        f'<svg class="ui-rotary-svg" viewBox="0 0 220 220" role="group" aria-label="{esc_label}">'
-        f'<circle class="ui-rotary-plate" cx="110" cy="110" r="102"></circle>'
-        f'<circle class="ui-rotary-hub" cx="110" cy="110" r="44"></circle>'
-        f'{"".join(printed)}'
-        f'<g class="ui-rotary-wheel" data-rotary-wheel>{"".join(holes)}</g>'
-        f'<path class="ui-rotary-stopper" data-rotary-stopper '
-        f'd="M{sx0:.2f},{sy0:.2f} L{sx1:.2f},{sy1:.2f} L{sx2:.2f},{sy2:.2f} L{sx3:.2f},{sy3:.2f} Z"></path>'
-        f'</svg>'
-        f'<div class="ui-rotary-bar">'
-        f'<output class="ui-rotary-out" id="{esc_prefix}-out" data-rotary-output>—</output>'
-        f'<button type="button" class="ui-button" id="{esc_prefix}-apply" data-rotary-apply>{esc_apply}</button>'
-        f'<button type="button" class="ui-button" id="{esc_prefix}-clear" data-rotary-clear>{esc_clear}</button>'
-        f'</div>'
-        f'<p class="ui-rotary-hint">{esc_hint}</p>'
-        f'</div>'
-    )
-
-
-def workspace_stage_html(words: dict[str, str], phrases: list[str]) -> str:
+def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[dict]) -> str:
     """Render the interactive spatial pad, PSWB dials, command bar, and rotary dial."""
     from pswlib.controls import dial_html
+    from pswlib.rotary_dial import rotary_dial_html
 
     esc = {k: html.escape(v, quote=True) for k, v in words.items()}
     yaw_dial = dial_html(
@@ -807,13 +618,14 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str]) -> str:
         label=words["dial_scale"],
         attrs='id="model-scale"',
     )
-    rotary = rotary_dial_html(
-        "model-rotary",
-        label=words["rotary_summary"],
-        apply_label=words["rotary_apply"],
-        clear_label=words["rotary_clear"],
-        hint=words["rotary_hint"],
-    )
+    said = {key.removeprefix("rotary_dial_"): text for key, text in words.items() if key.startswith("rotary_dial_")}
+    # ☎️ One dial for each set of symbols: the digits serve the phone and, for a plain solid, its angle.
+    rotary = "".join(
+        f'<div data-dial="{html.escape(symbols, quote=True)}"{" hidden" if symbols != DIGITS else ""}>'
+        + rotary_dial_html(element_id=f"model-rotary-{n}", symbols=symbols, words={**said, "label": words["rotary_summary"]}) + "</div>"
+        for n, symbols in enumerate(dict.fromkeys([DIGITS, *(tool["dial"] for tool in tools)]))
+    ) + f'<button type="button" class="ui-button" id="model-rotary-apply">{esc["rotary_apply"]}</button>'
+    carriers = "".join(f'<button type="button" class="ui-button" data-tool="{n}">{html.escape(tool["name"])}</button>' for n, tool in enumerate(tools))
     grid_lines = "".join(
         f'<line class="ui-model-grid" x1="{v}" y1="-7" x2="{v}" y2="7"></line>'
         f'<line class="ui-model-grid" x1="-7" y1="{v}" x2="7" y2="{v}"></line>'
@@ -831,7 +643,7 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str]) -> str:
         f'<button type="button" class="ui-button" id="model-recall" disabled>{esc["ws_recall"]}</button>'
         f'<button type="button" class="ui-button" id="model-undo" disabled>{esc["ws_undo"]}</button>'
         f'<button type="button" class="ui-button" id="model-redo" disabled>{esc["ws_redo"]}</button>'
-        f'<button type="button" class="ui-button" id="model-reset-pose">{esc["ws_reset"]}</button>'
+        f'<button type="button" class="ui-button" id="model-reset-pose">{esc["ws_reset"]}</button>{carriers}'
         '</div>'
         '<div class="ui-model-stage-wrap">'
         f'<svg id="model-stage" viewBox="-10 -10 20 20" role="group" aria-label="{esc["ws_stage_label"]}">'

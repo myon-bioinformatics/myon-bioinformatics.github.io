@@ -1,12 +1,11 @@
 """Portfolio mesh editor: native Plotly mesh3d data, not a second 3D engine."""
 import html
 import json
+import math
 from pathlib import Path
 import runpy
 
 from scripts.model_workspace import (
-    ROTARY_DIAL_CSS,
-    ROTARY_DIAL_JS,
     WORKSPACE_CSS,
     WORKSPACE_JS,
     workspace_stage_html,
@@ -106,7 +105,7 @@ async function decodeToon(text) {
 }
 const keys = ["type", "x", "y", "z", "i", "j", "k"];
 """ + VALIDATE + r"""
-""" + WORKSPACE_JS + ROTARY_DIAL_JS + r"""
+""" + WORKSPACE_JS + r"""
 let saved, workspace, plotly, webgl, revision = 0, syncingDials = false, resetWorkspaceOnRender = false, drawn, held = null, drag = null;
 const [keptWorkspace, keepWorkspace] = keeper("pswb-drafts:myon-portable-model-desk");   // ♻️ the workspace as this browser last had it
 const unit = $("unit"), ground = $("ground"), inspectBtn = $("inspect");
@@ -116,7 +115,7 @@ const poseOut = $("pose-summary"), addObjBtn = $("add-obj"), stowBtn = $("stow")
 const recallBtn = $("recall"), undoBtn = $("undo"), redoBtn = $("redo"), resetBtn = $("reset-pose");
 const yawInput = $("yaw"), yawOut = $("yaw-out"), scaleInput = $("scale"), scaleOut = $("scale-out");
 const cmdForm = $("cmd-form"), cmdInput = $("cmd"), rotaryPanel = $("rotary-panel");
-const rotaryOut = $("rotary-out"), rotaryApply = $("rotary-apply");
+const rotaryApply = $("rotary-apply"), dials = [...rotaryPanel.querySelectorAll("[data-dial]")];
 const askMesh = (op, input) => new Promise((resolve, reject) => {
   if (home.dispatchEvent(new CustomEvent("ui-toon", {bubbles: true, cancelable: true, detail: {op, input, resolve, reject}}))) reject(Error("no mesh host"));
 });
@@ -171,7 +170,7 @@ const currentExportMesh = () => {
 };
 const sayWsMessage = key => {
   const map = {
-    copied: "ws_copied", moved: "ws_moved", rotated: "ws_rotated", scaled: "ws_scaled",
+    copied: "ws_copied", tool_added: "ws_tool_added", entered: "ws_entered", moved: "ws_moved", rotated: "ws_rotated", scaled: "ws_scaled",
     stowed: "ws_stowed", recalled: "ws_recalled", recalled_all: "ws_recalled_all",
     aligned: "ws_aligned", reset: "ws_reset_done", undone: "ws_undone",
     redone: "ws_redone", selected: "ws_selected", shape_updated: "ws_shape_updated",
@@ -198,6 +197,19 @@ function syncSourceFromSelected() {
   drawn = source.value = text;
   source.dispatchEvent(new Event("input", {bubbles: true}));   // the kept draft follows what is shown
   formatLabel.textContent = "JSON";
+}
+// ☎️ The selected tool's own dial, showing what the tool holds; a plain solid gets the digits, for its angle.
+let dialled;
+function showDial(sel) {
+  const symbols = sel.dial ?? dials[0].dataset.dial, changed = dialled !== sel.id;
+  dialled = sel.id;
+  rotaryApply.hidden = Boolean(sel.dial);
+  if (changed && sel.dial) rotaryPanel.open = true;
+  for (const panel of dials) {
+    const field = panel.querySelector("[data-rotary-value]"), value = sel.dial ? sel.value : changed ? "" : field.value;
+    panel.hidden = panel.dataset.dial !== symbols;
+    if (!panel.hidden && field.value !== value) { field.value = value; field.dispatchEvent(new Event("input", {bubbles: true})); }
+  }
 }
 const SVG_NS = "http://www.w3.org/2000/svg";
 function paintStage() {
@@ -256,7 +268,8 @@ function paintStage() {
     const [px, py, pz] = sel.pose.position;
     const [, , rz] = sel.pose.rotation;
     stowBtn.disabled = sel.stowed;
-    poseOut.textContent = `${sel.label} · (${roundNum(px, 2)}, ${roundNum(py, 2)}, ${roundNum(pz, 2)}) · ${roundNum(rz, 1)}° · ${roundNum(sel.pose.scale, 2)}×${sel.stowed ? " [退避中]" : ""}`;
+    showDial(sel);
+    poseOut.textContent = `${sel.label}${sel.value ? `「${sel.value}」` : ""} · (${roundNum(px, 2)}, ${roundNum(py, 2)}, ${roundNum(pz, 2)}) · ${roundNum(rz, 1)}° · ${roundNum(sel.pose.scale, 2)}×${sel.stowed ? " [退避中]" : ""}`;
     syncingDials = true;
     yawInput.value = String(rz);
     yawInput.closest("[data-ui-dial]")?.style.setProperty("--ui-dial-angle", dialAngle(rz, -180, 180) + "deg");
@@ -437,6 +450,11 @@ scaleInput.addEventListener("input", () => {
 cmdForm.addEventListener("submit", event => {
   event.preventDefault();
   if (!workspace) return;
+  const bare = text => text.replace(/[^\p{L}\p{N}]/gu, ""), tool = input.tools.find(({name}) => { const asked = bare(cmdInput.value), rest = asked.replace(bare(name), ""); return rest !== asked && /^(を?(出|置|追加|持).*)?$/.test(rest); });
+  if (tool && !workspace.objects.some(({label}) => label.startsWith(tool.name))) {   // a tool that is not there yet comes when it is named
+    if (bringTool(tool)?.ok) cmdInput.value = "";
+    return;
+  }
   const parsed = parseWorkspaceCommand(cmdInput.value, workspace, input.say, rightward());
   if (!parsed.ok) {
     say("cmd_hint");
@@ -445,12 +463,18 @@ cmdForm.addEventListener("submit", event => {
   const result = runOp(parsed.op);
   if (result?.ok) cmdInput.value = "";
 });
-rotaryPanel.addEventListener("ui-rotary-commit", event => {
-  status.textContent = `${words.rotary_committed} ${event.detail.sequence}`;
+// The shared dial turns, springs back and edits its field; whatever the field then holds becomes the tool's value, one step back each time.
+for (const kind of ["ui-rotary-dial", "input", "click", "pointerup"]) rotaryPanel.addEventListener(kind, event => {
+  const sel = selectedObj(), field = event.target.closest("[data-dial]")?.querySelector("[data-rotary-value]");
+  if (!field || !sel?.dial || field.value === sel.value) return;
+  if (!enters(sel.dial, field.value)) { field.value = sel.value; return; }
+  runOp({type: "enter", id: sel.id, value: field.value});
 });
+for (const button of home.querySelectorAll("#model-workspace-box [data-tool]")) button.addEventListener("click", () => bringTool(input.tools[button.dataset.tool]));
+const bringTool = ({name, dial, mesh}) => runOp({type: "add_tool", label: name, dial, shape: mesh}, {syncSource: true});
 rotaryApply.addEventListener("click", () => {
   if (!workspace) return;
-  const raw = rotaryOut.textContent.trim();
+  const raw = dials[0].querySelector("[data-rotary-value]").value;
   if (!/^\d+$/.test(raw)) {
     say("rotary_empty");
     return;
@@ -739,13 +763,31 @@ $("file").addEventListener("change", async event => {
   } catch (error) { if (revision === startedAt) status.textContent = error.message; }
 });
 bindDial(home);
-bindRotaryDial(home);
 try {
   const data = JSON.parse(keptWorkspace());
   if (validateWorkspaceData(data, isValidMeshObj)) workspace = hydrateWorkspace(data);   // the text beside it is the selected object's, kept as its draft
 } catch {}
 render();
 """
+
+
+def tool_mesh(size, face, around=16):
+    """☎️ A virtual tool's solid, closed and wound outward: a box ``size`` [x, y, z] whose top leans back, and the round ``face`` (its radius) on the slope."""
+    x, y, z = (value / 2 for value in size)
+    box = [(-x, -y, 0), (x, -y, 0), (x, y, 0), (-x, y, 0), (-x, -y, z), (x, -y, z), (x, y, 2 * z), (-x, y, 2 * z)]
+    quads = [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    long = math.hypot(2 * y, z)
+    along, out = (0, 2 * y / long, z / long), (0, -z / long, 2 * y / long)   # up the slope, and off it
+    rim = lambda lift: [tuple(centre + face * (math.cos(turn) * side + math.sin(turn) * up) + lift * off for centre, side, up, off in zip((0, 0, 1.5 * z), (1, 0, 0), along, out))   # noqa: E731
+                        for turn in (math.tau * n / around for n in range(around))]
+    points = box + rim(0) + rim(face / 5)
+    low, high = range(8, 8 + around), range(8 + around, 8 + 2 * around)
+    faces = [part for a, b, c, d in quads for part in ((a, b, c), (a, c, d))]
+    faces += [(high[0], high[n], high[n + 1]) for n in range(1, around - 1)] + [(low[0], low[n + 1], low[n]) for n in range(1, around - 1)]
+    for n in range(around):
+        after = (n + 1) % around
+        faces += [(low[n], low[after], high[after]), (low[n], high[after], high[n])]
+    return {"type": "mesh3d", **{axis: [round(point[n], 4) for point in points] for n, axis in enumerate("xyz")}, **{key: [one[n] for one in faces] for n, key in enumerate("ijk")}}
 
 
 def model_panel(ui):
@@ -776,7 +818,7 @@ def model_panel(ui):
     preview = (
         '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}">'
         '<div id="model-view" data-state="pending" role="img" aria-label="{preview}">{ready}</div>'
-    ).format_map(values) + workspace_stage_html(words, data["phrases"]) + '</section>'
+    ).format_map(values) + workspace_stage_html(words, data["phrases"], data["tools"]) + '</section>'
     editor = """<section data-ui-design-region="source" data-ui-design-live aria-label="{source}">
 <label for="model-source">{source} <output id="model-format" class="ui-tag" for="model-source"></output>
 <textarea class="ui-input" id="model-source" data-ui-draft="myon-portable-model" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>
@@ -803,11 +845,12 @@ def model_panel(ui):
         "library": values["picker"] + design["chooser"], "workspace": workspace,
     }) + '<noscript><p>{noscript}</p></noscript></main>'.format_map(values)
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
-        "./vendor/plotly.js", SCRIPT, data={"words": words, "samples": samples, "say": data["say"]})
+        "./vendor/plotly.js", SCRIPT, data={"words": words, "samples": samples, "say": data["say"],
+              "tools": [{"name": tool["name"], "dial": tool["dial"], "mesh": tool_mesh([tool[axis] for axis in "xyz"], tool["face"])} for tool in data["tools"]]})
     chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
     page = psw_page.render_document(
         title=title,
         trusted_html=body + chrome + _psw_shared.module_script(entry),
-        css=psw_sources.bundled_css() + psw_sources.DIAL_CSS + CSS + WORKSPACE_CSS + ROTARY_DIAL_CSS + design["css"] + rich.LIBRARY_PICKER_CSS,
+        css=psw_sources.bundled_css() + psw_sources.DIAL_CSS + CSS + WORKSPACE_CSS + design["css"] + rich.LIBRARY_PICKER_CSS,
     )
     return {"tools/#model-studio": psw_page.add_part(page, {"js": rich.document_design_js(design, "model-design-panel")})}   # ⚙️ the shared preference binder
