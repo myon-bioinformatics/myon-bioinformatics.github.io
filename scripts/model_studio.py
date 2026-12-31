@@ -476,17 +476,18 @@ cmdForm.addEventListener("submit", event => {
 });
 // 🎙️ Voice: off until one of its buttons is pressed, and each says where the sound goes. What is settled goes through tell() at once, with no send button.
 const voiceBar = $("voice"), heardOut = $("heard"), ears = [...voiceBar.querySelectorAll("[data-voice]")];
-let ear, offered = [];
+let ear;
 const showVoice = state => {
-  const on = state === "preparing" || state === "live";
+  const on = ["preparing", "fetching", "live"].includes(state);
   voiceBar.toggleAttribute("data-on", on);
   for (const button of ears) {
     const mine = on && button === ear;
     button.setAttribute("aria-pressed", String(mine));
     button.textContent = words["voice_" + (mine ? state : button.dataset.voice)];
-    button.hidden = on ? !mine : !offered.includes(button.dataset.voice);
+    button.hidden = on ? !mine : !voice.places.includes(button.dataset.voice);
   }
   heardOut.textContent = on ? "" : words["voice_" + state] ?? "";
+  $("voice-note").textContent = words["voice_note_" + (voice.places[0] ?? "none")];
 };
 const quote = (key, text) => { heardOut.textContent = words[key].replace("{text}", () => text); };
 function obey(texts) {
@@ -499,11 +500,7 @@ for (const button of ears) button.addEventListener("click", () => {
   if (button.getAttribute("aria-pressed") === "true") return voice.stop();
   ear = button; voice.start(button.dataset.voice);
 });
-voice.where().then(place => {
-  offered = {device: ["device", "outside"], download: ["device", "outside"], outside: ["outside"], none: []}[place];
-  $("voice-note").textContent = words["voice_note_" + place];
-  showVoice(voice.state);
-});
+showVoice(voice.state);
 // The shared dial turns, springs back and edits its field; whatever the field then holds becomes the tool's value, one step back each time.
 for (const kind of ["ui-rotary-dial", "input", "click", "pointerup"]) rotaryPanel.addEventListener(kind, event => {
   const sel = selectedObj(), field = event.target.closest("[data-dial]")?.querySelector("[data-rotary-value]");

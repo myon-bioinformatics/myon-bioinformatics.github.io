@@ -1899,7 +1899,7 @@ def test_what_a_recogniser_writes_means_what_was_said():
 
 
 def test_the_voice_mode_is_off_until_pressed_and_names_where_the_sound_goes():
-    """🎙️ Both buttons start unpressed and hidden (the browser is asked first), the places are named on them, and the words for every state are written."""
+    """🎙️ Both buttons start unpressed and hidden (shown when the browser has them), the places are named on them, and the words for every state are written."""
     import pysaiyanweboo as ui
     from scripts import model_studio as model
     page = model.model_panel(ui)["tools/#model-studio"]
@@ -1909,9 +1909,9 @@ def test_the_voice_mode_is_off_until_pressed_and_names_where_the_sound_goes():
     _, words, _ = PAGES._rich().app_words(SITE_READ(model.SOURCE), "model-studio")
     from pswlib.sources import js_source
     source = js_source("voice.js")
-    ends = set(re.findall(r'"(denied|silent|network|unavailable|quiet)"', source))
-    assert len(ends) == 5 and all(words["voice_" + key] for key in {*ends, "preparing", "live", "heard", "lost", *("note_" + place for place in ("device", "download", "outside", "none"))})
-    assert all("提供元" in words["voice_note_" + place] for place in ("device", "download", "outside"))
+    ends = set(re.findall(r'"(denied|silent|network|missing|unavailable|quiet)"', source))
+    assert len(ends) == 6 and all(words["voice_" + key] for key in {*ends, "preparing", "fetching", "live", "heard", "lost", *("note_" + place for place in ("device", "outside", "none"))})
+    assert all("提供元" in words["voice_note_" + place] for place in ("device", "outside"))
 
 
 def test_a_virtual_tool_is_a_solid_that_remembers_what_was_dialled():

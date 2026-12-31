@@ -2633,7 +2633,7 @@ HEARD_JS = """({device}) => {
     start() { this.started = true; setTimeout(() => this.onstart?.()); }
     abort() { this.aborted = true; }
   }
-  if (device) Recogniser.available = async () => "available";
+  if (device) { Recogniser.room = "available"; Recogniser.available = async () => (window.askedWhere = true, Recogniser.room); Recogniser.install = async () => false; }
   Object.defineProperty(window, "SpeechRecognition", {value: device ? Recogniser : undefined, configurable: true});
   Object.defineProperty(window, "webkitSpeechRecognition", {value: device === null ? undefined : Recogniser, configurable: true});
   window.speak = (texts, final = true, at = made.at(-1)) => {
@@ -2667,7 +2667,7 @@ def test_model_studio_voice_is_pressed_on_heard_at_once_and_stopped(molecule_chr
         expect(outside).to_be_visible()
         expect(inside).to_be_visible(visible=device)
         expect(note).to_contain_text("提供元")
-        assert page.evaluate("recognisers.length") == 0                             # nothing listens before the press
+        assert page.evaluate("[recognisers.length, window.askedWhere ?? null]") == [0, None]   # nothing listens, or is even asked, before the press
 
         def speak(*texts, final=True):
             count = page.evaluate("recognisers.length")
@@ -2759,6 +2759,15 @@ def test_model_studio_voice_is_pressed_on_heard_at_once_and_stopped(molecule_chr
         page.locator("#model-cmd").fill("元の形に")
         page.locator("#model-cmd-run").click()
         expect(status).to_contain_text("原点・初期倍率")
+        # 🔒 when the device turns out not to have it, nothing is sent: that is said, and the other button waits for its own press
+        if device:
+            page.evaluate("SpeechRecognition.room = 'unavailable'")
+            count = page.evaluate("recognisers.length")
+            ear.click()
+            expect(heard).to_contain_text("声は送っていません")
+            expect(inside).to_be_hidden()
+            expect(outside).to_have_attribute("aria-pressed", "false")
+            assert page.evaluate("recognisers.length") == count
         assert not [url for url in asked if not url.startswith((origin, "blob:", "data:")) and "pyodide" not in url], asked
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
         name = f"model-voice-{width}"

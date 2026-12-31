@@ -608,7 +608,7 @@ DIGITS = "1234567890"
 
 
 def voice_bar_html(words: dict[str, str]) -> str:
-    """🎙️ The voice mode, off until pressed: a button for each place the sound may go (shown once the browser has said which it has), what was heard, and that place in words."""
+    """🎙️ The voice mode, off until pressed: a button for each place the sound may go (shown when the browser has it), what was heard, and that place in words."""
     esc = {k: html.escape(v, quote=True) for k, v in words.items() if k.startswith("voice_")}
     buttons = "".join(f'<button type="button" class="ui-button" data-voice="{place}" aria-pressed="false" hidden>{esc["voice_" + place]}</button>' for place in ("device", "outside"))
     return f'<div id="model-voice" class="ui-model-voice" role="group" aria-label="{esc["voice_label"]}">{buttons}<output id="model-heard" aria-live="off"></output><small id="model-voice-note"></small></div>'
