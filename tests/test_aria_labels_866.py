@@ -52,10 +52,11 @@ def test_front_table_labels_keep_both_languages_and_scripts_are_not_rewritten():
     assert 'title="done"' in rewritten and 'aria-label="send"' in rewritten
     assert '<span aria-label="完了"></span>' in rewritten
 
-    front_script = '<script>el.setAttribute("aria-label", "部位");</script><b aria-label="部位"></b>'
-    front_out = pages.english_front_labels(front_script)
-    assert 'aria-label", "部位"' in front_out
-    assert 'aria-label="Part"' in front_out
+    for ja, en in (('SI 基本単位での値', 'Value in SI base units'), ('先に温める', 'Warm up ahead')):
+        script = f'<script>el.setAttribute("aria-label", "{ja}");</script>'
+        front_out = pages.english_front_labels(script + f'<b aria-label="{ja}"></b>')
+        assert script in front_out
+        assert f'<b aria-label="{en}"' in front_out
 
     views = sorted((site / 'tools/views').glob('*.html'))
     assert views
