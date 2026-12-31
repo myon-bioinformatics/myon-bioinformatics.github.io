@@ -400,8 +400,8 @@ programs[12]:
         quotes[1]: 給与所得の金額は、給与等の収入金額から給与所得控除額を差し引いて算出しますが
       - url: "https://www.city.urasoe.lg.jp/doc/2026020800015/"
         title: 住民税の申告での医療費控除｜浦添市（自治体の例）
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和9年度（令和8年分）申告
+        checked: 2026-12-31
         quotes[1]: 所得税が発生しない市・県民税申告の場合は、健康保険の団体から送付される医療費通知又は医療費控除の明細書を作成し
     relations[3]{with,kind,note}:
       self-medication,either,同じ年はどちらか一方。選んだ後の変更はできない
@@ -486,8 +486,8 @@ programs[12]:
         quotes[1]: 令和９年１月１日以降に支払ったものが対象となります
       - url: "https://www.city.urasoe.lg.jp/doc/2026020800015/"
         title: 住民税の申告での医療費控除｜浦添市（自治体の例）
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和9年度（令和8年分）申告
+        checked: 2026-12-31
         quotes[1]: 所得税が発生しない市・県民税申告の場合は、健康保険の団体から送付される医療費通知又は医療費控除の明細書を作成し
     relations[1]{with,kind,note}:
       iryohi-kojo,either,同じ年はどちらか一方。控除額が大きい方を選ぶ
@@ -1502,7 +1502,7 @@ programs[21]:
       - url: "https://www.cfa.go.jp/assets/contents/node/basic_page/field_ref_resources/be80930d-51d1-4084-aa3e-b80930646538/6c64aa38/20250325_policies_shussan-kosodate_53.pdf"
         title: 妊婦のための支援給付のご案内（こども家庭庁）
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[4]: こどもの人数×５万円,流産・死産等の場合も支給の対象になります,出産予定日の８週間前の日から,住民票のある市区町村に申請を行うことができます
       - url: "https://www.cfa.go.jp/assets/contents/node/basic_page/field_ref_resources/be80930d-51d1-4084-aa3e-b80930646538/5f5881e1/20251014_policies_shussan-kosodate_84.pdf"
         title: 妊婦のための支援給付 自治体職員向けQ&A（令和7年10月10日）
@@ -1549,12 +1549,12 @@ programs[21]:
       - url: "https://www.cfa.go.jp/policies/kokoseido/jidouteate/annai"
         title: 児童手当制度のご案内（こども家庭庁）
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[5]: "15,000円（第3子以降は30,000円）","10,000円（第3子以降は30,000円）",異動日の翌日から15日以内,22歳に達する日以後の最初の3月31日まで,遅れた月分の手当を受けられなくなります
       - url: "https://www.cfa.go.jp/policies/kokoseido/jidouteate/faq/ippan"
         title: 児童手当Q&A（こども家庭庁）
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[2]: 出生日の次の日から数えて15日以内,年齢が上の子から数えて3人目以降の子
       - url: "https://www.gov-online.go.jp/tokusyu/jidoteate/"
         title: 2024年10月分から児童手当が大幅拡充（政府広報オンライン）
@@ -1641,7 +1641,7 @@ programs[21]:
       - url: "https://www.cfa.go.jp/assets/contents/node/basic_page/field_ref_resources/71de338f-5ed2-4c95-9848-3fd387d0b4d7/f25819ce/20230401_policies_hitori-oya_fuyou-teate_01.pdf"
         title: 児童扶養手当の概要｜こども家庭庁
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[1]: 監護し、かつ生計を同じくする父又は養育する者（祖父母等）
     relations: []
     words[8]: 離婚した,シングルマザー,シングルファザー,母子家庭,父子家庭,養育費がない,未婚で出産,配偶者が亡くなった
@@ -2049,8 +2049,8 @@ programs[21]:
         quotes[1]: 厚生年金保険料率は18.3％で固定されています
       - url: "https://www.nenkin.go.jp/service/kounen/info/jireishokai/henreiikuji.html"
         title: 育児休業等取得者申出書の返戻例｜日本年金機構
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 2026年10月22日更新
+        checked: 2026-12-31
         quotes[1]: 理由書および被保険者が休業していることの事実確認ができる書類（例：出勤簿、賃金台帳等）の添付が必要です。
     relations: []
     words[7]: 産休,育休,育休中の保険料,給料から引かれる保険料,社会保険料,産後パパ育休,会社員の出産
@@ -2228,7 +2228,7 @@ programs[21]:
       - url: "https://www.fukushi.metro.tokyo.lg.jp/shisetsu/jigyosyo/shinsho/teate/toku_ji"
         title: 特別児童扶養手当｜東京都福祉局
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[1]: おおむね身体障害者手帳1級～3級程度（下肢障害については4級の一部を含む。）
     relations: []
     words[8]: 障害のある子,発達障害の子,知的障害の子,療育,特別支援学校,療育手帳,自閉症,重い病気の子
@@ -2352,13 +2352,13 @@ programs[21]:
     sources[4]:
       - url: "https://www.cfa.go.jp/policies/hitori-oya/syokugyou-kunren"
         title: 高等職業訓練促進給付金のご案内（こども家庭庁）
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和8年4月9日通知
+        checked: 2026-12-31
         quotes[4]: "（住民税課税世帯は月額70,500円）",1年間の収入が385万円未満,"を支給（住民税課税世帯は25,000円）",1年に限り引き続き対象者とします
       - url: "https://www.cfa.go.jp/policies/hitori-oya/jiritsu-shien-kyuufukin/"
         title: 母子家庭・父子家庭自立支援給付金事業について（こども家庭庁）
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和8年4月9日通知
+        checked: 2026-12-31
         quotes[4]: 修了した場合にその経費の60％,受講前に都道府県等から講座の指定を受ける必要があります,現に児童（20歳に満たない者）を扶養し,修学年数×40万円、最大160万円
       - url: "https://www.cfa.go.jp/assets/contents/node/basic_page/field_ref_resources/0a870592-1814-4b21-bf56-16f06080c594/4fe6eaff/20260423_policies_hitori-oya_106.pdf"
         title: ひとり親家庭等の支援 就業支援（こども家庭庁）
@@ -2367,8 +2367,8 @@ programs[21]:
         quotes[2]: 上限４年,"12,000円を超えない場合は支給しない"
       - url: "https://www.cfa.go.jp/policies/hitori-oya/jiritsu-shien-kyuufukin"
         title: 自立支援教育訓練給付金｜こども家庭庁
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和8年4月9日通知
+        checked: 2026-12-31
         quotes[1]: 修学年数×40万円、最大160万円
     relations[1]{with,kind,note}:
       kyoiku-kunren,first,受講料の6割の方は、雇用保険の教育訓練給付を先に差し引く
@@ -2453,7 +2453,7 @@ programs[21]:
       - url: "https://www.cfa.go.jp/policies/kokoseido/mushouka/about/faq1"
         title: よくあるご質問（1）（こども家庭庁）
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[3]: 無償化になるための新たな手続は必要ありません,通園している幼稚園から配布され、幼稚園を経由して市町村に申請,認可外保育施設などの利用料については無償化の対象とはなりません
       - url: "https://www.cfa.go.jp/assets/contents/node/basic_page/field_ref_resources/fbea17f8-33d0-4a70-8ea6-84f3402bad73/15f5e496/20240711_policies_kokoseido_mushouka_23.pdf"
         title: 幼児教育・保育の無償化に関する自治体向けFAQ
@@ -2566,8 +2566,8 @@ programs[21]:
             quotes[1]: 医療証の更新時期と合わせ、7年10月から所得制限を撤廃し、全ての子供を助成対象に拡充
           - url: "https://www.city.setagaya.lg.jp/02413/1305.html"
             title: 子ども等医療費助成制度（世田谷区）
-            as_of: ""
-            checked: 2026-12-30
+            as_of: 令和8年12月22日現在
+            checked: 2026-12-31
             quotes[1]: 出生・転入の場合は、3か月以内に申請すると出生日又は転入日から
           - url: "https://www.city.edogawa.tokyo.jp/e049/kosodate/kosodate/teateshien/iryoujosei.html"
             title: 子ども医療費助成制度（江戸川区）
@@ -3452,7 +3452,7 @@ programs[20]:
       - url: "https://www.city.hiroshima.lg.jp/living/hoken-nenkin/1021143/1025565/1003463.html"
         title: 国民健康保険の加入・脱退などの届出（広島市の例）
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[2]: 勤務先などの健康保険資格喪失証明書,さかのぼって納めることになります(最長2年間)
     relations[1]{with,kind,note}:
       nini-keizoku,either,どちらか一方。保険料を比べて選ぶ
@@ -3572,7 +3572,7 @@ programs[20]:
       - url: "https://www.nenkin.go.jp/shinsei/kokunen/menjoyuyo/menjo.files/mennzyo.pdf"
         title: 国民年金保険料の免除・納付猶予申請書（記入の案内）｜日本年金機構
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[2]: 事由が発生した前月から事由が発生した年の翌々年の6月までの期間について免除等を申請することができます。,申請書が受理された月から2年1カ月前（すでに保険料が納付済の月を除く）まで
     relations[1]{with,kind,note}:
       gakusei-tokurei,either,学生は学生納付特例だけ。免除・納付猶予は使えない
@@ -4648,8 +4648,8 @@ programs[26]:
         quotes[2]: 初診日から1年6カ月を過ぎた日をいいます,身体障害者手帳の等級とは異なります
       - url: "https://www.nenkin.go.jp/service/jukyu/seido/shougainenkin/jukyu-yoken/20200805.html"
         title: 20歳前の傷病による障害基礎年金の所得制限｜日本年金機構
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 2026年10月1日更新
+        checked: 2026-12-31
         quotes[1]: "3,858,000円を超える場合は2分の1の年金額が支給停止となります"
     relations[2]{with,kind,note}:
       rorei-nenkin,either,原則は一つを選ぶ。65歳以上は組み合わせて受けられる場合がある（年金事務所で要確認）
@@ -4864,17 +4864,17 @@ programs[26]:
       - url: "https://www.nenkin.go.jp/service/pamphlet/kyufu.files/miseikyu.pdf"
         title: 特別支給の老齢厚生年金の請求｜日本年金機構
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[1]: 「特別支給の老齢厚生年金」は、請求を遅らせても、増額することはありません。
       - url: "https://www.nenkin.go.jp/service/jukyu/seido/roureinenkin/jukyu-yoken/20140421-05.html"
         title: 合算対象期間｜日本年金機構
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 2020年3月6日更新
+        checked: 2026-12-31
         quotes[1]: 年金額には反映されませんが受給資格期間としてみなすことができる期間があり、この期間を「合算対象期間」といいます。
       - url: "https://www.nenkin.go.jp/service/jukyu/tetsuduki/rourei/seikyu/20140421-26.html"
         title: 65歳のときの年金請求書｜日本年金機構
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 2024年12月27日更新
+        checked: 2026-12-31
         quotes[1]: 誕生月の末日（1日生まれの方は前月末日）までに必ずご提出ください。
     relations[1]{with,kind,note}:
       shogai-nenkin,either,原則は一つを選ぶ。65歳以上は組み合わせて受けられる場合がある（年金事務所で要確認）
@@ -5105,7 +5105,7 @@ programs[26]:
       - url: "https://www.nenkin.go.jp/shinsei/jukyu/kyotsu/20140731-02.files/514.pdf"
         title: 年金受給権者死亡届（報告書）兼 未支給年金・未支払給付金請求書
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[1]: ５年（未支払給付金は２年）を経過したときは時効によって消滅します。
       - url: "https://www.nenkin.go.jp/section/faq/jukyu/jukyushatodoke/kyotsu/shibo/20140421.html"
         title: 年金受給者が亡くなりました。何か手続きは必要ですか。
@@ -5545,7 +5545,7 @@ programs[26]:
       - url: "https://www.nenkin.go.jp/shinsei/jukyu/sonota-kyufu/20181011-04.files/CN45.pdf"
         title: 国民年金死亡一時金請求書
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[1]: 死亡一時金の請求は、死亡日から２年以内に行ってください。
     relations[2]{with,kind,note}:
       kafu-nenkin,either,両方の条件に合うときは、どちらか一方を選ぶ
@@ -6137,7 +6137,7 @@ programs[26]:
       - url: "https://www.nenkin.go.jp/service/pamphlet/kyufu.files/5-1.pdf"
         title: 離婚時の年金分割について（パンフレット）
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[2]: 按分割合の上限は50％となっており,死亡した日から起算して１カ月を経過すると請求することができなくなります。
       - url: "https://www.nenkin.go.jp/tokusetsu/rikonbunkatsukaisei.html"
         title: 離婚時の年金分割の請求期限が改正されました
@@ -7047,8 +7047,8 @@ programs[24]:
         quotes[1]: 年間の合計所得金額が123万円以下であること。
       - url: "https://www.nenkin.go.jp/denshibenri_kojin/denshibenri_rorei/denshi_fuyo/fuyokoumoku.html"
         title: 扶養親族等申告書の記入項目｜日本年金機構
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 2026年12月1日更新
+        checked: 2026-12-31
         quotes[1]: 65歳以上の場合172万円以下、または65歳未満の場合122万円以下の年金額
     relations: []
     words[8]: 親に仕送り,実家の親,離れて暮らす母,年金だけの親,子どもに仕送り,下宿の学生,親の生活費,扶養に入れる
@@ -7782,8 +7782,8 @@ programs[24]:
         quotes[1]: 被災した日の属する月の翌月1日から起算して3月を経過する日まで
       - url: "https://www.city.katori.lg.jp/kenko_fukushi/saigai/saigaiengoshikin.html"
         title: 災害援護資金｜香取市（自治体の例）
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 2026年10月9日更新
+        checked: 2026-12-31
         quotes[1]: 世帯全員の市民税における前年の課税所得の合計額が
     relations[1]{with,kind,note}:
       risai-shomei,first,先にり災証明書を取る
