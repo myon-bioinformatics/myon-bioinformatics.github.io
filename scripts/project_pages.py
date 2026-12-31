@@ -622,7 +622,7 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
     from pswlib import chrome as psw_chrome, page as psw_page
     prefix = '../' * path.count('/') or './'
     # 🔊 the page read aloud by the scroll's voice (kome-tts, mame-tts for a pronunciation): nothing of it is fetched before the press
-    tools = {"🔊": {"label": "読み上げ", "label_en": "Read aloud", "read": prefix + "tools/vendor/voice.mjs"}, **(tools or {}), "🔔": progress_tool(path)}
+    tools = {"🔊": {"label": "読み上げ", "label_en": "Read aloud", "read": prefix + "tools/vendor/voice.mjs", "read_cache": prefix + "tools/vendor/pswb/js/sfx.js"}, **(tools or {}), "🔔": progress_tool(path)}
     if views is not None:
         tools["📚"] = {"label": "ライブラリから選択", "label_en": "Choose from library", "slot": "side",
                        "body": "この画面のライブラリ"}
@@ -4099,8 +4099,9 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     music = load_module("publish_composition", "scripts/publish_composition.py")
     if "tools/#listen-compose" in panels:   # 🎵 the listen panel holds the composer: its player and its song model
         rooms = _rich().room_bundles(music.python_sources(root), 'tools/listen/python.json')
-        payload[music.PLAYER] = music.audition_js(_chat().RUNTIME['pyodide'], [posixpath.relpath(room, posixpath.dirname(music.PLAYER)) for room in rooms]).encode()
+        payload[music.PLAYER] = music.audition_js(_chat().RUNTIME['pyodide'], [posixpath.relpath(room, posixpath.dirname(music.PLAYER)) for room in [*rooms, 'tools/audio/python.json']]).encode()
         payload.update({name: text.encode() for name, text in _rich().room_files(rooms).items()})
+        payload['tools/audio/python.json'] = _rich().waveform_room_bundle().encode()
     site = _site_url().rstrip('/') + '/'                                  # 🗺️ what a crawler may read and where the pages are
     pages = [site + (posixpath.dirname(name) + '/' if posixpath.dirname(name) else '')
              for name in sorted({*payload, SHELL_PAGE}) if posixpath.basename(name) == 'index.html']

@@ -861,7 +861,7 @@ def toon_sources(root=ROOT):
 SHARED_ROOMS = {"toon": ("toon_format/", "ironlib/json_structure.py"), "words": ("ascii_artist.py", "markdown.py"), "cli": ("cli_args.py",),
                 "figure": ("dragowing.py", "dragolib/static_svg.py"), "xml": ("ironlib/xml_structure.py",),
                 "ooxml": ("ironlib/page_ooxml.py", "ironlib/xlsx_ooxml.py", "ironlib/xlsx_spec.py"), "room": ("makimono_pyodide.py",),
-                "look": ("pswlib/element_appearance.py", "ironlib/html_structure.py"), "unit": ("unitcalc.py",),
+                "look": ("pswlib/element_appearance.py", "ironlib/html_structure.py"), "cache": ("pswlib/cacherecycle.py",), "unit": ("unitcalc.py",),
                 "song": ("song_toon.py", "ssislib/signal.py", "queryu.py"),
                 "onto": ("ontolib/knowledgegraph.py",)}
 
@@ -3567,6 +3567,13 @@ def ffss_files(*modules):
     return dict(sorted(held.items()))
 
 
+def waveform_shared_paths():
+    """The two already adopted modules shared by video/music waveform rooms."""
+    from importlib.resources import files
+    return {"cli_args.py": importlib.util.find_spec("cli_args").origin,
+            "pswlib/cacherecycle.py": files("pswlib") / "cacherecycle.py"}
+
+
 def room_paths():
     """🐍 The room's own files and where each is read from (the TOON codec and the drawn cache join them in ``panel``)."""
     from importlib.resources import files
@@ -3582,12 +3589,12 @@ def room_paths():
     room = {**drawing_room, "makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
             **{f"pswlib/{name}": files("pswlib") / name for name in (
                 "element_appearance.py", "interactive_preview.py", "render_market.py",
-                "studio.py", "slide_deck.py", "shared.py", "assets.py", "assets/page-words.json", "cacherecycle.py")},   # 📽️ a scene typed in the room
+                "studio.py", "slide_deck.py", "shared.py", "assets.py", "assets/page-words.json")},   # 📽️ a scene typed in the room
             # 🏷 Ironmate's modules PSWB calls (ironlib.*) are installed beside pswlib; this site's own pins below replace the ones it also holds
             **{f"ironlib/{name}": Path(str(files("pswlib"))).parent / "ironlib" / name for name in ("html_structure.py", "mathml.py", "math-notation.toon")},
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "rich_markdown.py": __file__,
             # 📦 the bundle 💬 loads holds cli_args.py: DRAgoWing's own pin of the same bytes (vendor/cli_args/) is written from it
-            "cli_args.py": importlib.util.find_spec("cli_args").origin,
+            **waveform_shared_paths(),
             **{f"ironlib/{name}": ROOT / "vendor/ironlib" / name for name in (
                 "json_structure.py", "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
     # 🪄 FFSS's circuit engine, so an ffss fence typed in the room is computed there too.
@@ -3597,6 +3604,41 @@ def room_paths():
     room["ontolib/knowledgegraph.py"] = ROOT / "vendor/ontolib/knowledgegraph.py"   # 🕸️ ONTO checks an onto fence there too
     room.update({f"taxolib/{name}": ROOT / "vendor/taxolib" / name for name in ("emoji_moods.py", "emoji-moods.toon")})   # 💭 a face's mood word
     return room
+
+
+def waveform_room_bundle() -> str:
+    """Exact official waveform bridge in the existing motion PythonRoom; common CCCC/CLI bytes are aliases, not downloads."""
+    import hashlib
+    root = ROOT / "vendor/talkcompress"
+    wanted = {"talkcompress.py", "RulePeerCodec/snapshot_delta.py", "RulePeerCodec/numeric_rows.py",
+              "RulePeerCodec/predictive_rows.py", "RulePeerCodec/waveform.py", "RulePeerCodec/waveform_json.py",
+              "shared/__init__.py", "LICENSE"}
+    files = {}
+    locked = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
+    for row in locked:
+        path = ROOT / row["destination"]
+        if not path.is_relative_to(root):
+            continue
+        rel = path.relative_to(root).as_posix()
+        if rel not in wanted or rel in files or row["repository"] != "myon-bioinformatics/TalkCompress" or row["source"] != rel:
+            raise ValueError("unexpected waveform-room provider file")
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != row["sha256"]:
+            raise ValueError("waveform-room locked source mismatch: " + rel)
+        files[rel] = raw.decode("utf-8")
+    if set(files) != wanted:
+        raise ValueError("waveform-room source closure missing")
+    files["talkcompress.LICENSE"] = files.pop("LICENSE")
+    existing = waveform_shared_paths()
+    aliases = {
+        "vendor/cli_args.py": ("cli_args.py", "33060cc21f4e9ab959da532ae6f5ad3c8c6d73fe95cecafbdc9ef6cdca9460cb"),
+        "vendor/makimonolib/_cacherecycle.py": ("pswlib/cacherecycle.py", "39180474b70981cbe960c972029a3914711ced78a77a35501861717ebdfcc3f5"),
+    }
+    for destination, (target, digest) in aliases.items():
+        if hashlib.sha256(Path(existing[target]).read_bytes()).hexdigest() != digest:
+            raise ValueError("waveform-room shared source differs from official TalkCompress pin: " + target)
+        files[destination] = {"same": target}
+    return json.dumps(files, ensure_ascii=False)
 
 
 def room_addresses():

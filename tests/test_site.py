@@ -7061,6 +7061,9 @@ def test_the_front_page_carries_the_shared_header_side_and_foot():
     assert '<nav class="nav">' not in page and 'site-footer"' not in page and '📬 Contact' not in page
     assert 'class="ui-gaze"' not in page and '<a class="ui-world-home"' in page[body.end():page.index('<nav class="ui-world-tools">')]
     assert 'value="./tools/#chat"' in page or './tools/#chat' in page                       # 🚪 the doors lead from the root
+    assert 'data-ui-read-cache="./tools/vendor/pswb/js/sfx.js"' in page
+    assert 'data-ui-read-cache="../tools/vendor/pswb/js/sfx.js"' in (SITE / 'tools/index.html').read_text(encoding='utf-8')
+
 
 
 def test_progress_bell_uses_shared_header_and_emoji_states(monkeypatch):

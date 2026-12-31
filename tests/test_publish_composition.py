@@ -163,7 +163,7 @@ class CompositionMountTests(unittest.TestCase):
     def test_silent_timeline_preview_is_shared_and_drops_stale_result(self):
         """Both generated handlers share a plan, but preview never dispatches playback."""
         js = music.audition_js("https://runtime.example/pyodide/")
-        helpers = js[js.index("const renderSongTimeline ="):js.index('document.addEventListener("studio-audio-play", async')]
+        helpers = js[js.index("const songRoute="):js.index("const leaveSong=")] + js[js.index("const renderSongTimeline ="):js.index('document.addEventListener("studio-audio-play", async')]
         actions = js[js.index("  const selectedRows ="):js.index('  $("song-stop").onclick =')]
         harness = r"""
 const assert = require("node:assert/strict");
@@ -179,7 +179,8 @@ const mediaDurationUs=tracks=>Math.max(0,...tracks.flatMap(t=>t.notes.map(n=>n.s
 const mediaSpanTrack=(labels, starts, duration, metadata)=>({labels,starts,duration,...metadata});
 const shownNote=n=>n, paintTimelineAppearances=()=>{}, paintTrackFont=()=>{}, CSS={escape:x=>x};
 const songSections={replaceChildren:(...items)=>songSections.items=items};
-const document={createElement:()=>({}),dispatchEvent:event=>{playEvents.push(event);}};
+let viewHidden=false;const home={isConnected:true,closest:()=>({get hidden(){return viewHidden}})};
+const document={documentElement:{dataset:{}},createElement:()=>({}),dispatchEvent:event=>{playEvents.push(event);}};
 const setCurrentItem=()=>{}, resetNow=()=>{}, fields=()=>true, say=e=>e.message;
 const scoreDocument=()=>({key:"C",bpm:120,change}), tracks=()=>rows;
 const isolated={note:"C4",start_us:0,duration_us:500000};
@@ -212,6 +213,7 @@ const song=()=>held ? new Promise(resolve=>held=()=>{held=null;resolve(rows);}) 
     held=true; const pending=$(action).onclick(); change++; held(); await pending;
     assert.equal($("song-status").textContent,"stopped");
     held=true; const cancelled=$(action).onclick(); turn++; held(); await cancelled;
+    held=true; const departed=$(action).onclick(); viewHidden=true; held(); await departed;viewHidden=false;
   }
   assert.equal(renders.length,1); assert.equal(playEvents.length,1);
   console.log("preview and playback: identical arrangement, rest, mute, stale and cancellation passed");
@@ -221,7 +223,7 @@ const song=()=>held ? new Promise(resolve=>held=()=>{held=null;resolve(rows);}) 
                                 capture_output=True, text=True, check=True)
         self.assertIn("preview and playback: identical arrangement, rest, mute, stale and cancellation passed", result.stdout)
         self.assertEqual(js.count("renderSongTimeline(detail)"), 2)
-        self.assertEqual(actions.count("await song(true)"), 1)
+        self.assertEqual(actions.count("await song(true,()=>mine===turn&&songHomeActive())"), 1)
         self.assertEqual(js.count("createAudioPlayer("), 1)
 
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
@@ -903,3 +905,47 @@ class AoiFormulaTests(unittest.TestCase):
             ratio = f"((1 + 0.00437*{low})^(1 - {part}) * (1 + 0.00437*{high})^({part}))"
             self.same(band["center_hz"], f"({ratio} - 1) / (0.00437/Hz) -> Hz")
             self.same(band["bandwidth_hz"], f"24.7 Hz * {ratio} -> Hz")
+
+
+def test_vocal_room_uses_one_canonical_bundle_and_exact_shared_aliases():
+    from scripts.cli_support import rich_markdown as rich
+    root = Path(__file__).resolve().parents[1]
+    rooms = rich.room_bundles(music.python_sources(root), "tools/listen/python.json")
+    assert set(rooms["tools/python/cache.json"]) == {"pswlib/cacherecycle.py"}
+    assert set(rooms["tools/python/cli.json"]) == {"cli_args.py"}
+    source = json.loads(rich.waveform_room_bundle())
+    assert source["vendor/cli_args.py"] == {"same": "cli_args.py"}
+    assert source["vendor/makimonolib/_cacherecycle.py"] == {"same": "pswlib/cacherecycle.py"}
+    assert "talkcompress.py" in source
+    assert all("talkcompress.py" not in room for room in rooms.values())
+    assert not any("pswlib/cacherecycle.py" in room for key, room in rooms.items() if key != "tools/python/cache.json")
+    page = music.editor_html()
+    assert page.count('id="song-vocal-import"') == 1 and page.count('id="song-vocal-pitch"') == 1
+    assert re.search(r'<input[^>]*id="song-vocal-pitch"[^>]*disabled', page)
+    assert not re.search(r'<input[^>]*id="song-vocal-pitch"[^>]*checked', page)
+
+
+def test_vocal_decode_budget_counts_unique_samples_before_decoding():
+    """The real player's local logical bound is distinct from JS process RAM."""
+    if not shutil.which("node"):
+        return
+    js = music.audition_js("https://runtime.example/pyodide/")
+    limits = js[js.index("const VOCAL_SOURCE_LIMIT"):js.index("let vocalCodec")]
+    rule = js[js.index("const checkVocalDecodeBudget"):js.index("const vocalStoredBytes")]
+    check = limits + rule + r"""
+const words={song_vocal_decode_budget:"limit"};
+const a={vocal:true,meta:{frames:4194304,channels:1}},
+      b={vocal:true,meta:{frames:2097152,channels:2}},
+      c={vocal:true,meta:{frames:1,channels:1}},
+      legacy={buffer:{}};
+const accepted=[checkVocalDecodeBudget([a,a,b,legacy]),checkVocalDecodeBudget([legacy]),
+  checkVocalDecodeBudget([a],16777216)];
+const rejected=[];
+for(const [samples,already] of [[[a,b,c],0],[[a],16777217],[[b],33554432]]){
+  try{checkVocalDecodeBudget(samples,already)}catch(error){rejected.push(error.message)}
+}
+console.log(JSON.stringify({accepted,rejected}));
+"""
+    done = subprocess.run(["node", "-e", check], check=True, capture_output=True, text=True)
+    assert json.loads(done.stdout) == {
+        "accepted": [33554432, 0, 16777216], "rejected": ["limit"] * 3}

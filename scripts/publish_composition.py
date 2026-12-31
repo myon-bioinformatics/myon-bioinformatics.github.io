@@ -187,6 +187,8 @@ def editor_html():
       <label title="{w("song_sample_title")}"><input type="checkbox" switch id="song-sample-use" disabled> {w("song_sample_use")}</label>
       <button class="ui-button" type="button" id="song-pad-register">{w("song_pad_register")}</button>
       <button class="ui-button" type="button" id="song-sample-track" disabled>{w("song_sample_track")}</button>
+      <label class="ui-button">{w("song_vocal_import")}<input id="song-vocal-import" type="file" accept=".wav,audio/wav,audio/x-wav" hidden data-chrome-io="{w("song_vocal_import")}"></label>
+      <label title="{w("song_vocal_pitch_note")}"><input type="checkbox" switch id="song-vocal-pitch" disabled> {w("song_vocal_pitch")}</label>
     </div>
     <p class="ui-status" id="song-sample-status" role="status">{w("song_sample_hint")}</p>
     <p class="ui-status" id="song-pad-status" role="status">{w("song_pad_hint")}</p>
@@ -269,6 +271,7 @@ def python_sources(root: Path) -> dict[str, str]:
                "song_toon.py": (root / "scripts/song_toon.py").read_text(encoding="utf-8"),
                **{name: (root / "vendor" / name).read_text(encoding="utf-8")
                   for name in ("queryu.py", "ssislib/signal.py", "ironlib/music_xml.py", "ironlib/xml_structure.py")}}
+    sources |= {name: Path(path).read_text(encoding="utf-8") for name, path in _rm.waveform_shared_paths().items()}
     return sources | _rm.toon_sources(root)
 
 
@@ -330,7 +333,7 @@ import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";
 import {createMediaTimeline, mediaAudioTrack, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
 import {keeper, bindOperationBar} from "../vendor/pswb/js/ui.js";
 import {bindArtifactTabs} from "../vendor/pswb/js/artifact-tabs.js";
-import {wavBlob} from "../vendor/pswb/js/sfx.js";
+import {wavBlob, waveformCodec, waveformStoredBytes} from "../vendor/pswb/js/sfx.js";
 import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances, appearanceFontCss} from "../vendor/pswb/js/element-appearance.js";
 
 // 🔤 font shorthand would pin weight and hide the current clip's bold. Family, size, and slant stay on the track;
@@ -367,6 +370,7 @@ const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), u
     position?.(positionUs);
   },
   end: () => {                          // 🔁 the song again, as it was played, until it is stopped
+    active=null;position=undefined;  // the shared player has released its prepared samples
     if (last && home.querySelector("#song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));
     else {songTransport(false);report(words.song_ended);}
   },
@@ -375,45 +379,95 @@ const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), u
 // (each starts on its own: data-track-voice).
 let soundPads = [];
 const padSamples = new Map();   // 🎙 pad index → {buffer, baseMidi}: a recording registered on that pad
-let sampleSources = [];
+let sampleSources = [], sampleEpoch=0;
 const stopPadSamples = () => {
-  for (const source of sampleSources) { try { source.stop(); } catch {} }
-  sampleSources = [];
+  sampleEpoch++;
+  for (const release of sampleSources.splice(0))try{release()}catch{}
 };
-document.addEventListener("studio-audio-stop", stopPadSamples);
 const padStore = () => new Promise((resolve, reject) => {
   const open = indexedDB.open("portfolio-song-pads", 1);
   open.onupgradeneeded = () => open.result.createObjectStore("samples");
   open.onsuccess = () => resolve(open.result);
   open.onerror = () => reject(open.error);
 });
+const writePadSample=async(index,row)=>{
+  const db=await padStore();
+  try{await new Promise((resolve,reject)=>{
+    const tx=db.transaction("samples","readwrite");tx.objectStore("samples").put(row,index);
+    tx.oncomplete=resolve;tx.onabort=tx.onerror=()=>reject(tx.error);
+  })}finally{db.close()}
+};
 const rememberPadSample = async (index, sample) => {
-  const wav = await wavBlob(sample.buffer).arrayBuffer(), db = await padStore();
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction("samples", "readwrite");
-    tx.objectStore("samples").put({wav, baseMidi: sample.baseMidi}, index);
-    tx.oncomplete = resolve;
-    tx.onerror = () => reject(tx.error);
-  });
-  db.close();
+  const wav = await wavBlob(sample.buffer).arrayBuffer();
+  await writePadSample(index,{wav,baseMidi:sample.baseMidi});
+};
+// A lawful imported vocal retains the original integer PCM WAV bytes via TalkCompress.
+// The original waveform is not re-encoded from AudioBuffer and the held row is encoded only.
+const VOCAL_SOURCE_LIMIT=8*1024*1024,VOCAL_DECODE_LIMIT=16*1024*1024,VOCAL_ACTIVE_DECODE_LIMIT=32*1024*1024,VOCAL_STORE_LIMIT=32*1024*1024;
+let vocalCodec=null,vocalBusy=false,vocalAuditionBytes=0;
+const vocalMeta=meta=>meta?.format==="wav"&&Object.keys(meta).sort().join(",")==="channels,format,frames,period_frames,sample_rate,sample_width,signed"&&
+  typeof meta.signed==="boolean"&&meta.period_frames===null&&[1,2].includes(meta.channels)&&[1,2,3,4].includes(meta.sample_width)&&
+  Number.isSafeInteger(meta.frames)&&meta.frames>0&&meta.frames*meta.channels*4<=VOCAL_DECODE_LIMIT&&
+  Number.isSafeInteger(meta.sample_rate)&&meta.sample_rate>=8000&&meta.sample_rate<=192000;
+const VOCAL_ROW_KEYS=new Set(["vocal","storage","sourceSha256","sourceBytes","storedBytes","meta","baseMidi","pitch"]);
+const vocalRow=row=>{
+  if(!(row?.vocal===true&&Object.keys(row).every(key=>VOCAL_ROW_KEYS.has(key))&&vocalMeta(row.meta)&&typeof row.pitch==="boolean"&&
+     Number.isSafeInteger(row.baseMidi)&&row.baseMidi>=0&&row.baseMidi<=127&&
+     typeof row.sourceSha256==="string"&&/^[0-9a-f]{64}$/.test(row.sourceSha256)&&Number.isSafeInteger(row.sourceBytes)&&row.sourceBytes>0&&row.sourceBytes<=VOCAL_SOURCE_LIMIT&&
+     Number.isSafeInteger(row.storedBytes)&&row.storedBytes>0&&row.storedBytes<=VOCAL_STORE_LIMIT))return false;
+  try{return waveformStoredBytes(row.storage)===row.storedBytes}catch{return false}
+};
+const checkVocalDecodeBudget=(samples,already=0)=>{
+  const bytes=[...new Set(samples)].reduce((total,sample)=>total+(sample.vocal?sample.meta.frames*sample.meta.channels*4:0),0);
+  if(bytes+already>VOCAL_ACTIVE_DECODE_LIMIT)throw Error(words.song_vocal_decode_budget);return bytes
+};
+const vocalStoredBytes=except=>[...padSamples].reduce((total,[index,row])=>total+(index!==except&&row.vocal===true?row.storedBytes:0),0);
+const packVocal=async(raw,baseMidi,index)=>{
+  if(!(raw instanceof Uint8Array)||!raw.byteLength||raw.byteLength>VOCAL_SOURCE_LIMIT)throw Error(words.song_vocal_invalid);
+  const packed=await vocalCodec.pack(raw);
+  if(!vocalMeta(packed.meta)||!packed.sourceSha256Verified||packed.sourceBytes!==raw.byteLength)throw Error(words.song_vocal_invalid);
+  if(packed.storedBytes+vocalStoredBytes(index)>VOCAL_STORE_LIMIT)throw Error(words.song_vocal_budget);
+  return {vocal:true,storage:packed.storage,sourceSha256:packed.sourceSha256,sourceBytes:packed.sourceBytes,
+    storedBytes:packed.storedBytes,meta:packed.meta,baseMidi,pitch:false};
 };
 const restorePadSamples = async () => {
   if (!globalThis.indexedDB) return;
   const db = await padStore();
-  const rows = await new Promise((resolve, reject) => {
-    const tx = db.transaction("samples", "readonly"), store = tx.objectStore("samples");
-    const request = store.getAll(), keys = store.getAllKeys();
-    tx.oncomplete = () => resolve(keys.result.map((index, i) => [index, request.result[i]]));
-    tx.onerror = () => reject(tx.error);
+  const read=make=>new Promise((resolve,reject)=>{
+    const tx=db.transaction("samples","readonly"),request=make(tx.objectStore("samples"));
+    tx.oncomplete=()=>resolve(request.result);tx.onabort=tx.onerror=()=>reject(tx.error);
   });
-  db.close();
-  const ctx = new (window.AudioContext || window.webkitAudioContext)();
-  for (const [index, row] of rows) {
+  let ctx=null;
+  try{for(const index of await read(store=>store.getAllKeys())){
+    if(!Number.isSafeInteger(index)||index<0||soundPads[index]?.index!==index)continue;
+    // Read one known pad at a time. Do not retain every raw/invalid IDB row before validating its receipt.
+    const row=await read(store=>store.get(index));
+    // A marked vocal must satisfy its receipt. Never interpret a corrupt vocal as legacy raw audio.
+    if(row?.vocal===true){
+      if(vocalRow(row)&&vocalStoredBytes(index)+row.storedBytes<=VOCAL_STORE_LIMIT)padSamples.set(index,row);
+      continue;
+    }
     if (!row?.wav) continue;
-    const buffer = await ctx.decodeAudioData(row.wav.slice(0));
-    padSamples.set(Number(index), {buffer, baseMidi: row.baseMidi ?? 60});
-  }
-  await ctx.close();
+    // Existing recorded instrument pads retain their original path and pitch.
+    ctx??=new (window.AudioContext || window.webkitAudioContext)();
+    try{const buffer = await ctx.decodeAudioData(row.wav.slice(0));
+      padSamples.set(index,{buffer,baseMidi:row.baseMidi??60})}catch{}
+  }}finally{db.close();await ctx?.close()}
+};
+const decodePadSample=async sample=>{
+  if(!sample.vocal)return sample;
+  if(!vocalRow(sample))throw Error(words.song_vocal_invalid);
+  const restored=await vocalCodec.restore(sample.storage,{expected_source_sha256:sample.sourceSha256});
+  if(restored.source_sha256_verified!==true||restored.raw.byteLength!==sample.sourceBytes||!vocalMeta(restored.meta)||
+      !["channels","sample_width","frames","sample_rate"].every(key=>restored.meta[key]===sample.meta[key]))throw Error(words.song_vocal_invalid);
+  const Decode=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  if(!Decode)throw Error(words.song_vocal_invalid);
+  const context=new Decode(sample.meta.channels,1,sample.meta.sample_rate);
+  const original=restored.raw.byteOffset===0&&restored.raw.byteLength===restored.raw.buffer.byteLength?restored.raw.buffer:
+    restored.raw.buffer.slice(restored.raw.byteOffset,restored.raw.byteOffset+restored.raw.byteLength);
+  const buffer=await context.decodeAudioData(original);
+  if(buffer.numberOfChannels!==sample.meta.channels||buffer.length!==sample.meta.frames||buffer.sampleRate!==sample.meta.sample_rate)throw Error(words.song_vocal_invalid);
+  return {buffer,baseMidi:sample.baseMidi,pitch:sample.pitch,vocal:true};
 };
 let padAudio = null;
 const padContext = () => {
@@ -421,19 +475,31 @@ const padContext = () => {
   if (padAudio.state === "suspended") padAudio.resume();
   return padAudio;
 };
-const playPadSample = (midi, sample, when = 0, duration = 0.35) => {
-  const ctx = padContext();
-  const source = ctx.createBufferSource(), gain = ctx.createGain();
-  source.buffer = sample.buffer;
-  source.playbackRate.value = 2 ** ((midi - sample.baseMidi) / 12);
-  gain.gain.value = 0.9;
-  source.connect(gain);
-  gain.connect(ctx.destination);
-  const start = ctx.currentTime + Math.max(0, when);
-  source.start(start);
-  source.stop(start + Math.min(duration, sample.buffer.duration / Math.max(0.01, source.playbackRate.value)) + 0.02);
-  sampleSources.push(source);
-  return source;
+const schedulePadSample=(ctx,midi,sample,start,duration,ended=()=>{})=>{
+  let source=ctx.createBufferSource(),gain=ctx.createGain();
+  const release=()=>{if(source){source.onended=null;try{source.stop()}catch{}try{source.disconnect();gain.disconnect()}catch{}source=gain=null;ended()}};
+  try {
+    source.buffer=sample.buffer;source.playbackRate.value=sample.pitch===false?1:2**((midi-sample.baseMidi)/12);
+    gain.gain.value=0.9;source.connect(gain);gain.connect(ctx.destination);
+    source.onended=release;source.start(start);
+    source.stop(start+Math.min(duration,sample.buffer.duration/Math.max(0.01,source.playbackRate.value))+0.02);
+    return release;
+  }catch(error){release();throw error}
+};
+const playPadSample = async (midi, sample, when = 0, duration = 0.35,current=()=>true) => {
+  const bytes=checkVocalDecodeBudget([sample],vocalAuditionBytes+(active?.decodedBytes??0));
+  vocalAuditionBytes+=bytes;let reserved=true;
+  const unreserve=()=>{if(reserved){reserved=false;vocalAuditionBytes-=bytes}};
+  try{
+    const mine=sampleEpoch,ctx=padContext(); // the explicit press still unlocks WebAudio before an async restore
+    const decoded=await decodePadSample(sample);
+    if(mine!==sampleEpoch||!current()){unreserve();return null}
+    let release;
+    release=schedulePadSample(ctx,midi,decoded,ctx.currentTime+Math.max(0,when),
+      decoded.vocal&&decoded.pitch===false?decoded.buffer.duration:duration,
+      ()=>{unreserve();const at=sampleSources.indexOf(release);if(at>=0)sampleSources.splice(at,1)});
+    sampleSources.push(release);return release;
+  }catch(error){unreserve();throw error}
 };
 const sampleForTrack = trackId => {
   const box = [...home.querySelectorAll("[data-song-track]")].find(node => node.dataset.trackId === trackId);
@@ -528,16 +594,22 @@ const channelPad = () => {
     ?? home.querySelector("[data-song-track]");
   return box?.dataset.trackPad ?? "";
 };
+const syncVocalControls=()=>{
+  const select=home.querySelector("#song-pad"),pitch=home.querySelector("#song-vocal-pitch"),row=select?.value?padSamples.get(Number(select.value)):null;
+  if(pitch){pitch.disabled=vocalBusy||!row?.vocal;pitch.checked=Boolean(row?.vocal&&row.pitch)}
+};
 const fillPadSelect = (prefer = "") => {
   const family = home.querySelector("#song-pad-family")?.value || "all";
   const select = home.querySelector("#song-pad");
   if (!select) return;
   const kept = prefer || select.value || channelPad();
   const shown = soundPads.filter(pad => family === "all" || pad.kind === family);
-  select.replaceChildren(...shown.map(pad => new Option(padSamples.has(pad.index) ? `${pad.label} · ${words.song_pad_sample}` : pad.label, String(pad.index))));
+  select.replaceChildren(...shown.map(pad => new Option(padSamples.has(pad.index) ? `${pad.label} · ${padSamples.get(pad.index).vocal?words.song_vocal_sample:words.song_pad_sample}` : pad.label, String(pad.index))));
   if (kept && [...select.options].some(option => option.value === String(kept))) select.value = String(kept);
+  syncVocalControls();
 };
 home.querySelector("#song-pad-family")?.addEventListener("change", fillPadSelect);
+home.querySelector("#song-pad")?.addEventListener("change",syncVocalControls);
 let padsRestored = Promise.resolve();
 const voicesLoaded = fetch(new URL("../vendor/tone-studio.build.json", import.meta.url)).then(r => r.ok ? r.json() : null).then(receipt => {
   const voices = Object.entries(receipt?.voices ?? {});
@@ -558,14 +630,27 @@ const voicesLoaded = fetch(new URL("../vendor/tone-studio.build.json", import.me
   onVoices();
 }).catch(() => {});
 const stop = (repeating=false) => {
-  if(!repeating)songTransport(false);
-  player.stop();
-  timeline?.position(null); // also resets a play cancelled before the player starts watching
-  active = null;
-  position = undefined;
+  try{if(!repeating)songTransport(false)}finally{
+    try{player.stop()}finally{
+      stopPadSamples();active=null;position=undefined;
+      timeline?.position(null); // also resets a play cancelled before the player starts watching
+    }
+  }
 };
 document.addEventListener("studio-audio-stop", () => { last = null; stop(); });
-window.addEventListener("pagehide", () => { last = null; stop(); });
+const songRoute=name=>["listen-compose","composition"].includes(name);
+const songHomeActive=()=>home.isConnected&&!home.closest?.("[data-ui-view]")?.hidden&&
+  (!document.documentElement.dataset.uiViewLoading||songRoute(document.documentElement.dataset.uiViewLoading));
+const leaveSong=()=>{
+  last=null;
+  const control=home.querySelector("#song-stop");
+  // The existing stop entry also invalidates the editor's pending arrangement turn.
+  if(control?.onclick)control.click();else stop();
+};
+window.addEventListener("pagehide",leaveSong);
+for(const event of ["ui-view-loading","ui-chrome-view"])document.addEventListener(event,({detail})=>{
+  if(!songRoute(detail?.name))leaveSong();
+});
 const renderSongTimeline = detail => {
   if (!timeline) return false;
   timeline.clear();
@@ -596,6 +681,7 @@ const renderSongTimeline = detail => {
   }
 };
 document.addEventListener("studio-audio-play", async ({detail}) => {
+  if(!songHomeActive())return;
   const repeating=detail===last; // a natural loop keeps its existing surface; never steals another owner's pin
   stop(repeating);
   ({report, position} = last = detail);
@@ -611,38 +697,26 @@ document.addEventListener("studio-audio-play", async ({detail}) => {
       if (sample && Number.isFinite(note.midi)) sampleNotes.push({note, sample});
       else toneNotes.push(note);
     }
-    for (const {note, sample} of sampleNotes)
-      playPadSample(note.midi, sample, 0.05 + note.start_us / 1_000_000, Math.max(0.05, note.duration_us / 1_000_000));
     renderSongTimeline(detail);
-    const toneSounding = toneNotes.some(note => note.note != null);
-    const count = sampleNotes.length
-      ? (toneSounding ? await player.play(toneNotes) : 0) + sampleNotes.length
-      : await player.play(plan);
-    if (!toneSounding && sampleNotes.length && active === request) {
-      const end = Math.max(...sampleNotes.map(({note}) => (note.start_us + note.duration_us) / 1_000_000));
-      const started = padContext().currentTime + 0.05;
-      const tick = () => {
-        if (active !== request) return;
-        const elapsed = padContext().currentTime - started;
-        if (elapsed >= end) {
-          stopPadSamples();
-          position?.(null);
-          if (last && home.querySelector("#song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));
-          else {songTransport(false);said(words.song_ended);}
-          return;
-        }
-        if (elapsed >= 0) position?.(secondsToMediaUs(elapsed));
-        setTimeout(tick, 50);
-      };
-      setTimeout(tick, 50);
+    if(sampleNotes.some(({sample})=>sample.vocal))said(words.song_vocal_preparing);
+    const decodedBytes=checkVocalDecodeBudget(sampleNotes.map(({sample})=>sample),vocalAuditionBytes);
+    request.decodedBytes=decodedBytes;
+    const decoded=new Map(),prepared=[];
+    for(const {note,sample} of sampleNotes){
+      if(!decoded.has(sample))decoded.set(sample,await decodePadSample(sample));
+      if(active!==request)return;
+      const held=decoded.get(sample);
+      prepared.push({start_us:note.start_us,duration_us:Math.max(50000,note.duration_us),
+        schedule:(ctx,when,duration)=>schedulePadSample(ctx,note.midi,held,when,duration)});
     }
+    const count=await player.play(toneNotes,undefined,prepared);
     if(active===request){
       if(count){if(!repeating)songTransport(true);said(word("song_playing",{count}));}
       else songTransport(false);
     }
   } catch (error) {
     if (active !== request) return; // a cancelled audition cannot overwrite its successor's status
-    stop();
+    try{stop()}catch{}
     said(error.message === "audio start timeout"
       ? words.song_timeout
       : words.song_cannot_play + error.message);
@@ -675,6 +749,7 @@ if (editor) {
     return JSON.parse(await room.call("invoke_json", [module, name, JSON.stringify(request)]));
   };
   const python = (module, name, ...args) => invokePython(module, name, {args});
+  vocalCodec=waveformCodec(([module,name],...args)=>python(module,name,...args));
   const say = (error, hint) => error.room ? error.message : hint + told(error);   // the room's trouble is not the input's
   for (const touch of ["pointerdown", "focusin"]) editor.addEventListener(touch, () => boot().catch(() => {}), {once: true});
   // 🎚 A track: its voice, its octave, whether it plays chords, and its notes: rows (song_toon's shape) in one or more parts.
@@ -948,17 +1023,23 @@ if (editor) {
   };
   // 🎼 The song: every track that has notes, planned; a 🔁 track then again, as many times as reach the end of the
   // longest track that does not loop (a track's last entry, note or rest, is where it ends).
-  const song = async moved => {
+  const song = async (moved, current=()=>true) => {
     const parameters = [$("song-key").value, Number($("song-bpm").value), $("song-order").value];
     const rows = [], end = row => row.notes.at(-1).start_us + row.notes.at(-1).duration_us;
     const pending = tracks().filter(track => track.sounding).map(track => ({
       ...track, ...(track.parts ? {parts: structuredClone(track.parts)} : {notes: structuredClone(track.notes)}),
     }));
-    for (const track of pending)
-      rows.push({...track, kept: track, ...await planned(track, moved, parameters)});   // the plan's notes take the place of the rows: ``kept`` has them
+    for (const track of pending){
+      if(!current())return null;
+      const drawn=await planned(track,moved,parameters);if(!current())return null;
+      rows.push({...track,kept:track,...drawn});   // the plan's notes take the place of the rows: ``kept`` has them
+    }
     const length = Math.max(0, ...rows.filter(row => !row.loop).map(end));
-    for (const row of rows.filter(row => row.loop && end(row) < length))
-      Object.assign(row, await planned(row.kept, moved, parameters, Math.min(64, Math.ceil(length / end(row)))));
+    for (const row of rows.filter(row => row.loop && end(row) < length)){
+      if(!current())return null;
+      const drawn=await planned(row.kept,moved,parameters,Math.min(64,Math.ceil(length/end(row))));if(!current())return null;
+      Object.assign(row,drawn);
+    }
     return rows;
   };
   const fields = () => [$("song-bpm"), ...editor.querySelectorAll("[data-track-octave]")].every(field => field.reportValidity());
@@ -987,8 +1068,8 @@ if (editor) {
     }
     try {
       report("⏳ 🐍");
-      const allRows = await song(true);
-      if (mine !== turn) return;
+      const allRows = await song(true,()=>mine===turn&&songHomeActive());
+      if (!allRows||mine !== turn||!songHomeActive()) return;
       if (snapshot !== arrangementSnapshot()) return report(words.studio_stopped);
       if (!allRows.length) return report(words.song_empty);
       const played = selectedRows(allRows);
@@ -1015,7 +1096,7 @@ if (editor) {
           }
         },
       } }));
-    } catch (error) { if (mine === turn) report(snapshot === arrangementSnapshot() ? say(error, words.song_check_input) : words.studio_stopped); }
+    } catch (error) { if (mine === turn&&songHomeActive()) report(snapshot === arrangementSnapshot() ? say(error, words.song_check_input) : words.studio_stopped); }
   };
   $("song-preview").onclick = () => arrangeSong(true);
   $("song-preview").disabled = false;
@@ -1285,7 +1366,7 @@ if (editor) {
     if (semi < 0) return;
     const midi = Math.max(0, Math.min(127, 12 * (octave + 1) + semi + (Number.isFinite(transpose) ? Math.trunc(transpose) : 0)));
     const held = useTrackSample ? sampleForTrack(trackId) : null;
-    if (held) { playPadSample(midi, held); return; }
+    if (held) { try{await playPadSample(midi,held,0,0.35,()=>sampleForTrack(trackId)===held)}catch(error){$("song-pad-status").textContent=error?.message===words.song_vocal_decode_budget?words.song_vocal_decode_budget:words.song_vocal_invalid}return; }
     if (useTrackSample && $("song-sample-use")?.checked && sampledBuffer) { playWaveKey(midi, "triangle", useTrackSample); return; }
     if (WAVE_VOICES.has(voice) || !voice) { playWaveKey(midi, voice || "triangle", useTrackSample); return; }
     try {
@@ -1336,16 +1417,40 @@ if (editor) {
     if (box) touch(box);
     fillPadSelect(box?.dataset.trackPad ?? "");
   });
-  $("song-pad-preview")?.addEventListener("click", () => {
+  $("song-pad-preview")?.addEventListener("click", async () => {
     const pad = selectedPad();
     if (!pad) return $("song-pad-status").textContent = words.song_pad_empty;
     const held = padSamples.get(pad.index);
-    if (held) playPadSample(pad.midi, held);
+    if (held) {try{await playPadSample(pad.midi,held,0,0.35,()=>padSamples.get(pad.index)===held)}catch(error){return $("song-pad-status").textContent=error?.message===words.song_vocal_decode_budget?words.song_vocal_decode_budget:words.song_vocal_invalid}}
     // A pad audition uses its own registered sample or its own voice, never the last focused track or live sampler.
     else playKey(FLAT_NAMES[pad.midi % 12], Math.floor(pad.midi / 12) - 1, 0, pad.voice, false);
-    $("song-pad-status").textContent = padSamples.has(pad.index) ? `${pad.label} · ${words.song_pad_sample}` : pad.label;
+    $("song-pad-status").textContent = padSamples.has(pad.index) ? `${pad.label} · ${held?.vocal?words.song_vocal_sample:words.song_pad_sample}` : pad.label;
+  });
+  $("song-vocal-import")?.addEventListener("change",async event=>{
+    const input=event.target,file=input.files?.[0],pad=selectedPad();input.value="";
+    if(!file||vocalBusy)return;
+    if(!pad)return $("song-pad-status").textContent=words.song_pad_empty;
+    if(!/\.wav$/i.test(file.name)||file.size>VOCAL_SOURCE_LIMIT)return $("song-pad-status").textContent=words.song_vocal_invalid;
+    vocalBusy=true;input.disabled=true;syncVocalControls();
+    $("song-pad-status").textContent=words.song_vocal_preparing;
+    try{
+      await padsRestored;
+      const row=await packVocal(new Uint8Array(await file.arrayBuffer()),pad.midi,pad.index);
+      await writePadSample(pad.index,row);padSamples.set(pad.index,row);fillPadSelect(String(pad.index));
+      $("song-pad-status").textContent=word("song_vocal_saved",{pad:pad.label,bytes:row.storedBytes,source:row.sourceBytes});
+    }catch(error){$("song-pad-status").textContent=error?.message===words.song_vocal_budget?words.song_vocal_budget:words.song_vocal_invalid}
+    finally{vocalBusy=false;input.disabled=false;syncVocalControls()}
+  });
+  $("song-vocal-pitch")?.addEventListener("change",async event=>{
+    const pad=selectedPad(),row=pad&&padSamples.get(pad.index);
+    if(!row?.vocal||vocalBusy)return syncVocalControls();
+    const next={...row,pitch:event.target.checked};vocalBusy=true;event.target.disabled=true;
+    try{await writePadSample(pad.index,next);padSamples.set(pad.index,next)}
+    catch{$("song-pad-status").textContent=words.song_vocal_invalid}
+    finally{vocalBusy=false;syncVocalControls()}
   });
   $("song-pad-register")?.addEventListener("click", async () => {
+    if(vocalBusy)return;
     const pad = selectedPad();
     if (!pad) return $("song-pad-status").textContent = words.song_pad_empty;
     if (!sampledBuffer) return $("song-pad-status").textContent = words.song_pad_need_sample;
@@ -1359,6 +1464,7 @@ if (editor) {
   // 🎙 The recording as a track of its own: it goes on a free pad of a pitched voice (as "register" does) and a new track
   // plays that pad, so its degrees play the key's scale from the recording's own note. The recording stays in this browser.
   $("song-sample-track")?.addEventListener("click", async () => {
+    if(vocalBusy)return;
     const status = $("song-pad-status");
     if (!sampledBuffer) return status.textContent = words.song_pad_need_sample;
     if (trackBoxes().length >= 16) return status.textContent = words.song_track_limit;
@@ -1953,6 +2059,7 @@ def publish(site):
         return False
     required = (PLAYER, "tools/vendor/pswb/js/element-appearance.js", "tools/vendor/pswb/js/studio-audio.js", "tools/vendor/pswb/js/media-timeline.js", "tools/vendor/pswb/js/sfx.js",
                 "tools/vendor/pswb/js/artifact-tabs.js", "tools/vendor/pswb/js/pager.js", "tools/listen/python.json",
+                "tools/audio/python.json", "tools/python/cache.json", "tools/python/cli.json",
                 # 🎸 🥁 🐕 the recordings' licences (CC BY 3.0, CC0) travel with them
                 *(f"tools/vendor/{folder}.LICENSE.txt" for folder in ("guitar-acoustic", "sonic-pi", "esc-10")))
     for asset in required:

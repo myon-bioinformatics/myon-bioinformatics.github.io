@@ -1506,6 +1506,8 @@ def test_the_page_is_read_aloud_by_the_scrolls_voice(engine, playwright):
         assert page.locator("[data-ui-read]").get_attribute("data-state") == "off"
         assert voices == []
         panel, reading = page.locator("[data-ui-read]"), page.locator("[data-ui-reading]")
+        expect(panel).to_have_attribute("data-ui-read-cache", "../tools/vendor/pswb/js/sfx.js")
+        assert panel.evaluate("(e)=>new URL(e.dataset.uiReadCache,document.baseURI).origin===location.origin")
         page.locator("[data-ui-read-start]").tap()
         expect(panel).to_have_attribute("data-state", "reading", timeout=30000)
         panel.locator("[data-read=play]").tap()                                                   # ⏸, go to the heading and 📍 read from there
@@ -7971,3 +7973,179 @@ def test_video_common_voice_assets_restore_without_resynthesis(staged_chromium, 
         assert page.evaluate("voiceCalls.streams") == [["audio", "video"]]
         assert not errors, errors
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with the licensed Tone.js build")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_tone_composer_vocal_wav_restores_selected_pad_on_one_audio_clock(staged_chromium, width):
+    """Synthetic diagnostic WAVs, not a copyrighted recording or microphone: original bytes stay encoded."""
+    import hashlib
+    import io
+    import wave
+    def waveform(frames, amplitude):
+        out = io.BytesIO()
+        with wave.open(out, "wb") as wav:
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(24000)
+            wav.writeframes(b"".join(struct.pack("<h", ((i % 24) - 12) * amplitude) for i in range(frames)))
+        return out.getvalue()
+    originals = [waveform(9631, 400), waveform(9643, 500)]
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}) as context:
+        page = context.new_page()
+        failures, external_posts = [], []
+        page.on("pageerror", lambda error: failures.append(str(error)))
+        page.on("request", lambda sent: external_posts.append(sent.url) if sent.method != "GET" and not sent.url.startswith(origin + "/") else None)
+        page.add_init_script("""(() => {
+          window.vocalObs={pack:0,restore:0,decode:0,legacyDecode:0,mic:0,starts:[],others:[],synth:[],planCalls:0,planReplies:0,dispatches:0};
+          window.holdNextPlan=false;window.releaseHeldPlan=null;
+          document.addEventListener("studio-audio-play",()=>vocalObs.dispatches++);
+          const contexts=new WeakMap();let serial=0;
+          const id=c=>{if(!contexts.has(c))contexts.set(c,++serial);return contexts.get(c)};
+          Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{vocalObs.mic++;throw Error('unexpected microphone')}});
+          const legacy=AudioContext.prototype.decodeAudioData;
+          AudioContext.prototype.decodeAudioData=function(...args){vocalObs.legacyDecode++;return legacy.apply(this,args)};
+          const decode=OfflineAudioContext.prototype.decodeAudioData;
+          OfflineAudioContext.prototype.decodeAudioData=function(...args){vocalObs.decode++;return decode.apply(this,args)};
+          const post=Worker.prototype.postMessage;Worker.prototype.postMessage=function(m,...args){
+            if(m?.[1]==='invoke_json'&&m?.[2]?.[0]==='song_toon'&&m[2][1]==='track_plan'){
+              vocalObs.planCalls++;
+              if(holdNextPlan){
+                holdNextPlan=false;const id=m[0],watch=e=>{if(e.data?.[0]===id){this.removeEventListener('message',watch);vocalObs.planReplies++}};
+                this.addEventListener('message',watch);
+                window.releaseHeldPlan=()=>{window.releaseHeldPlan=null;return post.call(this,m,...args)};return
+              }
+            }
+            if(m?.[1]==='invoke_json'&&m?.[2]?.[0]==='talkcompress'){
+              if(m[2][1]==='pack_waveform_json')vocalObs.pack++;
+              if(m[2][1]==='restore_waveform_json')vocalObs.restore++;
+            }return post.call(this,m,...args)
+          };
+          const start=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...args){
+            if([9631,9643].includes(this.buffer?.length))vocalObs.starts.push({frames:this.buffer.length,rate:this.playbackRate.value,when:args[0],ctx:id(this.context)});
+            else if(this.buffer?.length)vocalObs.others.push({when:args[0],ctx:id(this.context)});
+            return start.apply(this,args)
+          };
+        })()""")
+        page.goto(origin + "/tools/#listen-compose")
+        page.wait_for_function("uiViews.current === 'listen-compose'")
+        editor = page.locator("#listen-compose [data-music-editor]")
+        pads = editor.locator("#song-pads")
+        def open_pads():
+            if pads.get_attribute("open") is None:
+                pads.locator("> summary").click()
+        open_pads()
+        select, upload, pitch, status = [pads.locator(name) for name in
+            ("#song-pad", "#song-vocal-import", "#song-vocal-pitch", "#song-pad-status")]
+        expect(select.locator("option").nth(2)).to_be_attached()
+        # Both actual themes use the same existing controls and no additional document scroll.
+        for theme in ("github-like", "modern"):
+            page.locator('[data-ui-theme-switch]').first.evaluate("(s,v)=>{s.value=v;s.dispatchEvent(new Event('change'))}", theme)
+            assert page.evaluate("localStorage.getItem('pswb-theme')")==theme
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+            expect(pitch).to_be_visible()
+        chosen = []
+        for index, raw in enumerate(originals, 1):
+            select.select_option(index=index)
+            chosen.append(select.input_value())
+            upload.set_input_files({"name": "diagnostic.wav", "mimeType": "audio/wav", "buffer": raw})
+            expect(status).to_contain_text("原本", timeout=PYODIDE_BOOT_TIMEOUT_MS)
+            expect(pitch).to_be_enabled()
+            expect(pitch).not_to_be_checked()
+        assert page.evaluate("[vocalObs.pack,vocalObs.restore,vocalObs.decode,vocalObs.mic]") == [2, 0, 0, 0]
+        held = page.evaluate("""() => new Promise((resolve,reject)=>{
+          const req=indexedDB.open('portfolio-song-pads',1);req.onerror=()=>reject(req.error);
+          req.onsuccess=()=>{const db=req.result,all=db.transaction('samples').objectStore('samples').getAll();
+            all.onsuccess=()=>{resolve(all.result.map(x=>({
+              sha:x.sourceSha256,source:x.sourceBytes,stored:x.storedBytes,pitch:x.pitch,raw:!!x.wav,
+              typed:Object.values(x.storage.objects).every(o=>o.body instanceof Uint8Array)})));db.close()}
+          }
+        })""")
+        assert {row["sha"] for row in held} == {hashlib.sha256(raw).hexdigest() for raw in originals}
+        assert all(not row["raw"] and not row["pitch"] and row["typed"] and row["stored"] < row["source"] for row in held)
+        # Malformed persisted vocal must not fall through to the legacy raw instrument path,
+        # and a forged logical size never gets a budget bypass.
+        page.evaluate("""raw=>new Promise((resolve,reject)=>{
+          const q=indexedDB.open('portfolio-song-pads',1);q.onsuccess=()=>{
+            const db=q.result,tx=db.transaction('samples','readwrite'),store=tx.objectStore('samples'),get=store.getAll();
+            get.onsuccess=()=>{const row=get.result[0];
+              store.put({...row,sourceSha256:'bad',wav:new Uint8Array(raw).buffer},3);
+              store.put({...row,storedBytes:1},4)};
+            tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>reject(tx.error)
+          }
+        })""", list(originals[0]))
+        page.reload()
+        page.wait_for_function("uiViews.current === 'listen-compose'")
+        open_pads()
+        expect(select.locator("option").filter(has_text="ボーカル")).to_have_count(2)
+        assert page.evaluate("[vocalObs.restore,vocalObs.decode,vocalObs.legacyDecode]") == [0, 0, 0]
+        assert not select.locator('option[value="3"],option[value="4"]').evaluate_all(
+            'els=>els.some(el=>el.text.includes("録音")||el.text.includes("ボーカル"))')
+        select.select_option(chosen[0])
+        expect(pitch).not_to_be_checked()
+        pads.locator("#song-pad-preview").click()
+        page.wait_for_function("vocalObs.starts.length===1", timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        assert page.evaluate("[vocalObs.starts[0].rate,vocalObs.restore,vocalObs.decode]") == [1, 1, 1]
+        upload.set_input_files({"name": "bad.wav", "mimeType": "audio/wav", "buffer": b"not an integer PCM WAV"})
+        expect(status).to_contain_text("元のパッドは保持")
+        expect(pitch).not_to_be_checked()
+        pitch.check()
+        expect(pitch).to_be_enabled()
+        assert page.evaluate("vocalObs.starts.length") == 1
+        pads.locator("#song-pad-assign").click()
+        if editor.locator("#song-keys-fold").get_attribute("open") is None:
+            editor.locator("#song-keys-fold > summary").click()
+        editor.locator('#song-keys button[data-note="G"]').click()
+        page.wait_for_function("vocalObs.starts.length===2", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        rates = page.evaluate("vocalObs.starts.map(row=>row.rate)")
+        assert rates[0] == 1 and rates[1] != 1
+        open_pads()
+        pitch.uncheck()
+        expect(pitch).to_be_enabled()
+        # Real Tone instruments and the original waveform use one native AudioContext.
+        # Tone's rawContext is a standardized-audio-context wrapper, so compare the
+        # underlying AudioNodes themselves, together with exact scheduled offsets.
+        page.evaluate("""async()=>{
+          const tone=await import('/tools/vendor/tone-studio.min.js');
+          for(const C of [tone.Synth,tone.Sampler])if(C?.prototype?.triggerAttackRelease){
+            const before=C.prototype.triggerAttackRelease;
+            C.prototype.triggerAttackRelease=function(note,duration,time,...args){
+              vocalObs.synth.push({note,duration,time});return before.call(this,note,duration,time,...args)
+            }
+          }
+        }""")
+        before = page.evaluate("vocalObs.others.length")
+        editor.locator("#song-play").click()
+        page.wait_for_function("vocalObs.starts.length>2&&vocalObs.synth.length>0", timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        mixed = page.evaluate("vocalObs.starts.slice(2)")
+        other = page.evaluate("n=>vocalObs.others.slice(n)", before)
+        synth = page.evaluate("vocalObs.synth")
+        assert all(row["rate"] == 1 and row["frames"] == 9631 for row in mixed)
+        assert len({row["ctx"] for row in mixed}) == 1 and any(row["ctx"] == mixed[0]["ctx"] for row in other)
+        plan = editor.locator("#song-timeline [data-track] .ui-media-clip").evaluate_all(
+            "els=>els.map(e=>({track:e.closest('[data-track]').dataset.track,start:Number(e.dataset.startUs)}))")
+        own = editor.locator(f'[data-song-track][data-track-pad="{chosen[0]}"]').get_attribute("data-track-id")
+        sample_start = min(row["start"] for row in plan if row["track"] == own) / 1e6
+        other_start = min(row["start"] for row in plan if row["track"] != own) / 1e6
+        assert mixed[0]["when"] - sample_start == pytest.approx(min(row["time"] for row in synth) - other_start, abs=1e-6)
+        editor.locator("#song-stop").click()
+        # Hold an actual worker request, not a fabricated result; release it after leaving.
+        baseline = page.evaluate("({starts:vocalObs.starts.length,dispatches:vocalObs.dispatches,plans:vocalObs.planCalls})")
+        page.evaluate("holdNextPlan=true")
+        editor.locator("#song-play").click()
+        page.wait_for_function("releaseHeldPlan!==null")
+        page.evaluate("location.hash='home'")
+        page.wait_for_function("uiViews.current==='home'")
+        page.evaluate("releaseHeldPlan()")
+        page.wait_for_function("vocalObs.planReplies===1", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        assert page.evaluate("vocalObs.starts.length") == baseline["starts"]
+        assert page.evaluate("vocalObs.dispatches") == baseline["dispatches"]
+        assert page.evaluate("vocalObs.planCalls") == baseline["plans"] + 1
+        page.evaluate("location.hash='listen-compose'")
+        page.wait_for_function("uiViews.current==='listen-compose'")
+        expect(editor.locator("#song-status")).to_contain_text("停止")
+        assert page.evaluate("[vocalObs.pack,vocalObs.restore,vocalObs.decode,vocalObs.mic]") == [1, 3, 3, 0]
+        assert not external_posts, external_posts
+        assert not failures, failures
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
