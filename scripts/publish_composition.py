@@ -690,6 +690,37 @@ if (editor) {
     return parts.length === 1 && !parts[0].name ? {notes: parts[0].notes} : {parts: parts.map(({name, notes}) => ({name, notes}))};
   };
   const trackBoxes = () => [...editor.querySelectorAll("[data-song-track]")];
+  // 🎯 Input can target several tracks explicitly; otherwise the last touched track stays the default.
+  let current = trackBoxes()[0];
+  // Navigate the already-authored tracks without changing their input routes, solo/mute, notes or simultaneous playback.
+  const trackTabs=bindArtifactTabs($("song-track-tabs").closest("[data-ui-artifact-tabs]"),{
+    read:()=>{
+      const boxes=trackBoxes(),items=boxes.map((box,index)=>({id:box.dataset.trackId,
+        label:box.querySelector("[data-track-name]").value.trim()||box.dataset.songTrack||word("song_track_default",{n:index+1})}));
+      // An invalid local draft is not a second identity model: refuse its ambiguous rail rather than invent IDs.
+      if(items.some(item=>!item.id)||new Set(items.map(item=>item.id)).size!==items.length)return{items:[],selected:null};
+      return {items,selected:(boxes.includes(current)?current:boxes[0])?.dataset.trackId??null};
+    },
+    select:id=>{
+      const box=trackBoxes().find(node=>node.dataset.trackId===id);if(!box)return;
+      touch(box);
+      const grid=box.parentElement,b=box.getBoundingClientRect(),r=grid.getBoundingClientRect();
+      if(b.left<r.left)grid.scrollLeft+=b.left-r.left;
+      else if(b.right>r.right)grid.scrollLeft+=b.right-r.right;
+    }
+  });
+  const touch = box => {
+    if (!box || box === current) return;
+    current?.removeAttribute("data-current");
+    (current = box).setAttribute("data-current", "");
+    trackTabs.render();
+  };
+  current.setAttribute("data-current", "");
+  const inputTracks = () => {
+    const boxes = trackBoxes(), chosen = boxes.filter(box => box.querySelector("[data-track-input]").checked);
+    return chosen.length ? chosen : [boxes.includes(current) ? current : boxes[0]].filter(Boolean);
+  };
+  for (const kind of ["pointerdown", "focusin"]) editor.querySelector("[data-song-tracks]").addEventListener(kind, ({target}) => touch(target.closest("[data-song-track]")));
   // A removal must not change any surviving track ID. Imported IDs may use this same prefix.
   let nextTrackNumber = 5;
   const allocateTrackId = () => {
@@ -1497,37 +1528,6 @@ if (editor) {
       status.textContent = `🎙 RMS ${rmsDb} dBFS / Peak ${peakDb} dBFS${peak >= 0.98 ? " ⚠️ CLIP!" : ""}`;
     }, 100);
   };
-  // 🎯 Input can target several tracks explicitly; otherwise the last touched track stays the default.
-  let current = trackBoxes()[0];
-  // Navigate the already-authored tracks without changing their input routes, solo/mute, notes or simultaneous playback.
-  const trackTabs=bindArtifactTabs($("song-track-tabs").closest("[data-ui-artifact-tabs]"),{
-    read:()=>{
-      const boxes=trackBoxes(),items=boxes.map((box,index)=>({id:box.dataset.trackId,
-        label:box.querySelector("[data-track-name]").value.trim()||box.dataset.songTrack||word("song_track_default",{n:index+1})}));
-      // An invalid local draft is not a second identity model: refuse its ambiguous rail rather than invent IDs.
-      if(items.some(item=>!item.id)||new Set(items.map(item=>item.id)).size!==items.length)return{items:[],selected:null};
-      return {items,selected:(boxes.includes(current)?current:boxes[0])?.dataset.trackId??null};
-    },
-    select:id=>{
-      const box=trackBoxes().find(node=>node.dataset.trackId===id);if(!box)return;
-      touch(box);
-      const grid=box.parentElement,b=box.getBoundingClientRect(),r=grid.getBoundingClientRect();
-      if(b.left<r.left)grid.scrollLeft+=b.left-r.left;
-      else if(b.right>r.right)grid.scrollLeft+=b.right-r.right;
-    }
-  });
-  const touch = box => {
-    if (!box || box === current) return;
-    current?.removeAttribute("data-current");
-    (current = box).setAttribute("data-current", "");
-    trackTabs.render();
-  };
-  current.setAttribute("data-current", "");
-  const inputTracks = () => {
-    const boxes = trackBoxes(), chosen = boxes.filter(box => box.querySelector("[data-track-input]").checked);
-    return chosen.length ? chosen : [boxes.includes(current) ? current : boxes[0]].filter(Boolean);
-  };
-  for (const kind of ["pointerdown", "focusin"]) editor.querySelector("[data-song-tracks]").addEventListener(kind, ({target}) => touch(target.closest("[data-song-track]")));
   // ⌨️ The number row is the song key's scale (Python's number_row: SSIS reads the degrees): 1–7 its degrees, 1 the key's own
   // note, 8 9 the first two an octave up, 0 a rest; ⇧ makes a degree ♭. ⇧ ← → moves the key round the circle of fifths, ⇧ ↑ ↓
   // the octave. Ctrl / ⌘ / Alt are left to the browser (tabs, back and forward), so nothing here takes them.

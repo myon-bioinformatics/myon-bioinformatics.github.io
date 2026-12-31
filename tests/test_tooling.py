@@ -997,6 +997,8 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/speech/LICENSE.mei_normal.htsvoice', 'vendor/speech/COPYING.open_jtalk_dic', 'vendor/speech/NOTICE',                         # 🗣️ narration audio the workshop publishes
         *(row['destination'] for row in json.loads((ROOT / 'vendor.lock.json').read_text())['files']
           if row['destination'].startswith('vendor/dragowing/')),  # same locked drawing layout as the editor room
+        *(row['destination'] for row in json.loads((ROOT / 'vendor.lock.json').read_text())['files']
+          if row['destination'].startswith('vendor/talkcompress/')),  # the same fixed voice-room sources in this isolated build
         'vendor/quiz-ui.toon',  # FFSS's generated quiz UI payload
         'vendor/ontolib/knowledgegraph.py',                                                     # 🕸️ ONTO checks an onto fence
         'vendor/onto.py', 'vendor/ontolib/graph_algorithms.py',                                # 📈 ONTO scores each subpage from the published links
@@ -1376,6 +1378,7 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert 'import {pythonRoom} from "../vendor/pswb/js/async-task.js";' in player and '.mjs"' not in player.replace('audition.mjs', '')
     assert 'from "../vendor/pswb/js/element-appearance.js";' in player and 'portfolio-studio-appearance' not in player
     assert 'id: track.id || box.dataset.trackId' in player
+    assert player.index('const trackTabs=bindArtifactTabs(') < player.index('  syncChannels();', player.index('  const selectedChannel = '))
     assert player.index('const restored = boxes.map(') < player.index('trackAppearances.clear();')
     assert player.index('trackAppearances.set(id, appearance);') < player.index('applyTrack(box, restored[index].track)')
     assert 'id: id || ("track-" + index)' in player
