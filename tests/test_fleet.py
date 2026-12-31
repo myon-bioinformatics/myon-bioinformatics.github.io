@@ -644,6 +644,19 @@ def test_pages_deploys_only_the_checked_sha_with_least_privilege(tmp_path, monke
     assert "b" * 40 in summary.read_text(encoding="utf-8") and "a" * 40 in summary.read_text(encoding="utf-8")
 
 
+def test_pages_manual_refresh_is_main_only_and_reuses_deploy_gate():
+    workflow = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+    top = workflow.split("\njobs:", 1)[0]
+    build, clipboard, deploy = (fleet.workflow_job(ROOT, job, "pages.yml") for job in ("build", "clipboard", "deploy"))
+    assert "  workflow_dispatch:\n" in top
+    assert "github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && format('pages-noop-{0}', github.run_id)" in top
+    assert "(github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')" in build
+    assert "ref: ${{ github.sha }}" in build
+    assert "ref: ${{ needs.build.outputs.staged_checkout }}" in clipboard
+    assert "github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.clipboard.result == 'success'" in deploy
+    assert "artifact_name: ${{ needs.build.outputs.pages_artifact }}" in deploy
+
+
 def test_pages_narration_dictionary_scopes(tmp_path):
     from unittest.mock import patch
     from scripts import ci_checks
