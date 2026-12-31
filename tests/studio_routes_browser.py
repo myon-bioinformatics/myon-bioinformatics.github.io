@@ -2480,6 +2480,7 @@ def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chrom
         expect(status).to_have_text("↪️ やり直しました。")
         assert middle(0) == placed
         # 👀 empty space is still the view's: the camera turns, the solid stays
+        view.scroll_into_view_if_needed()   # the buttons just pressed stand well below it
         box = view.bounding_box()
         eye = "el => Object.values(el._fullLayout.scene._scene.getCamera().eye)"
         before = view.evaluate(eye)
