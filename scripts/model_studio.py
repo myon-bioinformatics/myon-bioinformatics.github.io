@@ -477,8 +477,9 @@ cmdForm.addEventListener("submit", event => {
 });
 // 🎙️ Voice: off until one of its buttons is pressed, and each says where the sound goes. What is settled goes through tell() at once, with no send button.
 const voiceBar = $("voice"), heardOut = $("heard"), ears = [...voiceBar.querySelectorAll("[data-voice]")];
-let ear;
+let ear, voiceGeneration = 0;
 const showVoice = state => {
+  if (state !== "live") voiceGeneration++;
   const on = ["preparing", "fetching", "live"].includes(state);
   voiceBar.toggleAttribute("data-on", on);
   for (const button of ears) {
@@ -491,12 +492,12 @@ const showVoice = state => {
   $("voice-note").textContent = words["voice_note_" + (voice.places[0] ?? "none")];
 };
 const quote = (key, text) => { heardOut.textContent = words[key].replace("{text}", () => text); };
-function obey(texts) {
-  if (voice.state !== "live") return;
-  if (held || drag) { setTimeout(obey, 200, texts); return; }   // ✋ the hand finishes first
+function obey(texts, generation) {
+  if (generation !== voiceGeneration || voice.state !== "live" || !voiceBar.isConnected || voiceBar.ownerDocument.hidden || voiceBar.closest("[hidden]")) return;
+  if (held || drag) { setTimeout(obey, 200, texts, generation); return; }   // ✋ the hand finishes first
   if (!texts.some(text => [...text].length <= 24 && tell(text))) quote("voice_lost", texts[0]);   // a long sentence is talk, not a command
 }
-const voice = voiceSession({root: voiceBar, changed: showVoice, heard(texts, final) { quote("voice_heard", texts[0]); if (final) obey(texts); }});
+const voice = voiceSession({root: voiceBar, changed: showVoice, heard(texts, final, origin) { quote("voice_heard", texts[0]); if (final && origin === "final") obey(texts, voiceGeneration); }});
 for (const button of ears) button.addEventListener("click", () => {
   if (button.getAttribute("aria-pressed") === "true") return voice.stop();
   ear = button; voice.start(button.dataset.voice);
