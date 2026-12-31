@@ -5039,10 +5039,21 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
     said, frames, verdicts = [], [], []
     with serve_static(directory) as origin:
         context = browser.new_context(base_url=origin, viewport={"width": 1280, "height": 800})
-        page = context.new_page()
         errors = []
-        page.on("pageerror", lambda error: errors.append(str(error)))
+        def capture_page():
+            page = context.new_page()
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            return page
+        # The everything manuscript deliberately repeats the full handbook in
+        # every view. Bound that layout capture to one tool document at a time:
+        # keep the shared browser context/settings, but not all previous huge
+        # hidden views. The four other levels and navigation tests still switch
+        # tools within one page, and all three width/language/theme selections
+        # for each tool happen within its same page.
+        page = None if level == "everything" else capture_page()
         for tool in tools:
+            if page is None:
+                page = capture_page()
             progress(f"tool {tool}")
             card = cards[tool]
             standby = "build" in card and tool not in made          # 🧰 a tool this build did not make shows ⏸, no manuscript
@@ -5087,7 +5098,12 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
                 verdicts.append({"level": level, "tool": tool, "width": width, "lang": lang, "theme": theme,
                                  "standby": standby, "passed": not found, "found": found})
                 frames.append((page.screenshot(), f"{view} · {'✅' if not found else '💥 ' + str(len(found))}", not found))
+            if level == "everything":
+                progress(f"capture {tool}: {page.evaluate('document.getElementsByTagName("*").length')} DOM elements")
+                page.close()
+                page = None
         context.close()
+    assert len(verdicts) == len(tools) * len(GRADED_VIEWS) == len(frames)
     progress(f"views ready: {len(verdicts)}")
     said += [f"{level} page error: {error}" for error in errors]
     evidence = ROOT / "test-results" / "gradation"

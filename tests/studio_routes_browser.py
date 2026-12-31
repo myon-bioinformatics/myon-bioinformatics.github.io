@@ -2114,6 +2114,25 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
                                                             "buffer": toon.encode()}])
         expect(status).to_have_text("✅ 描画しました。")
         assert source.input_value() == toon
+        page.locator("#model-inspect").click()
+        metrics = page.locator("#model-metrics")
+        expect(metrics).to_be_visible(timeout=60000)
+        expect(status).to_have_text("✅ 実寸と造形適性を確認しました。")
+        expect(metrics).to_contain_text("2 × 2 × 2.5 mm")
+        expect(metrics).to_contain_text("可")
+        if not save.evaluate("el => el.open"):
+            save.locator("> summary").click()
+        with page.expect_download() as download:
+            save.locator('[data-chrome-io-row]').get_by_role("button", name="💾 GLB (AR用)").click()
+        assert download.value.suggested_filename == "mesh3d.glb"
+        assert Path(download.value.path()).read_bytes().startswith(b"glTF")
+        if not save.evaluate("el => el.open"):
+            save.locator("> summary").click()
+        with page.expect_download() as download:
+            save.locator('[data-chrome-io-row]').get_by_role("button", name="💾 STL (3Dプリント用)").click()
+        assert download.value.suggested_filename == "mesh3d.stl"
+        assert len(Path(download.value.path()).read_bytes()) == 84 + 50 * len(mesh["i"])
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert len(modules) == 1 and not errors
 
 

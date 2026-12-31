@@ -3085,6 +3085,15 @@ const toon = event => {
     ironmate(module, name, args).then(resolve, reject);
     return;
   }
+  if (["mesh-inspect", "mesh-export"].includes(op)) {
+    if (!event.target?.matches?.("#model-design-panel") || event.target.ownerDocument !== event.currentTarget) return;
+    event.preventDefault();
+    const [module, name, args] = op === "mesh-inspect"
+      ? ["aoi_mesh3d", "inspect_mesh3d", [input?.mesh, input?.unit || "mm"]]
+      : ["aoi_mesh3d", "mesh3d_export_payload", [input?.mesh, input?.format || "glb", input?.unit || "mm", Boolean(input?.ground ?? true)]];
+    ironmate(module, name, args, op === "mesh-export").then(resolve, reject);
+    return;
+  }
   if (!["dump", "parse", "probe", "pptx"].includes(op)) return;
   event.preventDefault();
   if (op === "probe") return resolve(true);
@@ -3124,6 +3133,7 @@ def save_sources(root: Path = ROOT) -> dict[str, str]:
             'unitcalc.py': (root / 'vendor/unitcalc.py').read_text(encoding='utf-8'),
             'application_assistance.py': (root / 'vendor/aoi_application_assistance.py').read_text(encoding='utf-8'),
             'aoi_pdf_text_coverage.py': (root / 'vendor/aoi_pdf_text_coverage.py').read_text(encoding='utf-8'),
+            'aoi_mesh3d.py': (root / 'vendor/aoi_mesh3d.py').read_text(encoding='utf-8'),
             **{f'ironlib/{name}.py': (root / 'vendor/ironlib' / f'{name}.py').read_text(encoding='utf-8')
                for name in ('page_ooxml', 'xlsx_ooxml', 'xlsx_spec', 'xml_structure')},
             **_rich().toon_sources(root)}

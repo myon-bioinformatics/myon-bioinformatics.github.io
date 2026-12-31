@@ -936,6 +936,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/ironlib/page_ooxml.py', 'vendor/ironlib/xlsx_ooxml.py', 'vendor/ironlib/xlsx_spec.py',   # 💾 Ironmate's page writer (tools/save/python.json)
         'scripts/application_assistance_ui.py', 'vendor/aoi_application_assistance.py', 'vendor/aoi_application_assistance.md',
         'vendor/aoi_pdf_text_coverage.py',  # PDF review receipt in the existing save room
+        'vendor/aoi_mesh3d.py',  # 🧊 3D Studio inspection and GLB/STL export in the existing save room
         'vendor/ironlib/json_structure.py',                                                    # 📜 Ironmate's TOON reader/writer (🧊 🎬 originals)
         'vendor/ironlib/pptx_mapping.py', 'vendor/ironlib/slide_shell.json',                  # 📝 and its slide writer (tools/rich-markdown/python.json)
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))), 'scripts/osaka_guide.py',

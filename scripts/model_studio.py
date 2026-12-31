@@ -34,6 +34,14 @@ CSS = """
     grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-model-source));align-items:start}
   [data-ui-design-scope=model-studio][data-ui-design=inspection] #model-view{height:clamp(280px,55vh,520px)}
 }
+.ui-model-ar-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.5rem;min-width:0}
+.ui-model-ar-bar label{display:inline-flex;align-items:center;gap:.35rem;min-width:0;max-width:100%}
+.ui-model-ar-bar .ui-input{width:auto;min-width:4.5rem}
+.ui-model-check{cursor:pointer}
+#model-metrics{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.25rem .75rem;margin:.5rem 0 0;padding:.5rem .75rem;border:1px solid var(--ui-border,#8888);border-radius:var(--ui-radius,8px);font-size:.9em}
+#model-metrics[hidden]{display:none}
+#model-metrics dt{color:var(--ui-muted,inherit);font-weight:600}
+#model-metrics dd{margin:0;overflow-wrap:anywhere}
 """
 # The validation is just the accepted subset of mesh3d input; geometry/rendering
 # (including orbit controls, lighting, projection, export) belongs to Plotly.
@@ -86,17 +94,96 @@ async function decodeToon(text) {
 const keys = ["type", "x", "y", "z", "i", "j", "k"];
 """ + VALIDATE + r"""
 let saved, plotly, webgl, revision = 0;
+const unit = $("unit"), ground = $("ground"), inspectBtn = $("inspect");
+const saveGlb = $("save-glb"), saveStl = $("save-stl"), metrics = $("metrics");
+const askMesh = (op, input) => new Promise((resolve, reject) => {
+  if (home.dispatchEvent(new CustomEvent("ui-toon", {bubbles: true, cancelable: true, detail: {op, input, resolve, reject}}))) reject(Error("no mesh host"));
+});
+const fmtNum = (value, digits = 3) => {
+  const text = Number(value).toFixed(digits);
+  return text.includes(".") ? text.replace(/\.?0+$/, "") : text;
+};
+const sayMeshError = error => {
+  status.textContent = `${words.python_unavailable} ⚠️ ${String(error?.message ?? error).trim().split("\n").at(-1)}`;
+};
+function clearMetrics() {
+  metrics.replaceChildren();
+  metrics.hidden = true;
+}
+function showMetrics(info) {
+  const rows = [
+    [words.metric_size, `${info.bounds.size.map(v => fmtNum(v)).join(" × ")} ${info.unit}`],
+    [words.metric_ar_size, `${info.size_m.map(v => fmtNum(v, 4)).join(" × ")} m`],
+    [words.metric_area, `${fmtNum(info.surface_area)} ${info.unit}²`],
+    [words.metric_volume, fmtNum(info.volume_cm3)],
+    [words.metric_printable, info.printable_watertight ? words.state_ok : words.state_open],
+    [words.metric_ar, info.ar_ready ? words.state_ok : words.state_not_ready],
+  ];
+  const nodes = [];
+  for (const [label, value] of rows) {
+    const dt = document.createElement("dt");
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    dd.textContent = value;
+    nodes.push(dt, dd);
+  }
+  metrics.replaceChildren(...nodes);
+  metrics.hidden = false;
+}
 // 🧊 Plotly's mesh3d needs WebGL; without it Plotly writes its own notice in the frame and does not throw, so ask the browser once.
 const hasWebgl = () => webgl ??= (() => { const gl = document.createElement("canvas").getContext("webgl");
   gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); })();
 function clearSave() {
   saved = undefined;
-  save.hidden = true;
+  save.hidden = inspectBtn.hidden = saveGlb.hidden = saveStl.hidden = true;
+  clearMetrics();
 }
 function prepareSave(data) {
   saved = data;
-  save.hidden = false;
+  save.hidden = inspectBtn.hidden = saveGlb.hidden = saveStl.hidden = false;
 }
+unit.addEventListener("change", clearMetrics);
+inspectBtn.addEventListener("click", async () => {
+  const data = saved;
+  if (!data || inspectBtn.disabled) return;
+  inspectBtn.disabled = true;
+  say("inspecting");
+  try {
+    const info = await askMesh("mesh-inspect", {mesh: data, unit: unit.value});
+    if (saved !== data) return;
+    showMetrics(info);
+    say("inspected");
+  } catch (error) {
+    if (saved === data) sayMeshError(error);
+  } finally {
+    inspectBtn.disabled = false;
+  }
+});
+async function exportMesh(fmt, button, doneKey) {
+  const data = saved;
+  if (!data || button.disabled) return;
+  button.disabled = true;
+  try {
+    const made = await askMesh("mesh-export", {mesh: data, format: fmt, unit: unit.value, ground: ground.checked});
+    if (saved !== data) return;
+    const raw = Uint8Array.from(atob(made.base64), ch => ch.charCodeAt(0));
+    downloadText(made.filename, raw, made.type);
+    if (made.inspection) showMetrics(made.inspection);
+    say(doneKey);
+  } catch (error) {
+    if (saved === data) sayMeshError(error);
+  } finally {
+    button.disabled = false;
+  }
+}
+saveGlb.addEventListener("click", event => {
+  event.preventDefault();
+  exportMesh("glb", saveGlb, "exported_glb");
+});
+saveStl.addEventListener("click", event => {
+  event.preventDefault();
+  exportMesh("stl", saveStl, "exported_stl");
+});
 // 💾 The mesh is kept as a TOON original; if the room cannot start, the same mesh is kept as JSON instead.
 save.addEventListener("click", async event => {
   event.preventDefault();
@@ -212,7 +299,15 @@ def model_panel(ui):
 <label class="ui-button">{open}<input type="file" id="model-file" accept=".json,.toon,application/json" data-chrome-io="{open}" hidden></label>
 <button type="button" class="ui-button" id="model-save" data-chrome-io="{save}" hidden>{save}</button>
 </div>
+<div class="ui-model-ar-bar">
+<label for="model-unit">{unit_label} <select id="model-unit" class="ui-input"><option value="mm" selected>mm</option><option value="cm">cm</option><option value="m">m</option></select></label>
+<label class="ui-model-check"><input type="checkbox" id="model-ground" checked> {ground_label}</label>
+<button type="button" class="ui-button" id="model-inspect" hidden>{inspect}</button>
+<button type="button" class="ui-button" id="model-save-glb" data-chrome-io="{save_glb}" hidden>{save_glb}</button>
+<button type="button" class="ui-button" id="model-save-stl" data-chrome-io="{save_stl}" hidden>{save_stl}</button>
+</div>
 <p id="model-status" role="status" aria-live="polite">{ready}</p>
+<dl id="model-metrics" class="ui-model-metrics" hidden></dl>
 </section>""".format_map(values)
     workspace = '<div class="ui-grid" data-model-workspace data-ui-design-workspace>' + rich.region_html(layout["workspace"], {
         "preview": preview, "source": editor,

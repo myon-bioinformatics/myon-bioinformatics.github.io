@@ -1779,6 +1779,61 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
     assert not (SITE / "tools/model-studio/index.html").is_file()
 
 
+def test_model_studio_ar_controls_bridge_and_invoke_json():
+    import base64
+    import runpy
+    import shutil
+    import sys
+    import tempfile
+    import pysaiyanweboo as ui
+    from scripts import model_studio as model
+
+    page = model.model_panel(ui)["tools/#model-studio"]
+    for dom_id in ("model-unit", "model-ground", "model-inspect", "model-save-glb", "model-save-stl", "model-metrics"):
+        assert f'id="{dom_id}"' in page
+
+    if shutil.which("node"):
+        handler = PAGES.SAVE_JS.split("const toon = event => {", 1)[1].split("const heard = new WeakSet()", 1)[0]
+        code = r"""
+const calls=[];const doc={};const panel={matches:s=>s==="#model-design-panel",ownerDocument:doc};
+const ironmate=(...args)=>{calls.push(args);return Promise.resolve({ok:true});};
+const assert=(b,m)=>{if(!b)throw Error(m);};
+const make=(op,input,target=panel,currentTarget=doc)=>({target,currentTarget,detail:{op,input,resolve(){},reject(){throw Error("unexpected reject");}},preventDefault(){this.claimed=true;}});
+""" + "const toon = event => {" + handler + r"""
+const badPanel=make("mesh-inspect",{mesh:{},unit:"mm"},{matches:()=>false,ownerDocument:doc});toon(badPanel);assert(!badPanel.claimed&&!calls.length,"outside model scope");
+const wrongDoc=make("mesh-export",{mesh:{},format:"glb",unit:"mm",ground:true},panel,{});toon(wrongDoc);assert(!wrongDoc.claimed&&!calls.length,"wrong document");
+const inspect=make("mesh-inspect",{mesh:{type:"mesh3d"},unit:"cm"});toon(inspect);assert(inspect.claimed,"inspect not routed");
+const exp=make("mesh-export",{mesh:{type:"mesh3d"},format:"glb",unit:"cm",ground:false});toon(exp);assert(exp.claimed,"export not routed");
+assert(JSON.stringify(calls[0])===JSON.stringify(["aoi_mesh3d","inspect_mesh3d",[{type:"mesh3d"},"cm"],false]),"bad inspect call: "+JSON.stringify(calls[0]));
+assert(JSON.stringify(calls[1])===JSON.stringify(["aoi_mesh3d","mesh3d_export_payload",[{type:"mesh3d"},"glb","cm",false],true]),"bad export call: "+JSON.stringify(calls[1]));
+"""
+        subprocess.run(["node", "-e", code], check=True)
+
+    sources = PAGES.save_sources()
+    with tempfile.TemporaryDirectory() as room:
+        for name, text in sources.items():
+            target = Path(room) / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+        sys.path.insert(0, room)
+        saved_mod = sys.modules.pop("aoi_mesh3d", None)
+        try:
+            invoke_json = runpy.run_path(str(Path(room) / "makimono_pyodide.py"))["invoke_json"]
+            info = json.loads(invoke_json("aoi_mesh3d", "inspect_mesh3d", json.dumps({"args": [model.SAMPLE, "mm"]})))
+            assert info["bounds"]["size"] == [2.0, 2.0, 1.5]
+            assert info["printable_watertight"] is True and info["ar_ready"] is True
+            glb = json.loads(invoke_json("aoi_mesh3d", "mesh3d_export_payload", json.dumps({"args": [model.SAMPLE, "glb", "mm", True]})))
+            assert glb["filename"] == "mesh3d.glb" and base64.b64decode(glb["base64"]).startswith(b"glTF")
+            stl = json.loads(invoke_json("aoi_mesh3d", "mesh3d_export_payload", json.dumps({"args": [model.SAMPLE, "stl", "mm", True]})))
+            assert stl["filename"] == "mesh3d.stl" and len(base64.b64decode(stl["base64"])) == 84 + 50 * len(model.SAMPLE["i"])
+        finally:
+            sys.path.remove(room)
+            sys.modules.pop("aoi_mesh3d", None)
+            if saved_mod is not None:
+                sys.modules["aoi_mesh3d"] = saved_mod
+
+
+
 def vendored_from(destination):
     """📦 The repository vendor.lock.json pins a vendored file to: a tool's owners are recorded there and in its card, not in its prose."""
     entry, = [row for row in json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
@@ -7117,7 +7172,7 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
     sources = PAGES.save_sources()                                              # 🐍 the room's files are the vendored bytes
     toon_files = sorted(f'toon_format/{path.name}' for path in (ROOT / 'vendor/toon_format').iterdir()
                         if path.suffix == '.py' or path.name == 'LICENSE')
-    assert sorted(sources) == ['aoi_pdf_text_coverage.py', 'application_assistance.py', 'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py',
+    assert sorted(sources) == ['aoi_mesh3d.py', 'aoi_pdf_text_coverage.py', 'application_assistance.py', 'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py',
                                'ironlib/xml_structure.py', 'makimono_pyodide.py', *toon_files, 'unitcalc.py']
     # 📜 ui-toon: the same room answers PySaiyanWeBoo's TOON asks with Ironmate's reader/writer, laid out as the room lays it out
     assert 'target.addEventListener("ui-toon", toon)' in PAGES.SAVE_JS and '"dump_toon" : "parse_toon"' in PAGES.SAVE_JS
@@ -8172,7 +8227,8 @@ def test_python_rooms_load_what_they_share_from_one_bundle_each():
                for path in sorted((SITE / 'tools').glob('*/*.json')) if path.name in ('python.json', 'sources.json') or path.parent.name == 'python'}
     assert {name for name in bundles if name.startswith('tools/python/')} == {f'tools/python/{name}.json' for name in rich.SHARED_ROOMS}
     assert {'tools/chat/sources.json', 'tools/molecule/python.json', rich.ROOM} <= set(bundles)
-    assert bundles[PAGES.SAVE_SOURCES] == {'aoi_pdf_text_coverage.py': (ROOT / 'vendor/aoi_pdf_text_coverage.py').read_text(encoding='utf-8'),
+    assert bundles[PAGES.SAVE_SOURCES] == {'aoi_mesh3d.py': (ROOT / 'vendor/aoi_mesh3d.py').read_text(encoding='utf-8'),
+                                           'aoi_pdf_text_coverage.py': (ROOT / 'vendor/aoi_pdf_text_coverage.py').read_text(encoding='utf-8'),
                                            'application_assistance.py': (ROOT / 'vendor/aoi_application_assistance.py').read_text(encoding='utf-8')}
     assert '"aoi_pdf_text_coverage", "audit_text_coverage"' in PAGES.SAVE_JS
     same = {file: held['same'] for file, held in bundles[rich.ROOM].items() if not isinstance(held, str)}   # ♻️ pinned twice, shipped once
