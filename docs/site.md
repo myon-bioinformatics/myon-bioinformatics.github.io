@@ -22907,6 +22907,16 @@ words:
     song_sample_title: 録音した音を鍵盤で鳴らす
     song_sample_hint: 録音すると、その音程を基準に鍵盤で音階演奏できます。➕ でトラックにもなります。
     song_sample_track: ➕ 録音をトラックに追加
+    song_vocal:
+      import: ボーカルWAVを選択パッドに取り込む
+      pitch: 音階で変調
+      pitch_note: 既定OFFで原音高・速度。ONのとき選択パッドの音を基準に変調する。曲では音価が鳴る長さを決めます。
+      sample: ボーカル
+      preparing: ⏳ ボーカルの保存・復元を準備しています…
+      saved: "{pad} に原本{source}Bを保存（符号化資産{bytes}B）。"
+      invalid: ⚠️ 8MiB以下・モノラル／ステレオの整数PCM WAVを確認できませんでした。元のパッドは保持します。
+      budget: ⚠️ ボーカルの保存データが端末内32MiBの上限を超えます。
+      decode_budget: ⚠️ 選択したボーカルの復元音声が同時32MiBの上限を超えます。
     song_sample_name: 🎙 録音 {n}
     song_sample_added: {name} を追加しました（{pad}）。録音はこのブラウザに残ります。
     song_sample_missing: ⚠️ {name} の録音はこのブラウザにないので、{voice} で鳴ります。
@@ -22987,6 +22997,17 @@ words:
     and: 、
     missing: —（null）
 en:
+  _pads:
+    song_vocal:
+      import: Import vocal WAV to selected pad
+      pitch: Pitch by notes
+      pitch_note: Default off keeps original pitch and speed. On uses the selected pad as the reference pitch. Note values gate sound in a score.
+      sample: Vocal
+      preparing: Preparing locally stored vocal…
+      saved: "Stored {source}B of source on {pad} ({bytes}B encoded)."
+      invalid: Invalid mono or stereo integer PCM WAV (up to 8 MiB). The previous pad is retained.
+      budget: The 32 MiB local vocal storage limit would be exceeded.
+      decode_budget: The selected vocal samples exceed the 32 MiB decoded playback limit.
   _files:
     song_export: Export MusicXML
     song_import: Import MusicXML

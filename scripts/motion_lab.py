@@ -1296,13 +1296,16 @@ $("video-save-plan").onclick = async () => {
     say(words.saved_plan_json);
   }
 };
-$("video-open-plan").addEventListener("change", async event => {
-  const file = event.target.files?.[0];
-  event.target.value = "";
-  if (!file) return;
+const planInput=$("video-open-plan");
+const planViewActive=()=>home.isConnected&&!home.closest?.("[data-ui-view]")?.hidden;
+const openVideoPlan=async input=>{
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file||!planViewActive()) return;
   try {
     const text = await file.text();
     const plan = /^[{[]/.test(text.trimStart()) ? JSON.parse(text) : await inRoom(["ironlib.json_structure", "parse_toon"], text);
+    if(!planViewActive())return;
     if (state.job || state.playing?.record) return say(words.story_busy);
     if (plan?.diagram_type || plan?.diagram?.diagram_type)
       return showDiagram(plan.diagram_type ? {diagram:plan} : plan, false);
@@ -1322,6 +1325,7 @@ $("video-open-plan").addEventListener("change", async event => {
     const voices=new Map();
     if(Array.isArray(plan.tracks)&&plan.tracks.some(row=>row?.voice!==undefined)){
       await ensureSpeechVoices();
+      if(!planViewActive())return;
       for(const row of plan.tracks.filter(row=>row?.voice!==undefined)){
         if((row.id!=="speech"&&(!ids.has(row.id)||extraKind(row.id)!=="narration"))||
            voices.has(row.id)||!voiceById(row.voice))throw Error("voice");
@@ -1344,14 +1348,18 @@ $("video-open-plan").addEventListener("change", async event => {
     refreshPreview();
     say(words.restored);
   } catch {
-    say(words.unreadable_plan);
+    if(planViewActive())say(words.unreadable_plan);
   }
-});
+};
+planInput.addEventListener("change",event=>openVideoPlan(event.target));
 
 hydrateVideoAppearances(JSON.parse(script.dataset.look));
 syncVideoTrackChrome();
 appearancePicker?.syncFields();
 refreshPreview();
+// A native file picker can finish before this deferred module is bound.
+// The input already owns that file; consume it exactly once through the same handler.
+if(planInput.files?.length)openVideoPlan(planInput);
 """.replace("VIDEO_DEFAULT_COLORS", json.dumps(VIDEO_TRACK_COLORS)).replace("VIDEO_DEFAULT_SIZES", json.dumps(VIDEO_TRACK_SIZES))
 
 
@@ -1366,7 +1374,7 @@ def editor_html(gif_maker: str = "", picker: str = "") -> str:
     for name in ("studio_play", "studio_stop", "draw", "script"):
         text[name+"_attrs"] = psw_theme.design_label_attrs(WORDS[name])
     scenes = _RM.motion(EXAMPLE, draw=lambda body: _RM.render_fragment(body, build_time={}))
-    room = {"pyodide": _RM._module("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": [*_RM.room_addresses(), "motion/voice-python.json"]}
+    room = {"pyodide": _RM._module("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": [*_RM.room_addresses(), "audio/python.json"]}
     attribute = lambda value: html.escape(json.dumps(value, ensure_ascii=False, separators=(",", ":")), quote=True)
     colors = VIDEO_TRACK_COLORS
     return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(WORDS), room=attribute(room),
@@ -1594,39 +1602,6 @@ export function speechPcmBuffer(context,pcm,sampleRate,sampleFormat="pcm16") {
 """
 
 
-def voice_room_bundle() -> str:
-    """Exact official waveform bridge in the existing motion PythonRoom; common CCCC/CLI bytes are aliases, not downloads."""
-    import hashlib
-    root = ROOT / "vendor/talkcompress"
-    wanted = {"talkcompress.py", "RulePeerCodec/snapshot_delta.py", "RulePeerCodec/numeric_rows.py",
-              "RulePeerCodec/predictive_rows.py", "RulePeerCodec/waveform.py", "RulePeerCodec/waveform_json.py",
-              "shared/__init__.py", "LICENSE"}
-    files = {}
-    locked = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
-    for row in locked:
-        path = ROOT / row["destination"]
-        if not path.is_relative_to(root):
-            continue
-        rel = path.relative_to(root).as_posix()
-        if rel not in wanted or rel in files or row["repository"] != "myon-bioinformatics/TalkCompress" or row["source"] != rel:
-            raise ValueError("unexpected voice-room provider file")
-        raw = path.read_bytes()
-        if hashlib.sha256(raw).hexdigest() != row["sha256"]:
-            raise ValueError("voice-room locked source mismatch: " + rel)
-        files[rel] = raw.decode("utf-8")
-    if set(files) != wanted:
-        raise ValueError("voice-room source closure missing")
-    files["talkcompress.LICENSE"] = files.pop("LICENSE")
-    existing = _RM.room_paths()
-    aliases = {
-        "vendor/cli_args.py": ("cli_args.py", "33060cc21f4e9ab959da532ae6f5ad3c8c6d73fe95cecafbdc9ef6cdca9460cb"),
-        "vendor/makimonolib/_cacherecycle.py": ("pswlib/cacherecycle.py", "39180474b70981cbe960c972029a3914711ced78a77a35501861717ebdfcc3f5"),
-    }
-    for destination, (target, digest) in aliases.items():
-        if hashlib.sha256(Path(existing[target]).read_bytes()).hexdigest() != digest:
-            raise ValueError("voice-room shared source differs from official TalkCompress pin: " + target)
-        files[destination] = {"same": target}
-    return json.dumps(files, ensure_ascii=False)
 
 
 def motion_panel(ui) -> dict[str, str | bytes]:
@@ -1634,7 +1609,7 @@ def motion_panel(ui) -> dict[str, str | bytes]:
     speech = ROOT / "vendor/speech"
     made: dict[str, str | bytes] = {
         PANEL: motion_document(ui), PLAYER: studio_js(), "tools/motion/speech.mjs": SPEECH_MJS,
-        "tools/motion/voice-python.json": voice_room_bundle(),
+        "tools/audio/python.json": _RM.waveform_room_bundle(),
         # The pinned wrapper is written out as .js at stage; the checkout keeps it under another suffix.
         "tools/vendor/speech/openjtalk-wasm-wrapper.js": (speech / "openjtalk-wasm-wrapper.source").read_bytes(),
     }

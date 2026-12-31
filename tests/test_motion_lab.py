@@ -177,7 +177,7 @@ class MotionLabTests(unittest.TestCase):
         self.assertIn('id="video-clips"', self.page)
         self.assertIn('id="video-export"', self.page)
         self.assertIn(f'src="/{self.lab.PLAYER}"', self.page)
-        self.assertEqual(set(self.parts), {self.lab.PANEL, self.lab.PLAYER, "tools/motion/speech.mjs", "tools/motion/voice-python.json",
+        self.assertEqual(set(self.parts), {self.lab.PANEL, self.lab.PLAYER, "tools/motion/speech.mjs", "tools/audio/python.json",
                                            "tools/vendor/speech/openjtalk-wasm-wrapper.js",
                                            *("tools/vendor/speech/" + name for name in self.lab.SPEECH_FILES)})
         self.assertIn("configureMemory", self.parts["tools/vendor/speech/openjtalk-wasm-wrapper.js"].decode())
@@ -335,9 +335,9 @@ frames:
         self.assertIn("再生", framed[0]["mocks"][1])
         self.assertTrue(all(frame.startswith("data:image/svg+xml,%3Csvg ") for scene in scenes for frame in scene["frames"]))
         # 🐍 the room 📝 Better than Word ships: the bundles other rooms load too, then its own
-        self.assertEqual(room["sources"], [*_load("portfolio_rich_markdown_rooms", "tools/rich_markdown.py").room_addresses(), "motion/voice-python.json"])
+        self.assertEqual(room["sources"], [*_load("portfolio_rich_markdown_rooms", "tools/rich_markdown.py").room_addresses(), "audio/python.json"])
         self.assertEqual(room["sources"][-2], "rich-markdown/python.json")
-        voice = json.loads(self.parts["tools/motion/voice-python.json"])
+        voice = json.loads(self.parts["tools/audio/python.json"])
         self.assertEqual(voice["vendor/cli_args.py"], {"same": "cli_args.py"})
         self.assertEqual(voice["vendor/makimonolib/_cacherecycle.py"], {"same": "pswlib/cacherecycle.py"})
         for name, body in voice.items():

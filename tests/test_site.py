@@ -391,7 +391,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         assert len(taken['fragment']) > len(re.search(r'id="rich-markdown-document"[^>]*>(.*?)</article>', panel, re.S)[1]) > 0
     assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'} - set(far)   # 🗂️ the room draws the whole site
     assert config['sources'] == ['python/toon.json', 'python/words.json', 'python/cli.json', 'python/figure.json', 'python/xml.json', 'python/ooxml.json',
-                                 'python/room.json', 'python/look.json', 'python/unit.json', 'python/song.json', 'python/onto.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
+                                 'python/room.json', 'python/look.json', 'python/cache.json', 'python/unit.json', 'python/song.json', 'python/onto.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': rich.room_addresses(),
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
                       # 📗 the opened manuscript ships once, as the textarea's text (checked above); the script puts it back
@@ -429,6 +429,10 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
         'toon_format/_text.py',
     }
+    cached = json.loads((SITE / 'tools/python/cache.json').read_text(encoding='utf-8'))
+    from importlib.resources import files as provider_files
+    assert cached == {"pswlib/cacherecycle.py": (provider_files("pswlib") / "cacherecycle.py").read_text(encoding='utf-8')}
+    assert "pswlib/cacherecycle.py" not in json.loads((SITE / 'tools/rich-markdown/python.json').read_text(encoding='utf-8'))
     assert room['rich_markdown.py'] == (ROOT / 'tools/rich_markdown.py').read_text(encoding='utf-8')
     assert room['unitcalc.py'] == (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8')
     for name, path in drawing_paths.items():
@@ -7061,6 +7065,9 @@ def test_the_front_page_carries_the_shared_header_side_and_foot():
     assert '<nav class="nav">' not in page and 'site-footer"' not in page and '📬 Contact' not in page
     assert 'class="ui-gaze"' not in page and '<a class="ui-world-home"' in page[body.end():page.index('<nav class="ui-world-tools">')]
     assert 'value="./tools/#chat"' in page or './tools/#chat' in page                       # 🚪 the doors lead from the root
+    assert 'data-ui-read-cache="./tools/vendor/pswb/js/sfx.js"' in page
+    assert 'data-ui-read-cache="../tools/vendor/pswb/js/sfx.js"' in (SITE / 'tools/index.html').read_text(encoding='utf-8')
+
 
 
 def test_progress_bell_uses_shared_header_and_emoji_states(monkeypatch):

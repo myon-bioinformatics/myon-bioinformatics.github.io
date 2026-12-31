@@ -4285,6 +4285,7 @@ def _open_project_example(page, tool, field, marker, approve):
 def test_motion_example_confirms_before_replacing_tracks(page):
     page.goto("/tools/#motion")
     page.wait_for_function("uiViews.current === 'motion'")
+    expect(page.locator("#motion")).to_have_attribute("data-ui-view-ran", "", timeout=WARM_PYODIDE_TIMEOUT_MS)
     plan = {"schema": "portfolio-video-plan/1",
             "speech": [{"text": "temporary speech", "duration_us": 1000000}],
             "text_tracks": [{"id": "display-1", "text": "temporary caption|1000"},
@@ -4303,6 +4304,42 @@ def test_motion_example_confirms_before_replacing_tracks(page):
     expect(speech).to_have_value("右へ曲がります|1600")
     expect(tracks).to_have_count(1)
     expect(tracks.first).to_have_value("→ 右|1600")
+
+
+def test_motion_plan_selected_before_deferred_module_is_consumed_once(page):
+    # Deliberately hold the actual module: the deferred view can expose its native
+    # file picker before its script binds. An already-selected File must not be lost.
+    held = []
+    page.route("**/tools/motion/studio.mjs", lambda route: held.append(route))
+    page.goto("/tools/#motion", wait_until="domcontentloaded")
+    page.wait_for_function("uiViews.current === 'motion'")
+    plan = {"schema": "portfolio-video-plan/1",
+            "speech": [{"text": "early speech", "duration_us": 1000000}],
+            "text_tracks": [{"id": "display-1", "text": "early caption|1000"},
+                            {"id": "narration-2", "text": "early narration|1200"}]}
+    try:
+        assert held and not page.locator("#motion").evaluate("e=>e.hasAttribute('data-ui-view-ran')")
+        page.locator("#video-open-plan").set_input_files(
+            {"name": "early.json", "mimeType": "application/json", "buffer": json.dumps(plan).encode()})
+        assert page.locator("#video-open-plan").evaluate("e=>e.files.length") == 1
+    finally:
+        for route in held:
+            route.continue_()
+        page.unroute("**/tools/motion/studio.mjs")
+    expect(page.locator("#motion")).to_have_attribute("data-ui-view-ran", "", timeout=WARM_PYODIDE_TIMEOUT_MS)
+    expect(page.locator("#video-speech")).to_have_value("early speech|1000")
+    tracks = page.locator("[data-video-track^=display-] textarea,[data-video-track^=narration-] textarea")
+    expect(tracks).to_have_count(2)
+    restored = {"display-1": "early caption|1000", "narration-2": "early narration|1200"}
+    assert dict(tracks.evaluate_all("(entries)=>entries.map(e=>[e.closest('[data-video-track]').dataset.videoTrack,e.value])")) == restored
+    assert page.locator("#video-open-plan").evaluate("e=>e.files.length") == 0
+    page.evaluate("location.hash='home'")
+    page.wait_for_function("uiViews.current==='home'")
+    page.evaluate("location.hash='motion'")
+    page.wait_for_function("uiViews.current==='motion'")
+    expect(page.locator("#video-speech")).to_have_value("early speech|1000")
+    expect(tracks).to_have_count(2)
+    assert dict(tracks.evaluate_all("(entries)=>entries.map(e=>[e.closest('[data-video-track]').dataset.videoTrack,e.value])")) == restored
 
 
 @pytest.mark.parametrize(("field", "marker"), [
