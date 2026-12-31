@@ -3151,6 +3151,14 @@ def test_model_studio_voice_is_pressed_on_heard_at_once_and_stopped(molecule_chr
         assert moved != still
         speak("しまって")
         expect(status).to_contain_text("退避しました（削除せず保持）")
+        # A recogniser disconnect may preserve dictation, but is not a final command.
+        stashed = workspace_record(page)
+        count = page.evaluate("recognisers.length")
+        speak("戻ってきて", final=False)
+        page.evaluate("recognisers.at(-1).onend()")
+        page.wait_for_function("count => recognisers.length === count + 1", arg=count)
+        assert workspace_record(page) == stashed
+        expect(status).to_contain_text("退避しました（削除せず保持）")
         speak("戻って北", "戻ってきて")                                             # the likeliest wording that means something here
         expect(status).to_contain_text("呼び戻しました")
         assert pose.inner_text() == moved
@@ -3176,25 +3184,60 @@ def test_model_studio_voice_is_pressed_on_heard_at_once_and_stopped(molecule_chr
             page.wait_for_timeout(200)
             expect(ear).to_be_in_viewport(ratio=1)
             assert ear.evaluate("el => { const b = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)); }"), (part, block)
-        # ✋ the hand finishes first, then what was said is done
-        if not touch:
-            page.locator("#model-stage").evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
-            box = page.locator("#model-stage [data-model-obj]").bounding_box()
-            page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-            page.mouse.down()
-            speak("半分に")
-            assert pose.inner_text() == moved
-            page.mouse.up()
-            expect(pose).to_contain_text("0.5×")
+        # ✋ the hand finishes first, then what was said is done in the same listening session
+        stage = page.locator("#model-stage")
+        cdp = context.new_cdp_session(page) if touch else None
+
+        def hold_object():
+            stage.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+            box = stage.locator("[data-model-obj]").first.bounding_box()
+            x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+            if touch:
+                cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y, "id": 0}]})
+            else:
+                page.mouse.move(x, y)
+                page.mouse.down()
+            expect(stage).to_have_attribute("data-dragging", "true")
+
+        def release_object():
+            if touch:
+                cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+            else:
+                page.mouse.up()
+            expect(stage).not_to_have_attribute("data-dragging", "true")
+
+        hold_object()
+        speak("半分に")
+        assert pose.inner_text() == moved
+        release_object()
+        expect(pose).to_contain_text("0.5×")
+        # OFF -> ON invalidates a command still waiting for the hand; a new genuine final is still accepted.
+        half = pose.inner_text()
+        hold_object()
+        speak("2倍")
+        assert pose.inner_text() == half
+        # Activate the same button without releasing the held mouse/finger.
+        ear.evaluate("el => el.click()")
+        expect(ear).to_have_attribute("aria-pressed", "false")
+        ear.evaluate("el => el.click()")
+        expect(ear).to_have_text("🔴 聞いています（押すと止まる）")
+        release_object()
+        page.wait_for_timeout(400)
+        assert pose.inner_text() == half
+        speak("右に5")
+        expect(status).to_contain_text("移動しました")
+        assert pose.inner_text() != half
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         # ⏹️ OFF by the button: what comes later is not heard
         now = pose.inner_text()
+        active_count, count = page.evaluate("[recognisers.filter(one => !one.aborted && one.started).length, recognisers.length]")
         ear.click()
         expect(ear).to_have_attribute("aria-pressed", "false")
         assert page.evaluate("recognisers.at(-1).aborted")
         page.evaluate("speak(['しまって'])")
         page.wait_for_timeout(400)
-        assert pose.inner_text() == now and page.evaluate("recognisers.filter(one => !one.aborted && one.started).length") == page.evaluate("recognisers.length - 1")
+        assert pose.inner_text() == now
+        assert page.evaluate("[recognisers.filter(one => !one.aborted && one.started).length, recognisers.length]") == [active_count - 1, count]
         # 📴 by the words for it, and by leaving for another tool
         ear.click()
         expect(ear).to_have_text("🔴 聞いています（押すと止まる）")
