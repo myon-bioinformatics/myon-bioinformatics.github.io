@@ -21444,45 +21444,50 @@ estimate:
 
 ## 🌀 中心力の指数と軌道
 
-逆2乗の引力では、束縛軌道の一例である楕円解を見ます。逆3乗の引力では、引力が角運動量による遠心項より強く、最大距離で動径速度がゼロになる条件のもとで、内向きにらせんを描く解の一例を見ます。すべての逆3乗軌道が落下するわけではありません。この二つの無次元距離を重ねて形の違いを見ます。θ=0 で逆2乗の距離は p/(1+e)（既定値では約0.7143）、逆3乗の距離は1です。初期距離を等しくした比較ではありません。
+同じ初期条件（距離1 m、動径速度0、横向き初速0.5 m/s）でも、引力が距離の2乗に反比例すれば楕円軌道を回り続け、3乗に反比例すれば角運動量による遠心項より引力が強く、内向きにらせんを描いて落ちます。すべての逆3乗軌道が落下するわけではありません。指数 n を2と3で切り替えると、前回の図が点線で残るので同じ初期条件のまま形の違いを重ねられます。数値積分の軌道と閉形式 r(θ) を重ね描きし、その最大差・刻み2倍での誤差の縮み・エネルギーと角運動量の保存量誤差も表示します。動画本編の映像・音声・字幕は未確認です。
 
 ```toon
-r_2 = p/(1 + e*cos(θ))
+F(r) = -1/r^n
 ```
 
 ```toon
-r_3 = 1/cosh(k*θ)
+r(θ) = 1/u(θ)
 ```
 
 ```toon
 estimate:
   id: central-force
+  model: central_force_error_sim.simulate_central_force_error
+  args:
+    duration_s: 1
+    steps: 1000
+    exponent: =n
+    v_perp0_mps: =v
+    sample_count: 41
   x:
-    key: θ
+    key: theta_deg
     label: 回った角度
     unit: °
-  params[4]{name,label,unit,value,min,max,step}:
-    θ,🌀 回った角度,°,360,0,720,5
-    p,📐 半通径,"",1,0.5,2,0.05
-    e,🥚 離心率,"",0.4,0,0.9,0.05
-    k,📉 らせんの落ちる速さ,"",0.35,0.05,1,0.05
+  params[2]{name,label,unit,value,min,max,step}:
+    n,🌀 引力の指数（2か3）,"",3,2,3,1
+    v,🚀 横向き初速,m/s,0.5,0.35,0.9,0.05
   lines[2]{key,label,unit}:
-    r2,逆2乗の距離,""
-    r3,逆3乗の距離,""
+    numeric_radius_m,数値積分の距離,m
+    exact_radius_m,閉形式の距離,m
   values[4]{name,label,formula,unit}:
-    r2,逆2乗の距離,p/(1 + e*cos(θ*pi/180)),""
-    r3,逆3乗の距離,"2/(exp(k*θ*pi/180) + exp(-k*θ*pi/180))",""
-    近日点,逆2乗の近日点,p/(1 + e),""
-    遠日点,逆2乗の遠日点,p/(1 - e),""
+    誤差,数値と閉形式の最大差,"gap(numeric_radius_m, exact_radius_m)",m
+    収束比,刻み2倍での誤差の縮み,"result(convergence_ratio)",""
+    エネルギー誤差,保存量モニタ（エネルギー）,"result(max_energy_error_j_per_kg)",J/kg
+    角運動量誤差,保存量モニタ（角運動量）,"result(max_angular_momentum_error_m2_s)",m²/s
   check:
-    label: θ=0 での逆2乗の距離との差
-    formula: abs(at(r2, 0) - p/(1 + e))
-    unit: ""
+    label: 数値と閉形式の最大差
+    formula: "gap(numeric_radius_m, exact_radius_m)"
+    unit: m
 ```
 
 ## 🏛️ ブルネレスキのドームと膜力
 
-型枠なしで閉じる二重殻ドームでは、殻の重さが子午線方向の圧縮と、緯線方向（フープ）の力に分かれます。球殻の膜理論では、頂点から測った角度 φ が約 51.8° を超えるとフープ力が引張に変わり、外向きの推力を埋設チェーンが受けます。ここでは半径と殻の面重量から膜力の符号反転と推力を見ます。実寸の再現ではなく模式モデルです。 反転角は膜理論式から求まる約51.83°です。図の検査値は0.5°間隔の標本からその角度を補間した値であり、厳密解でゼロになる値との小さな差は補間誤差を含みます。
+型枠なしで閉じる二重殻ドームでは、殻の重さが子午線方向の圧縮と、緯線方向（フープ）の力に分かれます。球殻の膜理論では、頂点から測った角度 φ が約 51.8° を超えるとフープ力が引張に変わり、外向きの推力を埋設チェーンが受けます。ここでは半径と殻の面重量から膜力の符号反転と推力を見ます。実寸の再現ではなく模式モデルです。 反転角は膜理論式から求まる約51.83°です。あわせて24コースの離散積層で積んだキャップ重量と膜理論の厳密値を重ね、検査値としてその最大差を示します。コース数を2倍にしたときの誤差の縮み（収束比）も表示します。
 
 ```toon
 N_φ = -R*w/(1 + cos(φ))
@@ -21495,26 +21500,35 @@ N_θ = R*w*(1/(1 + cos(φ)) - cos(φ))
 ```toon
 estimate:
   id: brunelleschi-dome
+  model: dome_membrane_error_sim.simulate_dome_membrane_error
+  args:
+    rings: 24
+    radius_m: =R
+    springing_angle_deg: 90
   x:
-    key: φ
+    key: angle_deg
     label: 頂点からの角度
     unit: °
   params[3]{name,label,unit,value,min,max,step}:
     φ,📐 頂点からの角度,°,51.8,0,90,0.5
     R,🏛️ ドームの半径,m,21,5,40,0.5
     w,🧱 殻の面重量,kN/m²,8,1,20,0.5
-  lines[2]{key,label,unit}:
-    Nφ,子午線力（圧縮が負）,kN/m
-    Nθ,フープ力（引張が正）,kN/m
-  values[4]{name,label,formula,unit}:
+  lines[4]{key,label,unit}:
+    -R*w/(1 + cos(angle_deg*pi/180)),子午線力（圧縮が負）,kN/m
+    R*w*(1/(1 + cos(angle_deg*pi/180)) - cos(angle_deg*pi/180)),フープ力（引張が正）,kN/m
+    discrete_cap_weight_normalised,離散積層のキャップ重量,m
+    exact_cap_weight_normalised,膜理論のキャップ重量,m
+  values[6]{name,label,formula,unit}:
     Nφ,子午線力,-R*w/(1 + cos(φ*pi/180)),kN/m
     Nθ,フープ力,R*w*(1/(1 + cos(φ*pi/180)) - cos(φ*pi/180)),kN/m
     反転角,フープ力が0になる角度,"51.83",°
     推力,外向き推力の目安,abs(Nφ)*sin(φ*pi/180),kN/m
+    誤差,離散と厳密の最大差,"gap(discrete_cap_weight_normalised, exact_cap_weight_normalised)",m
+    収束比,コース数2倍での誤差の縮み,"result(convergence_ratio)",""
   check:
-    label: 反転角でのフープ力の大きさ
-    formula: abs(at(Nθ, 51.83))
-    unit: kN/m
+    label: 離散と厳密の最大差
+    formula: "gap(discrete_cap_weight_normalised, exact_cap_weight_normalised)"
+    unit: m
 ```
 
 ## 🎮 フレームとキューの溢れ
