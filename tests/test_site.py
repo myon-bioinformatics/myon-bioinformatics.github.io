@@ -312,7 +312,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert far == {'docs/ui-mock-screens.md': 'rich-markdown/ui-mock-screens.json'}
     local = {path: text for path, text in rich.site_edits().items()
              if rich.page_key(path) not in {"pdf-studio", "better-than-word"}}
-    assert len(local) == 20 and local == rich.local_manuscript_edits()
+    assert len(local) == 21 and local == rich.local_manuscript_edits()
     for path, local_source in local.items():
         key = rich.page_key(path)
         assert json.loads((SITE / 'tools/rich-markdown' / f'{key}.json').read_text()) == {'text': local_source}
