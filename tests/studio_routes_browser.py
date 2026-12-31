@@ -2491,6 +2491,126 @@ def test_model_studio_spatial_workspace_drag_stow_recall_and_rotary_dial(molecul
         assert not errors
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with exact QR module and Plotly")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_model_studio_paired_marker_sweep_is_local_and_reversible(molecule_chromium, width):
+    """Actual pinned QR decoder + camera-session + workspace, using synthetic frames only."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 848}, accept_downloads=True) as context:
+        page = context.new_page()
+        errors, requested = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script(r"""(() => {
+          const fixture = window.markerFixture = {asks:0, stopped:0, deny:false, rows:null, x:.5, y:.5};
+          const canvas = document.createElement("canvas");
+          canvas.width=640;canvas.height=480;
+          const ctx=canvas.getContext("2d");
+          function paint(){
+            ctx.fillStyle="#fff";ctx.fillRect(0,0,640,480);
+            if (!fixture.rows) return;
+            const rows=fixture.rows, scale=4;
+            const left=Math.round(fixture.x*640-rows.length*scale/2),top=Math.round(fixture.y*480-rows.length*scale/2);
+            ctx.fillStyle="#000";
+            rows.forEach((row,y)=>[...row].forEach((on,x)=>{if(on==="1")ctx.fillRect(left+x*scale,top+y*scale,scale,scale);}));
+          }
+          fixture.paint=paint;paint();
+          setInterval(paint,30);
+          const native=crypto.getRandomValues.bind(crypto);
+          crypto.getRandomValues=function(bytes){
+            if(fixture.nextToken && bytes instanceof Uint8Array && bytes.length===16) {
+              fixture.nextToken=false;bytes.fill(17);return bytes;
+            }
+            return native(bytes);
+          };
+          Object.defineProperty(navigator.mediaDevices,"getUserMedia",{configurable:true,value:async options=>{
+            fixture.asks++;fixture.options=options;
+            if(fixture.deny)throw new DOMException("synthetic denial","NotAllowedError");
+            paint();const stream=canvas.captureStream(30);
+            for(const track of stream.getTracks()){
+              const stop=track.stop.bind(track);track.stop=()=>{fixture.stopped++;stop();};
+            }
+            return stream;
+          }});
+        })()""")
+        page.goto(f"{origin}/tools/#model-studio")
+        status = page.locator("#model-status")
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        source, pose = page.locator("#model-source"), page.locator("#model-pose-summary")
+        original, initial_pose = source.input_value(), pose.inner_text()
+        marker = page.locator("#model-marker")
+        result = page.locator("#model-marker-status")
+        expect(marker).not_to_have_attribute("open", "")
+        assert page.evaluate("markerFixture.asks") == 0
+        marker.locator("summary").click()
+        page.on("request", lambda request: requested.append(request.url))
+
+        def generate():
+            page.evaluate("markerFixture.nextToken=true")
+            with page.expect_download() as download:
+                page.locator("#model-marker-make").click()
+            assert download.value.suggested_filename == "local-marker.svg"
+            content = Path(download.value.path()).read_text(encoding="utf-8")
+            assert "<svg" in content
+            expect(result).to_contain_text("まだカメラは起動していません")
+            assert page.evaluate("!JSON.stringify(localStorage).includes('local-marker:')")
+            page.evaluate(r"""async () => {
+              const {qrMatrix}=await import("/tools/vendor/qr.mjs");
+              markerFixture.rows=qrMatrix([["local-marker:"+"11".repeat(16),"Byte"]]);
+              markerFixture.x=markerFixture.y=.5;markerFixture.paint();
+            }""")
+
+        def start():
+            page.locator("#model-marker-start").click()
+            expect(result).to_contain_text("留めてから払って", timeout=10000)
+            expect(page.locator("#model-marker-point")).to_have_attribute("visibility","visible",timeout=10000)
+            assert page.evaluate("markerFixture.options.audio") is False
+
+        generate()
+        assert page.evaluate("markerFixture.asks") == 0
+        start()
+        page.wait_for_timeout(280)
+        for x in (.63,.78,.84):
+            page.evaluate("x=>{markerFixture.x=x;markerFixture.paint()}",x)
+            page.wait_for_timeout(100)
+        expect(result).to_contain_text("払って退避しました",timeout=5000)
+        expect(page.locator("#model-stowed")).to_be_visible()
+        assert page.evaluate("markerFixture.stopped") == 1
+        page.locator("#model-recall").click()
+        expect(page.locator("#model-stowed")).to_be_hidden()
+        assert source.input_value()==original and pose.inner_text()==initial_pose
+
+        # Wrong paired token cancels after a valid sample, never stows a second object.
+        generate()
+        start()
+        page.evaluate(r"""async () => {
+          const {qrMatrix}=await import("/tools/vendor/qr.mjs");
+          markerFixture.rows=qrMatrix([["local-marker:"+"22".repeat(16),"Byte"]]);markerFixture.paint();
+        }""")
+        expect(result).to_contain_text("見失ったため停止",timeout=5000)
+        expect(page.locator("#model-stowed")).to_be_hidden()
+        assert page.evaluate("markerFixture.stopped") == 2
+        generate()
+        start()
+        page.evaluate("location.hash='#unit-studio'")
+        page.wait_for_function("markerFixture.stopped===3")
+        page.evaluate("location.hash='#model-studio'")
+        expect(marker).to_be_visible()
+        expect(page.locator("#model-stowed")).to_be_hidden()
+        if not marker.evaluate("el=>el.open"):
+            marker.locator("summary").click()
+        generate()
+        page.evaluate("markerFixture.deny=true")
+        page.locator("#model-marker-start").click()
+        expect(result).to_contain_text("利用できません",timeout=10000)
+        expect(page.locator("#model-stowed")).to_be_hidden()
+        assert page.evaluate("[markerFixture.asks,markerFixture.stopped]")==[4,3]
+        assert page.evaluate("document.querySelectorAll('#model-marker video,#model-marker canvas').length")==0
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert page.evaluate("!JSON.stringify(localStorage).includes('local-marker:')")
+        assert not [url for url in requested if urlsplit(url).scheme in ("http","https") and not url.startswith(origin+"/")]
+        assert not errors
+
+
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
 @pytest.mark.parametrize("width", [390, 1280])
 def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chromium, width):
@@ -3796,6 +3916,61 @@ def test_rotation_replay_uses_actual_samples_and_local_object_art(staged_chromiu
         comparison.locator("> summary").click()
         assert comparison.locator("svg").count() >= 6
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        cyclic = page.locator("#rotation-cyclotomic")
+        cyclic.locator("> summary").click()
+        assert cyclic.locator("figure.dragowing-figure").count() == 2
+        expect(cyclic).to_contain_text("作用素の位数")
+        expect(cyclic).to_contain_text("1e-12")
+        cyclic.locator("details > summary").click()
+        expect(cyclic).to_contain_text("SSIS 固有値 [eV]")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        tables = cyclic.locator('[data-ui-scroll="table"]')
+        assert tables.count() == 4
+        for table in tables.all():
+            assert table.evaluate("""e=>{
+                const start=e.scrollLeft;e.scrollLeft=e.scrollWidth;
+                const reachable=Math.abs(e.scrollWidth-e.clientWidth-e.scrollLeft)<=2;
+                e.scrollLeft=start;return reachable;
+            }""")
+        def readable(charts):
+            for chart in charts.all():
+                assert chart.is_visible()
+                assert chart.evaluate("""s=>{
+                    const q=s.getBoundingClientRect(),scale=q.width/s.viewBox.baseVal.width;
+                    const labels=[...s.querySelectorAll('text')].filter(t=>t.textContent).map(t=>{
+                        const r=t.getBoundingClientRect();
+                        return {x:r.left-q.left,y:r.top-q.top,right:r.right-q.left,bottom:r.bottom-q.top,
+                                font:parseFloat(getComputedStyle(t).fontSize)*scale};
+                    });
+                    return labels.every((a,i)=>a.font>=12&&a.x>=-1&&a.y>=-1&&a.right<=q.width+1&&a.bottom<=q.height+1&&
+                        labels.slice(i+1).every(b=>Math.min(a.right,b.right)-Math.max(a.x,b.x)<=1||
+                            Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y)<=1));
+                }""")
+        pick = cyclic.locator("#rotation-cyclic-order")
+        case = cyclic.locator("[data-cyclic-case]")
+        expect(pick).to_be_enabled()
+        assert [int(v) for v in pick.locator("option").evaluate_all("es=>es.map(e=>e.value)")] == list(range(1,17))
+        expect(case).to_have_attribute("data-order","6")
+        readable(cyclic.locator("figure.dragowing-figure svg"))
+        asset_url = "**/rotation-studio/cyclotomic-cases.json?*"
+        page.route(asset_url,lambda route:route.abort())
+        pick.select_option("1")
+        expect(cyclic.locator("[role=status]")).to_contain_text("前の図を保持")
+        expect(case).to_have_attribute("data-order","6")
+        expect(pick).to_have_value("6")
+        page.unroute(asset_url)
+        # Two choices before the shared async response resolves; only the latest may draw.
+        pick.evaluate("""e=>{for(const value of ['5','16']){e.value=value;e.dispatchEvent(new Event('change',{bubbles:true}))}}""")
+        expect(case).to_have_attribute("data-order","16")
+        for n in (1,2,3,4,5,7,8,9,10,11,12,13,14,15,16,6):
+            pick.select_option(str(n))
+            expect(case).to_have_attribute("data-order",str(n))
+            assert case.locator("figure.dragowing-figure").count() == 1
+            expect(case.locator("svg")).to_have_attribute("aria-label",f"C{n}")
+            expect(case).to_contain_text("単位元")
+            expect(case).to_contain_text("一周後")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            readable(case.locator("figure.dragowing-figure svg"))
         # Warm both routes first: a joined-view switch may emit only ui-chrome-view.
         # Hold a native mid-clip sample at 1% speed so natural completion cannot
         # satisfy the navigation-pause assertion.
@@ -7287,3 +7462,123 @@ def test_rich_markdown_native_tables_scroll_in_place_in_build_and_live(staged_ch
         assert notes.all_text_contents() == note_text
         assert first_cell.evaluate("e=>e.isConnected")
         assert page.locator("#rich-markdown-source").input_value()==source
+
+
+
+def _recognize_synthetic_japanese_line(page, panel, requests):
+    """An explicit synthetic stroke, never personal handwriting. The provider runs the real local model."""
+    source = panel.locator('[data-hand-target] button[data-start="1"]')
+    expect(source).to_have_text("同")
+    source.click()
+    pad = panel.locator("[data-hand-pad]")
+    pad.scroll_into_view_if_needed()
+    box = pad.bounding_box()
+    y = box["y"] + box["height"] * .47
+    page.mouse.move(box["x"] + box["width"] * .13, y)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] * .48, y, steps=15)
+    page.mouse.up()
+    assert not any("kana-power-single/" in url for url in requests)
+    panel.locator("[data-hand-read]").click()
+    expect(panel.locator("[data-hand-draft]")).to_have_value("一", timeout=20000)
+    assert any("kana-power-single/" in url for url in requests)
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_workbench_japanese_handwriting_updates_only_selected_text(staged_chromium, width):
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}) as context:
+        page = context.new_page()
+        errors, requests = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda req: requests.append(req.url))
+        page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin + "/") else route.abort())
+        studio = _studio(page, origin, "slide-studio")
+        studio.wait_for_function("() => !!window.IronmateSlideStudio")
+        field = studio.locator("#slides-edit")
+        for _ in range(2):
+            studio.evaluate("window.IronmateSlideStudio.act('text')")
+            expect(field).to_be_visible()
+            field.fill("甲同乙")
+        studio.locator("#slides-hand-open").click()
+        expect(field).to_be_visible()
+        panel = studio.locator("[data-handwriting-panel]")
+        expect(panel).to_be_visible()
+        assert not any("kana-power-single/" in url for url in requests)
+        _recognize_synthetic_japanese_line(page, panel, requests)
+        expect(field).to_have_value("甲同乙")
+        panel.locator("[data-hand-confirm]").click()
+        expect(field).to_have_value("甲一乙")
+        expect(field).to_be_visible()
+        panel.locator("[data-hand-close]").click()
+        expect(field).to_be_visible()
+        studio.evaluate("window.IronmateSlideStudio.act('clock')")
+        expect(studio.locator("#slides-hand-open")).to_be_hidden()
+        studio.evaluate("window.IronmateSlideStudio.act('edit')")
+        expect(field).to_be_visible()
+        expect(studio.locator("#slides-hand-open")).to_be_hidden()
+        assert studio.evaluate("window.IronmateSlideStudio.deck.slides.flatMap(s=>s.layers.filter(l=>l.kind==='text').map(l=>l.text))") == ["甲同乙", "甲一乙"]
+        assert not errors
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_slide_tab_discards_unconfirmed_japanese(staged_chromium, width):
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}) as context:
+        page = context.new_page()
+        errors, requests = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda req: requests.append(req.url))
+        page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin + "/") else route.abort())
+        studio = _studio(page, origin, "slide-studio")
+        studio.wait_for_function("() => !!window.IronmateSlideStudio")
+        studio.evaluate("IronmateSlideStudio.act('text')")
+        field = studio.locator("#slides-edit")
+        field.fill("甲同乙")
+        studio.locator("#slides-hand-open").click()
+        panel = studio.locator("[data-handwriting-panel]")
+        _recognize_synthetic_japanese_line(page, panel, requests)
+        expect(field).to_have_value("甲同乙")
+        studio.locator("#slides-tab-add").click()
+        assert studio.evaluate("IronmateSlideStudio.active") == 1
+        expect(panel).to_have_count(0)
+        assert studio.evaluate("IronmateSlideStudio.deck.slides[0].layers[0].text") == "甲同乙"
+        assert studio.evaluate("IronmateSlideStudio.deck.slides[1].layers.length") == 0
+        studio.locator("[data-slide-tab]").first.click()
+        assert studio.evaluate("IronmateSlideStudio.active") == 0
+        assert studio.evaluate("IronmateSlideStudio.deck.slides[0].layers[0].text") == "甲同乙"
+        assert not errors
+        assert not [url for url in requests if url.startswith(("http://", "https://")) and not url.startswith(origin + "/")]
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_video_japanese_handwriting_only_updates_text_annotation(staged_chromium, width):
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}) as context:
+        page = context.new_page()
+        errors, requests = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda req: requests.append(req.url))
+        page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin + "/") else route.abort())
+        assert page.goto(origin + "/tools/#motion").ok
+        page.wait_for_function("uiViews.current === 'motion'")
+        for _ in range(2):
+            motion_fold(page, "#video-add-annotation")
+            page.locator("#video-add-annotation").click()
+            row = page.locator("[data-video-track^='annotation-']").last
+            row.locator("select").select_option("text")
+            row.locator("textarea").fill("甲同乙")
+        first, selected = page.locator("[data-video-track^='annotation-']").first, page.locator("[data-video-track^='annotation-']").last
+        selected.locator("[data-video-hand-open]").click()
+        panel = selected.locator("[data-handwriting-panel]")
+        expect(panel).to_be_visible()
+        _recognize_synthetic_japanese_line(page, panel, requests)
+        expect(selected.locator("textarea")).to_have_value("甲同乙")
+        panel.locator("[data-hand-confirm]").click()
+        expect(selected.locator("textarea")).to_have_value("甲一乙")
+        expect(first.locator("textarea")).to_have_value("甲同乙")
+        selected.locator("select").select_option("box")
+        expect(panel).to_have_count(0)
+        expect(selected.locator("[data-video-hand-open]")).to_be_hidden()
+        expect(first.locator("textarea")).to_have_value("甲同乙")
+        assert not errors

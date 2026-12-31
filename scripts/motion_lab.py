@@ -118,6 +118,7 @@ EDITOR_HTML = """
     <div id="video-document"></div>
   </section>
   <div id="video-timeline" hidden></div>
+  <template id="video-hand-template">{handwriting_panel}</template>
   <div class="ui-grid" data-video-workspace data-ui-design-workspace>
     <section data-video-preview data-ui-design-region="preview" data-ui-design-live aria-label="{preview}">
   <div id="video-stage" role="group" aria-label="{stage}">
@@ -287,6 +288,34 @@ const extraKind = id => /^(display|narration|annotation)-[1-9][0-9]{0,8}$/.exec(
 const trackLabel = id => videoTrackLabels[id]?.() ??
   `${extraKind(id) === "display" ? words.captions : extraKind(id) === "annotation" ? words.annotation : words.speech} ${id.split("-").at(-1)}`;
 const MARKS = ["text", "box", "arrow"];
+// One active text field; changing/removing a track closes the pending ink session.
+let handTicket = 0, handEdit = null;
+function closeVideoHandwriting(row = null) {
+  if (row && handEdit?.row !== row) return;
+  ++handTicket;
+  handEdit?.binding?.dispose();
+  handEdit?.panel?.remove();
+  handEdit = null;
+}
+function openVideoHandwriting(row, id) {
+  closeVideoHandwriting();
+  const ticket = handTicket;
+  handEdit = {row, panel:null, binding:null};
+  const current = () => ticket === handTicket && handEdit?.row === row && extraTracks.get(id) === row &&
+    row.entry.isConnected && !row.entry.hidden && !editor.closest("[hidden],[inert]") &&
+    (row.kind === "display" || (row.kind === "annotation" && row.mark?.value === "text"));
+  import("../handwriting-text.mjs").then(({bindJapaneseHandwriting}) => {
+    if (!current()) {if(ticket===handTicket)closeVideoHandwriting();return}
+    const panel = $("video-hand-template").content.firstElementChild.cloneNode(true);
+    row.handButton.after(panel);
+    handEdit.panel = panel;
+    handEdit.binding = bindJapaneseHandwriting(panel,row.entry,{isCurrent:current});
+    panel.querySelector("[data-hand-close]").onclick = () => {row.entry.focus();closeVideoHandwriting(row)};
+  }).catch(() => {if(ticket===handTicket){closeVideoHandwriting();say("手書き入力を準備できませんでした")}});
+}
+window.addEventListener("hashchange", () => closeVideoHandwriting());
+window.addEventListener("pagehide", () => closeVideoHandwriting());
+
 const markFields = {x:[0,100,12,"annotation_x"], y:[0,100,33,"annotation_y"], size:[1,100,28,"annotation_size"],
   turn:[-180,180,0,"annotation_turn"], at:[0,1200,0,"annotation_at"], duration:[.04,1200,2,"annotation_for"]};
 const markSettings = value => {
@@ -310,7 +339,11 @@ const addMarkFields = (row, saved) => {
   row.mark = field(document.createElement("select"), "annotation");
   for (const value of MARKS) row.mark.add(new Option(words["annotation_" + value], value));
   row.mark.value = saved?.mark ?? "text";
-  const syncMark = () => { row.entry.hidden = row.mark.value !== "text"; };
+  const syncMark = () => {
+    row.entry.hidden = row.mark.value !== "text";
+    if (row.handButton) row.handButton.hidden = row.entry.hidden;
+    if (row.entry.hidden) closeVideoHandwriting(row);
+  };
   row.mark.addEventListener("input", syncMark);
   syncMark();
   row.fields = Object.fromEntries(Object.entries(markFields).map(([name,[min,max,initial,label]]) => {
@@ -338,6 +371,15 @@ const addTextTrack = (kind, saved = null) => {
   entry.addEventListener("input", refreshPreview);
   const row = {box, entry, kind};
   box.append(legend, entry);
+  if (kind === "display" || kind === "annotation") {
+    row.handButton = document.createElement("button");
+    row.handButton.type = "button";
+    row.handButton.className = "ui-button";
+    row.handButton.dataset.videoHandOpen = "";
+    row.handButton.textContent = "✍️ 手書き";
+    row.handButton.onclick = () => openVideoHandwriting(row,id);
+    box.append(row.handButton);
+  }
   if (kind === "annotation") { entry.maxLength = 256; addMarkFields(row, saved?.annotation); }
   const target = kind === "narration" ? "speech" : kind;
   const remove = document.createElement("button");
@@ -345,6 +387,7 @@ const addTextTrack = (kind, saved = null) => {
   remove.className = "ui-button";
   remove.textContent = words.remove_track;
   remove.onclick = () => {
+    closeVideoHandwriting(row);
     extraTracks.delete(id);
     look.own.delete(id);
     box.remove();
@@ -1173,6 +1216,7 @@ $("video-open-plan").addEventListener("change", async event => {
     stopPlayback();
     if (state.source) returnToTimeline();
     $("video-speech").value = speech;
+    closeVideoHandwriting();
     for (const row of extraTracks.values()) row.box.remove();
     extraTracks.clear();
     nextTrack = 0;
@@ -1198,6 +1242,7 @@ def editor_html(gif_maker: str = "", picker: str = "") -> str:
     """EDITOR_HTML in the manuscript's words (escaped; a `code` span in a note stays code, a line break in a placeholder stays one),
     with ``gif_maker`` (trusted HTML) as the last of the folds beside the preview, one open at a time."""
     from pswlib import theme as psw_theme
+    from pswlib.forms import handwriting_panel_html
     text = {name: html.escape(value, quote=True).replace("\n", "&#10;") for name, value in WORDS.items()}
     for name in ("script_note", "speech_note", "sfx_note", "gif_note"):
         text[name] = re.sub(r"`([^`]+)`", r'<code translate="no">\1</code>', text[name])
@@ -1210,6 +1255,7 @@ def editor_html(gif_maker: str = "", picker: str = "") -> str:
     return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(WORDS), room=attribute(room),
                                        scenes=attribute(scenes), look=attribute(_RM.motion_look(EXAMPLE)),
                                        example=html.escape(EXAMPLE, quote=False), gif_maker=gif_maker, picker=picker,
+                                       handwriting_panel=handwriting_panel_html(mode="text"),
                                        examples=attribute([text for _, text in EXAMPLES]),
                                        speech_color=colors["speech"], sfx_color=colors["sfx"], gif_color=colors["gif"]))
 

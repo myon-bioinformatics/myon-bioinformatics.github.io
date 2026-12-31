@@ -33,6 +33,11 @@ WORKSPACE_CSS = """
 #model-stage[data-stow-armed="true"] .ui-model-stow-rim{stroke:var(--ui-accent,#c2410c);fill:color-mix(in srgb,var(--ui-accent,#c2410c) 14%,transparent)}
 .ui-model-stow-rim{fill:color-mix(in srgb,var(--ui-border,#888) 12%,transparent);stroke:var(--ui-border,#888);stroke-width:.12;stroke-dasharray:.4 .3}
 .ui-model-floor{fill:var(--ui-panel,transparent);stroke:var(--ui-border,#888);stroke-width:.14}
+.ui-model-marker-point{fill:var(--ui-accent,#c2410c);stroke:var(--ui-bg,Canvas);stroke-width:.18;pointer-events:none}
+.ui-model-marker-controls{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;min-width:0}
+.ui-model-marker-controls .ui-button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.ui-model-marker-controls output{flex:1 1 100%;overflow-wrap:anywhere}
+.ui-model-marker-note{display:block;margin-block:.35rem;color:var(--ui-muted,inherit)}
 .ui-model-grid{stroke:color-mix(in srgb,var(--ui-border,#888) 45%,transparent);stroke-width:.06}
 .ui-model-axis{stroke:color-mix(in srgb,var(--ui-muted,#888) 70%,transparent);stroke-width:.09}
 .ui-model-rim-label{font-size:.72px;fill:var(--ui-muted,#666);text-anchor:middle;pointer-events:none}
@@ -674,8 +679,17 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         '<line class="ui-model-axis" x1="-7" y1="0" x2="7" y2="0"></line>'
         '<line class="ui-model-axis" x1="0" y1="-7" x2="0" y2="7"></line>'
         '<g id="model-stage-objects"></g>'
+        '<circle class="ui-model-marker-point" id="model-marker-point" r=".45" visibility="hidden" aria-hidden="true"></circle>'
         '</svg>'
         '</div>'
+        f'<details id="model-marker" data-chrome-private><summary>{esc["marker_summary"]}</summary>'
+        f'<small class="ui-model-marker-note">{esc["marker_note"]}</small>'
+        '<div class="ui-model-marker-controls">'
+        f'<button type="button" id="model-marker-make" class="ui-button">{esc["marker_make"]}</button>'
+        f'<button type="button" id="model-marker-start" class="ui-button" disabled>{esc["marker_start"]}</button>'
+        f'<button type="button" id="model-marker-stop" class="ui-button" disabled>{esc["marker_stop"]}</button>'
+        f'<output id="model-marker-status" aria-live="polite">{esc["marker_idle"]}</output>'
+        '</div></details>'
         f'<div id="model-stowed" class="ui-model-stowed" role="region" aria-label="{esc["ws_stowed_label"]}" hidden></div>'
         '<div class="ui-model-dials">'
         f'<label class="ui-model-dial-item" for="model-yaw">{yaw_dial}'

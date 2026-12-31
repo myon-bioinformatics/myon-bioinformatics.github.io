@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
@@ -400,6 +400,7 @@ source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#ff
 name = "myon-bioinformatics-github-io-tests"
 version = "0.0.0"
 source = { virtual = "." }
+default-groups = ["test"]
 
 [package.dev-dependencies]
 browser = [
@@ -868,7 +869,7 @@ crypto = [
 [[package]]
 name = "pysaiyanweboo"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#132735def592cf71181768b741a97619d3d688fd" }
+source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#5cbbb49d201009c68eb6ee28a8d40dd8ea3b4669" }
 
 [[package]]
 name = "pytest"

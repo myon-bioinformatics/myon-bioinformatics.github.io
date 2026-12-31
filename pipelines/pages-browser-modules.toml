@@ -59,6 +59,10 @@ run = ["python3", "-S", "{builder}/build.py", "mame-tts", "{assets}", "--adopt-t
 name = "kana-power-number"
 run = ["python3", "-S", "{builder}/build.py", "kana-power-number", "{assets}", "--adopt-tool", "{adopt}"]
 
+[[step]]
+name = "kana-power-single"
+run = ["python3", "-S", "{builder}/build.py", "kana-power-single", "{assets}", "--adopt-tool", "{adopt}"]
+
 # 🔊 The page's read-aloud button: MAKIMONO's voice_module() beside the two voices it opens.
 [[step]]
 name = "voice"

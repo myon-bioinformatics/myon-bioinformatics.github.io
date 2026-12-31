@@ -318,6 +318,7 @@ def unit_panel(ui) -> dict[str, str]:
     from pswlib import shared as _psw_shared
     from pswlib import sources as psw_sources
     from pswlib import chrome as psw_chrome, page as psw_page
+    from pswlib.forms import handwriting_panel_html
     from scripts.cli_support import rich_markdown as rich   # 📝 the site's rich Markdown, one per process (#622)
     import markdown as md   # 🖍️ the unit mark's colors are Markdown's own stylesheet
     text = rich.read("docs/site.md#unit-studio")
@@ -375,15 +376,7 @@ def unit_panel(ui) -> dict[str, str]:
             f'<button type="button" class="ui-button" id="unit-studio-run" title="{said["run"]}">▶ {said["run"]}</button>'
             f'<a class="ui-button" id="unit-studio-wolfram" target="_blank" rel="noopener noreferrer" href="{html.escape(handoff["open_url"], quote=True)}" '
             f'aria-label="{said["wolfram"]}" title="{said["wolfram"]}">🐺 ↗</a></div>'
-            '<section data-unit-handwriting aria-label="手書き数字入力"><h2>✍️ 手書き数字を認識</h2>'
-            '<p>置き換える文字を選んでから数字を書く。候補は確定するまで式に入りません。</p>'
-            '<div id="unit-hand-target" data-hand-target></div><button type="button" class="ui-button" data-hand-all>式全体を選択</button>'
-            '<p data-hand-selection role="status"></p>'
-            '<canvas width="320" height="128" data-hand-pad aria-label="手書き数字"></canvas>'
-            '<div class="ui-studio-row"><button type="button" class="ui-button" data-hand-clear>書き直す</button>'
-            '<button type="button" class="ui-button" data-hand-read>認識</button>'
-            '<label>認識した文字 <input type="text" class="ui-input" data-hand-draft inputmode="decimal" autocomplete="off" placeholder="例: 12.5"></label>'
-            '<button type="button" class="ui-button" data-hand-confirm disabled>確定</button></div><p data-hand-status role="status"></p></section>'
+             + handwriting_panel_html(mode="number") +
             f'<div data-unit-studio-workspace data-ui-design-workspace><div data-ui-design-region="answer" data-ui-design-live>'
             f'<label for="unit-studio-digits" title="{said["digits_note"]}">{said["digits"]} '
             f'<select class="ui-input" id="unit-studio-digits">{digit_options}</select></label>'
