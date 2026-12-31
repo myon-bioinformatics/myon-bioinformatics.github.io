@@ -7,6 +7,7 @@ import html
 import io
 import importlib.util
 import json
+import math
 from collections import Counter
 import os
 import re
@@ -1888,11 +1889,40 @@ def test_everyday_words_do_what_they_say():
     assert got["turned"] == [[[1, 0, 0], [0, 1, 0]], [[-1, 0, 0], [0, -1, 0]], [[0, 1, 0], [-1, 0, 0]], [[0, -1, 0], [1, 0, 0]]]
 
 
+def test_a_virtual_tool_is_a_solid_that_remembers_what_was_dialled():
+    """☎️ The manuscript's tools: a closed solid wound outward, put down beside the rest; what is entered stays with the object through a step back, a throw and a file."""
+    from scripts import model_studio as model
+    tools = PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio")["tools"]
+    assert len({tool["dial"] for tool in tools}) == len(tools) >= 2
+    meshes = [model.tool_mesh([tool[axis] for axis in "xyz"], tool["face"]) for tool in tools]
+    for tool, mesh in zip(tools, meshes):
+        faces, points = list(zip(mesh["i"], mesh["j"], mesh["k"])), list(zip(mesh["x"], mesh["y"], mesh["z"]))
+        edges = [(face[n], face[(n + 1) % 3]) for face in faces for n in range(3)]
+        assert len(set(edges)) == len(edges) and {(b, a) for a, b in edges} == set(edges)
+        volume = sum(a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]) for a, b, c in (tuple(points[n] for n in face) for face in faces)) / 6
+        assert volume == pytest.approx(tool["x"] * tool["y"] * tool["z"] * .75 + 8 * math.sin(math.pi / 8) * tool["face"] ** 3 / 5, rel=1e-3)
+    got = workspace_answers("""const [tool]=value,bring=state=>applyWorkspaceOp(state,{type:"add_tool",label:tool.name,dial:tool.dial,shape:tool.mesh}).state;
+      const fresh=bring(start()),enter=(state,text)=>applyWorkspaceOp(state,{type:"enter",value:text}),dialled=enter(fresh,"119").state,copy=tell(dialled,"もう1つ").state,mesh=()=>true;
+      const file=JSON.parse(JSON.stringify(serializeWorkspace(dialled))),refused=change=>{const data=structuredClone(file);Object.assign(data.objects[1],change);return !validateWorkspaceData(data,mesh)};
+      const edge=o=>boxOf(applyPoseToMesh(o.shape,o.pose))[0];
+      console.log(JSON.stringify({apart:[edge(fresh.objects[0])[1],edge(fresh.objects[1])[0]],before:fresh.objects[1].value,value:dialled.objects[1].value,back:applyWorkspaceOp(dialled,{type:"undo"}).state.objects[1].value,
+        plain:[enter(start(),"1").ok,Object.hasOwn(serializeWorkspace(start()).objects[0],"dial")],copies:copy.objects.map(o=>[o.label,o.dial??null,o.value??null]),
+        opened:validateWorkspaceData(file,mesh)&&JSON.stringify(serializeWorkspace(hydrateWorkspace(file)))===JSON.stringify(file),
+        thrown:tell(tell(dialled,"黒電話をしまって").state,"戻ってきて").state.objects[1].value,refused:[{value:"A"},{value:119},{dial:"x".repeat(13)},{value:"1".repeat(41)}].map(refused),takes:[enter(fresh,"0120").ok,enter(fresh,"1a").ok]}));""",
+        [{**tool, "mesh": mesh} for tool, mesh in zip(tools, meshes)])
+    assert got["apart"][0] < got["apart"][1] and got["before"] == got["back"] == "" and got["value"] == got["thrown"] == "119" and got["opened"]
+    assert got["plain"] == [False, False] and got["refused"] == [True] * 4 and got["takes"] == [True, False]
+    assert got["copies"] == [["物体 1", None, None], ["☎️ 黒電話", "1234567890", "119"], ["☎️ 黒電話 3", "1234567890", ""]]
+
+
 def test_every_word_the_studio_offers_is_understood():
     """📨 The box's suggestions and the examples say things the workspace knows."""
     from scripts import model_studio as model
     from tests.test_examples import example_entries
-    said = PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio")["phrases"] + [entry["write"].strip() for entry in example_entries("model-studio", "言葉で動かす")]
+    data = PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio")
+    tools = {tool["name"].split(" ", 1)[1] for tool in data["tools"]}   # ☎️ a tool comes when it is named
+    assert tools & set(data["phrases"])
+    said = [phrase for phrase in data["phrases"] if phrase not in tools] + [entry["write"].strip() for entry in example_entries("model-studio", "言葉で動かす")]
     known = workspace_answers("console.log(JSON.stringify(value.map(text=>parseWorkspaceCommand(text,start(),say).ok)));", said)
     assert len(said) >= 16 and all(known), dict(zip(said, known))
 
@@ -1916,7 +1946,7 @@ def test_a_ray_takes_the_nearest_object_and_carries_it():
     assert got["room"][0] == [[0, 0, 0], 6, 0] and got["room"][1][0] == [0, 0, 0] and got["room"][1][1] > 60
 
 
-def test_model_studio_workspace_state_commands_and_rotary_dial():
+def test_model_studio_workspace_state_and_commands():
     import runpy
     import shutil
     import pysaiyanweboo as ui
@@ -1927,7 +1957,7 @@ def test_model_studio_workspace_state_commands_and_rotary_dial():
     for token in (
         'id="model-stage"', 'id="model-stowed"', 'id="model-cmd-form"', 'id="model-cmd"',
         'id="model-yaw"', 'id="model-scale"', 'id="model-rotary-panel"',
-        'id="model-save-workspace"', 'data-ui-rotary-dial', 'data-ui-dial',
+        'id="model-save-workspace"', 'data-rotary-rotor', 'data-ui-dial',
     ):
         assert token in page
 
@@ -1936,7 +1966,7 @@ def test_model_studio_workspace_state_commands_and_rotary_dial():
 
     aoi = runpy.run_path(str(ROOT / "vendor/aoi_mesh3d.py"))
     sample_json = json.dumps(model.SAMPLE)
-    js = ws.WORKSPACE_JS + ws.ROTARY_DIAL_JS + f"""
+    js = ws.WORKSPACE_JS + f"""
 const assert = (ok, msg) => {{ if (!ok) throw Error(msg); }};
 const sample = {sample_json};
 let s = createWorkspace(sample);
@@ -1995,12 +2025,6 @@ for (const [text, expected] of cmds) {{
 assert(parseWorkspaceCommand("位置 ２ −１ 0.5").op.position.join(",") === "2,-1,0.5", "full-width pos failed");
 assert(parseWorkspaceCommand("移動 1 -2").op.relative === true, "relative move flag missing");
 assert(!parseWorkspaceCommand("これは無効").ok && !parseWorkspaceCommand("   ").ok, "bad commands accepted");
-
-// Rotary dial pure math.
-assert(rotaryTargetSweep("1") < rotaryTargetSweep("5") && rotaryTargetSweep("5") < rotaryTargetSweep("0"), "sweep order wrong");
-assert(rotaryClampProgress(rotaryTargetSweep("4") * 0.5, rotaryTargetSweep("4")).hit === false, "half sweep must not commit");
-assert(rotaryClampProgress(rotaryTargetSweep("4") * 0.9, rotaryTargetSweep("4")).hit === true, "stopper hit must commit");
-assert(rotaryClampProgress(-20, rotaryTargetSweep("4")).angle === 0, "negative drag must clamp to 0");
 
 console.log(JSON.stringify({{transformed, serialized}}));
 """
