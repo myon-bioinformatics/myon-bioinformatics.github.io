@@ -360,13 +360,21 @@ def test_the_workshops_steps_have_the_units_and_values_aoi_calculates() -> None:
     assert len(original_topics) == 35 and sum(len(specs[k]["values"]) for k in original_topics) == 138
     assert len(old_finished) == 118 and len(old_required) == 17 and old_required <= old_finished
     assert len({k for k, _ in old_finished}) == 33 and len(old_remaining) == 20
-    assert new_topics <= set(specs) and sum(len(specs[k]["values"]) for k in new_topics) == 12
+    assert new_topics <= set(specs) and sum(len(specs[k]["values"]) for k in new_topics) == 14
     new_finished = {row for row in finished if row[0] in new_topics}
     new_remaining = {row: reason for row, reason in remaining.items() if row[0] in new_topics}
-    assert len(new_finished) == 9, (new_finished, new_remaining)
+    assert len(new_finished) == 5, (new_finished, new_remaining)
+    # The overlay readings (gap/result) belong to the FFS simulators,
+    # not to Aoi arithmetic; central-force is now wholly simulator-read.
     assert new_remaining == {("magsafe", "θ_w"): "literal definition",
+                             ("central-force", "誤差"): "gap",
+                             ("central-force", "収束比"): "result",
+                             ("central-force", "エネルギー誤差"): "result",
+                             ("central-force", "角運動量誤差"): "result",
                              ("brunelleschi-dome", "反転角"): "literal definition",
-                             ("brunelleschi-dome", "推力"): "abs"}
+                             ("brunelleschi-dome", "推力"): "abs",
+                             ("brunelleschi-dome", "誤差"): "gap",
+                             ("brunelleschi-dome", "収束比"): "result"}
     assert frame_topics <= set(specs) and len(specs["frame-queue-overflow"]["values"]) == 3
     assert {row for row in finished if row[0] in frame_topics} == {
         ("frame-queue-overflow", "margin"), ("frame-queue-overflow", "t")}
@@ -378,7 +386,7 @@ def test_the_workshops_steps_have_the_units_and_values_aoi_calculates() -> None:
     # These rows are not claimed to be Aoi-validated: the result fields belong
     # to the simulator; the other three calls are not Aoi calculator functions.
     assert set(remaining.values()) <= {"empirical medical model", "affine temperature", "financial convention",
-                                      "literal definition", "result", "abs", "max", "floor"}, remaining
+                                      "literal definition", "result", "gap", "abs", "max", "floor"}, remaining
 
 
 def test_new_angle_topics_assumptions_and_remaining_values() -> None:
@@ -406,7 +414,7 @@ def test_new_angle_topics_assumptions_and_remaining_values() -> None:
     assert names["反転角"] == pytest.approx(reversal, abs=.01)
     thrust = _aoi(f"sqrt(({names['Nφ']} kN/m)^2)*sin({names['φ']} °) -> kN/m")
     assert names["推力"] == pytest.approx(thrust, rel=1e-9)
-    for topic, tolerance in (("magsafe", 1e-12), ("central-force", 1e-12), ("brunelleschi-dome", .011)):
+    for topic, tolerance in (("magsafe", 1e-12), ("central-force", 1e-5), ("brunelleschi-dome", .011)):
         spec = specs[topic]
         names, run = lab.worked(spec)
         assert abs(lab.number(spec["check"]["formula"], names, run)) <= tolerance
