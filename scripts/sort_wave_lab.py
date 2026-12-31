@@ -283,7 +283,7 @@ def face_panel(ui):
 
     def make(title, words):
         # Fit the provider's intrinsic form controls to the host's narrow content column.
-        return (round_face_editor_html(label=title)
+        return (round_face_editor_html(label=title, show_title=False)
                 + '<style>#round-face-studio-panel .ui-face-editor{min-inline-size:0;max-inline-size:100%}'
                   '#round-face-studio-panel .ui-face-editor fieldset{min-inline-size:0;max-inline-size:100%;box-sizing:border-box}'
                   '#round-face-studio-panel .ui-face-editor :is(input,select,svg){max-inline-size:100%;box-sizing:border-box}'
