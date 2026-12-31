@@ -2563,6 +2563,13 @@ def test_an_empty_cell_of_a_manuscript_table_is_a_field_left_out(cell):
     assert "count" not in quests["q-talk-ryuji"] and quests["q-fame-starter"]["count"] == 20
 
 
+@pytest.mark.parametrize("name", ["overworld", "nagoya", "cities"])
+def test_every_weakness_is_a_word_some_skill_of_the_world_says(name):
+    rpg = W.world_validate(W.example_data(name))["rpg"]             # ✨ the page looks for foe.weakness in skill.desc
+    said = [skill["desc"] for skill in rpg["skills"]] + [dragon["cross_effect"].get("skill_desc", "") for dragon in rpg.get("dragons", {}).values()]
+    assert [foe["name"] for foe in rpg["enemies"].values() if not any(foe["weakness"] in desc for desc in said)] == []
+
+
 def test_a_world_without_one_of_its_fields_is_a_world_or_refused():
     """🕳️ Any one kind of field left out (of the first row that has it): still a world, or a ValueError, never another error."""
     tried = set()
