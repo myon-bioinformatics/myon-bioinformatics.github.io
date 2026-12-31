@@ -263,12 +263,38 @@ def test_the_workshops_steps_have_the_units_and_values_aoi_calculates() -> None:
         lines = {ast.unparse(lab._tree(line["key"])): line["unit"] for line in spec["lines"]}
         rows = {row["name"]: row for row in [*spec["params"], *spec["values"]]}
 
+        def degree_factors(node):
+            # Count declared-degree factors only in a product of signed,
+            # dimensionless numbers/names and angles. Other units/operations
+            # are not rewritten by the explicit radians conversion below.
+            if isinstance(node, ast.Constant):
+                return 0 if type(node.value) in (int, float) and not node.kind else None
+            if isinstance(node, ast.Name):
+                if node.id == "pi":
+                    return 0
+                unit = rows.get(node.id, {}).get("unit")
+                return 1 if unit == "°" else 0 if unit == "" else None
+            if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+                return degree_factors(node.operand)
+            if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult):
+                a, b = degree_factors(node.left), degree_factors(node.right)
+                return a + b if a is not None and b is not None else None
+            return None
+
         def said(node):
             if isinstance(node, ast.Constant):
                 return measure(node.value, node.kind)
             if isinstance(node, ast.Name):
                 return "pi" if node.id == "pi" else measure(names[node.id], rows[node.id].get("unit"))
             if isinstance(node, ast.BinOp):
+                # Numeric authored degrees are converted with angle*pi/180;
+                # the Aoi value already carries the registered degree unit.
+                if (isinstance(node.op, ast.Div) and isinstance(node.right, ast.Constant)
+                        and node.right.value == 180 and not node.right.kind
+                        and isinstance(node.left, ast.BinOp) and isinstance(node.left.op, ast.Mult)
+                        and isinstance(node.left.right, ast.Name) and node.left.right.id == "pi"
+                        and degree_factors(node.left.left) == 1):
+                    return said(node.left.left)
                 return f"({said(node.left)}{signs[type(node.op)]}{said(node.right)})"
             if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
                 return f"(-{said(node.operand)})"
@@ -323,13 +349,60 @@ def test_the_workshops_steps_have_the_units_and_values_aoi_calculates() -> None:
             assert got == pytest.approx(names[row["name"]], rel=1e-9, abs=1e-12), (topic, row["name"], expression)
             checked.setdefault(topic, []).append(row["name"])
     finished = {(topic, name) for topic, names in checked.items() for name in names}
-    assert len(required) >= 17 and required <= finished, required - finished
-    assert len(finished) >= 118 and len(checked) >= 33, checked
+    # Keep the established cohort separate from the later three models.
+    new_topics = {"magsafe", "central-force", "brunelleschi-dome"}
+    original_topics = set(specs) - new_topics
+    old_finished = {row for row in finished if row[0] in original_topics}
+    old_required = {row for row in required if row[0] in original_topics}
+    old_remaining = {row for row in remaining if row[0] in original_topics}
+    assert len(original_topics) == 35 and sum(len(specs[k]["values"]) for k in original_topics) == 138
+    assert len(old_finished) == 118 and len(old_required) == 17 and old_required <= old_finished
+    assert len({k for k, _ in old_finished}) == 33 and len(old_remaining) == 20
+    assert new_topics <= set(specs) and sum(len(specs[k]["values"]) for k in new_topics) == 12
+    new_finished = finished - old_finished
+    new_remaining = {row: reason for row, reason in remaining.items() if row[0] in new_topics}
+    assert len(new_finished) == 9, (new_finished, new_remaining)
+    assert new_remaining == {("magsafe", "θ_w"): "literal definition",
+                             ("brunelleschi-dome", "反転角"): "literal definition",
+                             ("brunelleschi-dome", "推力"): "abs"}
+    # The new thrust combines sin and abs; its independent check below handles abs.
+    assert required - finished == {("brunelleschi-dome", "推力")}
     assert len(finished) + len(remaining) == sum(len(spec["values"]) for spec in specs.values())
     # These rows are not claimed to be Aoi-validated: the result fields belong
     # to the simulator; the other three calls are not Aoi calculator functions.
     assert set(remaining.values()) <= {"empirical medical model", "affine temperature", "financial convention",
                                       "literal definition", "result", "abs", "max", "floor"}, remaining
+
+
+def test_new_angle_topics_assumptions_and_remaining_values() -> None:
+    """Separate the new three models' defaults and literals; no hardware or historic validation."""
+    from fluidlib.magsafe_sim import simulate_magsafe_snap
+
+    lab, specs = _estimates()
+    names, run = lab.worked(specs["magsafe"])
+    # The manuscript's 25° is a model assumption, not a measured capture width.
+    assert _aoi(f"{names['θ_w']} ° -> rad") == pytest.approx(math.radians(25))
+    # FFSS uses degrees in its public input/output and radians internally. Its
+    # cosine angular potential differs from the manuscript's Gaussian model.
+    observed = simulate_magsafe_snap(duration_s=0, steps=1, x0_mm=0, y0_mm=0,
+                                    theta0_deg=20, angular_strength=4, sample_count=2)["observations"][0]
+    assert observed["theta_deg"] == pytest.approx(20)
+    assert observed["torque"] == pytest.approx(-4 * math.sin(math.radians(20)))
+    # For the authored Gaussian U, -dU/dθ is energy per dimensionless radian,
+    # hence mJ = mN·m. Evaluate one angle conversion, then compare with its result.
+    torque = _aoi(f"-2*{names['B']} mJ*({names['θ']} °)/({names['θ_w']} °)^2*"
+                  f"exp(-({names['θ']} °/({names['θ_w']} °))^2) -> mN*m")
+    assert names["τ"] == pytest.approx(torque, rel=1e-9)
+    names, run = lab.worked(specs["brunelleschi-dome"])
+    # cos φ solves c²+c-1=0. The manuscript states the rounded angle.
+    reversal = math.degrees(math.acos((math.sqrt(5) - 1) / 2))
+    assert names["反転角"] == pytest.approx(reversal, abs=.01)
+    thrust = _aoi(f"sqrt(({names['Nφ']} kN/m)^2)*sin({names['φ']} °) -> kN/m")
+    assert names["推力"] == pytest.approx(thrust, rel=1e-9)
+    for topic, tolerance in (("magsafe", 1e-12), ("central-force", 1e-12), ("brunelleschi-dome", .011)):
+        spec = specs[topic]
+        names, run = lab.worked(spec)
+        assert abs(lab.number(spec["check"]["formula"], names, run)) <= tolerance
 
 
 def test_remaining_estimate_rows_have_separate_numeric_evidence() -> None:
