@@ -10,7 +10,7 @@
       - click: "#map input[name=map-preset][value='350']"
       - click: "#map [data-pin]"
       - frame: "#map .ui-coord-pins"
-  - label: "Parallel Tokyo Kanda to map reference"
+  - label: Parallel Tokyo Kanda to map reference
     url: /tools/index.html#cities-spot-tokyo-kanda
     viewport: 392x840
     steps[3]:

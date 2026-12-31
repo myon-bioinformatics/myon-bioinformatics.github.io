@@ -1,8 +1,12 @@
 # 薬剤師国家試験で使う式
 
-薬剤師国家試験の計算でよく出る式を、キーのない `toon` フェンスの1行で書いた学習用ノートです。過去問そのものではなく、式の読み方を残すための見本です。元素記号、略語、単位は `" "` で囲んで立体にし、変数は斜体のままにします。単位には色と太字が自動で付きます。単位は式の中に書きます。SI の基本単位のうち、ここでは [m]{単位}、kg、[s]{単位}、mol を出します。打ち消す単位は `~~ ~~` で取り消し線にします。
+薬剤師国家試験の計算でよく出る式を読む、学習用のノートです。過去問そのものではありません。
 
 このノートは数式表記の見本であり、臨床的な妥当性は未検証です。実際の投薬・治療・酸素供給の判断には使わないでください。
+
+:::details ✍️ 式の書き方
+式は、キーのない `toon` フェンスに1行で書いています。元素記号、略語、単位は `" "` で囲んで立体にし、変数は斜体のままにします。単位には色と太字が自動で付きます。単位は式の中に書きます。SI の基本単位のうち、ここでは [m]{単位}、kg、[s]{単位}、mol を出します。打ち消す単位は `~~ ~~` で取り消し線にします。
+:::
 
 ## 化学式とイオン
 
@@ -296,5 +300,5 @@ Beer–Lambert の法則です。吸光度は、吸光係数、濃度、光路�
 blocks[1]:
   - type: pager
     next: 🩺 看護師国家試験の式
-    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nursing-exam-formulas.md"
+    next_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nursing-exam-formulas.md
 ```

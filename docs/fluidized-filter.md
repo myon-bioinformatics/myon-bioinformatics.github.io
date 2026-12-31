@@ -30,16 +30,16 @@ series:
 ## 質量保存と硝化反応
 
 ```toon
-math: M_in = M_nitrified + M_trapped + M_effluent + M_cleaned
+M_in = M_nitrified + M_trapped + M_effluent + M_cleaned
 ```
 
 ```toon
-math: NH_3 → NO_2^- → NO_3^-
+NH_3 → NO_2^- → NO_3^-
 ```
 
 ## パラメータと運転状態
 
-ろ材パラメータ（表の値は固定です）。
+この計算例の条件です。
 
 | 条件 | 値 |
 | --- | --- |
@@ -66,13 +66,13 @@ blocks[3]:
     maximum: 100
 ```
 
-エアレーション循環によりゴミを溜め込まず、目詰まりを防ぎます。
+蓄積ゴミと目詰まり率の 0 は、捕捉分を 0 と置いた設定の結果です。実際のろ材が詰まらないことを示すものではありません。
 
 ```toon
 blocks[1]:
   - type: pager
     prev: 💧 腎臓のろ過と再吸収
-    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md"
+    prev_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md
     next: 🚧 ボトルネック通過と滞留の保存則
-    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/bottleneck-queue.md"
+    next_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/bottleneck-queue.md
 ```

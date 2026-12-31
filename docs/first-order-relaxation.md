@@ -1,6 +1,10 @@
 # コンデンサの放電と一次の緩和
 
-流出速度が残量に比例する一次緩和モデル（q = kQ、k の単位は s⁻¹）では、残量は Q(t) = Q₀·e^(−t/τ)、τ = 1/k です。時定数 τ だけ経つと平衡値からの差が 1/e ≈ 36.8% になります。普通の水槽の自由流出では流量は水深の平方根に比例するため、この指数減衰は一般には成り立ちません。同じ一次緩和の式は、線形条件でのコンデンサの放電・冷却・薬の消失にも現れます。[RC 回路の放電（OpenStax）](https://openstax.org/books/university-physics-volume-2/pages/10-5-rc-circuits) を参照。
+出ていく速さが残りの量に比例すると、残りは $Q(t) = Q_0 e^{-t/\tau}$ で減ります。時定数 τ だけたつと、平衡値からの差は 1/e ≈ 36.8% になります。
+
+:::details 📌 前提と参照
+流出を q = kQ とすると τ = 1/k で、k の単位は s⁻¹ です。普通の水槽の自由流出では流量が水深の平方根に比例するので、この指数の減り方は一般には成り立ちません。下の表のほかの現象も、線形とみなせる範囲での式です。参照：[RC 回路の放電（OpenStax）](https://openstax.org/books/university-physics-volume-2/pages/10-5-rc-circuits)
+:::
 
 ## 同じ式で読める現象
 
@@ -17,7 +21,11 @@
 
 初期電荷 100 µC のコンデンサを、時定数 2 秒の弁で大地につなぎます。弁の開き具合を 1・0.5・0.25 にすると、実際の時定数は 2・4・8 秒になります。2 秒後（グラフの 2000 ms）に残る電荷は順に初期値の `e^(−1)`、`e^(−1/2)`、`e^(−1/4)` 倍で、約 36.8・60.7・77.9 µC です。
 
-以下の原稿は、この3条件の計算を書いたものです。時間は秒で計算し、横軸だけを `scale: 1000` でミリ秒に換算します。縦軸を mC で読むには、先頭の `unit: µC` を `unit: mC` に変えて、同じ深さに `scale: 0.001` を加えます。初期値が 0.1 mC になることを確かめてみてください。
+次の図は、この3条件の計算です。
+
+:::details ✍️ 軸の単位を変える
+時間は秒で計算し、横軸だけを `scale: 1000` でミリ秒に換算しています。縦軸を mC で読むには、`ffss:` の `unit: µC` を `unit: mC` に変えて、同じ深さに `scale: 0.001` を加えます。初期値は 0.1 mC になります。
+:::
 
 ```toon
 ffss:
@@ -55,5 +63,5 @@ ffss:
 blocks[1]:
   - type: pager
     prev: 🚧 ボトルネック通過と滞留の保存則
-    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/bottleneck-queue.md"
+    prev_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/bottleneck-queue.md
 ```

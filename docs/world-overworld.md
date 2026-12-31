@@ -1,17 +1,16 @@
 # 🌍 村
 
-はじまりの村から6つの土地を渡り歩き、話しかけ、拾い、戦って強くなる RPG のエリアです。この原稿が 🪐 仮想・拡張エリアの 村 そのものです。最初の TOON がワールド全体、`##` ごとの TOON が `floor:` なら1フロア、`rpg:` なら RPG の一部です。土地を足すときは `##` を1つ足し、`land:` にテーマと種を書きます。表の `""` は「その項目なし」です。
+はじまりの村から6つの土地を渡り歩き、話しかけ、拾い、戦って強くなる RPG のエリアです。この原稿が 🪐 仮想・拡張エリアの 村 そのものです。最初の TOON がワールド全体、`##` ごとの TOON が `floor:` なら1フロア、`rpg:` なら RPG の一部です。土地を足すときは `##` を1つ足します。`land:` が地形（テーマと乱数の種）、`spots` がそこに置くものです。表の `""` は「その項目なし」です。
 
 ```toon
 world:
   id: overworld
   title: Overworld (prototype)
-  zoom_max: 4
   names: dots
   move: confirm
   avatars[12]: 🙂,🧙,🧝,🦸,🐱,🐶,🦊,🐉,🦄,⚔️,🛡️,🚀
   tools:
-    "🧭":
+    🧭:
       label: 町
       label_en: Towns
       labels:
@@ -20,7 +19,7 @@ world:
         de: Orte
         zh: 城镇
       spots[5]: meadow-town,forest-town,desert-town,coast-town,castle-town
-    "🗺️":
+    🗺️:
       label: 冒険ガイド
       label_en: RPG Guide
       labels:
@@ -40,7 +39,7 @@ world:
 
 ## 🌱 草原（はじまりの村）
 
-スタート地点。案内猫・村長・道具屋・研究員・回復の泉があり、やくそうや宝箱が落ちています。`land:` が地形（テーマと乱数の種）、`spots` がそこに置くものです。
+スタート地点。案内猫・村長・道具屋・研究員・回復の泉があり、やくそうや宝箱が落ちています。
 
 ```toon
 floor:
@@ -57,7 +56,7 @@ floor:
     meadow-npc-smith,304,272,⚒️ 道具屋の店主,npc,冒険に役立つ回復アイテムやだんごをゴールドで販売しています。,⚒️,"","",""
     meadow-npc-researcher,496,272,🔬 研究員,npc,草原の落とし物を調べている研究員です。,🔬,"","",""
     meadow-npc-fountain,496,304,⛲ 回復の泉,npc,清らかな水が湧く泉。触れると傷ついた体と魔力をやさしく癒してくれます。,⛲,"","",""
-    meadow-npc-monument,432,240,🗿 PSWB石碑,npc,共通UI設計の歴史が刻まれた村の記念碑。,🗿,"","",""
+    meadow-npc-monument,432,240,🗿 PSWB石碑,npc,村のしくみが刻まれた記念碑。,🗿,"","",""
     meadow-drop-herb,368,368,🌿 やくそう,item,道ばたに落ちている香り高い薬草。戦闘中や冒険手帳から使えます。,🌿,🌿,やくそう,HPを15回復するみずみずしい薬草。
     meadow-drop-mana,208,240,💧 癒しの水,item,人に使うとMPを10回復。パリでは目の前の火を一つ消せます。,💧,💧,癒しの水,MP回復か消火に一度だけ使える水。
     meadow-drop-scroll,656,400,📜 探索の巻物,item,近くのどうぐの在りかを照らす古い巻物。何度でも使えます。,📜,📜,探索の巻物,移動中は同じ階の6マス以内にある未取得のどうぐが3秒間光ります。戦闘中は1ターン使い、30%の確率でやくそうを1個拾います。何度でも使えます。
@@ -75,7 +74,7 @@ floor:
 
 ## 🌲 森
 
-🌲 森の土地。地形は `land:` から作られ、`spots` がそこに置くものです。
+木立の奥に、ほこらと 🧥 森のマント。番人は 🌳 古樹トレント。
 
 ```toon
 floor:
@@ -92,7 +91,7 @@ floor:
 
 ## ⛰️ 山
 
-⛰️ 山の土地。地形は `land:` から作られ、`spots` がそこに置くものです。
+ふもとのキャンプ地と、奥のほら穴。⛏️ ツルハシと 🪨 岩ゴーレム。
 
 ```toon
 floor:
@@ -109,7 +108,7 @@ floor:
 
 ## 🏜️ 砂漠
 
-🏜️ 砂漠の土地。地形は `land:` から作られ、`spots` がそこに置くものです。
+砂の町とオアシス。🏺 秘薬と 🦂 大サソリ。
 
 ```toon
 floor:
@@ -126,7 +125,7 @@ floor:
 
 ## 🌊 海辺
 
-🌊 海辺の土地。地形は `land:` から作られ、`spots` がそこに置くものです。
+みなと町と砂浜。🧭 羅針盤と 🦑 潮風クラーケン。
 
 ```toon
 floor:
@@ -143,7 +142,7 @@ floor:
 
 ## 🏰 城下町
 
-🏰 城下町の土地。地形は `land:` から作られ、`spots` がそこに置くものです。
+お城と広場。👑 王冠バッジと、地域のボス 🐲 幻影ドラゴン。
 
 ```toon
 floor:
@@ -184,7 +183,6 @@ floor:
 
 ```toon
 rpg:
-  seed: 20261126
   hero:
     gold: 25
   npcs:
@@ -227,8 +225,8 @@ rpg:
       speaker: PSWB石碑
       emoji: 🗿
       on_contact: true
-      greeting: 【碑文】1ファイル完結の設計と決定的RNG・オーブ演出がここに息づく。
-      lines[2]: 『見かけも中身も同じ』という検証原則や、軽量なモジュール連携もこの世界と同じ思想で組み立てられています。,すべての計算はページ内のピュア関数だけで完結し、外部へ勝手に送信することはありません。
+      greeting: 【碑文】この村は、開いたページの中だけで動く。
+      lines[2]: 冒険の記録は、このブラウザの中にだけ残ります。,歩いた道も戦いの結果も、外へ勝手に送ることはありません。
     meadow-cat:
       speaker: 散歩猫
       emoji: 🐱
@@ -242,7 +240,7 @@ rpg:
     meadow-bird:
       speaker: 伝令バト
       emoji: 🐦
-      greeting: クルックー！ フッターの🛗から森・山・砂漠・海辺・お城へも旅立てますよ！
+      greeting: クルックー！ 地図の下の🛗から森・山・砂漠・海辺・お城へも旅立てますよ！
       lines[1]: 森や山の宝箱、砂漠の落とし物も探してみてください！
 ```
 
@@ -253,27 +251,27 @@ rpg:
 ```toon
 rpg:
   loot[12:]{kind,item_type,exp,gold,opened_mark,consumable,atk,def,hp,mp,requires_enemy}:
-    "meadow-drop-herb": drop,heal,5,"","","","","",15,"",""
-    "meadow-drop-mana": drop,mana,5,"","","","","","",10,""
-    "meadow-drop-scroll": drop,scroll,8,"","",false,"","","","",""
-    "meadow-chest-sword": chest,weapon,10,15,📭,"",4,"","","",""
-    "meadow-chest-shield": chest,armor,10,15,📭,"","",3,6,"",""
-    "meadow-chest-charm": chest,charm,25,40,📭,"",2,2,"",5,meadow-enemy-golem
-    "meadow-hirugaoka": drop,food,5,"","","","","","","",""
-    "forest-chest-cloak": chest,armor,15,25,📭,"","",3,8,"",""
-    "mountain-chest-pick": chest,weapon,20,30,📭,"",5,"","","",""
-    "desert-drop-elixir": drop,heal,15,"","","","","",30,10,""
-    "coast-chest-compass": chest,charm,20,35,📭,"",3,2,"","",""
-    "castle-chest-crown": chest,trophy,40,80,📭,"",5,4,12,"",""
+    meadow-drop-herb: drop,heal,5,"","","","","",15,"",""
+    meadow-drop-mana: drop,mana,5,"","","","","","",10,""
+    meadow-drop-scroll: drop,scroll,8,"","",false,"","","","",""
+    meadow-chest-sword: chest,weapon,10,15,📭,"",4,"","","",""
+    meadow-chest-shield: chest,armor,10,15,📭,"","",3,6,"",""
+    meadow-chest-charm: chest,charm,25,40,📭,"",2,2,"",5,meadow-enemy-golem
+    meadow-hirugaoka: drop,food,5,"","","","","","","",""
+    forest-chest-cloak: chest,armor,15,25,📭,"","",3,8,"",""
+    mountain-chest-pick: chest,weapon,20,30,📭,"",5,"","","",""
+    desert-drop-elixir: drop,heal,15,"","","","","",30,10,""
+    coast-chest-compass: chest,charm,20,35,📭,"",3,2,"","",""
+    castle-chest-crown: chest,trophy,40,80,📭,"",5,4,12,"",""
   enemies[8:]{name,emoji,level,atk,def,hp,exp,gold,weakness,on_contact,taunt,drop_spot,boss}:
-    "meadow-enemy-slime": バグスライム,🟢,1,6,1,18,18,20,バグ,true,ぬるぬるしたバグスライムが飛び出してきた！,"",""
-    "meadow-enemy-bat": タイポコウモリ,🦇,2,8,2,24,25,28,パイプライン,true,識別子をかじるタイポコウモリが襲いかかってきた！,"",""
-    "meadow-enemy-golem": スパゲッティゴーレム,👾,4,11,3,44,60,80,パイプライン,true,巨大ボス『スパゲッティゴーレム』が立ちはだかる！,meadow-chest-charm,true
-    "forest-enemy-ent": 古樹トレント,🌳,3,9,3,34,35,40,バグ,true,絡みつく枝の古樹トレントが現れた！,"",""
-    "mountain-enemy-gargoyle": 岩ゴーレム,🪨,4,11,4,42,45,55,パイプライン,true,ロックファイルを背負った岩ゴーレムが目を覚ました！,"",""
-    "desert-enemy-scorpion": 大サソリ,🦂,4,12,3,40,48,58,バグ,true,砂塵の中から大サソリがハサミを鳴らした！,"",""
-    "coast-enemy-kraken": 潮風クラーケン,🦑,5,13,4,52,62,75,パイプライン,true,波しぶきと共に潮風クラーケンが現れた！,"",""
-    "castle-enemy-daemon": 幻影ドラゴン,🐲,6,15,5,68,100,150,パイプライン,true,最終試験を守る幻影ドラゴンが咆哮した！,"",true
+    meadow-enemy-slime: バグスライム,🟢,1,6,1,18,18,20,バグ,true,ぬるぬるしたバグスライムが飛び出してきた！,"",""
+    meadow-enemy-bat: タイポコウモリ,🦇,2,8,2,24,25,28,パイプライン,true,識別子をかじるタイポコウモリが襲いかかってきた！,"",""
+    meadow-enemy-golem: スパゲッティゴーレム,👾,4,11,3,44,60,80,パイプライン,true,巨大ボス『スパゲッティゴーレム』が立ちはだかる！,meadow-chest-charm,true
+    forest-enemy-ent: 古樹トレント,🌳,3,9,3,34,35,40,バグ,true,絡みつく枝の古樹トレントが現れた！,"",""
+    mountain-enemy-gargoyle: 岩ゴーレム,🪨,4,11,4,42,45,55,パイプライン,true,ロックファイルを背負った岩ゴーレムが目を覚ました！,"",""
+    desert-enemy-scorpion: 大サソリ,🦂,4,12,3,40,48,58,バグ,true,砂塵の中から大サソリがハサミを鳴らした！,"",""
+    coast-enemy-kraken: 潮風クラーケン,🦑,5,13,4,52,62,75,パイプライン,true,波しぶきと共に潮風クラーケンが現れた！,"",""
+    castle-enemy-daemon: 幻影ドラゴン,🐲,6,15,5,68,100,150,パイプライン,true,最終試験を守る幻影ドラゴンが咆哮した！,"",true
 ```
 
 ## 📜 クエストとバッジ
@@ -318,18 +316,18 @@ rpg:
     pswb-heal,💚,PSWBヒーリング,5,heal,100,14,回復オーブでHPを大きく回復,10
     guard-counter,🛡️,堅牢カウンター,3,guard,125,0,敵の攻撃を半減しつつ反撃(125%),""
   synergy[14:]{emoji,label,atk,def,hp,mp,skill{emoji,label,mp,mult_pct,kind,power,desc}}:
-    "cities-spot-london-rl-chest-lance": 🔱,円卓の白銀聖槍,25,10,"","",🔱,白銀聖槍連突,6,260,"","",聖なる白銀の連撃(260%)
-    "cities-spot-london-rl-chest-monocle": 🧐,名探偵の片眼鏡,8,12,20,"","","","","","","",""
-    "cities-spot-london-rl-chest-boots": 👢,疾風のエルメスブーツ,"",8,15,"","","","","","","",""
-    "cities-spot-london-rl-drop-compass": 🧭,星盤の羅針盤,10,8,"",15,"","","","","","",""
-    "cities-spot-london-rl-dragon-pyth": 📐,ピタゴラスの幾何結晶,15,"","",20,📐,幾何三角撃,5,220,"","",幾何学の理で敵を貫く(220%)
-    "cities-spot-london-rl-dragon-wing": 🪽,ドラゴウィングの風翔翼,20,"",30,"",🪽,ドラゴウィング嵐,6,240,"","",流体嵐の一撃(240%)
-    "cities-spot-london-rl-dragon-queryu": 💎,クエリの蒼深珠,"",16,"",25,💎,高速クエリ波,6,210,"","",電脳潮流の知恵撃(210%)
-    "cities-spot-london-rl-dragon-cachere": ♾️,カシェールの無限環,"",14,35,"",♾️,キャッシュ再生,5,100,heal,25,キャッシュ再生でHP超回復
-    "cities-spot-london-rl-dragon-nogard": 👑,始祖龍ノガードの逆鱗,22,16,40,30,🐉,リバース・ドラグーン,8,320,"","",始祖龍の神話的一撃(320%)
-    "nagoya-spot-nagoya-chest-uniform": 🎽,青き魂の応援ユニフォーム,"",8,30,"",💙,ドラ魂の加護,4,140,guard,"",青き魂の誇りで身を守り被ダメ半減(140%)
-    "nagoya-spot-nagoya-chest-bat": 🏏,黄金の金シャチバット,12,"","","",⚡,金シャチフルスイング,6,190,"","",黄金の鯱の如く唸る豪快な一振り(190%)
-    "nagoya-spot-nagoya-chest-mitt": 🧤,守護のキャッチャーミット,"",8,25,"","","","","","","",""
-    "nagoya-spot-nagoya-chest-flag": 🚩,歓喜のビクトリーフラッグ,6,6,"",20,🎺,勝利のファンファーレ,8,"",heal,30,歓喜のファンファーレで味方を回復
-    "cities-spot-london-rl-dragon-dragoon": 🐲,蒼天竜のメガストーン,18,14,40,25,🐲,ドラグーンスカイバースト,8,220,"","",蒼き守護竜の咆哮が敵を一掃する！
+    cities-spot-london-rl-chest-lance: 🔱,円卓の白銀聖槍,25,10,"","",🔱,白銀聖槍連突,6,260,"","",聖なる白銀の連撃(260%)
+    cities-spot-london-rl-chest-monocle: 🧐,名探偵の片眼鏡,8,12,20,"","","","","","","",""
+    cities-spot-london-rl-chest-boots: 👢,疾風のエルメスブーツ,"",8,15,"","","","","","","",""
+    cities-spot-london-rl-drop-compass: 🧭,星盤の羅針盤,10,8,"",15,"","","","","","",""
+    cities-spot-london-rl-dragon-pyth: 📐,ピタゴラスの幾何結晶,15,"","",20,📐,幾何三角撃,5,220,"","",幾何学の理で敵を貫く(220%)
+    cities-spot-london-rl-dragon-wing: 🪽,ドラゴウィングの風翔翼,20,"",30,"",🪽,ドラゴウィング嵐,6,240,"","",流体嵐の一撃(240%)
+    cities-spot-london-rl-dragon-queryu: 💎,クエリの蒼深珠,"",16,"",25,💎,高速クエリ波,6,210,"","",電脳潮流の知恵撃(210%)
+    cities-spot-london-rl-dragon-cachere: ♾️,カシェールの無限環,"",14,35,"",♾️,キャッシュ再生,5,100,heal,25,キャッシュ再生でHP超回復
+    cities-spot-london-rl-dragon-nogard: 👑,始祖龍ノガードの逆鱗,22,16,40,30,🐉,リバース・ドラグーン,8,320,"","",始祖龍の神話的一撃(320%)
+    nagoya-spot-nagoya-chest-uniform: 🎽,青き魂の応援ユニフォーム,"",8,30,"",💙,ドラ魂の加護,4,140,guard,"",青き魂の誇りで身を守り被ダメ半減(140%)
+    nagoya-spot-nagoya-chest-bat: 🏏,黄金の金シャチバット,12,"","","",⚡,金シャチフルスイング,6,190,"","",黄金の鯱の如く唸る豪快な一振り(190%)
+    nagoya-spot-nagoya-chest-mitt: 🧤,守護のキャッチャーミット,"",8,25,"","","","","","","",""
+    nagoya-spot-nagoya-chest-flag: 🚩,歓喜のビクトリーフラッグ,6,6,"",20,🎺,勝利のファンファーレ,8,"",heal,30,歓喜のファンファーレで味方を回復
+    cities-spot-london-rl-dragon-dragoon: 🐲,蒼天竜のメガストーン,18,14,40,25,🐲,ドラグーンスカイバースト,8,220,"","",蒼き守護竜の咆哮が敵を一掃する！
 ```
