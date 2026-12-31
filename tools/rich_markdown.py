@@ -1456,7 +1456,7 @@ def example_set(value):
     or a file input's selector; ``run``, the button pressed after it; ``file``, the name a file input gets it under; ``fence: true``
     for a manuscript, which takes a figure inside its fence), and ``groups`` of one-line examples (``title`` and ``rows`` of
     ``write``, with what it gives in ``shows`` and what it is an example of in ``note``; a group for another field has its own
-    ``into``). The longer examples stand below it as fences."""
+    ``into`` and ``run``). The longer examples stand below it as fences."""
     refuse = ValueError("🗃️ examples: tool, then into, run, file, fence and groups (title, rows of write, shows, note)")
     if not isinstance(value, dict) or not set(value) <= {"tool", "into", "run", "file", "fence", "groups"}:
         raise refuse
@@ -1466,12 +1466,12 @@ def example_set(value):
         raise refuse
     for group in groups:
         rows = group.get("rows") if isinstance(group, dict) else None
-        if not isinstance(rows, list) or not rows or set(group) - {"into"} != {"title", "rows"} or not str(group["title"]).strip() \
-                or not isinstance(group.get("into", ""), str) or not all(
+        if not isinstance(rows, list) or not rows or set(group) - {"into", "run"} != {"title", "rows"} or not str(group["title"]).strip() \
+                or not all(isinstance(group.get(key, ""), str) for key in ("into", "run")) or not all(
                 isinstance(row, dict) and "write" in row and set(row) <= {"write", "shows", "note"} and str(row["write"]).strip() for row in rows):
             raise refuse
     return {**texts, "fence": value.get("fence", False),
-            "groups": [{"title": str(group["title"]), "into": group.get("into", texts["into"]), "rows": [{key: "" if row.get(key) is None else str(row.get(key, ""))
+            "groups": [{"title": str(group["title"]), **{key: group.get(key, texts[key]) for key in ("into", "run")}, "rows": [{key: "" if row.get(key) is None else str(row.get(key, ""))
                         for key in ("write", "shows", "note")} for row in group["rows"]]} for group in groups]}
 
 
@@ -1490,8 +1490,8 @@ def examples_html(value):
     given = example_set(value)
     count, cards = len(given["groups"]), []
 
-    def mark(into, inner=""):
-        where = {key: held for key in ("tool", "into", "run", "file", "fence") if (held := {**given, "into": into}[key])}
+    def mark(at, inner=""):
+        where = {key: held for key in ("tool", "into", "run", "file", "fence") if (held := {**given, **at}[key])}
         return f'<div data-example-set="{html.escape(json.dumps(where, ensure_ascii=False), quote=True)}">{inner}</div>'
 
     for number, group in enumerate(given["groups"], 1):
@@ -1500,9 +1500,9 @@ def examples_html(value):
             + (f'<p>→ {html.escape(row["shows"], quote=False)}</p>' if row["shows"] else "")
             + (f'<small>{html.escape(row["note"], quote=False)}</small>' if row["note"] else "") + "</li>" for row in group["rows"])
         cards.append(f'<section class="markdown-card" aria-label="{number} / {count}"><p><strong>{html.escape(group["title"], quote=False)}</strong></p>'
-                     + mark(group["into"], f'<ul class="example-rows">{rows}</ul>') + "</section>")
+                     + mark(group, f'<ul class="example-rows">{rows}</ul>') + "</section>")
     row = f'<div class="markdown-cards" role="group" aria-label="1行の例" tabindex="0">{"".join(cards)}</div>' if cards else ""
-    return row + mark(given["into"])   # 📍 the last mark is the one the fences below it go by
+    return row + mark(given)   # 📍 the last mark is the one the fences below it go by
 
 
 def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes=False):

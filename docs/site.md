@@ -11478,7 +11478,7 @@ blocks[1]:
 | --- | --- |
 | `app` | `app: <道具の id>`。その下に、道具が読む TOON を続けて書ける |
 | `gather` | `kind: <部品の名前>`、`manuscripts: site`、`pages: site`、`examples: <集める所>`（🗃️ 例の工房のページだけ）のどれか1つ |
-| `examples` | 例の工房の1行の例。`tool`・`into`・`run`・`file`・`fence`・`groups`（1組は `title`・`rows`。1行は `write`・`shows`・`note`） |
+| `examples` | 例の工房の1行の例。`tool`・`into`・`run`・`file`・`fence`・`groups`（1組は `title`・`rows`、組ごとに入れる欄が違えば `into`・`run` も。1行は `write`・`shows`・`note`） |
 | `video` | `appearance` と `tracks`（1件は `id`・`appearance`）。どちらも省ける |
 | `hints` | 道具のページの 💡 に出す行 |
 
@@ -11511,11 +11511,11 @@ examples:
         kantei,鑑定申請書（東京都）・全2頁の枠線・様式,""
         toroku,登録申請書（東京都）・全2頁の枠線・様式（一部図形省略）,""
     - title: 📚 様式を選ぶ（つづき）
-      rows[4]{write,shows,note}:
-        saikofu,再交付申請書（東京都）・全2頁の枠線・様式,""
-        jusho,住所変更届出書（東京都）・全1頁の枠線・様式,""
-        naiyo,内容変更事項届出書（東京都）・全1頁の枠線・様式,""
-        shoyusha,所有者変更届出書（東京都）・全2頁の枠線・様式（一部図形省略）,""
+      rows[4]{write,shows}:
+        saikofu,再交付申請書（東京都）・全2頁の枠線・様式
+        jusho,住所変更届出書（東京都）・全1頁の枠線・様式
+        naiyo,内容変更事項届出書（東京都）・全1頁の枠線・様式
+        shoyusha,所有者変更届出書（東京都）・全2頁の枠線・様式（一部図形省略）
 ```
 
 ::::details 📝 文書事例集の欄（17）
@@ -11527,32 +11527,32 @@ examples:
   groups[6]:
     - title: 🎓 免許状の区分（必須）
       into: "#pdf-studio-field-form [name=licenseType]"
-      rows[2]{write,shows,note}:
-        小学校教諭一種免許状,"",学校の種類と区分
-        中学校教諭二種免許状,"",""
+      rows[2]{write,note}:
+        小学校教諭一種免許状,学校の種類と区分
+        中学校教諭二種免許状,""
     - title: 📘 教科・領域
       into: "#pdf-studio-field-form [name=subject]"
-      rows[2]{write,shows,note}:
-        理科,"",1つ
-        国語・書道,"",2つは「・」で並べる
+      rows[2]{write,note}:
+        理科,1つ
+        国語・書道,2つは「・」で並べる
     - title: 👤 氏名・読み（必須）
       into: "#pdf-studio-field-form [name=applicantName]"
-      rows[2]{write,shows,note}:
-        見本 太郎（みほん たろう）,"",読みはかっこに
-        例示 花子,"",名前だけ
+      rows[2]{write,note}:
+        見本 太郎（みほん たろう）,読みはかっこに
+        例示 花子,名前だけ
     - title: 🎂 生年月日
       into: "#pdf-studio-field-form [name=birthDate]"
-      rows[2]{write,shows,note}:
-        平成12年4月1日,"",和暦
-        2000-04-01,"",西暦。形は決まっていない
+      rows[2]{write,note}:
+        平成12年4月1日,和暦
+        2000-04-01,西暦。形は決まっていない
     - title: 🗾 本籍の都道府県
       into: "#pdf-studio-field-form [name=domicile]"
-      rows[1]{write,shows,note}:
-        東京都,"",都道府県まで
+      rows[1]{write,note}:
+        東京都,都道府県まで
     - title: 🔁 併記する氏名
       into: "#pdf-studio-field-form [name=alternateName]"
-      rows[1]{write,shows,note}:
-        旧姓 例示,"",無ければ空のまま
+      rows[1]{write,note}:
+        旧姓 例示,無ければ空のまま
 ```
 
 ```toon
@@ -11561,22 +11561,22 @@ examples:
   groups[4]:
     - title: 📅 日付
       into: "#pdf-studio-field-form [name=applicationDate]"
-      rows[1]{write,shows,note}:
-        令和9年1月15日,"",出す日
+      rows[1]{write,note}:
+        令和9年1月15日,出す日
     - title: 🏠 住所
       into: "#pdf-studio-field-form [name=address]"
-      rows[1]{write,shows,note}:
-        東京都見本区例示町1-2-3,"",実在しない住所
+      rows[1]{write,note}:
+        東京都見本区例示町1-2-3,実在しない住所
     - title: ☎️ 連絡先
       into: "#pdf-studio-field-form [name=contact]"
-      rows[2]{write,shows,note}:
-        00-0000-0000,"",電話
-        taro@example.com,"",メール
+      rows[2]{write,note}:
+        00-0000-0000,電話
+        taro@example.com,メール
     - title: 🏫 勤務先
       into: "#pdf-studio-field-form [name=workplace]"
-      rows[2]{write,shows,note}:
-        見本市立例示小学校,"",""
-        なし,"",""
+      rows[2]{write}:
+        見本市立例示小学校
+        なし
 ```
 
 ```toon
@@ -11585,16 +11585,16 @@ examples:
   groups[7]:
     - title: 📥 受付
       into: "#pdf-studio-field-form [name=receipt]"
-      rows[1]{write,shows,note}:
-        第0001号 1月18日,"",受付側が書く欄
+      rows[1]{write,note}:
+        第0001号 1月18日,受付側が書く欄
     - title: 🔍 確認
       into: "#pdf-studio-field-form [name=verification]"
-      rows[1]{write,shows,note}:
-        写しと照合ずみ,"",受付側が書く欄
+      rows[1]{write,note}:
+        写しと照合ずみ,受付側が書く欄
     - title: 📎 添付資料
       into: "#pdf-studio-field-form [name=attachments]"
-      rows[1]{write,shows,note}:
-        証明書 1通、写真 1枚,"",種類と数
+      rows[1]{write,note}:
+        証明書 1通、写真 1枚,種類と数
     - title: 📝 申請書の備考
       into: "#pdf-studio-field-form [name=applicationNote]"
       rows[2]{write,shows,note}:
@@ -11602,16 +11602,16 @@ examples:
         **急ぎ** <b>至急</b>,**急ぎ** <b>至急</b>,記号は飾りにならない
     - title: 🏺 台帳の受付確認
       into: "#pdf-studio-field-form [name=catalogReceipt]"
-      rows[1]{write,shows,note}:
-        受付 第12号,"",""
+      rows[1]{write}:
+        受付 第12号
     - title: ✍️ 台帳の記録担当
       into: "#pdf-studio-field-form [name=catalogRecorder]"
-      rows[1]{write,shows,note}:
-        見本 次郎,"",""
+      rows[1]{write}:
+        見本 次郎
     - title: 🗒️ 台帳の備考
       into: "#pdf-studio-field-form [name=catalogNote]"
-      rows[1]{write,shows,note}:
-        展示室Aから移動,"",""
+      rows[1]{write}:
+        展示室Aから移動
 ```
 ::::
 
@@ -11623,15 +11623,15 @@ examples:
   tool: pdf-studio
   groups[2]:
     - title: 👤 記入欄
-      rows[3]{write,shows,note}:
-        見本 太郎,"",氏名・読み
-        見本区例示町1-2-3,"",住所。空のままなら、印刷でも空欄
-        東京都見本区例示町一丁目2番3号 見本ハイツ405号室,"",住所。長いと字の幅が縮む
+      rows[3]{write,note}:
+        見本 太郎,氏名・読み
+        見本区例示町1-2-3,住所。空のままなら、印刷でも空欄
+        東京都見本区例示町一丁目2番3号 見本ハイツ405号室,住所。長いと字の幅が縮む
     - title: 📝 項目名の修正（ロックを外す）
-      rows[3]{write,shows,note}:
-        住所変更届出書,"",字の間の空きをつめる
-        見 本 教 育 委 員 会　殿,"",あて先を見本に替える
-        電話（自宅）,"",200 文字まで
+      rows[3]{write,note}:
+        住所変更届出書,字の間の空きをつめる
+        見 本 教 育 委 員 会　殿,あて先を見本に替える
+        電話（自宅）,200 文字まで
 ```
 :::
 
@@ -11863,16 +11863,6 @@ requiredFields[1]: applicantName
 :::
 ::::
 
-:::details 🧭 操作の例
-| 例 | 入力・条件 | 操作 | 確認できること |
-| --- | --- | --- | --- |
-| 事例集の記入 | 文書事例集で架空の氏名・日付を入力 | 📑 → 💾 PDF（印刷） | 入力内容が帳票に反映される |
-| 空欄の扱い | 必須ではない値を空欄のままにする | 改ページプレビューと印刷 | 未入力の値は印刷に出ない |
-| 枠の比較 | 教員免許の学習用様式を選ぶ | 枠線のみ → 枠＋様式 | 枠の位置は同じで項目名と記入値の表示が変わる |
-| 手続の逆引き | 去年入院して病院代が30万円かかった | 🔎 さがす | 候補・次の一問が出る |
-| 不足情報 | 分からない一問 | わからない・答えの取消 | 次の質問へ進み、未確認を残す |
-:::
-
 ### 🧭 行政手続きナビ
 
 困りごとを書いて 🔎 を押すと、出来事と金額が読み取られ、候補と次の一問が出ます。
@@ -11884,18 +11874,29 @@ examples:
   run: "#procedure-guide-go"
   groups[2]:
     - title: 💬 出来事から
-      rows[4]{write,shows,note}:
+      rows[5]{write,shows,note}:
         会社をクビになって保険料が払えない,仕事を辞めた・失った／生活費・家賃・保険料が苦しい,辞めた理由は「会社の都合」と読む
-        父が亡くなった,家族が亡くなった,続柄は次の一問で聞く
+        父が亡くなった,家族が亡くなった,亡くなった方は「父母」と読む
         妻が妊娠していて育休を取る,妊娠・出産,育児休業を取ることも読む
         台風で屋根が壊れた,災害・盗難,原因は「地震・台風・大雨など」と読む
-    - title: 🔢 金額や年齢も一緒に
-      rows[3]{write,shows,note}:
+        母が要介護2になった,介護が要る,認定は「要介護1〜5」と読む
+    - title: 🔢 金額・年齢・住まいも一緒に
+      rows[4]{write,shows,note}:
         去年入院して病院代が30万円かかった,病院代・薬代がかかった,医療費は30万円
         私は62歳で年金が気になる,年金が近い・受けている,年齢は62歳
         年収400万円で家を買った,家を買った・直した・売った,給料の年収は400万円
+        横浜市で子どもの病院代がかかる,病院代・薬代がかかった／子どもを育てている,住まいは横浜市
 ```
 
+:::details 🧭 操作の例
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 事例集の記入 | 📚 文書事例集で架空の氏名・日付を入力 | 📑 → 💾 PDF（印刷） | 入力内容が帳票に反映される |
+| 空欄の扱い | 必須ではない値を空欄のままにする | 📑 → 💾 PDF（印刷） | 未入力の値は印刷に出ない |
+| 枠の比較 | 📚 教員免許様式（東京都） | 枠線のみ → 枠＋様式 | 枠の位置は同じで項目名と記入値の表示が変わる |
+| 手続の逆引き | 去年入院して病院代が30万円かかった | 🔎 さがす | 候補・次の一問が出る |
+| 不足情報 | 分からない一問 | わからない → ↩️ 1つ戻す | 次の質問へ進み、答え直せる |
+:::
 
 ## 📽️ 画像・スライド工房
 
@@ -12129,6 +12130,8 @@ B
 ::::
 
 ::::details 🧬 画像・Markdown の文字（10）
+📂 のクリップボードが読めないときに開く欄へ、文字で貼るものです。
+
 ```toon
 examples:
   tool: slide-studio
@@ -12266,7 +12269,7 @@ examples:
 | 例 | 入力・条件 | 操作 | 確認できること |
 | --- | --- | --- | --- |
 | 形の見本 | 📚 ひし形を選ぶ | 👾 の形と配色を変えて置く | 輪郭と色の違いをプレビューできる |
-| 2枚のスライド | 1枚目に「観測」、2枚目に「結果」と書く | ➕📄 → 🔤 → 📑 | 順番と文字を見比べられる |
+| 2枚のスライド | 1枚目に「観測」、2枚目に「結果」と書く | 🔤 → ➕📄 → 🔤 → 🗂️ | 順番と文字を見比べられる |
 | 保存して続ける | 文字と図形が重なる1枚 | 💾 TOON → 📂 同じTOON | 位置とレイヤーが保持される |
 :::
 
@@ -12483,24 +12486,18 @@ examples:
 ```toon
 examples:
   tool: simplex-cells
-  into: "#palette"
-  groups[1]:
+  groups[2]:
     - title: 🌈 配色パレット
-      rows[6]{write,shows,note}:
-        viridis,"",紫 → 緑 → 黄
-        cividis,"",紺 → 灰 → 黄。色の見え方の違いに配慮
-        plasma,"",紺 → 赤紫 → 黄
-        rdbu,"",青 → 白 → 赤。0 をはさむ値に
-        blues,"",白 → 青
-        white,"",値では色分けしない
-```
-
-```toon
-examples:
-  tool: simplex-cells
-  into: "#steps"
-  groups[1]:
+      into: "#palette"
+      rows[6]{write,note}:
+        viridis,紫 → 緑 → 黄
+        cividis,紺 → 灰 → 黄。色の見え方の違いに配慮
+        plasma,紺 → 赤紫 → 黄
+        rdbu,青 → 白 → 赤。0 をはさむ値に
+        blues,白 → 青
+        white,値では色分けしない
     - title: 🪜 色の段階
+      into: "#steps"
       rows[4]{write,shows,note}:
         "0",連続色,なめらかに変わる
         "5",5段階,色の数を5つに
@@ -12702,7 +12699,7 @@ examples:
 ```
 :::
 
-:::details 🔤 変数・等式・温度・名前（57）
+:::details 🔤 変数・等式・温度・名前（58）
 ```toon
 examples:
   tool: unit-studio
@@ -13401,9 +13398,9 @@ hair:
 :::details 🧭 操作の例
 | 例 | 入力・条件 | 操作 | 確認できること |
 | --- | --- | --- | --- |
-| 四角錐 | 📚 四角錐（TOON） | ▶ プレビュー更新、回転 | 頂点・面の関係を確認できる |
+| 四角錐 | 📚 四角錐（TOON） | ▶️ プレビュー更新 → 図を回す | 頂点・面の関係を確認できる |
 | 毛束の比較 | 📚 カット前／水平カット後 | 2つの見本を順に選ぶ | 根元を残して先だけ短くした毛束を比較できる |
-| 無効な面 | ある面の頂点番号を存在しない番号にする | ▶ プレビュー更新 | 誤った番号を拒否する |
+| 無効な面 | ある面の頂点番号を存在しない番号にする | ▶️ プレビュー更新 | 誤った番号を拒否する |
 :::
 
 ## 📍 地図・座標生成工房
@@ -13417,17 +13414,17 @@ examples:
   run: "[data-route-show]"
   groups[6]:
     - title: 🚉 候補の地点名 1
-      rows[4]{write,shows,note}:
-        札幌駅,834.36 km / 南 190.0°,""
-        東京駅,1.84 km / 南西 205.6°,""
-        富士山（剣ヶ峰）,99.28 km / 東 69.7°,""
-        名古屋駅,266.43 km / 東 77.2°,""
+      rows[4]{write,shows}:
+        札幌駅,834.36 km / 南 190.0°
+        東京駅,1.84 km / 南西 205.6°
+        富士山（剣ヶ峰）,99.28 km / 東 69.7°
+        名古屋駅,266.43 km / 東 77.2°
     - title: 🚉 候補の地点名 2
-      rows[4]{write,shows,note}:
-        バンテリンドーム ナゴヤ,260.19 km / 東 77.3°,""
-        京都駅,370.62 km / 東 77.1°,""
-        大阪駅,401.87 km / 東 73.3°,""
-        博多駅,884.62 km / 東 72.3°,""
+      rows[4]{write,shows}:
+        バンテリンドーム ナゴヤ,260.19 km / 東 77.3°
+        京都駅,370.62 km / 東 77.1°
+        大阪駅,401.87 km / 東 73.3°
+        博多駅,884.62 km / 東 72.3°
     - title: 🔤 名前の書き方
       rows[5]{write,shows,note}:
         富士,富士山（剣ヶ峰）：99.28 km / 東 69.7°,名前の一部。候補が1つに決まれば使える
@@ -13461,24 +13458,18 @@ examples:
 ```toon
 examples:
   tool: maps
-  into: "#map-reference-end"
-  run: "[data-route-show]"
-  groups[1]:
+  groups[3]:
     - title: 🏁 終点（始点は東京駅）
+      into: "#map-reference-end"
+      run: "[data-route-show]"
       rows[5]{write,shows,note}:
         大阪駅,403.06 km / 西 255.6°,候補の名前
         博多,885.75 km / 西 257.5°,名前の一部
         "-33.856784, 151.215297",7823.30 km / 南 169.9°,緯度・経度
         "https://maps.google.com/?q=34.985849,135.758767",371.71 km / 西 259.2°,地図の URL
         東京駅,❌ この2点では方角が決まりません（同じ地点、地球の真裏、北極や南極）。,始点と同じだと断られる
-```
-
-```toon
-examples:
-  tool: maps
-  into: "[data-route-radius]"
-  groups[1]:
     - title: 🔎 直線の周囲を検索（東京駅→新橋駅）
+      into: "[data-route-radius]"
       rows[6]{write,shows,note}:
         "0",目印なし,目印を出さない
         "25",この範囲に目印はありません。,いちばん狭い
@@ -13486,15 +13477,9 @@ examples:
         "350",有楽町駅 (32.5 m)、日比谷駅 (248.3 m)、銀座駅 (186.6 m),はじめの値
         "1000",有楽町駅 (32.5 m)、日比谷駅 (248.3 m)、銀座駅 (186.6 m),目印は、近い順に3つまで
         "3000",有楽町駅 (32.5 m)、日比谷駅 (248.3 m)、銀座駅 (186.6 m),いちばん広い
-```
-
-```toon
-examples:
-  tool: maps
-  into: "#map-reference-observer"
-  run: "[data-route-observe]"
-  groups[1]:
     - title: 📍 別の地点から見る（終点は新橋駅）
+      into: "#map-reference-observer"
+      run: "[data-route-observe]"
       rows[6]{write,shows,note}:
         有楽町駅,1.07 km / 南西 203.9°、ずれ 32.5 m / 右側 / 始点と終点の間,目印の名前
         日比谷,866.9 m / 南 189.0°、ずれ 248.3 m / 右側 / 始点と終点の間,名前の一部
@@ -13552,26 +13537,20 @@ examples:
 ```toon
 examples:
   tool: maps
-  into: "#map-place"
-  groups[1]:
+  groups[6]:
     - title: 📍 代表地点の id
-      rows[8]{write,shows,note}:
-        sapporo-station,"札幌駅：43.068661, 141.350755",""
-        tokyo-station,"東京駅：35.681236, 139.767125",""
-        mount-fuji,"富士山（剣ヶ峰）：35.360556, 138.727778",""
-        nagoya-station,"名古屋駅：35.170915, 136.881537",""
-        nagoya-dome,"バンテリンドーム ナゴヤ：35.185833, 136.947778",""
-        kyoto-station,"京都駅：34.985849, 135.758767",""
-        osaka-station,"大阪駅：34.702485, 135.495951",""
-        hakata-station,"博多駅：33.589728, 130.420727",""
-```
-
-```toon
-examples:
-  tool: maps
-  into: "#map-lat"
-  groups[1]:
+      into: "#map-place"
+      rows[8]{write,shows}:
+        sapporo-station,"札幌駅：43.068661, 141.350755"
+        tokyo-station,"東京駅：35.681236, 139.767125"
+        mount-fuji,"富士山（剣ヶ峰）：35.360556, 138.727778"
+        nagoya-station,"名古屋駅：35.170915, 136.881537"
+        nagoya-dome,"バンテリンドーム ナゴヤ：35.185833, 136.947778"
+        kyoto-station,"京都駅：34.985849, 135.758767"
+        osaka-station,"大阪駅：34.702485, 135.495951"
+        hakata-station,"博多駅：33.589728, 130.420727"
     - title: ↕️ 緯度
+      into: "#map-lat"
       rows[6]{write,shows,note}:
         "35.360556",35° 21′ 38.00″ N,北緯
         "-33.856784",33° 51′ 24.42″ S,南緯は − をつける
@@ -13579,14 +13558,8 @@ examples:
         "3.5e1",35° 00′ 00.00″ N,指数の形
         "90",90° 00′ 00.00″ N,北極（いちばん大きい値）
         "90.1",❌ 緯度は−90〜90度、経度は−180〜180度の数値を入力してください。,−90〜90 の外
-```
-
-```toon
-examples:
-  tool: maps
-  into: "#map-lon"
-  groups[1]:
     - title: ↔️ 経度
+      into: "#map-lon"
       rows[6]{write,shows,note}:
         "138.727778",138° 43′ 40.00″ E,東経
         "-74.0445",74° 02′ 40.20″ W,西経は − をつける
@@ -13594,39 +13567,21 @@ examples:
         "180",180° 00′ 00.00″ E,日付変更線
         "-180.5",❌ 緯度は−90〜90度、経度は−180〜180度の数値を入力してください。,−180〜180 の外
         139°46′,❌ 緯度は−90〜90度、経度は−180〜180度の数値を入力してください。,度・分の書き方
-```
-
-```toon
-examples:
-  tool: maps
-  into: "#map-name"
-  groups[1]:
     - title: 🏷️ 地点名（80文字まで）
-      rows[2]{write,shows,note}:
-        待ち合わせ ☕,"",共有テキストの1行目になる
-        3番出口 → 右,"",記号も書ける
-```
-
-```toon
-examples:
-  tool: maps
-  into: "#map-radius"
-  run: "#map input[name=map-preset][value=custom]"
-  groups[1]:
+      into: "#map-name"
+      rows[2]{write,note}:
+        待ち合わせ ☕,共有テキストの1行目になる
+        3番出口 → 右,記号も書ける
     - title: ⭕ 半径（m、自由指定）
+      into: "#map-radius"
+      run: "#map input[name=map-preset][value=custom]"
       rows[4]{write,shows,note}:
         "500","半径: 500 m",500 m
         "1.5","半径: 1.5 m",小数でもよい
         "20000","半径: 20000 m",20 km
         "0",❌,0 より大きい数だけ
-```
-
-```toon
-examples:
-  tool: maps
-  into: "#map-zoom"
-  groups[1]:
     - title: 🔍 タイルのズーム（0〜22）
+      into: "#map-zoom"
       rows[5]{write,shows,note}:
         "0",0/0/0,世界が1枚
         "10",10/909/403,都市
@@ -13724,8 +13679,8 @@ design[3]{id,label,labels,map-space}:
 | 例 | 入力・条件 | 操作 | 確認できること |
 | --- | --- | --- | --- |
 | 2地点の比較 | 東京駅 → 新橋駅 | 始点と終点を選んで表示 | 直線距離と真北基準の方角が出る |
-| 順序を逆にする | 新橋駅 → 東京駅 | 始点と終点を入れ替える | 距離を保ち反対向きの方角になる |
-| 同一点 | 東京駅 → 東京駅 | 表示 | 距離は0、方角は未定義（経路案内ではない） |
+| 順序を逆にする | 東京駅 → 新橋駅 | 表示 → 🔁 入れ替える | 距離を保ち反対向きの方角になる |
+| 同一点 | 東京駅 → 東京駅 | 表示 | 「この2点では方角が決まりません」と断られる |
 :::
 
 ## 🪐 仮想・拡張エリア
@@ -13738,39 +13693,39 @@ examples:
   into: .ui-world-goto
   groups[3]:
     - title: 🌍 村の土地
-      rows[7]{write,shows,note}:
-        meadow,🌍 村 › 🌱 草原,""
-        forest,🌍 村 › 🌲 森,""
-        mountain,🌍 村 › ⛰️ 山,""
-        desert,🌍 村 › 🏜️ 砂漠,""
-        coast,🌍 村 › 🌊 海辺,""
-        castle,🌍 村 › 🏰 城下町,""
-        real,🌍 村 › 📷 実空間×仮想,""
+      rows[7]{write,shows}:
+        meadow,🌍 村 › 🌱 草原
+        forest,🌍 村 › 🌲 森
+        mountain,🌍 村 › ⛰️ 山
+        desert,🌍 村 › 🏜️ 砂漠
+        coast,🌍 村 › 🌊 海辺
+        castle,🌍 村 › 🏰 城下町
+        real,🌍 村 › 📷 実空間×仮想
     - title: 🏫 学校
-      rows[5]{write,shows,note}:
-        "#school:classroom",🏫 Quiz School › 教室,""
-        "#school:yard",🏫 Quiz School › 校庭,""
-        "#school:lab",🏫 Quiz School › 🔬 理科室,""
-        "#school:library",🏫 Quiz School › 📚 図書室,""
-        "#school:computer-lab",🏫 Quiz School › 💻 情報実習室,""
+      rows[5]{write,shows}:
+        "#school:classroom",🏫 Quiz School › 教室
+        "#school:yard",🏫 Quiz School › 校庭
+        "#school:lab",🏫 Quiz School › 🔬 理科室
+        "#school:library",🏫 Quiz School › 📚 図書室
+        "#school:computer-lab",🏫 Quiz School › 💻 情報実習室
     - title: 🏙️ 名古屋・世界の街
-      rows[6]{write,shows,note}:
-        "#nagoya:nagoya-map",🏯 世界の尾張 › 聖地ナゴヤ,""
-        "#nagoya:nagoya-city",🏯 世界の尾張 › 名古屋の街歩き,""
-        "#tokyo",🗼 パラレル東京,""
-        "#osaka",🏮 せやかて大阪,""
-        "#london",🎡 Reverse London,""
-        "#paris",🥖 Fake Paris,""
+      rows[6]{write,shows}:
+        "#nagoya:nagoya-map",🏯 世界の尾張 › 聖地ナゴヤ
+        "#nagoya:nagoya-city",🏯 世界の尾張 › 名古屋の街歩き
+        "#tokyo",🗼 パラレル東京
+        "#osaka",🏮 せやかて大阪
+        "#london",🎡 Reverse London
+        "#paris",🥖 Fake Paris
 ```
 
-::::details 🧑 主人公・歩く先・見え方・呪文（36）
+::::details 🧑 主人公・歩く先・見え方・呪文（37）
 ```toon
 examples:
   tool: worlds
-  into: ".ui-world-pick-form [name=emoji]"
-  run: ".ui-world-pick-form [type=submit]"
-  groups[1]:
+  groups[7]:
     - title: 🧑 主人公（16文字まで）
+      into: ".ui-world-pick-form [name=emoji]"
+      run: ".ui-world-pick-form [type=submit]"
       rows[6]{write,shows,note}:
         🧙,"",絵文字1つ
         旅人,"",文字でもよい
@@ -13778,75 +13733,39 @@ examples:
         🦊こんた,"",絵文字と文字をならべる
         🧑‍🚀,"",組みあわせの絵文字
         とても長い名前の旅人はここまで来られません,❌ 1〜16文字の絵文字か文字を入力してください,17文字から上
-```
-
-```toon
-examples:
-  tool: worlds
-  into: ".ui-world-walk [name=x]"
-  groups[1]:
     - title: ↔️ X（左から）
+      into: ".ui-world-walk [name=x]"
       rows[5]{write,shows,note}:
         "0","",左の端
         "400","",村のまんなかの道
         "620.5","",小数でもよい
         "-1",❌,0 より小さい数
         "999",❌,村の右の端は 768
-```
-
-```toon
-examples:
-  tool: worlds
-  into: ".ui-world-walk [name=y]"
-  groups[1]:
     - title: ↕️ Y（上から）
+      into: ".ui-world-walk [name=y]"
       rows[4]{write,shows,note}:
         "0","",上の端
         "272","",村のまんなかの道
         "464","",村の入口
         "600",❌,村の下の端は 512
-```
-
-```toon
-examples:
-  tool: worlds
-  into: "[data-names-pick]"
-  groups[1]:
     - title: 🏷️ 名前の出し方
-      rows[3]{write,shows,note}:
-        names,"",どの場所も名前つき
-        dots,"",点だけ。近くと指の先は名前も
-        off,"",点だけ
-```
-
-```toon
-examples:
-  tool: worlds
-  into: "[data-alpha]"
-  groups[1]:
+      into: "[data-names-pick]"
+      rows[3]{write,note}:
+        names,どの場所も名前つき
+        dots,点だけ。近くと指の先は名前も
+        off,点だけ
     - title: 🫥 操作ボタンの透け具合
-      rows[3]{write,shows,note}:
-        "0.2","",いちばんうすい
-        "0.9","",はじめの値
-        "1","",透けない
-```
-
-```toon
-examples:
-  tool: worlds
-  into: ".ui-world-zoom [name=zoom]"
-  groups[1]:
+      into: "[data-alpha]"
+      rows[3]{write,note}:
+        "0.2",いちばんうすい
+        "0.9",はじめの値
+        "1",透けない
     - title: 🔍 拡大
-      rows[3]{write,shows,note}:
-        "0.5","",引いて見る
-        "1","",はじめの値
-        "4","",いちばん大きい
-```
-
-```toon
-examples:
-  tool: worlds
-  groups[1]:
+      into: ".ui-world-zoom [name=zoom]"
+      rows[3]{write,note}:
+        "0.5",引いて見る
+        "1",はじめの値
+        "4",いちばん大きい
     - title: 🔗 場所へのリンク
       rows[6]{write,shows,note}:
         "https://myon-bioinformatics.github.io/tools/#tokyo",🗼 パラレル東京,エリアの名前
@@ -14085,25 +14004,25 @@ examples:
   tool: worlds
   groups[3]:
     - title: 🌍 名前と動き方
-      rows[5]{write,shows,note}:
-        "names: names","",どの場所も名前つき
-        "names: dots","",点だけ。近くは名前も
-        "names: off","",点だけ
-        "move: direct","",押すとすぐ歩く
-        "move: confirm","",歩く前に聞く
+      rows[5]{write,note}:
+        "names: names",どの場所も名前つき
+        "names: dots",点だけ。近くは名前も
+        "names: off",点だけ
+        "move: direct",押すとすぐ歩く
+        "move: confirm",歩く前に聞く
     - title: 🧭 絵文字のボタンの置き場所
-      rows[2]{write,shows,note}:
-        "slot: head","",上のならび
-        "slot: side","",横のならび
+      rows[2]{write,note}:
+        "slot: head",上のならび
+        "slot: side",横のならび
     - title: ⏳ 目盛りの絵（gauge）
-      rows[7]{write,shows,note}:
-        "glyphs: hourglass",⌛⌛⌛⏳⏳,""
-        "glyphs: moon",🌕🌕🌕🌑🌑,""
-        "glyphs: heart",❤️❤️❤️🤍🤍,""
-        "glyphs: square",🟩🟩🟩⬜⬜,""
-        "glyphs: dot",●●●○○,""
-        "glyphs: block",███░░,""
-        "glyphs: star",⭐⭐⭐☆☆,""
+      rows[7]{write,shows}:
+        "glyphs: hourglass",⌛⌛⌛⏳⏳
+        "glyphs: moon",🌕🌕🌕🌑🌑
+        "glyphs: heart",❤️❤️❤️🤍🤍
+        "glyphs: square",🟩🟩🟩⬜⬜
+        "glyphs: dot",●●●○○
+        "glyphs: block",███░░
+        "glyphs: star",⭐⭐⭐☆☆
 ```
 ::::
 
@@ -14578,10 +14497,10 @@ examples:
   tool: worlds
   groups[1]:
     - title: 🎒 どうぐの種類（item）
-      rows[3]{write,shows,note}:
-        "kind: take","",手で取る
-        "kind: drop","",近づくと拾う
-        "kind: chest","",宝箱
+      rows[3]{write,note}:
+        "kind: take",手で取る
+        "kind: drop",近づくと拾う
+        "kind: chest",宝箱
 ```
 ::::
 
@@ -14879,19 +14798,19 @@ examples:
   tool: worlds
   groups[2]:
     - title: 🎁 落としもの・宝箱の中身（loot） 1
-      rows[5]{write,shows,note}:
-        "item_type: heal","",HP をもどす
-        "item_type: mana","",MP をもどす
-        "item_type: care","",竜のお世話
-        "item_type: food","",食べもの
-        "item_type: weapon","",武器
+      rows[5]{write,note}:
+        "item_type: heal",HP をもどす
+        "item_type: mana",MP をもどす
+        "item_type: care",竜のお世話
+        "item_type: food",食べもの
+        "item_type: weapon",武器
     - title: 🎁 落としもの・宝箱の中身（loot） 2
-      rows[5]{write,shows,note}:
-        "item_type: armor","",よろい
-        "item_type: charm","",お守り
-        "item_type: scroll","",巻物
-        "item_type: relic","",秘宝
-        "item_type: trophy","",記念品
+      rows[5]{write,note}:
+        "item_type: armor",よろい
+        "item_type: charm",お守り
+        "item_type: scroll",巻物
+        "item_type: relic",秘宝
+        "item_type: trophy",記念品
 ```
 ::::
 
@@ -15279,13 +15198,13 @@ examples:
         /find package --repo markdown --kind config,⚙️ config,3つとも組み合わせる
         "/show https://github.com/myon-bioinformatics/markdown/blob/main/package.json","",GitHub のアドレスでも開ける
     - title: 🔌 道具を名指しする
-      rows[6]{write,shows,note}:
-        /mcp fetch_wikipedia_section 東京タワー heading=歴史,"",記事の1つの見出しだけ
-        /mcp fetch_wikipedia_article Coffee lang=en,"",lang で言語
-        /mcp fetch_wikidata_entity Q6607 lang=en,"",項目の番号で
-        /mcp search_wikidata コーヒー,"",概念を探す
-        /mcp search_uniprot insulin size=3,"",size で件数
-        /mcp fetch_github_repo python/cpython,"",公開リポジトリの概要
+      rows[6]{write,note}:
+        /mcp fetch_wikipedia_section 東京タワー heading=歴史,記事の1つの見出しだけ
+        /mcp fetch_wikipedia_article Coffee lang=en,lang で言語
+        /mcp fetch_wikidata_entity Q6607 lang=en,項目の番号で
+        /mcp search_wikidata コーヒー,概念を探す
+        /mcp search_uniprot insulin size=3,size で件数
+        /mcp fetch_github_repo python/cpython,公開リポジトリの概要
     - title: 🔌 値の書き方
       rows[5]{write,shows,note}:
         "/mcp fetch_oembed url=https://youtu.be/dQw4w9WgXcQ","",key=値
@@ -16111,8 +16030,8 @@ video:
 | 例 | 入力・条件 | 操作 | 確認できること |
 | --- | --- | --- | --- |
 | 短い字幕 | 原稿に `# 開始\|1500` と1場面を書く | 🎨 コマにする → ▶ | 1500 msの場面を確認する |
-| 読み上げと表示 | 読み上げ欄に `確認します\|1200` と1行書く | ▶ プレビュー | 1フレーズと表示時間を確認する |
-| 編集計画 | 2場面の字幕原稿を作る | 💾 計画TOON → 📂 | 字幕・時間が復元される（外部音声・画像は含まない） |
+| 読み上げと表示 | 読み上げ欄に `確認します\|1200` と1行書く | ▶ 再生 | 1フレーズと表示時間を確認する |
+| 編集計画 | 2場面の字幕原稿を作る | 🧾 計画 → 📂 計画・図 | 字幕・時間が復元される（外部音声・画像は含まない） |
 :::
 
 ## 🪄 推定・推移工房
@@ -16128,7 +16047,7 @@ gather:
 ```
 ::::
 
-:::details 🧮 式と関数（44）
+:::details 🧮 式と関数（46）
 ```toon
 examples:
   tool: simulation
@@ -17445,41 +17364,41 @@ examples:
   tool: listen-compose
   groups[4]:
     - title: 〰️ 波形とドラム
-      rows[5]{write,shows,note}:
-        "voice: sine",〰️ 正弦波,""
-        "voice: triangle",🔺 三角波,""
-        "voice: square",🟥 矩形波,""
-        "voice: sawtooth",🪚 のこぎり波,""
-        "voice: drums",🥁 ドラム,""
+      rows[5]{write,shows}:
+        "voice: sine",〰️ 正弦波
+        "voice: triangle",🔺 三角波
+        "voice: square",🟥 矩形波
+        "voice: sawtooth",🪚 のこぎり波
+        "voice: drums",🥁 ドラム
     - title: 🎹 鍵盤と弦
-      rows[8]{write,shows,note}:
-        "voice: guitar",🎸 ギター,""
-        "voice: piano",🎹 ピアノ,""
-        "voice: harmonium",🪗 ハーモニウム,""
-        "voice: organ",⛪ オルガン,""
-        "voice: harp",🎼 ハープ,""
-        "voice: violin",🎻 バイオリン,""
-        "voice: contrabass",🎻 コントラバス,""
-        "voice: xylophone",🥁 木琴,""
+      rows[8]{write,shows}:
+        "voice: guitar",🎸 ギター
+        "voice: piano",🎹 ピアノ
+        "voice: harmonium",🪗 ハーモニウム
+        "voice: organ",⛪ オルガン
+        "voice: harp",🎼 ハープ
+        "voice: violin",🎻 バイオリン
+        "voice: contrabass",🎻 コントラバス
+        "voice: xylophone",🥁 木琴
     - title: 🎺 管
-      rows[6]{write,shows,note}:
-        "voice: flute",🪈 フルート,""
-        "voice: bassoon",🎶 ファゴット,""
-        "voice: trumpet",🎺 トランペット,""
-        "voice: french-horn",📯 ホルン,""
-        "voice: trombone",🎺 トロンボーン,""
-        "voice: tuba",🎺 チューバ,""
+      rows[6]{write,shows}:
+        "voice: flute",🪈 フルート
+        "voice: bassoon",🎶 ファゴット
+        "voice: trumpet",🎺 トランペット
+        "voice: french-horn",📯 ホルン
+        "voice: trombone",🎺 トロンボーン
+        "voice: tuba",🎺 チューバ
     - title: 💿 効果音
-      rows[9]{write,shows,note}:
-        "voice: scratch",💿 スクラッチ,""
-        "voice: backspin",⏪ 逆回し,""
-        "voice: dog",🐕 犬,""
-        "voice: rooster",🐓 おんどり,""
-        "voice: crow",🐦 カラス,""
-        "voice: bell",🔔 ベル,""
-        "voice: door",🚪 ドア,""
-        "voice: swoosh",💨 風を切る音,""
-        "voice: snap",🫰 指を鳴らす音,""
+      rows[9]{write,shows}:
+        "voice: scratch",💿 スクラッチ
+        "voice: backspin",⏪ 逆回し
+        "voice: dog",🐕 犬
+        "voice: rooster",🐓 おんどり
+        "voice: crow",🐦 カラス
+        "voice: bell",🔔 ベル
+        "voice: door",🚪 ドア
+        "voice: swoosh",💨 風を切る音
+        "voice: snap",🫰 指を鳴らす音
 ```
 :::
 
@@ -17530,43 +17449,32 @@ examples:
 ```toon
 examples:
   tool: listen-compose
-  into: "#song-order"
-  groups[2]:
+  groups[4]:
     - title: 🧩 曲順
+      into: "#song-order"
       rows[4]{write,shows,note}:
         サビ Aメロ サビ,サビ Aメロ サビ,並べた順
         ( Aメロ サビ )*2,Aメロ サビ Aメロ サビ,まとめて2回
         Aメロ ( サビ )*3,Aメロ サビ サビ サビ,サビだけ3回
         ((Aメロ)*2 サビ)*2,Aメロ Aメロ サビ Aメロ Aメロ サビ,入れ子
     - title: ⚠️ 断られる曲順
+      into: "#song-order"
       rows[4]{write,shows,note}:
         ( Aメロ サビ,"❌ 「( … )*回数」の形で入力してください: ( Aメロ サビ",閉じていない
         (サビ),"❌ 「( … )*回数」の形で入力してください: (サビ)",回数がない
         (サビ)*65,"❌ 繰り返しは 1〜64 回です: (サビ)*65",64回まで
         Aメロ Cメロ,"❌ 並び順の名前を確認してください: Cメロ",無いパート
-```
-
-```toon
-examples:
-  tool: listen-compose
-  into: "#song-bpm"
-  groups[1]:
     - title: ⏱️ BPM
+      into: "#song-bpm"
       rows[4]{write,shows,note}:
         "30",1拍 2 s,いちばん遅い
         "60",1拍 1 s,1秒に1拍
         "120",1拍 0.5 s,はじめの速さ
         "300",1拍 0.2 s,いちばん速い
-```
-
-```toon
-examples:
-  tool: listen-compose
-  into: "#song-lyrics"
-  groups[1]:
     - title: 📝 歌詞メモ
-      rows[1]{write,shows,note}:
-        あさの みなとに ふねが いく,"",再生では歌わない
+      into: "#song-lyrics"
+      rows[1]{write,note}:
+        あさの みなとに ふねが いく,再生では歌わない
 ```
 :::
 
@@ -17777,16 +17685,16 @@ sfx[2]{id,title,effect,base,decay,partials,vol,wet,gain,pan}:
 ::::
 
 ::::details ✏️ 原稿で変えられるところ
-- 開いたときの曲は、このページの `song`（💾 TOON と同じ形）。書き方は 📗 書き方の手引きの `song` にあります。
-- 💥 効果音の種類と値は、このページの `sfx`（`f`・`f2` は Hz、`dur` は秒）。
+- 開いたときの曲は、工房のページの原稿の `song`（💾 TOON と同じ形）。書き方は 📗 書き方の手引きの `song` にあります。
+- 💥 効果音の種類と値は、同じ原稿の `sfx`（`f`・`f2` は Hz、`dur` は秒）。
 ::::
 
 :::details 🧭 操作の例
 | 例 | 入力・条件 | 操作 | 確認できること |
 | --- | --- | --- | --- |
-| テンポの比較 | 空のトラックに自分で試験用の単音を1つだけ入力 | BPMを変えて再生・停止 | 音の長さの変化を確認する |
-| 音の観察 | 試験音を選びLPFとHPFを比較 | 試聴・スペクトルを確認 | 帯域による違いが分かる |
-| 保存の比較 | 自分で入力した短い単音の練習データ | 💾 TOON → 📂（またはMusicXML） | トラック・音価が読み戻せる。TOONは外観も保存する |
+| テンポの比較 | 空のトラックに自分で試験用の単音を1つだけ入力 | BPM を変えて ▶ 再生 | 音の長さの変化を確認する |
+| 音の観察 | 🎧 試聴する の 〰️ 正弦波 | 無加工・LPF・HPF・BPF を ▶ 再生 | 音とスペクトルで、帯域による違いが分かる |
+| 保存の比較 | 自分で入力した短い単音の練習データ | 💾 TOON → 📂 TOON（または MusicXML） | トラック・音価が読み戻せる。TOONは外観も保存する |
 :::
 
 ## ⚛️ 分子ビューア
@@ -18253,40 +18161,30 @@ END
 ```toon
 examples:
   tool: molecule
-  into: "#molecule-id"
-  run: "#molecule-fetch"
-  groups[2]:
+  groups[4]:
     - title: 🔎 PDB ID
-      rows[4]{write,shows,note}:
-        1bna,"",DNA の二重らせん。小文字でもよい
-        1EHZ,"",酵母のフェニルアラニン tRNA
-        4INS,"",インスリンと亜鉛
-        1EMA,"",緑色蛍光タンパク質
+      into: "#molecule-id"
+      run: "#molecule-fetch"
+      rows[4]{write,note}:
+        1bna,DNA の二重らせん。小文字でもよい
+        1EHZ,酵母のフェニルアラニン tRNA
+        4INS,インスリンと亜鉛
+        1EMA,緑色蛍光タンパク質
     - title: ⚠️ 断られる ID
+      into: "#molecule-id"
+      run: "#molecule-fetch"
       rows[2]{write,shows,note}:
         1CR,⚠️ PDB ID は 4 文字（例 1CRN）,3文字
         ABCD,⚠️ PDB ID は 4 文字（例 1CRN）,数字で始まらない
-```
-
-```toon
-examples:
-  tool: molecule
-  into: "#molecule-style"
-  groups[1]:
     - title: 👁️ 表示
+      into: "#molecule-style"
       rows[4]{write,shows,note}:
         ballstick,🍡 球棒,原子と結合
         stick,🦯 棒,結合だけを太く
         sphere,⚪ 球,原子の大きさ
         line,〰️ 線,大きな分子に
-```
-
-```toon
-examples:
-  tool: molecule
-  into: "#molecule-color"
-  groups[1]:
     - title: 🎨 色
+      into: "#molecule-color"
       rows[2]{write,shows,note}:
         element,⚛️ 元素,炭素は灰、酸素は赤
         chain,🧬 鎖,鎖ごとに1色
@@ -18372,14 +18270,14 @@ kinds[3]{id,label,color}:
 
 ## 🔺 アルゴリズム可視化工房
 
-並べ方の番号（0〜17）と、再生の速さを入れます。🕸️ グラフ探索の図は、原稿の `graph_replay:` に書いた点と矢印から作ります。
+並べ方の番号（0〜17。画面では 1〜18 と出ます）と、再生の速さを入れます。🕸️ グラフ探索の図は、原稿の `graph_replay:` に書いた点と矢印から作ります。
 
 ```toon
 examples:
   tool: pyramid-sort-wave
-  into: "[data-psw-algo]"
-  groups[4]:
+  groups[5]:
     - title: 🔀 並べ方 1
+      into: "[data-psw-algo]"
       rows[5]{write,shows,note}:
         "0",Pancake Sort,先頭からまとめてひっくり返す
         "1",Tim Sort,短い列を作り、つなげていく
@@ -18387,12 +18285,14 @@ examples:
         "3",Merge Sort,半分に分け、並べながら合わせる
         "4",Patience Sort,トランプのように山に積む
     - title: 🔀 並べ方 2
+      into: "[data-psw-algo]"
       rows[4]{write,shows,note}:
         "5",Comb Sort,遠い2つから比べ、間をつめる
         "6",PDQ Sort,並び方を見て、方法を切り替える
         "7",Selection Sort,残りの最小を選んで前へ
         "8",Bogo Sort,"並ぶまでまぜ直す（1,000回で打ち切り）"
     - title: 🔀 並べ方 3
+      into: "[data-psw-algo]"
       rows[5]{write,shows,note}:
         "9",Bubble Sort,隣を比べて大きい値を右へ
         "10",Insertion Sort,整列済みの範囲へ1つずつ挿入
@@ -18400,20 +18300,15 @@ examples:
         "12",Quick Sort,基準値で分割する
         "13",Shell Sort,間隔を狭めて挿入する
     - title: 🔀 並べ方 4
+      into: "[data-psw-algo]"
       rows[4]{write,shows,note}:
         "14",Counting Sort,値ごとに個数を数える
         "15",Radix Sort,桁ごとに順序を確定する
         "16",Cocktail Sort,左右交互に隣を比べる
         "17",Gnome Sort,隣と比べて前へ戻る
-```
-
-```toon
-examples:
-  tool: pyramid-sort-wave
-  into: "[data-psw-speed]"
-  run: "[data-psw-play]"
-  groups[1]:
     - title: ⏩ 速さ（1〜64）
+      into: "[data-psw-speed]"
+      run: "[data-psw-play]"
       rows[3]{write,shows,note}:
         "1",1/8 倍,いちばん遅い
         "8",等倍,はじめの速さ
@@ -18635,9 +18530,9 @@ design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size
 :::details 🧭 操作の例
 | 例 | 入力・条件 | 操作 | 確認できること |
 | --- | --- | --- | --- |
-| ソート | 18種の中から1つを選ぶ | ▶ → 速さを変更 | 並び替えの途中と操作回数を確認する |
-| 最短経路 | 🕸️ グラフ探索のA*を選ぶ | 横に1ステップずつ進む | 探索の順と最終距離を確認する |
-| 最小全域木 | 最小全域木の見本を選ぶ | 辺を選ぶ手順を進める | 重みの合計・成分を比較する |
+| ソート | 18種の中から1つを選ぶ | ▶️ 再生 → ⏩ 速さ | 並び替えの途中と操作回数を確認する |
+| 最短経路 | 🕸️ A* 探索 | ↔️ 横に送って1コマずつ進む | 探索の順と最終距離を確認する |
+| 最小全域森 | 🕸️ 全域森（Kruskal） | ↔️ 横に送って1コマずつ進む | 採る辺・見送る辺と、重みの合計・成分数が分かる |
 :::
 
 ## ✏️ バーチャル・マジックスケッチ
@@ -18725,22 +18620,16 @@ design[2]{id,label,labels,regions,game-control-gap,game-control-padding,game-sta
 ```toon
 examples:
   tool: tetris-board
-  into: "#tetris-board-demo [data-tb-speed]"
-  groups[1]:
+  groups[2]:
     - title: ⏩ 速さ（1秒に60回描く画面での1周）
+      into: "#tetris-board-demo [data-tb-speed]"
       rows[4]{write,shows,note}:
         1,16 秒,🐢 いちばん遅い
         4,4 秒,はじめの速さ
         8,2 秒,2倍
         16,1 秒,🐇 いちばん速い
-```
-
-```toon
-examples:
-  tool: tetris-board
-  into: "#tetris-board-design-choice"
-  groups[1]:
     - title: ⚙️ 画面デザインを選ぶ
+      into: "#tetris-board-design-choice"
       rows[2]{write,shows,note}:
         standard,A · 標準,アイコンのボタンが盤の下
         compact,B · 文字操作・操作優先,文字のボタンが盤の上
@@ -18802,9 +18691,9 @@ design[1]{id,label,labels,regions,game-control-gap,game-control-padding,game-sta
 :::details 🧭 操作の例
 | 例 | 入力・条件 | 操作 | 確認できること |
 | --- | --- | --- | --- |
-| 再生の初期状態 | 決まった盤面の記録 | ↩️ 最初から → ▶ | 初期状態からミノが落ちる |
-| 行の消去 | Iミノが2つ並ぶ場面 | ゆっくり再生 | そろった1行が消える |
-| 再生速度 | 低速と高速 | ⏩ 速度を変える | 同じ記録を別の速さで見る（ミノ操作ではない） |
+| 再生の初期状態 | 決まった盤面の記録 | ↩️ 最初から → ⏯️ 再生・停止 | 初期状態からミノが落ちる |
+| 行の消去 | Iミノが2つ並ぶ場面 | ⏩ 速さを 🐢 の側へ | そろった1行が消える |
+| 再生速度 | 低速と高速 | ⏩ 速さを変える | 同じ記録を別の速さで見る（ミノ操作ではない） |
 :::
 
 ## 🧩 バーチャルパズル
@@ -19074,8 +18963,8 @@ words:
 :::details 🧭 操作の例
 | 例 | 入力・条件 | 操作 | 確認できること |
 | --- | --- | --- | --- |
-| 形の一致 | 一期一会の形 | A・B・Cから選ぶ | 答え合わせが出る |
-| 同じ問題を再挑戦 | 一度答えを選ぶ | もう一度 | 同じ問題で再挑戦できる |
+| 形の一致 | 一期一会のかたち | A・B・C から選ぶ → 結果 | 正解と解説が出る |
+| 同じ問題を再挑戦 | 答え合わせのあと | もう一度 | 同じ問題で再挑戦できる |
 | 新規問題 | 解答済みの問題 | 🆕 新しい問題 | 直前とは異なる形が生成される |
 :::
 
@@ -19299,8 +19188,8 @@ words:
 :::details 🧭 操作の例
 | 例 | 入力・条件 | 操作 | 確認できること |
 | --- | --- | --- | --- |
-| 視野 | 観客を選ぶ | 目線を2回、45°ずつ回す | 視野に入る相手の表が変わる |
-| 照明の合図 | 照明を選ぶ | 合図へ視線を向ける | 合図の相手へ向くことを確認する |
+| 視野 | 観客を選ぶ | 右に45°向く を2回 | 視野に入る相手の表が変わる |
+| 照明の合図 | 段取りで「演者にスポットライトを当てる」を選ぶ | 合図へ視線を向ける | 合図の相手へ向くことを確認する |
 | 立場と音 | 演者・観客を順に選ぶ | 音の強さと視野を見比べる | 位置に応じた模式値が変わる |
 :::
 
@@ -19342,36 +19231,24 @@ examples:
 ```toon
 examples:
   tool: rotation-studio
-  into: "#rotation-studio-demo [data-rotor-custom]"
-  groups[1]:
+  groups[3]:
     - title: 🔤 回す文字・絵文字（32字まで）
+      into: "#rotation-studio-demo [data-rotor-custom]"
       rows[5]{write,shows,note}:
         ★,★,はじめの文字
         🚲,🚲,絵文字
         回れ右,回れ右,言葉
         (^_^)/,(^_^)/,顔文字
         →↘↓↙←↖↑↗→↘↓↙←↖↑↗→↘↓↙←↖↑↗→↘↓↙←↖↑↗,→↘↓↙←↖↑↗→↘↓↙←↖↑↗→↘↓↙←↖↑↗→↘↓↙←↖↑↗,ちょうど32字
-```
-
-```toon
-examples:
-  tool: rotation-studio
-  into: "#rotation-studio-demo [data-rotor-step]"
-  groups[1]:
     - title: 🎞️ 記録時刻（0〜60 番）
+      into: "#rotation-studio-demo [data-rotor-step]"
       rows[4]{write,shows,note}:
         0,0 s,はじめ
         1,0.05 s,1つで 0.05 秒進む
         20,1 s,1秒後
         60,3 s,おわり
-```
-
-```toon
-examples:
-  tool: rotation-studio
-  into: "#rotation-studio-design-choice"
-  groups[1]:
     - title: ⚙️ 画面デザインを選ぶ
+      into: "#rotation-studio-design-choice"
       rows[2]{write,shows,note}:
         standard,A · 標準,アイコンのボタン
         compact,B · 文字操作・コンパクト,文字のボタンで間隔がせまい
@@ -19493,8 +19370,8 @@ words:
 :::details 🧭 操作の例
 | 例 | 入力・条件 | 操作 | 確認できること |
 | --- | --- | --- | --- |
-| 理想回転 | 球・抵抗ゼロ | ▶ 再生 | 理想条件下で損失が0のままになる |
-| 抵抗あり | 同じ球・抵抗あり | 記録時刻を進める | 角速度とエネルギーが減る |
+| 理想回転 | 球・抵抗ゼロ | ⏯️ 再生・停止 | 理想条件下で損失が0のままになる |
+| 抵抗あり | 同じ球・抵抗あり | 🎞️ 記録時刻を進める | 角速度とエネルギーが減る |
 | 外観変更 | 任意の文字「●」に変更 | 同条件で表示 | 見た目だけ変わり、仮定した慣性は変わらない |
 :::
 
@@ -19505,36 +19382,24 @@ words:
 ```toon
 examples:
   tool: judgment
-  into: "#search-text"
-  run: "#search-concept-extract"
-  groups[1]:
+  groups[3]:
     - title: 🧩 質問から概念候補
+      into: "#search-text"
+      run: "#search-concept-extract"
       rows[4]{write,shows,note}:
         平均気温と最高気温は同じ傾向か,平均気温・最高気温・傾向,「同じ」「他の」などは選ばれない
         緑茶とコーヒーのカフェイン量を比べると？,緑茶・コーヒー・カフェイン量・比べる,はじめの4つが欄に入る
         Pythonのリストと辞書の違いは？,Python・リスト・辞書・違い,英字とかなが混ざっても分ける
         Why is coffee more popular than green tea in Europe?,coffee・more・popular・green,why や is は除く
-```
-
-```toon
-examples:
-  tool: judgment
-  into: "#search-concepts"
-  groups[1]:
     - title: 🔎 検索概念（4件まで）
+      into: "#search-concepts"
       rows[3]{write,shows,note}:
         平均気温、最高気温,平均気温・最高気温（2件）,「、」で区切る
         "coffee, green tea, caffeine",coffee・green tea・caffeine（3件）,"「,」で区切る。空白は語の一部"
         緑茶、緑茶、コーヒー,緑茶・コーヒー（2件）,同じ語は1件に数える
-```
-
-```toon
-examples:
-  tool: judgment
-  into: "#search-concepts"
-  run: "#search-evidence"
-  groups[1]:
     - title: ⛔ 断られる検索概念
+      into: "#search-concepts"
+      run: "#search-evidence"
       rows[2]{write,shows,note}:
         緑茶、紅茶、麦茶、抹茶、ほうじ茶,検索概念は1〜4件、各80文字以内で指定してください。,5件ある
         毎朝同じ時刻に起きて同じ量のコーヒーを飲む人と起きる時刻も飲む量も日によって変わる人とを比べたときに昼すぎの眠気の強さや仕事の進み方にどのような違いが出るのかという長い問い,検索概念は1〜4件、各80文字以内で指定してください。,80文字を超える。短い語に分ける
@@ -19779,8 +19644,8 @@ judge:
 | 例 | 入力・条件 | 操作 | 確認できること |
 | --- | --- | --- | --- |
 | 概念候補 | 「水の沸点と気圧の関係」 | 🧩 概念候補を抽出 | 検索対象の候補が出る（事実の確定ではない） |
-| 合成テキスト | 「1気圧で水は約100℃で沸騰する。」 | 📥 テキストを置く → 行判定 | 資料の行と判定を別々に確認する |
-| 判定の記録 | 架空の資料のカード | 📜 TOONにする | 文字・判定・根拠が出る。画像本体は入りません |
+| 合成テキスト | 「1気圧で水は約100℃で沸騰する。」 | 📥 テキストを置く → ⚖️ 資料の行を判定 | 資料の行と判定を別々に確認する |
+| 判定の記録 | 架空の資料のカード | 📜 TOON にする | 文字・判定・根拠が出る。画像そのものは入らない |
 :::
 
 ## 🪞 セルフ正直工房
