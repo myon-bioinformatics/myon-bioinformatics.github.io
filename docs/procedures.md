@@ -4114,7 +4114,7 @@ programs[20]:
       - url: "https://www.nta.go.jp/taxes/tetsuzuki/shinsei/annai/shinkoku/annai/04.htm"
         title: A1-5 個人事業の開業届出・廃業届出等手続
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[2]: 事業の開始等の事実があった日の属する年分の確定申告期限までに提出してください。,新たに事業所得、不動産所得又は山林所得を生ずべき事業の開始等をした方
       - url: "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2090.htm"
         title: No.2090 新たに事業を始めたときの届出など
@@ -4169,7 +4169,7 @@ programs[20]:
       - url: "https://www.nta.go.jp/taxes/tetsuzuki/shinsei/annai/shinkoku/annai/09.htm"
         title: A1-8 所得税の青色申告承認申請手続
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[3]: 青色申告書による申告をしようとする年の3月15日まで,から2月以内。）に提出してください。,承認されたものとみなされます。
       - url: "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2070.htm"
         title: No.2070 青色申告制度
@@ -4221,12 +4221,12 @@ programs[20]:
       - url: "https://www.nta.go.jp/taxes/tetsuzuki/shinsei/annai/shinkoku/annai/04.htm"
         title: A1-5 個人事業の開業届出・廃業届出等手続
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[3]: 事業の開始等の事実があった日の属する年分の確定申告期限までに提出してください。,「青色申告の取りやめ届出書」も提出してください。,「事業廃止届出書」も提出してください。
       - url: "https://www.nta.go.jp/taxes/tetsuzuki/shinsei/annai/shinkoku/annai/43.htm"
         title: 廃業する場合
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[2]: 廃業した年分の所得税の確定申告期限,青色申告を取りやめようとする年の所得税の確定申告期限
     relations: []
     words[6]: お店をたたむ,自営業をやめた,廃業,商売をやめる,フリーランスをやめて就職,事業をたたんだ
@@ -5280,7 +5280,7 @@ programs[26]:
       - url: "https://www.nta.go.jp/taxes/shiraberu/shinkoku/jyunkaku/index.htm"
         title: 準確定申告のe-Tax対応について（国税庁）
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[1]: 準確定申告書をe-Taxで提出する場合には、以下の書類の提出が必要です。
     relations: []
     words[6]: 亡くなった父の税金,自営業の親が亡くなった,家賃収入,亡くなった人の確定申告,相続の手続き,源泉徴収票が届いた
@@ -5649,8 +5649,8 @@ programs[26]:
         quotes[2]: 令和6年1月1日から死亡の日までの間,相続開始前7年以内
       - url: "https://www.nta.go.jp/taxes/shiraberu/taxanswer/sozoku/4114.htm"
         title: No.4114 相続税の課税対象になる死亡保険金｜国税庁
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和8年4月1日現在法令等
+        checked: 2026-12-31
         quotes[1]: 相続等により取得したとみなされて、相続税の課税対象となります。
     relations: []
     words[7]: 親の遺産,相続税,遺産が多い,実家を相続,土地を相続,遺産分け,亡くなった人の預金
@@ -6232,8 +6232,8 @@ programs[24]:
         quotes[2]: 令和９年２月16日（火）から同年３月15日（月）まで,以前でも提出することができます。
       - url: "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1211-4.htm"
         title: No.1211-4 増改築等をしたとき（住宅ローン控除）｜国税庁
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和8年4月1日現在法令等
+        checked: 2026-12-31
         quotes[1]: が100万円を超えており、その2分の1以上の額が自己の居住用部分の工事費用であること。
     relations[1]{with,kind,note}:
       baikyaku-3000,either,"入居した年とその前2年・後3年に、前の家の売却で3,000万円控除を使うと住宅ローン控除は受けられない"
@@ -7027,8 +7027,8 @@ programs[24]:
         quotes[3]: 常に生活費、療養費等の送金が行われているなど「生計を一」にしていること,その年の給与収入が136万円以下であれば,兄弟のうち、だれか1人だけが扶養控除の対象とすることができます。
       - url: "https://www.nta.go.jp/taxes/shiraberu/taxanswer/yogo/senmon.htm"
         title: 専門用語集（国税庁）
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和8年4月1日現在法令等
+        checked: 2026-12-31
         quotes[2]: その年12月31日現在の年齢が19歳以上23歳未満の方,その年12月31日現在の年齢が70歳以上の方
       - url: "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2030.htm"
         title: No.2030 還付申告
@@ -7042,8 +7042,8 @@ programs[24]:
         quotes[2]: 令和９年２月16日（火）から同年３月15日（月）まで,以前でも提出することができます。
       - url: "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1177.htm"
         title: No.1177 特定親族特別控除｜国税庁
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和8年4月1日現在法令等
+        checked: 2026-12-31
         quotes[1]: 年間の合計所得金額が123万円以下であること。
       - url: "https://www.nenkin.go.jp/denshibenri_kojin/denshibenri_rorei/denshi_fuyo/fuyokoumoku.html"
         title: 扶養親族等申告書の記入項目｜日本年金機構
@@ -7179,8 +7179,8 @@ programs[24]:
         quotes[1]: その年の翌年1月1日から5年間提出することができます。
       - url: "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2026.htm"
         title: No.2026 確定申告を間違えたとき｜国税庁
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和8年4月1日現在法令等
+        checked: 2026-12-31
         quotes[1]: 更正の請求ができる期間は、原則として法定申告期限から5年以内です。
     relations: []
     words[6]: 国民年金を払った,国保を払った,年金の控除証明書,子どもの年金を払った,保険料をまとめて払った,任意継続の保険料
@@ -7233,8 +7233,8 @@ programs[24]:
         quotes[1]: その年の翌年1月1日から5年間提出することができます。
       - url: "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2026.htm"
         title: No.2026 確定申告を間違えたとき｜国税庁
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和8年4月1日現在法令等
+        checked: 2026-12-31
         quotes[1]: 更正の請求ができる期間は、原則として法定申告期限から5年以内です。
     relations: []
     words[6]: iDeCo,イデコ,個人型確定拠出年金,小規模企業共済,老後の積み立て,経営者の退職金
@@ -7282,7 +7282,7 @@ programs[24]:
       - url: "https://www.nta.go.jp/taxes/nozei/nofu/24200039.htm"
         title: G-9 換価の猶予の申請手続
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[2]: 納付すべき国税の納期限から6か月以内,e-Taxにより猶予を申請することができますので、ご利用ください。
       - url: "https://www.nta.go.jp/taxes/nozei/nofu_konnan/pdf/0021001-141_05.pdf"
         title: 国税の納税の猶予制度FAQ
@@ -7292,7 +7292,7 @@ programs[24]:
       - url: "https://www.nta.go.jp/taxes/nozei/nofu/24100011.htm"
         title: G-3 納税の猶予（災害）｜国税庁
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[1]: 災害がやんだ日から2か月以内
     relations: []
     words[6]: 税金が払えない,所得税を分割,消費税が払えない,税務署から督促,延滞税,納税を待ってほしい
@@ -7368,13 +7368,13 @@ programs[24]:
         quotes[1]: その年の翌年1月1日から5年間提出することができます。
       - url: "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1191_qa.htm"
         title: No.1191 配偶者控除 Q&A｜国税庁
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和8年4月1日現在法令等
+        checked: 2026-12-31
         quotes[1]: 配偶者が死亡した時の現況において、控除対象配偶者の該当要件を満たしているか否かを判定し
       - url: "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2026.htm"
         title: No.2026 確定申告を間違えたとき｜国税庁
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和8年4月1日現在法令等
+        checked: 2026-12-31
         quotes[1]: 更正の請求ができる期間は、原則として法定申告期限から5年以内です。
     relations: []
     words[8]: 妻がパート,夫が仕事を辞めた,結婚した,専業主婦,専業主夫,扶養の範囲,年収の壁,妻が育休
