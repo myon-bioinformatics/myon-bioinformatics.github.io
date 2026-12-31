@@ -4,6 +4,14 @@ import json
 from pathlib import Path
 import runpy
 
+from scripts.model_workspace import (
+    ROTARY_DIAL_CSS,
+    ROTARY_DIAL_JS,
+    WORKSPACE_CSS,
+    WORKSPACE_JS,
+    workspace_stage_html,
+)
+
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "docs/site.md#model-studio"
 SAMPLE = {"type": "mesh3d", "x": [-1, 1, 1, -1, 0], "y": [-1, -1, 1, 1, 0],
@@ -71,6 +79,7 @@ async function mesh(text) {
 """
 SCRIPT = r"""
 import {downloadText} from "./vendor/pswb/js/records.js";
+import {bindDial, dialAngle} from "./vendor/pswb/js/dial.js";
 const home = document.getElementById("model-source").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
 const $ = id => home.querySelector("#model-" + id);
 const source = $("source"), view = $("view"), status = $("status"), save = $("save");
@@ -93,9 +102,16 @@ async function decodeToon(text) {
 }
 const keys = ["type", "x", "y", "z", "i", "j", "k"];
 """ + VALIDATE + r"""
-let saved, plotly, webgl, revision = 0;
+""" + WORKSPACE_JS + ROTARY_DIAL_JS + r"""
+let saved, workspace, plotly, webgl, revision = 0, syncingDials = false, resetWorkspaceOnRender = false;
 const unit = $("unit"), ground = $("ground"), inspectBtn = $("inspect");
-const saveGlb = $("save-glb"), saveStl = $("save-stl"), metrics = $("metrics");
+const saveGlb = $("save-glb"), saveStl = $("save-stl"), saveWs = $("save-workspace"), metrics = $("metrics");
+const stage = $("stage"), stageObjects = $("stage-objects"), stowedTray = $("stowed");
+const poseOut = $("pose-summary"), addObjBtn = $("add-obj"), stowBtn = $("stow");
+const recallBtn = $("recall"), undoBtn = $("undo"), resetBtn = $("reset-pose");
+const yawInput = $("yaw"), yawOut = $("yaw-out"), scaleInput = $("scale"), scaleOut = $("scale-out");
+const cmdForm = $("cmd-form"), cmdInput = $("cmd"), rotaryPanel = $("rotary-panel");
+const rotaryOut = $("rotary-out"), rotaryApply = $("rotary-apply");
 const askMesh = (op, input) => new Promise((resolve, reject) => {
   if (home.dispatchEvent(new CustomEvent("ui-toon", {bubbles: true, cancelable: true, detail: {op, input, resolve, reject}}))) reject(Error("no mesh host"));
 });
@@ -133,45 +149,211 @@ function showMetrics(info) {
 // 🧊 Plotly's mesh3d needs WebGL; without it Plotly writes its own notice in the frame and does not throw, so ask the browser once.
 const hasWebgl = () => webgl ??= (() => { const gl = document.createElement("canvas").getContext("webgl");
   gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); })();
+const isValidMeshObj = data => Boolean(
+  data && typeof data === "object" && Object.keys(data).length === keys.length &&
+  keys.every(key => Object.hasOwn(data, key)) && data.type === "mesh3d" &&
+  ["x", "y", "z"].every(key => Array.isArray(data[key]) && data[key].length === data.x.length && data[key].every(Number.isFinite)) &&
+  data.x.length >= 3 && data.x.length <= 1000 &&
+  ["i", "j", "k"].every(key => Array.isArray(data[key]) && data[key].length === data.i.length &&
+    data[key].every(n => Number.isInteger(n) && n >= 0 && n < data.x.length)) &&
+  data.i.length > 0 && data.i.length <= 2000 &&
+  data.i.every((n, p) => new Set([n, data.j[p], data.k[p]]).size === 3)
+);
+const selectedObj = () => workspace ? workspace.objects.find(o => o.id === workspace.selected) ?? workspace.objects[0] : undefined;
+const currentExportMesh = () => {
+  const obj = selectedObj();
+  return obj ? applyPoseToMesh(obj.shape, obj.pose) : saved;
+};
+const sayWsMessage = key => {
+  const map = {
+    copied: "ws_copied", moved: "ws_moved", rotated: "ws_rotated", scaled: "ws_scaled",
+    stowed: "ws_stowed", recalled: "ws_recalled", recalled_all: "ws_recalled_all",
+    aligned: "ws_aligned", reset: "ws_reset_done", undone: "ws_undone",
+    selected: "ws_selected", shape_updated: "ws_shape_updated",
+    no_undo: "ws_err_no_undo", none_stowed: "ws_err_none_stowed",
+    already_stowed: "ws_err_already_stowed", too_many_objects: "ws_err_too_many",
+    none_active: "ws_err_none_active",
+  };
+  if (map[key]) say(map[key]);
+};
 function clearSave() {
   saved = undefined;
-  save.hidden = inspectBtn.hidden = saveGlb.hidden = saveStl.hidden = true;
+  save.hidden = inspectBtn.hidden = saveGlb.hidden = saveStl.hidden = saveWs.hidden = true;
   clearMetrics();
 }
 function prepareSave(data) {
   saved = data;
-  save.hidden = inspectBtn.hidden = saveGlb.hidden = saveStl.hidden = false;
+  save.hidden = inspectBtn.hidden = saveGlb.hidden = saveStl.hidden = saveWs.hidden = false;
+}
+function syncSourceFromSelected() {
+  const obj = selectedObj();
+  if (!obj) return;
+  const text = JSON.stringify(obj.shape, null, 2);
+  source.value = text;
+  formatLabel.textContent = "JSON";
+  syncSample();
+  prepareSave(obj.shape);
+}
+const SVG_NS = "http://www.w3.org/2000/svg";
+function paintStage() {
+  if (!workspace || !stageObjects) return;
+  const active = workspace.objects.filter(o => !o.stowed);
+  const stowed = workspace.objects.filter(o => o.stowed);
+  const groups = [];
+  for (const obj of active) {
+    const fp = meshFootprint2d(obj.shape, obj.pose);
+    const g = document.createElementNS(SVG_NS, "g");
+    g.setAttribute("class", "ui-model-obj");
+    g.setAttribute("data-model-obj", obj.id);
+    g.setAttribute("data-selected", obj.id === workspace.selected ? "true" : "false");
+    g.setAttribute("role", "button");
+    g.setAttribute("tabindex", "0");
+    g.setAttribute("aria-label", obj.label);
+    if (fp.hull.length >= 3) {
+      const poly = document.createElementNS(SVG_NS, "polygon");
+      poly.setAttribute("points", fp.hull.map(([x, y]) => `${roundNum(x, 3)},${roundNum(-y, 3)}`).join(" "));
+      g.appendChild(poly);
+    } else if (fp.hull.length >= 1) {
+      const line = document.createElementNS(SVG_NS, "polyline");
+      line.setAttribute("points", fp.hull.map(([x, y]) => `${roundNum(x, 3)},${roundNum(-y, 3)}`).join(" "));
+      g.appendChild(line);
+    }
+    const label = document.createElementNS(SVG_NS, "text");
+    label.setAttribute("x", String(roundNum(fp.center[0], 3)));
+    label.setAttribute("y", String(roundNum(-fp.center[1], 3)));
+    label.textContent = obj.id.replace("obj-", "#");
+    g.appendChild(label);
+    groups.push(g);
+  }
+  stageObjects.replaceChildren(...groups);
+  stowedTray.hidden = stowed.length === 0;
+  if (stowed.length) {
+    const title = document.createElement("span");
+    title.textContent = words.ws_stowed_label + ":";
+    const pills = stowed.map(obj => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ui-button";
+      btn.textContent = `🧲 ${obj.label}`;
+      btn.addEventListener("click", () => runOp({type: "recall", id: obj.id}));
+      return btn;
+    });
+    stowedTray.replaceChildren(title, ...pills);
+  } else {
+    stowedTray.replaceChildren();
+  }
+  recallBtn.disabled = stowed.length === 0;
+  undoBtn.disabled = workspace.history.length === 0;
+  const sel = selectedObj();
+  if (sel) {
+    const [px, py, pz] = sel.pose.position;
+    const [, , rz] = sel.pose.rotation;
+    stowBtn.disabled = sel.stowed;
+    poseOut.textContent = `${sel.label} · (${roundNum(px, 2)}, ${roundNum(py, 2)}, ${roundNum(pz, 2)}) · ${roundNum(rz, 1)}° · ${roundNum(sel.pose.scale, 2)}×${sel.stowed ? " [退避中]" : ""}`;
+    syncingDials = true;
+    yawInput.value = String(rz);
+    yawInput.closest("[data-ui-dial]")?.style.setProperty("--ui-dial-angle", dialAngle(rz, -180, 180) + "deg");
+    yawOut.textContent = `${roundNum(rz, 1)}°`;
+    scaleInput.value = String(sel.pose.scale);
+    scaleInput.closest("[data-ui-dial]")?.style.setProperty("--ui-dial-angle", dialAngle(sel.pose.scale, 0.25, 3) + "deg");
+    scaleOut.textContent = `${roundNum(sel.pose.scale, 2)}×`;
+    syncingDials = false;
+  }
+}
+async function drawWorkspace3d(startedAt = revision) {
+  if (!workspace) return "unavailable";
+  const active = workspace.objects.filter(o => !o.stowed);
+  if (!active.length) {
+    try { plotly?.purge(view); } catch {}
+    view.dataset.state = "stowed";
+    view.textContent = words.ws_all_stowed;
+    view.setAttribute("aria-label", words.ws_all_stowed);
+    return "stowed";
+  }
+  if (!hasWebgl()) {
+    view.dataset.state = "unavailable";
+    view.textContent = words.webgl_unavailable;
+    view.setAttribute("aria-label", words.webgl_unavailable);
+    throw Error("webgl_unavailable");
+  }
+  try {
+    plotly ??= await load();
+  } catch {
+    view.dataset.state = "unavailable";
+    view.textContent = words.plotly_unavailable;
+    view.setAttribute("aria-label", words.plotly_unavailable);
+    throw Error("plotly_unavailable");
+  }
+  if (revision !== startedAt) return "stale";
+  if (view.dataset.state) {
+    view.replaceChildren();
+    delete view.dataset.state;
+    view.setAttribute("aria-label", words.preview);
+  }
+  const traces = active.map(obj => ({
+    ...applyPoseToMesh(obj.shape, obj.pose),
+    name: obj.label,
+    color: obj.id === workspace.selected ? "#3b82a0" : "#6b7280",
+    flatshading: true,
+  }));
+  await plotly.renderFigure(view, {
+    data: traces,
+    layout: {autosize: true, margin: {l: 0, r: 0, b: 0, t: 0}, scene: {aspectmode: "data"}, uirevision: "model-studio"},
+    config: {responsive: true, displaylogo: false},
+  }, {inheritTheme: true});
+  for (const tagged of view.querySelectorAll(".gl-container > [id]")) tagged.removeAttribute("id");   // 🆔 Plotly's id="scene", as 🪄 does
+  return "rendered";
+}
+function runOp(op, {syncSource = false, recordHistory = true} = {}) {
+  if (!workspace) return;
+  const result = applyWorkspaceOp(workspace, op, {recordHistory});
+  if (!result.ok) {
+    sayWsMessage(result.errorKey);
+    return result;
+  }
+  workspace = result.state;
+  clearMetrics();
+  if (syncSource || op.type === "select" || op.type === "undo" || op.type === "add_copy" || op.type === "recall" || op.type === "recall_all") {
+    syncSourceFromSelected();
+  }
+  paintStage();
+  const startedAt = revision;
+  drawWorkspace3d(startedAt).catch(() => {});
+  sayWsMessage(result.messageKey);
+  return result;
 }
 unit.addEventListener("change", clearMetrics);
 inspectBtn.addEventListener("click", async () => {
-  const data = saved;
+  const data = currentExportMesh();
   if (!data || inspectBtn.disabled) return;
+  const token = saved;
   inspectBtn.disabled = true;
   say("inspecting");
   try {
     const info = await askMesh("mesh-inspect", {mesh: data, unit: unit.value});
-    if (saved !== data) return;
+    if (saved !== token) return;
     showMetrics(info);
     say("inspected");
   } catch (error) {
-    if (saved === data) sayMeshError(error);
+    if (saved === token) sayMeshError(error);
   } finally {
     inspectBtn.disabled = false;
   }
 });
 async function exportMesh(fmt, button, doneKey) {
-  const data = saved;
+  const data = currentExportMesh();
   if (!data || button.disabled) return;
+  const token = saved;
   button.disabled = true;
   try {
     const made = await askMesh("mesh-export", {mesh: data, format: fmt, unit: unit.value, ground: ground.checked});
-    if (saved !== data) return;
+    if (saved !== token) return;
     const raw = Uint8Array.from(atob(made.base64), ch => ch.charCodeAt(0));
     downloadText(made.filename, raw, made.type);
     if (made.inspection) showMetrics(made.inspection);
     say(doneKey);
   } catch (error) {
-    if (saved === data) sayMeshError(error);
+    if (saved === token) sayMeshError(error);
   } finally {
     button.disabled = false;
   }
@@ -184,6 +366,14 @@ saveStl.addEventListener("click", event => {
   event.preventDefault();
   exportMesh("stl", saveStl, "exported_stl");
 });
+saveWs.addEventListener("click", async event => {
+  event.preventDefault();
+  if (!workspace) return;
+  const payload = serializeWorkspace(workspace);
+  const text = await askToon("dump", payload).catch(() => null);
+  if (text === null) say("toon_unavailable");
+  downloadText(...text === null ? ["model-workspace.json", JSON.stringify(payload, null, 2) + "\n"] : ["model-workspace.toon", text, "text/plain"]);
+});
 // 💾 The mesh is kept as a TOON original; if the room cannot start, the same mesh is kept as JSON instead.
 save.addEventListener("click", async event => {
   event.preventDefault();
@@ -194,38 +384,232 @@ save.addEventListener("click", async event => {
   if (text === null) say("toon_unavailable");
   downloadText(...text === null ? ["mesh3d.json", JSON.stringify(data, null, 2) + "\n"] : ["mesh3d.toon", text, "text/plain"]);
 });
+addObjBtn.addEventListener("click", () => runOp({type: "add_copy"}));
+stowBtn.addEventListener("click", () => runOp({type: "stow"}));
+recallBtn.addEventListener("click", () => runOp({type: "recall_all"}));
+undoBtn.addEventListener("click", () => runOp({type: "undo"}));
+resetBtn.addEventListener("click", () => runOp({type: "reset_pose"}));
+yawInput.addEventListener("input", () => {
+  if (syncingDials || !workspace) return;
+  const sel = selectedObj();
+  if (!sel) return;
+  const val = Number(yawInput.value);
+  if (!Number.isFinite(val)) return;
+  runOp({type: "rotate", rotation: [sel.pose.rotation[0], sel.pose.rotation[1], val]});
+});
+scaleInput.addEventListener("input", () => {
+  if (syncingDials || !workspace) return;
+  const val = Number(scaleInput.value);
+  if (!Number.isFinite(val)) return;
+  runOp({type: "scale", scale: val});
+});
+cmdForm.addEventListener("submit", event => {
+  event.preventDefault();
+  if (!workspace) return;
+  const parsed = parseWorkspaceCommand(cmdInput.value);
+  if (!parsed.ok) {
+    say("cmd_hint");
+    return;
+  }
+  const result = runOp(parsed.op);
+  if (result?.ok) cmdInput.value = "";
+});
+rotaryPanel.addEventListener("ui-rotary-commit", event => {
+  status.textContent = `${words.rotary_committed} ${event.detail.sequence}`;
+});
+rotaryApply.addEventListener("click", () => {
+  if (!workspace) return;
+  const raw = rotaryOut.textContent.trim();
+  if (!/^\d+$/.test(raw)) {
+    say("rotary_empty");
+    return;
+  }
+  const sel = selectedObj();
+  if (!sel) return;
+  runOp({type: "rotate", rotation: [sel.pose.rotation[0], sel.pose.rotation[1], Number(raw)]});
+});
+// Direct pointer drag on the SVG floor pad (single-state live pose update + outer-rim stow).
+let drag = null;
+const clientToWorldXY = event => {
+  const r = stage.getBoundingClientRect();
+  return [
+    ((event.clientX - r.left) / r.width) * 20 - 10,
+    10 - ((event.clientY - r.top) / r.height) * 20,
+  ];
+};
+stage.addEventListener("pointerdown", event => {
+  if (event.button || !workspace) return;
+  const node = event.target.closest?.("[data-model-obj]");
+  let id = node?.dataset.modelObj;
+  const [wx, wy] = clientToWorldXY(event);
+  if (!id) {
+    // Forgiving proximity pick so casual finger taps still grab an object.
+    let best = 2.6;
+    for (const obj of workspace.objects) {
+      if (obj.stowed) continue;
+      const [cx, cy] = meshFootprint2d(obj.shape, obj.pose).center;
+      const dist = Math.hypot(wx - cx, wy - cy);
+      if (dist <= best) { best = dist; id = obj.id; }
+    }
+  }
+  if (!id) return;
+  const obj = workspace.objects.find(o => o.id === id);
+  if (!obj || obj.stowed) return;
+  event.preventDefault();
+  drag = {
+    pointerId: event.pointerId,
+    id,
+    startWorld: [wx, wy],
+    startPose: clonePose(obj.pose),
+    history: pushHistory(workspace),
+    moved: false,
+    stowArmed: false,
+  };
+  if (workspace.selected !== id) {
+    workspace = {...workspace, selected: id};
+    syncSourceFromSelected();
+  }
+  stage.dataset.dragging = "true";
+  stage.setPointerCapture?.(event.pointerId);
+  paintStage();
+});
+stage.addEventListener("pointermove", event => {
+  if (!drag || event.pointerId !== drag.pointerId || !workspace) return;
+  const [wx, wy] = clientToWorldXY(event);
+  const dx = wx - drag.startWorld[0], dy = wy - drag.startWorld[1];
+  if (Math.hypot(dx, dy) > 0.08) drag.moved = true;
+  const nx = drag.startPose.position[0] + dx;
+  const ny = drag.startPose.position[1] + dy;
+  const obj = workspace.objects.find(o => o.id === drag.id);
+  if (!obj) return;
+  drag.stowArmed = Math.abs(wx) > WORKSPACE_FLOOR_HALF || Math.abs(wy) > WORKSPACE_FLOOR_HALF ||
+    Math.abs(nx) > WORKSPACE_FLOOR_HALF || Math.abs(ny) > WORKSPACE_FLOOR_HALF;
+  stage.dataset.stowArmed = drag.stowArmed ? "true" : "false";
+  obj.pose.position = [
+    clampNum(roundNum(nx, 2), -9.2, 9.2),
+    clampNum(roundNum(ny, 2), -9.2, 9.2),
+    drag.startPose.position[2],
+  ];
+  clearMetrics();
+  paintStage();
+});
+const finishDrag = event => {
+  if (!drag || event.pointerId !== drag.pointerId || !workspace) return;
+  const done = drag;
+  drag = null;
+  delete stage.dataset.dragging;
+  delete stage.dataset.stowArmed;
+  const obj = workspace.objects.find(o => o.id === done.id);
+  if (!obj) return;
+  if (!done.moved) {
+    drawWorkspace3d(revision).catch(() => {});
+    say("ws_selected");
+    return;
+  }
+  if (done.stowArmed) {
+    // Preserve pre-drag floor position so "戻ってきて" returns the object onto the floor.
+    obj.pose = done.startPose;
+    workspace = {...workspace, history: done.history};
+    const result = applyWorkspaceOp(workspace, {type: "stow", id: done.id}, {recordHistory: false});
+    if (result.ok) {
+      workspace = result.state;
+      syncSourceFromSelected();
+      paintStage();
+      drawWorkspace3d(revision).catch(() => {});
+      sayWsMessage(result.messageKey);
+    }
+    return;
+  }
+  obj.pose.position = [
+    clampNum(obj.pose.position[0], -WORKSPACE_FLOOR_HALF, WORKSPACE_FLOOR_HALF),
+    clampNum(obj.pose.position[1], -WORKSPACE_FLOOR_HALF, WORKSPACE_FLOOR_HALF),
+    done.startPose.position[2],
+  ];
+  workspace = {...workspace, history: done.history};
+  paintStage();
+  drawWorkspace3d(revision).catch(() => {});
+  say("ws_moved");
+};
+for (const kind of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  stage.addEventListener(kind, finishDrag);
+}
+stage.addEventListener("keydown", event => {
+  const node = event.target.closest?.("[data-model-obj]");
+  if (!node || !workspace) return;
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    runOp({type: "select", id: node.dataset.modelObj});
+  }
+});
 source.addEventListener("input", () => {
   revision++; clearSave(); formatLabel.textContent = ""; syncSample(); say("changed");
 });
+async function parseWorkspaceOrMesh(text) {
+  if (new TextEncoder().encode(text).length > limit) throw Error(words.too_large);
+  let raw;
+  if (format(text) === "json") {
+    try { raw = JSON.parse(text); } catch { throw Error(words.invalid); }
+  } else {
+    const decoded = await decodeToon(text);
+    if (decoded === null) throw Error(words.invalid);
+    raw = decoded;
+  }
+  if (raw && typeof raw === "object" && raw.schema === WORKSPACE_SCHEMA) {
+    if (!validateWorkspaceData(raw, isValidMeshObj)) throw Error(words.invalid);
+    return {kind: "workspace", data: raw};
+  }
+  return {kind: "mesh", data: await mesh(text)};
+}
 async function render(imported) {
   if ($("apply").disabled) return;
   clearSave();
-  let data, failure = "webgl_unavailable";
+  let data, failure = "webgl_unavailable", loadedWorkspace = false;
   const startedAt = revision, text = imported ?? source.value;
+  const resetWs = resetWorkspaceOnRender;
+  resetWorkspaceOnRender = false;
   $("apply").disabled = $("case").disabled = $("file").disabled = true;
   formatLabel.textContent = "";
   say("ready");
   try {
-    try { data = await mesh(text); }
-    catch (error) {
+    try {
+      const parsed = imported !== undefined ? await parseWorkspaceOrMesh(text) : {kind: "mesh", data: await mesh(text)};
+      if (parsed.kind === "workspace") {
+        workspace = hydrateWorkspace(parsed.data);
+        data = selectedObj().shape;
+        loadedWorkspace = true;
+      } else {
+        data = parsed.data;
+      }
+    } catch (error) {
       if (revision === startedAt) status.textContent = error.message;
       return;
     }
     if (revision !== startedAt) return;
-    if (imported !== undefined) { source.value = text; syncSample(); }
-    formatLabel.textContent = format(text).toUpperCase();
-    prepareSave(data);
+    if (loadedWorkspace) {
+      syncSourceFromSelected();
+      formatLabel.textContent = format(text).toUpperCase();
+    } else {
+      if (imported !== undefined) { source.value = text; syncSample(); }
+      formatLabel.textContent = format(text).toUpperCase();
+      if (!workspace || resetWs || imported !== undefined) {
+        workspace = createWorkspace(data);
+      } else {
+        const res = applyWorkspaceOp(workspace, {type: "update_shape", shape: data});
+        if (res.ok) workspace = res.state;
+      }
+      prepareSave(data);
+    }
+    paintStage();
+    failure = "webgl_unavailable";
     if (!hasWebgl()) throw Error();
     failure = "plotly_unavailable";
     plotly ??= await load();
     if (revision !== startedAt) return;
     failure = "unavailable";
-    if (view.dataset.state) { view.replaceChildren(); delete view.dataset.state; view.setAttribute("aria-label", words.preview); }
-    await plotly.renderFigure(view, {data:[{...data, color:"#3b82a0", flatshading:true}],
-      layout:{autosize:true, margin:{l:0,r:0,b:0,t:0}, scene:{aspectmode:"data"}, uirevision:"model-studio"},
-      config:{responsive:true, displaylogo:false}}, {inheritTheme:true});
-    for (const tagged of view.querySelectorAll(".gl-container > [id]")) tagged.removeAttribute("id");   // 🆔 Plotly's id="scene", as 🪄 does
-    if (revision === startedAt) say("rendered");
+    const outcome = await drawWorkspace3d(startedAt);
+    if (revision === startedAt && outcome === "rendered") {
+      say(loadedWorkspace ? "ws_workspace_loaded" : "rendered");
+    }
   } catch {
     if (revision === startedAt) {
       say("editable");
@@ -244,6 +628,7 @@ picker.addEventListener("change", () => {   // 📚 the pull-down at the top: th
     syncSample();
     return;
   }
+  resetWorkspaceOnRender = true;
   source.value = next;
   source.dispatchEvent(new Event("input", {bubbles:true}));
   render();
@@ -261,6 +646,8 @@ $("file").addEventListener("change", async event => {
     render(text);
   } catch (error) { if (revision === startedAt) status.textContent = error.message; }
 });
+bindDial(home);
+bindRotaryDial(home);
 render();
 """
 
@@ -290,7 +677,10 @@ def model_panel(ui):
     values["picker"] = rich.library_picker(ui, [("json", words["sample"] + "（JSON）"), ("toon", words["sample"] + "（TOON）"),
                                                ("hair-original", words["hair_original"]), ("hair-cut", words["hair_cut"])],
                                               id="model-case", library=data.get("library"))   # 📚 as 📄 PDF工房's, at the top of the page
-    preview = '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}"><div id="model-view" data-state="pending" role="img" aria-label="{preview}">{ready}</div></section>'.format_map(values)
+    preview = (
+        '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}">'
+        '<div id="model-view" data-state="pending" role="img" aria-label="{preview}">{ready}</div>'
+    ).format_map(values) + workspace_stage_html(words) + '</section>'
     editor = """<section data-ui-design-region="source" data-ui-design-live aria-label="{source}">
 <label for="model-source">{source} <output id="model-format" class="ui-tag" for="model-source"></output>
 <textarea class="ui-input" id="model-source" data-ui-draft="myon-portable-model" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>
@@ -305,6 +695,7 @@ def model_panel(ui):
 <button type="button" class="ui-button" id="model-inspect" hidden>{inspect}</button>
 <button type="button" class="ui-button" id="model-save-glb" data-chrome-io="{save_glb}" hidden>{save_glb}</button>
 <button type="button" class="ui-button" id="model-save-stl" data-chrome-io="{save_stl}" hidden>{save_stl}</button>
+<button type="button" class="ui-button" id="model-save-workspace" data-chrome-io="{save_workspace}" hidden>{save_workspace}</button>
 </div>
 <p id="model-status" role="status" aria-live="polite">{ready}</p>
 <dl id="model-metrics" class="ui-model-metrics" hidden></dl>
@@ -318,6 +709,9 @@ def model_panel(ui):
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
         "./vendor/plotly.js", SCRIPT, data={"words": words, "samples": samples})
     chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
-    page = psw_page.render_document(title=title, trusted_html=body + chrome + _psw_shared.module_script(entry),
-                              css=psw_sources.bundled_css() + CSS + design["css"] + rich.LIBRARY_PICKER_CSS)
+    page = psw_page.render_document(
+        title=title,
+        trusted_html=body + chrome + _psw_shared.module_script(entry),
+        css=psw_sources.bundled_css() + psw_sources.DIAL_CSS + CSS + WORKSPACE_CSS + ROTARY_DIAL_CSS + design["css"] + rich.LIBRARY_PICKER_CSS,
+    )
     return {"tools/#model-studio": psw_page.add_part(page, {"js": rich.document_design_js(design, "model-design-panel")})}   # ⚙️ the shared preference binder

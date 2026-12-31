@@ -1833,6 +1833,112 @@ assert(JSON.stringify(calls[1])===JSON.stringify(["aoi_mesh3d","mesh3d_export_pa
                 sys.modules["aoi_mesh3d"] = saved_mod
 
 
+def test_model_studio_workspace_state_commands_and_rotary_dial():
+    import runpy
+    import shutil
+    import pysaiyanweboo as ui
+    from scripts import model_studio as model
+    from scripts import model_workspace as ws
+
+    page = model.model_panel(ui)["tools/#model-studio"]
+    for token in (
+        'id="model-stage"', 'id="model-stowed"', 'id="model-cmd-form"', 'id="model-cmd"',
+        'id="model-yaw"', 'id="model-scale"', 'id="model-rotary-panel"',
+        'id="model-save-workspace"', 'data-ui-rotary-dial', 'data-ui-dial',
+    ):
+        assert token in page
+
+    if not shutil.which("node"):
+        pytest.skip("workspace JS check needs Node")
+
+    aoi = runpy.run_path(str(ROOT / "vendor/aoi_mesh3d.py"))
+    sample_json = json.dumps(model.SAMPLE)
+    js = ws.WORKSPACE_JS + ws.ROTARY_DIAL_JS + f"""
+const assert = (ok, msg) => {{ if (!ok) throw Error(msg); }};
+const sample = {sample_json};
+let s = createWorkspace(sample);
+assert(JSON.stringify(applyPoseToMesh(sample, s.objects[0].pose)) === JSON.stringify(sample), "identity drift");
+const orig = JSON.stringify(sample);
+
+// Local shape stays immutable across move, rotate, scale, stow, recall_all, align, reset, undo.
+s = applyWorkspaceOp(s, {{type: "move", position: [2, -1, 0.5]}}).state;
+s = applyWorkspaceOp(s, {{type: "rotate", rotation: [15, -20, 45]}}).state;
+s = applyWorkspaceOp(s, {{type: "scale", scale: 1.5}}).state;
+const transformed = applyPoseToMesh(s.objects[0].shape, s.objects[0].pose);
+assert(JSON.stringify(s.objects[0].shape) === orig, "shape mutated after pose ops");
+
+s = applyWorkspaceOp(s, {{type: "stow"}}).state;
+assert(s.objects.length === 1 && s.objects[0].stowed === true, "stow must preserve object");
+assert(JSON.stringify(s.objects[0].shape) === orig, "shape lost while stowed");
+
+const recalled = applyWorkspaceOp(s, {{type: "recall_all"}});
+assert(recalled.ok && recalled.detail.recalledCount === 1 && recalled.state.objects[0].stowed === false, "recall_all failed");
+assert(JSON.stringify(recalled.state.objects[0].pose) === JSON.stringify(s.objects[0].pose), "pose lost across stow/recall");
+s = recalled.state;
+
+s = applyWorkspaceOp(s, {{type: "add_copy"}}).state;
+assert(s.objects.length === 2, "add_copy failed");
+s = applyWorkspaceOp(s, {{type: "align", spacing: 4}}).state;
+assert(s.objects[0].pose.position[0] === -2 && s.objects[1].pose.position[0] === 2, "align spacing wrong");
+s = applyWorkspaceOp(s, {{type: "undo"}}).state;
+assert(s.objects[0].pose.position[0] === 2, "undo failed");
+s = applyWorkspaceOp(s, {{type: "reset_pose"}}).state;
+assert(isIdentityPose(s.objects[1].pose), "reset_pose failed");
+
+// Stow-then-serialize round-trip payload.
+s = applyWorkspaceOp(s, {{type: "stow"}}).state;
+const serialized = serializeWorkspace(s);
+const isValid = d => d && d.type === "mesh3d" && Array.isArray(d.x) && d.x.length >= 3;
+assert(validateWorkspaceData(serialized, isValid), "serialized workspace invalid");
+assert(!validateWorkspaceData({{...serialized, schema: "bad/1"}}, isValid), "bad schema accepted");
+
+// Command parser (including full-width digits/spaces and Japanese phrases).
+const cmds = [
+  ["戻ってきて", "recall_all"],
+  ["退避", "stow"],
+  ["位置 ２ −１ 0.5", "move"],
+  ["移動 1 -2", "move"],
+  ["回転 45", "rotate"],
+  ["倍率 1.5", "scale"],
+  ["並べて 3", "align"],
+  ["元に戻す", "undo"],
+  ["原点", "reset_pose"],
+  ["複製", "add_copy"],
+];
+for (const [text, expected] of cmds) {{
+  const res = parseWorkspaceCommand(text);
+  assert(res.ok && res.op.type === expected, `cmd failed: ${{text}} -> ${{JSON.stringify(res)}}`);
+}}
+assert(parseWorkspaceCommand("位置 ２ −１ 0.5").op.position.join(",") === "2,-1,0.5", "full-width pos failed");
+assert(parseWorkspaceCommand("移動 1 -2").op.relative === true, "relative move flag missing");
+assert(!parseWorkspaceCommand("これは無効").ok && !parseWorkspaceCommand("   ").ok, "bad commands accepted");
+
+// Rotary dial pure math.
+assert(rotaryTargetSweep("1") < rotaryTargetSweep("5") && rotaryTargetSweep("5") < rotaryTargetSweep("0"), "sweep order wrong");
+assert(rotaryClampProgress(rotaryTargetSweep("4") * 0.5, rotaryTargetSweep("4")).hit === false, "half sweep must not commit");
+assert(rotaryClampProgress(rotaryTargetSweep("4") * 0.9, rotaryTargetSweep("4")).hit === true, "stopper hit must commit");
+assert(rotaryClampProgress(-20, rotaryTargetSweep("4")).angle === 0, "negative drag must clamp to 0");
+
+console.log(JSON.stringify({{transformed, serialized}}));
+"""
+    out = json.loads(subprocess.check_output(["node", "-e", js], text=True))
+    expected_mesh = aoi["transform_mesh3d"](
+        model.SAMPLE,
+        scale=1.5,
+        translate=(2.0, -1.0, 0.5),
+        rotate_xyz_deg=(15.0, -20.0, 45.0),
+        up_axis="z",
+        target_up_axis="z",
+        ground_to_floor=False,
+    )
+    for axis in ("x", "y", "z"):
+        for a, b in zip(out["transformed"][axis], expected_mesh[axis]):
+            assert a == pytest.approx(b, abs=1e-12)
+    toon_api = PAGES._rich()._toon()
+    roundtrip = toon_api.parse_toon(toon_api.dump_toon(out["serialized"]))
+    assert roundtrip == out["serialized"]
+
+
 
 def vendored_from(destination):
     """📦 The repository vendor.lock.json pins a vendored file to: a tool's owners are recorded there and in its card, not in its prose."""
