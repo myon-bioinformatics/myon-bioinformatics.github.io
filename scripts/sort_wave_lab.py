@@ -277,6 +277,21 @@ def tetris_panel(ui):
     return _panel(ui, "tetris-board", make)
 
 
+def face_panel(ui):
+    """🧰 The 🙂 card's maker: PSWB's round-face editor (controls ⇄ TOON, the TOON host is the screen's ui-toon room)."""
+    from pswlib.round_face import round_face_editor_html
+
+    def make(title, words):
+        # Fit the provider's intrinsic form controls to the host's narrow content column.
+        return (round_face_editor_html(label=title)
+                + '<style>#round-face-studio-panel .ui-face-editor{min-inline-size:0;max-inline-size:100%}'
+                  '#round-face-studio-panel .ui-face-editor fieldset{min-inline-size:0;max-inline-size:100%;box-sizing:border-box}'
+                  '#round-face-studio-panel .ui-face-editor :is(input,select,svg){max-inline-size:100%;box-sizing:border-box}'
+                  '#round-face-studio-panel [data-face-toon]{display:block;inline-size:100%;max-inline-size:100%;min-inline-size:0;box-sizing:border-box}</style>')
+
+    return _panel(ui, "round-face-studio", make)
+
+
 def etch_panel(ui):
     """🧰 The ✏️ card's maker: PSWB's 2-dial Etch A Sketch (FFSS's backlash / clamp / shake model, live in the browser)."""
     from pswlib.etch_sketch_ui import etch_sketch_html

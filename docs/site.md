@@ -198,7 +198,7 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `from` is the repositories a tool is made from, spaces between them; a card with none (📝 文書生成工房) only holds others and has no page. `names` is a title's name (the words after its emoji) in 🌐's other languages; a tool with no row there keeps its name in all of them. `words` are the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes (💾 📂's MusicXML words are the 🎵 music studio page's). `progress` is what 🔔 tells, a tool's `id` and todo, doing or done. `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). A tool's page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part. `made_of` says in a few words what each of those repositories does: every tool's page ends with them in a closed list, and its own words name none.
 
 ```toon
-tools[24]{id,in,title,text,text_en,from}:
+tools[25]{id,in,title,text,text_en,from}:
   examples,"",🗃️ 例の工房,工房ごとに、書けるものの例を原稿と出来上がりで並べる。写すか、その工房で開ける。,"Examples for every studio, source beside result; copy one or open it in its studio.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
   documents,"",📝 文書生成工房,"","",""
   better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で書き、Word・HTML などに保存。,"Write prose, tables, diagrams, and math in Markdown+TOON; save as Word, HTML, and more.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics SciSeqInfSuites FluidFullSpeedSimulation ONTO
@@ -220,10 +220,11 @@ tools[24]{id,in,title,text,text_en,from}:
   tetris-board,virtual-toys,🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start.",PySaiyanWeBoo FluidFullSpeedSimulation
   pixel-toy,virtual-toys,🧩 バーチャルパズル,毎回作る形や色・模様の見本から同じものを探す。,Match random shapes or patterns.,PySaiyanWeBoo DRAgoWing
   stick-studio,"",🧍 棒人間工房,演者・観客・進行係の位置と目線を変えて舞台の合図と見聞きの違いを練習する。姿勢と五感の模式図も見比べる。,"Rehearse stage cues from performer, audience and staff perspectives; compare postures and sensory-organ positions.",Aoi SciSeqInfSuites DRAgoWing MAKIMONO PySaiyanWeBoo
+  round-face-studio,"",🙂 丸顔編集工房,表情・目・口・頬・形・身につけるもの・色を変え、TOON と行き来して丸顔を作る。,"Edit expression, eyes, mouth, cheeks, shape, wear and colors; the face and its TOON stay in step.",PySaiyanWeBoo Ironmate
   rotation-studio,"",🌀 回転工房,鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。,Rotate a ball or spinner and compare energy loss; replay local image or text art.,Aoi SciSeqInfSuites FluidFullSpeedSimulation DRAgoWing PySaiyanWeBoo
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバーへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
   honesty,"",🪞 セルフ正直工房,このサイトの点検・重さ・画面の長さを、公開のたびに測ってそのまま出す。,"Checks, weight, and page length of this site, measured at every release.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
-names[24]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+names[25]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   examples,Examples studio,Atelier d'exemples,Taller de ejemplos,Estúdio de exemplos,استوديو الأمثلة,示例工坊,Студия примеров,Studio contoh,Beispielwerkstatt,Studio ya mifano
   documents,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
@@ -245,6 +246,7 @@ names[24]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   virtual-toys,Virtual toys,Jouets virtuels,Juguetes virtuales,Brinquedos virtuais,ألعاب افتراضية,虚拟玩具,Виртуальные игрушки,Mainan virtual,Virtuelles Spielzeug,Vichezeo pepe
   pixel-toy,Virtual puzzle,Puzzle virtuel,Puzle virtual,Quebra-cabeça virtual,لغز افتراضي,虚拟拼图,Виртуальная головоломка,Teka-teki virtual,Virtuelles Puzzle,Fumbo pepe
   stick-studio,Stick figure studio,Atelier de personnages,Taller de figuras,Estúdio de figuras,ورشة الشخصيات,火柴人工坊,Мастерская фигурок,Studio figur,Werkstatt für Strichfiguren,Studio ya michoro
+  round-face-studio,Round-face studio,Atelier de visage rond,Taller de cara redonda,Estúdio de rosto redondo,استوديو الوجه المستدير,圆脸编辑工坊,Студия круглого лица,Studio wajah bulat,Werkstatt für runde Gesichter,Studio ya uso wa duara
   rotation-studio,Rotation studio,Atelier de rotation,Taller de rotación,Estúdio de rotação,ورشة الدوران,旋转工坊,Мастерская вращения,Studio rotasi,Rotationswerkstatt,Studio ya mzunguko
   judgment,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
   honesty,Self-honesty workshop,Atelier d'auto-évaluation,Taller de autoevaluación,Oficina de autoavaliação,ورشة التقييم الذاتي,自我诚实工坊,Мастерская честной самооценки,Bengkel evaluasi diri,Werkstatt für ehrliche Selbstprüfung,Karakana ya kujitathmini
@@ -19673,6 +19675,30 @@ words:
 | 立場と音 | 演者・観客を順に選ぶ | 音の強さと視野を見比べる | 位置に応じた模式値が変わる |
 :::
 
+## 🙂 丸顔編集工房
+
+表情を選ぶと、顔と TOON が一緒に変わります。
+
+```toon
+examples:
+  tool: round-face-studio
+  into: "#round-face-studio-panel [data-face-edit=expression]"
+  groups[1]:
+    - title: 🙂 表情
+      rows[3]{write,shows,note}:
+        smile,笑顔,はじめの顔
+        cry,泣き顔,目と口が一緒に変わる
+        wink,ウインク,片目だけ閉じる
+```
+
+:::details 🧭 操作の例
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 眼鏡 | wear の glasses に印を付ける | TOON を見る | wear に glasses が入り、顔に眼鏡が出る |
+| 色 | eyes の色を変える | TOON をコピーする | colors に目の色が入る |
+| TOON から | TOON の expression を書き換える | 顔を見る | 選んだ表情に変わる |
+:::
+
 ## 🌀 回転工房
 
 物体と抵抗を選んで ⏯️ を押します。🔤 の文字は、そのまま回ります。
@@ -23776,6 +23802,42 @@ blocks[1]:
 hints[2]{target,title,text}:
   "#stick-studio-role",🧍 立場を選ぶ,同じ合図を別の人の立場で見比べます。
   "#stick-studio-focus",👀 視線を変える,向きだけを変えると視野が変わります。音の模式値は、距離が同じなら変わりません。
+```
+
+---
+
+# 🙂 丸顔編集工房
+
+表情・目・口・頬・輪郭・身につけるもの・部品の色を変えると、丸顔とその TOON が一緒に変わります。TOON を書き換えても顔に戻ります。作った TOON は写して、文書の `face` 部品にそのまま貼れます。
+
+```toon
+app: round-face-studio
+layout[3]: head,stage,controls
+design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size}:
+  standard,A · 標準,iconic,0.75rem,0.45rem,0.75rem
+  compact,B · 文字操作・コンパクト,words,0.35rem,0.3rem,0.9rem
+words:
+  noscript: この工房には JavaScript が必要です。顔の TOON の書き方は、書き方の手引きの顔の節にあります。
+```
+
+## ❓ 使い方
+
+| 操作 | できること |
+| --- | --- |
+| expression・eyes・mouth・cheeks | 表情と部品の形を選ぶ |
+| shape・style | 輪郭（丸・ハートなど）と描き方（flat・solid・kaomoji）を選ぶ |
+| wear | 眼鏡・帽子などを身につける |
+| 色の入力 | 頭・頬・目・口の色を変える |
+| size・label | 大きさと名前を付ける |
+| TOON | 顔の原稿。書き換えると顔が変わり、読めない行は知らせる |
+| TOONをコピー | 作った TOON を写す |
+
+## 💡 ヒント
+
+```toon
+hints[2]{target,title,text}:
+  "#round-face-studio-panel [data-face-preview]",🙂 顔,選んだ表情・形・色がここに出ます。TOON を書き換えても変わります。
+  "#round-face-studio-panel [data-face-toon]",📜 TOON,顔の原稿です。写して文書の face 部品に貼れます。読めない行は知らせます。
 ```
 
 ---
