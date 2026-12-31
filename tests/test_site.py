@@ -1593,7 +1593,7 @@ def test_the_restore_spell_of_both_pages_carries_all_this_site_keeps_and_nothing
     assert found["tools/index.html"] == spell and spell["scope"] == "myon-portfolio" and len(set(keys)) == len(keys)
     assert spell["private"] == ["📝 原稿・入力", "📋 コピー履歴"] and spell["keys"]["📋 コピー履歴"] == ["pswb-clip"]
     assert set(spell["keys"]["📝 原稿・入力"]) == {"pswb-drafts:myon-portable-" + name
-                                                for name in ("unit-expression", "markdown", "model", "motion-script")}          # what was copied travels only when ticked
+                                                for name in ("unit-expression", "markdown", "model", "model-desk", "motion-script")}          # what was copied travels only when ticked
     areas = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"', screen)
     adventures = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"[^>]*\sdata-rpg[\s>]', screen)
     pins = re.findall(r'data-pins="([^"]+)"', screen)
@@ -1831,6 +1831,89 @@ assert(JSON.stringify(calls[1])===JSON.stringify(["aoi_mesh3d","mesh3d_export_pa
             sys.modules.pop("aoi_mesh3d", None)
             if saved_mod is not None:
                 sys.modules["aoi_mesh3d"] = saved_mod
+
+
+def workspace_answers(script, value=None):
+    """🧰 The workspace's rules (scripts/model_workspace.py) in Node, with the manuscript's words."""
+    if not shutil.which("node"):
+        pytest.skip("workspace JS check needs Node")
+    from scripts import model_studio as model
+    from scripts import model_workspace as ws
+    say = PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio")["say"]
+    head = ("const say=" + json.dumps(say) + ",sample=" + json.dumps(model.SAMPLE) + ";" + ws.WORKSPACE_JS +
+            "const value=JSON.parse(require('node:fs').readFileSync(0,'utf8')),start=()=>createWorkspace(sample),"
+            "tell=(state,text,right)=>{const got=parseWorkspaceCommand(text,state,say,right);return got.ok?applyWorkspaceOp(state,got.op):got},"
+            "at=(state,n=0)=>{const {pose,stowed}=state.objects[n];return [pose.position,pose.rotation,pose.scale,stowed]};")
+    run = subprocess.run(["node", "-e", head + script], input=json.dumps(value), text=True, capture_output=True)
+    assert run.returncode == 0, run.stderr
+    return json.loads(run.stdout)
+
+
+def test_every_shape_and_every_step_survives_what_is_said():
+    """🧊 200 seeded walks of everyday words: no shape ever changes, ↩️ goes back through the same states, ↪️ forward again, and a saved workspace opens as it was."""
+    import random
+    seed = random.Random(20261231)
+    phrases = ["右に{n}", "左に{n}", "奥に{n}", "手前に{n}", "上に{n}", "下に{n}", "{n}度回して", "左に{n}度回して", "x軸に{n}度", "向き{n}度", "{n}倍", "倍率{n}", "大きく", "小さく",
+               "しまって", "全部しまって", "戻ってきて", "もう1つ", "等間隔に並べて", "縦に間隔{n}で並べて", "x={n} y=-{n}", "床に置いて", "元の形に"]
+    walks = [[seed.choice(phrases).format(n=round(seed.uniform(1, 9) * 10 ** -seed.randint(0, 3), 6)) for _ in range(12)] for _ in range(200)]
+    same, back, again, kinds = workspace_answers("""let same=true,back=true,again=true;const kinds=new Set(),show=state=>JSON.stringify(serializeWorkspace(state));
+      for(const walk of value){let state=start();const seen=[show(state)];
+        for(const text of walk){const parsed=parseWorkspaceCommand(text,state,say);if(!parsed.ok)throw Error(text);kinds.add(parsed.op.type);
+          const got=applyWorkspaceOp(state,parsed.op);if(!got.ok)continue;state=got.state;seen.push(show(state));
+          if(state.objects.some(({pose})=>![...pose.position,...pose.rotation,pose.scale].every(Number.isFinite)))throw Error(text);}
+        same&&=state.objects.every(({shape})=>JSON.stringify(shape)===JSON.stringify(sample));
+        const last=show(state);again&&=show(hydrateWorkspace(JSON.parse(last)))===last;
+        for(let n=seen.length-2;n>=0;n--){state=applyWorkspaceOp(state,{type:"undo"}).state;back&&=show(state)===seen[n]}
+        for(let n=1;n<seen.length;n++){state=applyWorkspaceOp(state,{type:"redo"}).state;back&&=show(state)===seen[n]}
+        back&&=!applyWorkspaceOp(state,{type:"redo"}).ok;}
+      console.log(JSON.stringify([same,back,again,[...kinds].sort()]));""", walks)
+    assert same and back and again and kinds == sorted({"move", "rotate", "scale", "stow", "stow_all", "recall_all", "add_copy", "align", "reset_pose"})
+
+
+def test_everyday_words_do_what_they_say():
+    """💬 One phrase, one operation, on the object named or selected; words it does not know change nothing."""
+    rest = [[0, 0, 0], [0, 0, 0], 1, False]
+    want = {"右に1.5": {0: [1.5, 0, 0]}, "左へ2": {0: [-2, 0, 0]}, "奥に１": {0: [0, 1, 0]}, "手前に1": {0: [0, -1, 0]}, "上に3": {0: [0, 0, 3]}, "45度回して": {1: [0, 0, -45]},
+            "左に30度回して": {1: [0, 0, 30]}, "x軸に90度": {1: [90, 0, 0]}, "2倍": {2: 2}, "半分に": {2: .5}, "大きくして": {2: 1.25}, "しまって": {3: True},
+            "ｘ＝３　ｙ＝－１": {0: [3, -1, 0]}, "倍率0.5": {2: .5}, "位置 2 -1": {0: [2, -1, 0]}}
+    got = workspace_answers("""let two=tell(start(),"もう1つ").state,away=tell(two,"物体 2をしまって").state;
+      console.log(JSON.stringify({single:value.map(text=>[text,at(tell(start(),text).state)]),named:away.objects.map(o=>o.stowed),
+        back:tell(away,"物体2、戻ってきて").state.objects.map(o=>o.stowed),none:tell(two,"戻ってきて").errorKey,unknown:tell(two,"こんにちは"),
+        redo:parseWorkspaceCommand("やり直して",two,say).op,undo:parseWorkspaceCommand("元に戻して",two,say).op,column:tell(two,"縦に間隔5で並べて").state.objects.map(o=>o.pose.position),
+        turned:[[0,1],[0,-1],[1,1],[1,-1]].map(right=>["右","奥"].map(way=>at(tell(start(),way+"に1",right).state)[0]))}));""", list(want))
+    assert dict(got["single"]) == {text: [change.get(n, value) for n, value in enumerate(rest)] for text, change in want.items()}
+    assert got["named"] == [False, True] and got["back"] == [False, False] and got["none"] == "none_stowed"
+    assert got["unknown"] == {"ok": False, "reason": "unknown"} and got["redo"] == {"type": "redo"} and got["undo"] == {"type": "undo"}
+    assert got["column"] == [[0, -2.5, 0], [0, 2.5, 0]]
+    assert got["turned"] == [[[1, 0, 0], [0, 1, 0]], [[-1, 0, 0], [0, -1, 0]], [[0, 1, 0], [-1, 0, 0]], [[0, -1, 0], [1, 0, 0]]]
+
+
+def test_every_word_the_studio_offers_is_understood():
+    """📨 The box's suggestions and the examples say things the workspace knows."""
+    from scripts import model_studio as model
+    from tests.test_examples import example_entries
+    said = PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio")["phrases"] + [entry["write"].strip() for entry in example_entries("model-studio", "言葉で動かす")]
+    known = workspace_answers("console.log(JSON.stringify(value.map(text=>parseWorkspaceCommand(text,start(),say).ok)));", said)
+    assert len(said) >= 16 and all(known), dict(zip(said, known))
+
+
+def test_a_ray_takes_the_nearest_object_and_carries_it():
+    """✋ A ray (from a finger today, a tracked hand later) takes the front object; followed from above it slides on its height, from the side it rises;
+    past the edge or above the horizon it is leaving; a near miss is taken by the ring."""
+    got = workspace_answers("""const down=(x,y)=>({from:[x,y,9],way:[0,0,-1]});const two=tell(start(),"もう1つ").state;
+      const above=applyWorkspaceOp(two,{type:"move",id:"obj-2",position:[0,0,5]}).state,held=pickObject(two,[down(.2,.1)]),slid=followRay(two,held,down(1.2,.6),down(.2,.1));
+      const side=x=>({from:[0,-9,.5],way:[0,Math.sqrt(1-x*x),x]}),grip=pickObject(two,[side(0)]),rose=followRay(two,grip,side(.1),side(0)),sunk=followRay(two,grip,side(-.2),side(0));
+      // the matrix of a plain perspective view from z=10 looking down: what a ray through a point meets is that point
+      const f=1/Math.tan(Math.PI/8),matrix=[f,0,0,0, 0,f,0,0, 0,0,-1.002,-1, 0,0,9.82,10],seen=viewRay(matrix,.3*f/10,-.2*f/10),t=-seen.from[2]/seen.way[2];
+      const near=v=>v.map(n=>+n.toFixed(6)||0);
+      console.log(JSON.stringify({front:pickObject(above,[down(0,0)]).id,behind:held.id,miss:pickObject(two,[down(0,4)]),ring:pickObject(two,[down(0,1.1),down(0,.9)])?.id,
+        slid:[near(slid.position),slid.leaving],off:followRay(two,held,down(40,0),down(.2,.1)).leaving,sky:followRay(two,held,{from:[0,0,9],way:[0,0,1]},down(.2,.1)),
+        rose:near(rose.position),sunk:near(sunk.position),hit:near(seen.from.map((v,a)=>v+seen.way[a]*t)),away:pickObject(tell(two,"全部しまって").state,[down(0,0)]),
+        room:[viewRoom(start()),viewRoom(tell(start(),"右に30").state)].map(({mid,side,low})=>[mid,side,low])}));""")
+    assert got["front"] == "obj-2" and got["behind"] == "obj-1" and got["miss"] is None and got["ring"] == "obj-1" and got["away"] is None
+    assert got["slid"] == [[1, .5, 0], False] and got["off"] is True and got["sky"] == {"position": None, "leaving": True}
+    assert got["rose"][0] == 0 and got["rose"][2] > .5 and got["sunk"][2] == 0 and got["hit"] == [.3, -.2, 0]
+    assert got["room"][0] == [[0, 0, 0], 6, 0] and got["room"][1][0] == [0, 0, 0] and got["room"][1][1] > 60
 
 
 def test_model_studio_workspace_state_commands_and_rotary_dial():

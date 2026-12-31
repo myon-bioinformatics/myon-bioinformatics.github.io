@@ -62,7 +62,7 @@ def _rich() -> ModuleType:
 
 
 ASSET_BASE = 'tools/vendor/pswb/'
-ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/coordinate-route.js', 'js/async-task.js', 'js/studio-audio.js', 'js/media-timeline.js', 'js/element-appearance.js', 'js/imagestudio.js', 'js/pixel-grid.js', 'js/play.js', 'js/sfx.js', 'js/nli-judge.js', 'js/local-model.js', 'js/handwriting.js', 'js/dial.js')   # 📜 the modules a page or a tool imports
+ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/coordinate-route.js', 'js/async-task.js', 'js/studio-audio.js', 'js/media-timeline.js', 'js/element-appearance.js', 'js/imagestudio.js', 'js/pixel-grid.js', 'js/play.js', 'js/sfx.js', 'js/nli-judge.js', 'js/local-model.js', 'js/handwriting.js', 'js/dial.js', 'js/hand.js')   # 📜 the modules a page or a tool imports
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
 STYLESHEET_BUNDLES = {'css/bundle.css': 'bundled_css', 'css/core.css': 'core_css'}
 SHARED_ASSET_PATHS = frozenset(ASSET_BASE + name for name in (*ASSETS, *STYLESHEET_BUNDLES))
@@ -306,7 +306,7 @@ def spell_keys() -> dict[str, tuple[str, ...]]:
                      'dragowing-heatmap/2:*'),
             '🎞️ スライド': ('ironmate-slides-deck', 'pswb-drafts:workbench-design'),
             '📝 原稿・入力': ('pswb-drafts:myon-portable-unit-expression', 'pswb-drafts:myon-portable-markdown',
-                             'pswb-drafts:myon-portable-model', 'pswb-drafts:myon-portable-motion-script'),
+                             'pswb-drafts:myon-portable-model', 'pswb-drafts:myon-portable-model-desk', 'pswb-drafts:myon-portable-motion-script'),
             '📋 コピー履歴': ('pswb-clip',)}
 
 
@@ -628,7 +628,7 @@ FRONT_ENGLISH = {
     'どのページでも、下の 🐦 で自己紹介とリンク（GitHub・X など）が開く': 'On any page, 🐦 at the bottom opens the introduction and links (GitHub, X and others)',
     'どのページでも、そのページの使い方とヒントがここに出る': 'On any page, that page\'s manual and hints appear here',
     # 💡 hints
-    '🗒️ このページの中': '🗒️ On this page',
+    '═ このページの中': '═ On this page',
     'ページの目次（見出し）が並び、押すとそこへ移ります。': 'Lists the page contents (its headings); press one to go there.',
     '💬 チャット': '💬 Chat',
     '道具やリポジトリのことを聞けます。': 'Ask about tools or repositories.',

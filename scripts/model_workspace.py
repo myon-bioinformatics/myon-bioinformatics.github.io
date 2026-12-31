@@ -3,7 +3,8 @@
 Separates four responsibilities:
 1. Local object shape (immutable ``mesh3d`` coordinates).
 2. Workspace state (pose, stowed/recall preservation, undo history, single source of truth).
-3. Input adapters (pointer drag, PSWB ``dial_html`` knobs, SVG rotary dial, text/voice-precursor commands).
+3. Input adapters (a hand on the 3D view through PSWB ``hand.js``, pointer drag on the floor pad, PSWB ``dial_html`` knobs, SVG rotary dial,
+   text/voice-precursor commands). A hand is a ray into the workspace (``pickObject`` / ``followRay``), so a tracked AR hand fits the same place.
 4. Presentation (SVG floor pad, stowed tray, Plotly ``mesh3d`` host in ``scripts/model_studio.py``).
 
 Both ``WORKSPACE_JS`` and ``ROTARY_DIAL_JS`` keep their state/math functions pure so
@@ -238,8 +239,15 @@ function applyWorkspaceOp(state, op, {recordHistory = true} = {}) {
       nextId: snap.nextId,
       objects: snap.objects,
       history: state.history.slice(0, -1),
+      future: [...(state.future ?? []), snapshotWorkspace(state)],
     };
     return {ok: true, state: next, messageKey: "undone", detail: {}};
+  }
+  if (op.type === "redo") {   // any other operation leaves ``future`` behind
+    const snap = state.future?.at(-1);
+    if (!snap) return {ok: false, state, errorKey: "no_redo"};
+    const next = {schema: WORKSPACE_SCHEMA, selected: snap.selected, nextId: snap.nextId, objects: snap.objects, history: pushHistory(state), future: state.future.slice(0, -1)};
+    return {ok: true, state: next, messageKey: "redone", detail: {}};
   }
   if (op.type === "select") {
     const target = findObj(state, op.id);
@@ -294,7 +302,7 @@ function applyWorkspaceOp(state, op, {recordHistory = true} = {}) {
   if (op.type === "scale") {
     const obj = target();
     if (!obj || !Number.isFinite(op.scale)) return {ok: false, state, errorKey: "bad_op"};
-    obj.pose.scale = clampNum(roundNum(op.scale, 3), 0.1, 10);
+    obj.pose.scale = clampNum(roundNum(op.relative ? obj.pose.scale * op.scale : op.scale, 3), 0.1, 10);
     return {ok: true, state: next, messageKey: "scaled", detail: {id: obj.id, scale: obj.pose.scale}};
   }
   if (op.type === "stow") {
@@ -304,6 +312,12 @@ function applyWorkspaceOp(state, op, {recordHistory = true} = {}) {
     const active = next.objects.find(o => !o.stowed);
     if (active && next.selected === obj.id) next.selected = active.id;
     return {ok: true, state: next, messageKey: "stowed", detail: {id: obj.id, label: obj.label}};
+  }
+  if (op.type === "stow_all") {
+    const active = next.objects.filter(o => !o.stowed);
+    if (!active.length) return {ok: false, state, errorKey: "none_active"};
+    for (const obj of active) obj.stowed = true;
+    return {ok: true, state: next, messageKey: "stowed", detail: {count: active.length}};
   }
   if (op.type === "recall") {
     const stowedList = next.objects.filter(o => o.stowed);
@@ -335,7 +349,8 @@ function applyWorkspaceOp(state, op, {recordHistory = true} = {}) {
     if (!active.length) return {ok: false, state, errorKey: "none_active"};
     const mid = (active.length - 1) / 2;
     active.forEach((obj, idx) => {
-      obj.pose.position = [roundNum((idx - mid) * spacing), 0, 0];
+      const place = roundNum((idx - mid) * spacing);
+      obj.pose.position = op.axis === 1 ? [0, place, 0] : [place, 0, 0];
     });
     return {ok: true, state: next, messageKey: "aligned", detail: {count: active.length, spacing: roundNum(spacing)}};
   }
@@ -364,7 +379,39 @@ const numToken = s => {
   return Number.isFinite(n) ? n : NaN;
 };
 
-function parseWorkspaceCommand(rawText) {
+/** 💬 Everyday words into the same operations: ``say`` is the manuscript's table of words, read from the top; ``right`` is the axis and sign that points
+ * right on the screen. An object named in the text is the one meant, else the selected one. */
+function plainCommand(text, state, say, right) {
+  let rest = text.toLowerCase().replace(/\s+/g, "");
+  const named = [...state.objects].map(obj => [normalizeCmdText(obj.label).toLowerCase().replace(/\s+/g, ""), obj]).sort((a, b) => b[0].length - a[0].length).find(([label]) => rest.includes(label));
+  if (named) rest = rest.replaceAll(named[0], "");
+  const obj = named?.[1] ?? findObj(state), id = named?.[1].id, all = /全部|全て|すべて|みんな/.test(rest), numbers = (rest.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number), [n] = numbers;
+  const spots = [...rest.matchAll(/([xyz])(?:=|:|は|を)?(-?\d+(?:\.\d+)?)/g)].map(m => ["xyz".indexOf(m[1]), +m[2]]), op = more => ({ok: true, op: {...more, ...id ? {id} : {}}});
+  if (spots.length && !/度|軸/.test(rest)) return op({type: "move", relative: false, position: obj.pose.position.map((v, axis) => spots.findLast(([at]) => at === axis)?.[1] ?? v)});
+  const kind = say.find(row => row.words.split(" ").some(word => rest.includes(word)))?.op;
+  if (kind === "undo" || kind === "redo") return {ok: true, op: {type: kind}};
+  if (kind === "reset") return op({type: "reset_pose"});
+  if (kind === "recall") return op({type: id ? "recall" : "recall_all"});
+  if (kind === "stow") return op({type: all ? "stow_all" : "stow"});
+  if (kind === "copy") return op({type: "add_copy"});
+  if (kind === "align") return n <= 0 ? {ok: false, reason: "unknown"} : {ok: true, op: {type: "align", spacing: n ?? 3, axis: /縦|奥/.test(rest) ? 1 - right[0] : right[0]}};
+  if (kind === "floor") return op({type: "move", relative: false, position: [obj.pose.position[0], obj.pose.position[1], 0]});
+  if (kind === "turn") {   // from above, clockwise unless told
+    const axis = Math.max("xyz".indexOf(/([xyz])軸/.exec(rest)?.[1] ?? "z"), 0), aim = /向き|角度/.test(rest) && n !== undefined;
+    const by = aim ? n : (n ?? 45) * (/左|反時計/.test(rest) || axis < 2 ? 1 : -1);
+    return op({type: "rotate", relative: !aim, rotation: aim ? obj.pose.rotation.map((v, a) => a === axis ? by : v) : [0, 0, 0].map((v, a) => a === axis ? by : v)});
+  }
+  if (kind === "scale") {
+    const by = n ?? (/半分/.test(rest) ? 0.5 : /小さ/.test(rest) ? 0.8 : 1.25);
+    return by > 0 ? op({type: "scale", relative: !/倍率/.test(rest), scale: by}) : {ok: false, reason: "unknown"};
+  }
+  if (kind !== "move") return {ok: false, reason: "unknown"};
+  const [axis, sign] = right, back = axis === 0 ? [1, sign] : [0, -sign];   // back: a quarter turn left of right, seen from above
+  const [on, way] = /上/.test(rest) ? [2, 1] : /下/.test(rest) ? [2, -1] : /右/.test(rest) ? [axis, sign] : /左/.test(rest) ? [axis, -sign] : /奥/.test(rest) ? back : [back[0], -back[1]];
+  return op({type: "move", relative: true, position: [0, 1, 2].map(a => a === on ? way * (n ?? 1) : 0)});
+}
+
+function parseWorkspaceCommand(rawText, state, say, right = [0, 1]) {
   const text = normalizeCmdText(rawText);
   if (!text) return {ok: false, reason: "empty"};
   const low = text.toLowerCase();
@@ -374,7 +421,7 @@ function parseWorkspaceCommand(rawText) {
   if (/^(退避|しまって|片付けて|よけて|隠して|stow)$/.test(low)) {
     return {ok: true, op: {type: "stow"}};
   }
-  if (/^(元に戻す|戻す|取り消し|やり直し|undo)$/.test(low)) {
+  if (/^(元に戻す|戻す|取り消し|undo)$/.test(low)) {
     return {ok: true, op: {type: "undo"}};
   }
   if (/^(原点|リセット|初期位置|reset)$/.test(low)) {
@@ -429,7 +476,65 @@ function parseWorkspaceCommand(rawText) {
       return {ok: true, op: {type: "move", position: filled, relative: false}};
     }
   }
-  return {ok: false, reason: "unknown"};
+  return state && say ? plainCommand(text, state, say, right) : {ok: false, reason: "unknown"};
+}
+
+// ✋ A hand on the 3D view, as rays: no DOM and no Plotly here.
+const boxOf = mesh => [mesh.x, mesh.y, mesh.z].map(axis => [axis.reduce((a, b) => Math.min(a, b)), axis.reduce((a, b) => Math.max(a, b))]);
+
+/** The part of space the 3D view shows: a square around the first shape's middle, three of the widest shape across, larger only when something stands further out. */
+function viewRoom(state) {
+  const [[ax, bx], [ay, by], [low]] = boxOf(state.objects[0].shape), mid = [(ax + bx) / 2, (ay + by) / 2, low];
+  const wide = Math.max(...state.objects.map(obj => Math.max(...boxOf(obj.shape).map(([a, b]) => b - a))), 1e-6);
+  const shown = state.objects.filter(obj => !obj.stowed).map(obj => boxOf(applyPoseToMesh(obj.shape, obj.pose)));
+  const side = Math.max(3 * wide, ...shown.flatMap(box => [0, 1].flatMap(a => [2.6 * Math.abs((box[a][0] + box[a][1]) / 2 - mid[a]), 2.1 * Math.max(...box[a].map(v => Math.abs(v - mid[a])))])));
+  return {mid, side, low: Math.min(low, ...shown.map(box => box[2][0])), high: Math.max(low + 0.6 * side, ...shown.map(box => box[2][1]))};
+}
+
+/** 📐 A ray through a point of the view, from the drawn view's own matrix (column-major 4×4); nx and ny run -1..1, ny up. An XR hand's ray has the same form. */
+function viewRay(matrix, nx, ny) {
+  const rows = [0, 1, 2, 3].map(r => [0, 1, 2, 3].map(c => matrix[c * 4 + r])), solve = goal => {
+    const m = rows.map((row, n) => [...row, goal[n]]);
+    for (let c = 0; c < 4; c++) {
+      const best = [0, 1, 2, 3].slice(c).reduce((a, b) => Math.abs(m[b][c]) > Math.abs(m[a][c]) ? b : a, c); [m[c], m[best]] = [m[best], m[c]];
+      for (let n = 0; n < 4; n++) if (n !== c) { const by = m[n][c] / m[c][c]; for (let k = c; k < 5; k++) m[n][k] -= by * m[c][k]; }
+    }
+    const [x, y, z, w] = m.map((row, n) => row[4] / row[n]); return [x / w, y / w, z / w];
+  };
+  const from = solve([nx, ny, -1, 1]), to = solve([nx, ny, 1, 1]), way = to.map((n, a) => n - from[a]), long = Math.hypot(...way);
+  return {from, way: way.map(n => n / long)};
+}
+
+/** The nearest object on the floor that a ray meets: {id, at}, or null. The first of ``rays`` that meets one decides, so a ring of rays around a finger forgives a near miss. */
+function pickObject(state, rays) {
+  const shown = state.objects.filter(obj => !obj.stowed).map(obj => [obj.id, applyPoseToMesh(obj.shape, obj.pose)]);
+  for (const {from, way} of rays) {
+    let best = null;
+    for (const [id, {x, y, z, i, j, k}] of shown) i.forEach((a, n) => {   // Möller–Trumbore
+      const b = j[n], c = k[n], u = [x[b] - x[a], y[b] - y[a], z[b] - z[a]], v = [x[c] - x[a], y[c] - y[a], z[c] - z[a]];
+      const h = [way[1] * v[2] - way[2] * v[1], way[2] * v[0] - way[0] * v[2], way[0] * v[1] - way[1] * v[0]], det = u[0] * h[0] + u[1] * h[1] + u[2] * h[2];
+      if (Math.abs(det) < 1e-12) return;
+      const s = [from[0] - x[a], from[1] - y[a], from[2] - z[a]], p = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / det;
+      const q = [s[1] * u[2] - s[2] * u[1], s[2] * u[0] - s[0] * u[2], s[0] * u[1] - s[1] * u[0]];
+      const w = (way[0] * q[0] + way[1] * q[1] + way[2] * q[2]) / det, t = (v[0] * q[0] + v[1] * q[1] + v[2] * q[2]) / det;
+      if (p >= 0 && w >= 0 && p + w <= 1 && t > 0 && t < (best?.t ?? Infinity)) best = {id, t, at: from.map((o, axis) => o + way[axis] * t)};
+    });
+    if (best) return {id: best.id, at: best.at};
+  }
+  return null;
+}
+
+/** Holding: from the state and the point it was taken at, where a ray carries the object. Seen from above it slides at the height it was taken; seen from
+ * the side, in the upright plane that faces the viewer. ``leaving`` says that letting go here puts it away. */
+function followRay(state, {id, at}, {from, way}, first) {
+  const obj = findObj(state, id), space = viewRoom(state), flat = Math.abs(first.way[2]) > 0.2, box = boxOf(applyPoseToMesh(obj.shape, obj.pose));
+  const normal = flat ? [0, 0, 1] : [first.way[0], first.way[1], 0], toward = normal.reduce((sum, n, a) => sum + n * way[a], 0);
+  const t = normal.reduce((sum, n, a) => sum + n * (at[a] - from[a]), 0) / toward;
+  if (!(t > 0) || !Number.isFinite(t)) return {position: null, leaving: true};
+  const go = at.map((n, a) => from[a] + way[a] * t - n);
+  if (!flat) go[2] = Math.max(go[2], space.low - box[2][0]);
+  const off = [0, 1].map(a => Math.abs((box[a][0] + box[a][1]) / 2 + go[a] - space.mid[a]));
+  return {position: go.map((n, a) => obj.pose.position[a] + n), leaving: Math.max(...off) > 0.45 * space.side};
 }
 
 function serializeWorkspace(state) {
@@ -679,7 +784,7 @@ def rotary_dial_html(
     )
 
 
-def workspace_stage_html(words: dict[str, str]) -> str:
+def workspace_stage_html(words: dict[str, str], phrases: list[str]) -> str:
     """Render the interactive spatial pad, PSWB dials, command bar, and rotary dial."""
     from pswlib.controls import dial_html
 
@@ -725,6 +830,7 @@ def workspace_stage_html(words: dict[str, str]) -> str:
         f'<button type="button" class="ui-button" id="model-stow">{esc["ws_stow"]}</button>'
         f'<button type="button" class="ui-button" id="model-recall" disabled>{esc["ws_recall"]}</button>'
         f'<button type="button" class="ui-button" id="model-undo" disabled>{esc["ws_undo"]}</button>'
+        f'<button type="button" class="ui-button" id="model-redo" disabled>{esc["ws_redo"]}</button>'
         f'<button type="button" class="ui-button" id="model-reset-pose">{esc["ws_reset"]}</button>'
         '</div>'
         '<div class="ui-model-stage-wrap">'
@@ -747,7 +853,8 @@ def workspace_stage_html(words: dict[str, str]) -> str:
         '</div>'
         '<form id="model-cmd-form" class="ui-model-cmd-form">'
         f'<label for="model-cmd">{esc["cmd_label"]}</label>'
-        f'<input id="model-cmd" class="ui-input" type="text" placeholder="{esc["cmd_placeholder"]}" autocomplete="off">'
+        f'<input id="model-cmd" class="ui-input" type="text" placeholder="{esc["cmd_placeholder"]}" autocomplete="off" enterkeyhint="send" list="model-phrases">'
+        '<datalist id="model-phrases">' + "".join(f'<option value="{html.escape(phrase, quote=True)}">' for phrase in phrases) + '</datalist>'
         f'<button type="submit" class="ui-button" id="model-cmd-run">{esc["cmd_run"]}</button>'
         '</form>'
         f'<details id="model-rotary-panel"><summary>{esc["rotary_summary"]}</summary>{rotary}</details>'
