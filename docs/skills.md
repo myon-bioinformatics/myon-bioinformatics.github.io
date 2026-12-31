@@ -9,7 +9,7 @@ Domain と Tools & Infra は自己評価です（経験に基づく）。Languag
 証拠の範囲:
 
 - 公開・非アーカイブ・非フォークのリポジトリ（30 件）
-- GitHub Linguist の言語バイト（GraphQL `languages`）
+- GitHub Linguist の言語バイト（取り直すときは REST `GET /repos/{owner}/{repo}/languages`）
 - JavaScript（`.js` / `.cjs` / `.mjs` を含む）は **Node.js** として数える
 - アーカイブ・フォークは入れない（TypeScript / Go / JavaScript を押し上げるため）
 - 非公開リポジトリは入れない
@@ -34,18 +34,18 @@ Domain と Tools & Infra は自己評価です（経験に基づく）。Languag
 
 HTML と CSS は Skills のバーに入れません。画面は PySaiyanWeBoo を通して Python から組むので、HTML・CSS・JS は「書いた量」より「ファイルが増えていないか」を見ます（下のファイル数）。
 
-### 🧮 JS・CSS・HTML のファイル数（2026-11-25、現行 30 件）
+### 🧮 JS・CSS・HTML のファイル数（現行 30 件）
 
-| 種類 | git のファイル（vendor 抜き） | リポジトリ数（vendor 抜き） | Pages で公開 | 公開リポジトリ数 |
+| 種類 | git のファイル（vendor 抜き、2026-12-31） | リポジトリ数（vendor 抜き） | Pages で公開（2026-11-25） | 公開リポジトリ数 |
 | --- | ---: | ---: | ---: | ---: |
-| JS（`.js` / `.mjs` / `.cjs`） | 95（75） | 20（10） | 51 | 4 |
-| TS（`.ts`） | 16 | 2 | 0 | 0 |
-| CSS | 11 | 5 | 19 | 3 |
-| HTML | 86 | 10 | 91 | 30 |
+| JS（`.js` / `.mjs` / `.cjs`） | 122（101） | 21（12） | 51 | 4 |
+| TS（`.ts`） | 14 | 2 | 0 | 0 |
+| CSS | 74 | 5 | 19 | 3 |
+| HTML | 98 | 8 | 91 | 30 |
 
-- git: 既定ブランチのツリー（REST `git/trees`）。vendor 抜きは `vendor/`・`node_modules/`・`third_party/` を除いた数（子リポジトリの `vendor/py_launch.cjs` などで JS が 20 件に見える）。
-- 公開: 各リポジトリの最新の github-pages デプロイで、`upload-pages-artifact` が固めたファイルの一覧。ほとんどは生成物で、git には入っていない（ポートフォリオは HTML 41 を公開、git の HTML は 0）。
-- HTML の git 側は Aoi 44・BrowserTestKit 11・BlueProbe 9・親 7、公開側はポートフォリオ 41・親 11・OnTautoLogy 6・ascii_artist 5、残りは利用ガイドの 1 ページずつ。
+- git: 既定ブランチのファイル一覧。vendor 抜きは `vendor/`・`node_modules/`・`third_party/` を除いた数（子リポジトリの `vendor/py_launch.cjs` などで JS が 21 件に見える）。JS 58・CSS 67 は PySaiyanWeBoo のもの。
+- 公開: 各リポジトリの最新の github-pages デプロイで、`upload-pages-artifact` が固めたファイルの一覧。ほとんどは生成物で、git には入っていない（ポートフォリオは git の HTML が 0）。
+- HTML の git 側は Aoi 44・BrowserTestKit 32・BlueProbe 9・MAKIMONO 5・OnTautoLogy 4・TalkCompress 2・PySaiyanWeBoo 1・markdown 1、公開側はポートフォリオ 41・親 11・OnTautoLogy 6・ascii_artist 5、残りは利用ガイドの 1 ページずつ。
 
 換算（Python を現行どおり 90 に固定）:
 

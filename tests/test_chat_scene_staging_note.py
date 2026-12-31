@@ -1,4 +1,4 @@
-"""The chat scene staging note: staging names as a sideways gallery, and static chat-bubble examples (stillness is checked for every document in test_rich_markdown_static.py)."""
+"""The chat scene staging note: staging names as a sideways gallery, and one still `chat-scene` per stage (stillness is checked for every document in test_rich_markdown_static.py)."""
 import re
 from pathlib import Path
 
@@ -14,21 +14,21 @@ def test_staging_names_are_a_term_to_effect_gallery() -> None:
     assert cards == ["dim_others", "darken_others", "gray_others", "bubble_left", "bubble_right"]
 
 
-def test_dim_others_halves_everyone_but_the_speaker_with_opacity_only() -> None:
-    blocks = re.findall(r'<div class="ui-chat" style="flex-direction:row;flex-wrap:wrap">\n(.*?)\n</div>', SHOWN, re.S)
-    plain, dimmed = blocks
-    assert "opacity" not in plain
-    cards = re.findall(r'<div class="ui-chat-msg ui-chat-bot"( style="opacity:\.5")?>(.*?)</div>', dimmed)
-    assert [(style, name) for style, name in cards] == [("", "🧑‍🚀 ミナ"), (' style="opacity:.5"', "🧑‍🔬 タロウ"), (' style="opacity:.5"', "🧑‍🍳 ハナ")]
+def test_each_stage_is_drawn_with_everyone_but_the_speaker_changed() -> None:
+    scenes = re.findall(r'<figure class="aa-chat" data-chat-stage="(\w+)">(.*?)</figure>', SHOWN, re.S)
+    assert [stage for stage, _ in scenes] == ["dim_others", "darken_others", "gray_others"]
+    for stage, scene in scenes:
+        cast = re.findall(r'<li data-chat-cast="(\w+)" (aria-current="true"|class="aa-chat-other")>', scene)
+        assert cast == [("mina", 'aria-current="true"'), ("taro", 'class="aa-chat-other"'), ("hana", 'class="aa-chat-other"')], stage
+        assert re.findall(r'class="aa-chat-msg aa-chat-(left|right)" data-chat-who="(\w+)"', scene) == [("left", "mina"), ("right", "you")]
+        effect = re.search(rf'data-chat-stage="{stage}"\] \.aa-chat-other\{{(\w+):([^}}]+)\}}', scene)
+        name, note = next((title, text) for title, text in re.findall(r"<b>(\w+_others)</b><small>([^<]+)</small>", SHOWN) if title == stage)
+        assert effect[2].replace("0.5", ".5") in note, name   # 🎭 the card says the effect the scene draws
 
 
-def test_the_cards_use_the_chat_panel_class_the_bubbles_take_sides_and_nothing_moves() -> None:
-    bubbles, = re.findall(r'<ol class="ui-bubbles">(.*?)</ol>', SHOWN)
-    assert re.findall(r"<li( data-ui-mine)?><small>(.*?)</small><p>[^<]+</p></li>", bubbles) == [("", "ミナ"), (" data-ui-mine", "あなた")]
-    examples = re.findall(r'<div class="ui-chat".*?\n</div>\n(?=<p>|<ul>|$)', SHOWN, re.S)
-    assert len(examples) == 2
-    styles = re.findall(r'style="([^"]*)"', SHOWN)
-    assert styles and all(re.fullmatch(r"opacity:\.5|filter:[^;]+|flex-direction:row;flex-wrap:wrap", style) for style in styles)
+def test_the_note_has_no_raw_html_and_nothing_moves() -> None:
+    assert not re.search(r"^<", NOTE, re.M) and "ui-chat" not in NOTE
+    assert "animation" not in SHOWN and "@keyframes" not in SHOWN
 
 
 def test_it_links_to_the_agent_design_patterns_note() -> None:

@@ -256,7 +256,7 @@ card-board:
 
 ## 早見表（目安）
 
-コストとリスクの札で、合う型だけに絞れます。⚠️ は気をつける点です。
+コストとリスクの札で、合う型だけに絞れます。⚠️ は気をつける点です。どれもこのページで付けた主観の目安で、出典はなく、測った値でもありません。
 
 ```toon
 blocks[1]:
@@ -279,28 +279,23 @@ blocks[1]:
       記録還流（Feedback Loop）,コスト低・リスク中。同じ指摘が何度も繰り返されるとき ⚠️ 誤ったルールも積み上がるので見直しが要る,コスト低|リスク中
 ```
 
-> **注記:** 早見表の「コスト（目安）」「リスク（目安）」と「気をつける点」は、このページで付けた主観の目安です。元のシートにも他の資料にも出典はなく、測った値でもありません。
+## ほかのノートの言葉では
 
-## 既存のノートとの対応
+| この早見表 | [🤖 設計パターン](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/ai-agent-design-patterns.md) | [📖 用語集](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/agent-terms-glossary.md) |
+| --- | --- | --- |
+| 並列実行（Parallel） | | Dispatch |
+| 直列実行（Pipeline） | prompt chain | |
+| 事前判定（Precheck） | HarnessMM | Dispatch |
+| 上限停止（Bounded Loop） | evaluation loop | Retry |
+| フック遮断（Hook Guard） | | Hook |
+| 承認ゲート（Human Gate） | human confirmation | |
+| 決定論分離（Code vs LLM） | HarnessMM | |
+| 記録還流（Feedback Loop） | evaluation loop | |
 
-[AI エージェントの設計パターン](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/ai-agent-design-patterns.md) の 4 つの名前は、この 12 の型と次のように重なります。
-
-| 設計パターンのノート | この早見表 |
-| --- | --- |
-| prompt chain | 直列実行（Pipeline） |
-| evaluation loop | 上限停止（Bounded Loop）＋記録還流（Feedback Loop） |
-| human confirmation | 承認ゲート（Human Gate） |
-| HarnessMM | 事前判定（Precheck）＋決定論分離（Code vs LLM） |
-
-## 用語集との対応
-
-[エージェント開発の用語集](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/agent-terms-glossary.md) の語は、次の型として読めます。Retry は上限停止（Bounded Loop）、Hook はフック遮断（Hook Guard）、Dispatch は事前判定（Precheck）や並列実行（Parallel）に当たります。
-
-## 確認していないこと
-
+:::details ℹ️ 確認していないこと
 - 元の投稿の図と動画そのものは見ていません。型の名前と並びは、依頼のときに受け取った説明に基づいています。
-- 早見表のコスト・リスク・気をつける点は、上の注記のとおり出典のない目安です。
 - 図は動きのない静止画です。元のシートにあった動きは、矢印と「↺ 戻り」「↷ 迂回」の印で表しています。
+:::
 
 ```toon
 blocks[1]:
