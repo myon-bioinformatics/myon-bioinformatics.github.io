@@ -2608,6 +2608,8 @@ const pdfFrameRead=(original,incoming)=>{
   for(const page of incoming.pages){
     const prior=original.pages.find(p=>p.number===page.number);
     if(!prior)throw new Error("枠線の頁が一致しません");
+    if(!page.geometry?.page||!["x","y","rects","strokes"].every(key=>Object.hasOwn(page.geometry,key)))
+      throw new Error("原本の座標または頁が一致しません");
     const a=pdfFrameBounds(prior.geometry), b=pdfFrameBounds(page.geometry);
     if(a.length!==b.length||prior.geometry.rects.length!==page.geometry.rects.length)
       throw new Error("枠線の数が一致しません");
@@ -2959,12 +2961,14 @@ const applyGeometrySource = async (getText, {selectedOnly=false, isCurrent=()=>t
     const item=config.geometries.find(row=>row.id===incoming?.id);
     if (!item) throw new Error("文字編集に対応する様式ではありません");
     const original=await askToon("parse",item.toon), edits=new Map(), values=new Map(), supplements=new Map();
-    const changedFrames=pdfFrameRead(original,incoming);
+    // Validate text and field values first, preserving their specific diagnostics.
     // Validated base frame coordinates, text and provenance may differ.
     // Everything else (page, identifiers, field placement and overlays) must match the original.
     const base=new Map(original.pages.flatMap(page=>page.geometry.texts||[]).map(row=>[row.id,row]));
     const ids=new Set();
+    if(!Array.isArray(incoming.pages)) throw new Error("原本の座標または頁が一致しません");
     for (const page of incoming.pages) {
+      if(!page?.geometry||typeof page.geometry!=="object") throw new Error("原本の座標または頁が一致しません");
       const originalPage=original.pages.find(p=>p.number===page.number);
       const retained=[],added=[];
       for(const row of page.geometry.texts||[]){
@@ -2992,6 +2996,7 @@ const applyGeometrySource = async (getText, {selectedOnly=false, isCurrent=()=>t
       if (!prior || typeof field.value!=="string" || field.value.length>100 || /[\x00-\x1f\x7f]/.test(field.value)) throw new Error("記入欄の値が一致しません");
       values.set(field.name,field.value);field.value=prior.value;
     }
+    const changedFrames=pdfFrameRead(original,incoming);
     if (JSON.stringify(incoming)!==JSON.stringify(original)) throw new Error("原本の座標または頁が一致しません");
     if (picker.value!==selectedBefore || editRevision!==revisionBefore || !panel.isConnected || !isCurrent()) {
       status.textContent="⚠️ 読み込み中に新しい入力または選択があったため、置き換えませんでした。";

@@ -1693,7 +1693,7 @@ def test_pdf_examples_name_every_form_and_every_field_and_fit_them() -> None:
 def test_pdf_toon_examples_open_or_are_refused_as_the_page_does_it() -> None:
     body = cut(rich_markdown.PDF_STUDIO_JS, 'const text = await getText();', "if (picker.value!==selectedBefore")
     helper = cut(rich_markdown.PDF_LOCAL_REVIEW_HELPERS_JS, "const pdfLocalSupplementValid = ", "const pdfLocalSupplementNode = ")
-    script = ('const cut=' + json.dumps(helper + body) + ';const Run=Object.getPrototypeOf(async()=>{}).constructor;'
+    script = ('const cut=' + json.dumps(helper + rich_markdown.PDF_FRAME_HELPERS_JS + body) + ';const Run=Object.getPrototypeOf(async()=>{}).constructor;'
               'const main=({cases,files,selectedOnly=false,selectedBefore=cases[0].id})=>Promise.all(files.map(async parsed=>{try{return await new Run("config","getText","askToon","selectedOnly","selectedBefore",cut+'
               '"return {id:item.id,edits:[...edits],values:[...values]}")({geometries:cases},async()=>"file",'
               'async(op,text)=>structuredClone(text==="file"?parsed:JSON.parse(text)),selectedOnly,selectedBefore)}catch(error){return error.message}}))')

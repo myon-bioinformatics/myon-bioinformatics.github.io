@@ -241,6 +241,10 @@ assert.deepEqual(opened,original);
 assert.deepEqual(pdfFrameDrag(a[0],-999,-999,"move",geometry.page,true),[0,0,100,100]);
 assert.deepEqual(pdfFrameDrag(a[0],999,999,"nw",geometry.page,true),[199,199,200,200]);
 assert.deepEqual(pdfFrameDrag(a[0],99999,99999,"se",geometry.page,true),[100,100,10000,20000]);
+for(const missing of ["page","x","y","rects","strokes"]){
+  const bad=structuredClone(edited);delete bad.pages[0].geometry[missing];
+  assert.throws(()=>pdfFrameRead(original,bad),/原本の座標または頁が一致しません/);
+}
 for(const change of ["rect-count","stroke-style","axis","out-of-page","page"]){
   const bad=structuredClone(edited),g=bad.pages[0].geometry;
   if(change==="rect-count")g.rects.pop();
