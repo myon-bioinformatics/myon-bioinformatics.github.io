@@ -19638,7 +19638,7 @@ words:
 ```toon
 examples:
   tool: round-face-studio
-  into: "#round-face-studio-panel [data-face-edit='expression']"
+  into: "#round-face-studio-panel [data-face-edit=expression]"
   groups[1]:
     - title: 🙂 表情
       rows[3]{write,shows,note}:
@@ -20299,6 +20299,7 @@ words:
   check: ⚠️ 確かめること
   sources: 📚 根拠
   as_of: ページの基準日
+  as_of_unknown: 基準日未確認（最新とは限りません）
   checked: 確認日
   count: ✅ 見込みあり {likely}件・❔ 要確認 {confirm}件・🚫 対象外 {away}件
   waiting: （選んでいない出来事の手続きが、ほかに{0}件）
