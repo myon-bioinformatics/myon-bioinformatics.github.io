@@ -2251,12 +2251,12 @@ def test_model_studio_desk_is_held_thrown_called_back_and_kept(molecule_chromium
         x, y = seen()
         drag((x, y), (box["x"] - 8 - x, 0), still=False)
         expect(said).to_have_text("🎒 1 個を退避しました。")
-        expect(chips).to_have_text(["🎒 四角錐"])
+        expect(chips).to_have_text(["🎒 🔺 四角錐"])
         assert solids() == [] and source.input_value() == shape
         cam.hold(300)
         tell("戻ってきて")
         expect(said).to_have_text("📣 1 個が戻りました。")
-        expect(chips).to_have_text(["四角錐"])
+        expect(chips).to_have_text(["🔺 四角錐"])
         assert middle(0) == here
         cam.hold(300)
         # ♻️ a second one, put away; the page opened again has the same desk
@@ -2266,11 +2266,11 @@ def test_model_studio_desk_is_held_thrown_called_back_and_kept(molecule_chromium
         expect(said).to_contain_text("📏")
         cam.hold(300)
         tell("四角錐 2をしまって")
-        expect(chips).to_have_text(["四角錐", "🎒 四角錐 2"])
+        expect(chips).to_have_text(["🔺 四角錐", "🎒 🔺 四角錐 2"])
         desk = solids()
         page.reload()
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
-        expect(chips).to_have_text(["四角錐", "🎒 四角錐 2"])
+        expect(chips).to_have_text(["🔺 四角錐", "🎒 🔺 四角錐 2"])
         assert solids() == desk and source.input_value() == shape
         # 💾 the whole desk in one file, and back
         save = page.locator('#tools-chrome [data-menu="save"]')
@@ -2284,7 +2284,7 @@ def test_model_studio_desk_is_held_thrown_called_back_and_kept(molecule_chromium
         tell("全部元の形に戻して")
         assert solids() != desk
         page.locator("#model-file").set_input_files(files=[{"name": "desk.json", "mimeType": "application/json", "buffer": kept}])
-        expect(chips).to_have_text(["四角錐", "🎒 四角錐 2"])
+        expect(chips).to_have_text(["🔺 四角錐", "🎒 🔺 四角錐 2"])
         expect(status).to_have_text("✅ 描画しました。")
         assert solids() == desk
         page.locator("#model-objects [data-away]").click()
