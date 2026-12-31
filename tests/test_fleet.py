@@ -553,8 +553,14 @@ def test_pages_studio_install_and_tests_share_one_locked_environment():
             call([*environment, "playwright", "install", "--with-deps", "chromium", "firefox", "webkit"]),
             call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10", "-n", "2",
                   "-k", "takes_the_clipboard and not chromium or (tone_composer or read_aloud or restore_spell_code or text_art_box_cells or molecule or model_studio or rich_markdown_live_esm or reviewed_equations_across_three_workshops or unit_studio_handwriting_and_pc_candidates or workbench_japanese_handwriting or slide_tab_discards_unconfirmed_japanese or video_japanese_handwriting or video_common_voice_assets_restore_without_resynthesis or pdf_studio_application_assistance or procedure_guide_leads_from_words or line_chart_time or spectral_readouts or video_archify or workshop_draws or magsafe_deep_link or switching_tools or standard_sort_replay)"
-                        " and not (tone_composer_toon or tone_composer_restores_swapped or tone_composer_keeps_whole_draft)"]),
+                        " and not (tone_composer_toon or tone_composer_restores_swapped or tone_composer_keeps_whole_draft) or magsafe_webkit"]),
         ]
+    # Only the existing WebKit lane adds the MagSafe supplemental test; Firefox/Chromium selection stays unchanged.
+    base = "takes_the_clipboard or read_aloud or restore_spell_code or text_art_box_cells or standard_sort_replay"
+    for browser, selection in (("firefox", base), ("webkit", base + " or magsafe_webkit")):
+        with patch.dict(ci_checks.os.environ, {"STUDIO_BROWSERS": browser}), patch.object(ci_checks, "_run") as run:
+            assert ci_checks.cmd_pages_clipboard(None) == 0
+            run.assert_called_once_with([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10", "-k", selection])
 
 
 def test_chat_model_names_the_pinned_stand_in_and_fetches_it_on_a_miss(tmp_path, monkeypatch):

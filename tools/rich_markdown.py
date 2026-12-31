@@ -136,7 +136,9 @@ CSS = """
 #rich-markdown-source{display:block;width:100%;min-height:16rem;max-height:32rem;field-sizing:content;overscroll-behavior:contain;resize:vertical;padding:12px;font:inherit;font-family:var(--ui-font-mono,monospace);tab-size:2;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px}
 #rich-markdown-live{width:100%;border:0}
 #rich-markdown-live:not([hidden]){display:block}
-#rich-markdown-preview[data-layer]>:is(#rich-markdown-document,#rich-markdown-live){display:none}
+#rich-markdown-preview[data-layer]>:is(#rich-markdown-document,#rich-markdown-live,#rich-markdown-page-nav){display:none}
+#rich-markdown-page-nav[hidden]{display:none}
+@media print{#rich-markdown-page-nav{display:none!important}}
 #rich-markdown-layer-view{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;max-height:48rem;overflow:auto;padding:16px;border:1px solid var(--ui-border);border-radius:8px}
 #rich-markdown-layer{min-height:48px;max-width:100%}
 #rich-markdown-panel summary{cursor:pointer;padding:12px 0}
@@ -323,15 +325,62 @@ const pagedDocument = (pages, css) => {
 
 SCRIPT = r"""
 import { pythonRoom } from './vendor/pswb/js/async-task.js';
+import { bindArtifactTabs } from "./vendor/pswb/js/artifact-tabs.js";
+import { pagerSet } from "./vendor/pswb/js/pager.js";
+import { bindOperationBar } from "./vendor/pswb/js/ui.js";
 const at = name => document.getElementById('rich-markdown-' + name), cfg = JSON.parse(at('config').textContent);
 // This view can be parked while its asynchronous preview finishes. Keep the actual status node, not a document lookup.
 const box = at('source'), article = at('document'), frame = at('live'), status = at('status');
 const say = text => { status.textContent = text; };
 const failure = error => '⚠️ ' + String(error?.message ?? error).trim().split('\n').pop();
+// The native renderer owns each completed page and its ID. The rail and pager only navigate
+// those sections; neither the manuscript, full preview nor print/save uses a second page model.
+const pageNav=at('page-nav'), pagePager=at('page-pager');
+let paged=false, pagePending=false, pageDoc=null, pageItems=[], pageSelected=null;
+const sectionFor=id=>pageDoc?.body.firstElementChild?.querySelector(':scope > section.markdown-page#'+CSS.escape(id));
+const currentPages=()=>paged&&!pagePending&&frame.isConnected&&frame.contentDocument===pageDoc&&pageItems.length;
+const syncDocumentPages=()=>{
+  pageNav.hidden=!currentPages();
+  if(pageNav.hidden)pageBar(false);
+  pageTabs.render();
+  pagerSet(pagePager,Math.max(0,pageItems.findIndex(item=>item.id===pageSelected)),Math.max(1,pageItems.length));
+};
+const selectDocumentPage=id=>{
+  if(!currentPages()||!pageItems.some(item=>item.id===id))return;
+  const section=sectionFor(id);if(section)jump(section);
+};
+const pageTabs=bindArtifactTabs(pageNav.querySelector('[data-ui-artifact-tabs]'),{
+  read:()=>({items:pageItems,selected:pageSelected,blocked:pagePending}),select:selectDocumentPage
+});
+const pageBar=bindOperationBar(pagePager.closest('[data-ui-operation-bar]'));
+pagePager.addEventListener('ui-pager',event=>{
+  if(event.target===pagePager&&pageItems[event.detail.index])selectDocumentPage(pageItems[event.detail.index].id);
+});
+const commitDocumentPages=page=>{
+  pageDoc=page;pagePending=false;
+  const sections=paged?[...page.body.firstElementChild.querySelectorAll(':scope > section.markdown-page[id]')]:[];
+  pageItems=sections.every((section,index)=>section.id==='page-'+(index+1))?sections.map((section,index)=>{
+    const heading=section.querySelector('h1,h2,h3')?.textContent.trim();
+    return {id:section.id,label:(index+1)+'頁'+(heading?' '+heading:'')};
+  }):[];
+  if(!pageItems.some(item=>item.id===pageSelected))pageSelected=pageItems[0]?.id??null;
+  syncDocumentPages();
+};
+const pendingDocumentPages=()=>{pagePending=true;syncDocumentPages()};
+const pageFromTarget=target=>{
+  if(!currentPages()||target?.ownerDocument!==pageDoc)return;
+  const section=target.closest('section.markdown-page[id]');
+  if(section&&section.parentElement===pageDoc.body.firstElementChild&&pageItems.some(item=>item.id===section.id)){
+    pageSelected=section.id;syncDocumentPages();
+  }
+};
+// Explicit navigation owns the selected tab. The enclosing page also scrolls for editing
+// and browser layout changes; those are not requests to select a different completed page.
 // 🔗 A link to a heading of the document scrolls to it where it stands (no smooth scrolling); the page's own address stays.
 // A heading in a closed fold (📗 a section of the handbook) opens it first: native <details> of one name close the last one.
 const jump = target => {
   for (let fold = target?.closest('details:not([open])'); fold; fold = fold.parentElement.closest('details:not([open])')) fold.open = true;
+  pageFromTarget(target);
   target?.scrollIntoView({behavior: 'instant', block: 'start'});
 };
 // 🧰 another page of this screen, or a heading of it (its id opens with the page's: #examples-maps): its route opens it
@@ -397,7 +446,7 @@ frame.addEventListener('load', () => {
   if (!built || frame.contentDocument === built) return;
   for (const watch of watching) watch.disconnect();
   watching = []; framing = built = null;
-  if (shown !== undefined) framed().then(page => fill(page, shown)).catch(error => say(failure(error)));
+  if (shown !== undefined) framed().then(page => { fill(page, shown); if (!pagePending) commitDocumentPages(page); }).catch(error => say(failure(error)));
 });
 const framed = () => framing ??= (async () => {
   if (frame.contentDocument?.location.href !== 'about:srcdoc' || frame.contentDocument.readyState !== 'complete')
@@ -532,7 +581,7 @@ const enhance = async drawn => {
 };
 // 🔍 A layer between the manuscript and the page (``layer`` in Python) shows in the page's place; the page itself stays drawn under it.
 const layerSelect = at('layer'), layerView = at('layer-view'), preview = at('preview');
-let layerTurn = 0, paged = false;
+let layerTurn = 0;
 const showLayer = async report => {
   const kind = layerSelect.value, turn = ++layerTurn;
   if (!kind || kind === 'paged') { delete preview.dataset.layer; layerView.hidden = true; return; }
@@ -554,6 +603,7 @@ layerSelect.addEventListener('change', async () => {
 });
 const show = async (report, prebuilt) => {
   const turn = ++asked;
+  pendingDocumentPages();
   try {
     let content = paged ? undefined : prebuilt;
     if (content === undefined) {
@@ -565,6 +615,7 @@ const show = async (report, prebuilt) => {
     const page = await framed();
     if (turn !== asked) return;
     fill(page, content);
+    commitDocumentPages(page);
     await showLayer(report);
     refreshAppearance();
     return true;
@@ -574,6 +625,7 @@ const show = async (report, prebuilt) => {
 };
 box.addEventListener('input', () => {
   ++asked; // invalidate an in-flight preview before the next debounce fires
+  pendingDocumentPages();
   ++manuscriptVersion;
   selectManuscript('');
   clearTimeout(later);
@@ -806,7 +858,7 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
-    "rich-markdown-case",
+    "rich-markdown-case", "rich-markdown-page-nav", "rich-markdown-page-rail", "rich-markdown-page-pager",
     "pdf-studio", "pdf-studio-design-choice", "pdf-studio-panel", "pdf-studio-fields", "pdf-studio-field-form",
     "pdf-studio-config", "pdf-studio-workspace", "pdf-studio-source", "pdf-studio-status", "pdf-studio-preview", "pdf-studio-case", "pdf-studio-original-edit", "pdf-studio-original-load", "pdf-studio-original-file", "pdf-studio-original-draft", "pdf-studio-original-apply", "pdf-studio-original-status",
     "pdf-studio-text", "pdf-studio-mode", "pdf-studio-text-unlock", "pdf-studio-page-toc", "pdf-studio-text-visible", "pdf-studio-text-choice", "pdf-studio-text-value", "pdf-studio-text-file",
@@ -3649,6 +3701,7 @@ def room_addresses():
 
 def panel(ui):
     """A #view of the one screen: the document as the build draws it, its Markdown to type, and what the room loads."""
+    from pswlib import controls as psw_controls
     from pswlib import shared as _psw_shared
     from pswlib import forms as psw_forms
     from pswlib import theme as psw_theme
@@ -3759,7 +3812,11 @@ def panel(ui):
     )
     preview_region = (
         '<div id="rich-markdown-preview" class="ui-studio-output" data-ui-studio-output data-ui-design-region="preview" data-ui-design-live><p id="rich-markdown-status" class="ui-studio-status" role="status" aria-live="polite"></p>'
-        '<article id="rich-markdown-document">' + fragment + '</article>'
+        '<nav id="rich-markdown-page-nav" aria-label="ページ目次" hidden>'
+        + psw_controls.artifact_tabs_html(label="完成した頁", rail_id="rich-markdown-page-rail", wrap_layout=True)
+        + psw_controls.operation_bar_html(psw_controls.pager_html(1, id="rich-markdown-page-pager", label="ページ移動",
+              words={"prev":"前の頁","next":"次の頁","page":"頁"}), label="ページ移動", pin_label="ページ移動を浮かせる")
+        + '</nav><article id="rich-markdown-document">' + fragment + '</article>'
         '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" data-ui-reloads hidden srcdoc="'
         + html.escape(PREVIEW_DOCUMENT, quote=True) + '"></iframe>'
         '<pre id="rich-markdown-layer-view" tabindex="0" data-chrome-copy="🔍 中間データ" hidden></pre>'

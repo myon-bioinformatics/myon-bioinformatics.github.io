@@ -726,6 +726,49 @@ def test_decay_chain_retains_precision_at_slider_boundaries_and_equal_rates() ->
 
 
 
+def test_simulation_draw_accepts_only_the_latest_result_and_recovers_after_failure():
+    import shutil
+    import subprocess
+    from scripts import pocket_lab as lab
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node is needed to exercise the existing Plotly render arbitration")
+    source = lab.SCRIPT[lab.SCRIPT.index("function draw(card, answer, turn)"):lab.SCRIPT.index("const earlier = card")]
+    script = r'''
+import assert from "node:assert/strict";
+const renderLog=[],accepted=[];
+let resolve,firstStart;
+const wait=new Promise(r=>firstStart=r);
+const views=[{id:"a",querySelectorAll:()=>[]},{id:"b",querySelectorAll:()=>[]}];
+const card={pocket:{turn:1},dataset:{sim:"fixture"},querySelector:()=>({replaceChildren:()=>{}}),querySelectorAll:()=>views};
+class Parser{parseFromString(){return {body:{childNodes:[]}}}}
+const plotly={renderFigure:async(v,figure)=>{
+ renderLog.push([v.id,figure.data[0]]);
+ if(figure.data[0]==="old"){firstStart();await new Promise(r=>resolve=r)}
+ if(figure.data[0]==="failure")throw Error("fixture");
+ v.shown=figure.data[0];
+},default:{addFrames:async()=>{}}};
+const lib=async()=>plotly;
+const acceptFigureNavigation=async(_card,answer,turn)=>accepted.push([answer.figures[0].figure.data[0],turn]);
+const blockFigureNavigation=()=>{};
+const draw=new Function("lib","DOMParser","acceptFigureNavigation","blockFigureNavigation",SOURCE+";return draw")(lib,Parser,acceptFigureNavigation,blockFigureNavigation);
+const answer=name=>({html:"",figures:[{figure:{data:[name],layout:{}}},{figure:{data:[name],layout:{}}}]});
+const old=draw(card,answer("old"),1);await wait;
+card.pocket.turn=2;const latest=draw(card,answer("new"),2);
+assert.deepEqual(renderLog,[["a","old"]]);
+resolve();assert.equal(await old,false);assert.equal(await latest,true);
+assert.deepEqual(renderLog,[["a","old"],["a","new"],["b","new"]]);
+assert.deepEqual(accepted,[["new",2]]);assert.deepEqual(views.map(x=>x.shown),["new","new"]);
+card.pocket.turn=3;await assert.rejects(draw(card,answer("failure"),3));
+card.pocket.turn=4;assert.equal(await draw(card,answer("recovered"),4),true);
+assert.deepEqual(accepted,[["new",2],["recovered",4]]);
+assert.deepEqual(renderLog,[["a","old"],["a","new"],["b","new"],["a","failure"],["a","recovered"],["b","recovered"]]);
+'''
+    subprocess.run([node, "--input-type=module", "-e", "const SOURCE=" + json.dumps(source) + ";\n" + script],
+                   check=True, timeout=20)
+
+
 def test_simulation_csv_uses_standard_escaping_without_changing_numeric_output(monkeypatch):
     from csv import reader
     from io import StringIO

@@ -3160,6 +3160,27 @@ def test_the_workshop_draws_and_recalculates_in_the_page(molecule_chromium, widt
         heat = page.locator('[data-sim="heat"]')
         view = heat.locator("[data-figure]").first
         expect(heat.locator("[data-figure].js-plotly-plot")).to_have_count(3, timeout=30000)
+        nav = heat.locator("[data-pocket-figure-nav]")
+        tabs = nav.locator("[data-ui-artifact-tab]")
+        expect(tabs).to_have_count(3)
+        expect(tabs.first).to_have_attribute("aria-current", "page")
+        plots = heat.locator("[data-figure]")
+        before = plots.evaluate_all("views => views.map(v => JSON.stringify(v.data))")
+        for theme in ("terminal", "github-like"):
+            page.evaluate("t=>document.body.dataset.uiTheme=t", theme)
+            tabs.last.click()
+            expect(tabs.last).to_have_attribute("aria-current", "page")
+            assert heat.locator(".pocket-observation .ui-shelf-row").evaluate("e=>e.scrollLeft") > 0
+            pager = nav.locator("[data-ui-pager]")
+            pin = nav.locator("[data-ui-operation-pin]")
+            pin.click()
+            pager.locator('[data-ui-pager-part="prev"]').click()
+            expect(tabs.nth(1)).to_have_attribute("aria-current", "page")
+            pager.locator('[data-ui-pager-part="next"]').click()
+            expect(tabs.last).to_have_attribute("aria-current", "page")
+            pin.click()
+            tabs.first.click()
+        assert plots.evaluate_all("views => views.map(v => JSON.stringify(v.data))") == before
         assert "plotly.js" in asked and "heat.json" in asked and "pyodide.mjs" not in asked
         trace = lambda: view.evaluate("g => ({peak: Math.max(...g.data[0].z.flat()), min: g.data[0].zmin, max: g.data[0].zmax})")
         first = trace()
@@ -3170,7 +3191,12 @@ def test_the_workshop_draws_and_recalculates_in_the_page(molecule_chromium, widt
         def answered(card, name, value):
             card.locator(f"input[type=number][data-param='{name}']").fill(value)
             expect(card.locator("[role=status]")).to_contain_text("✅", timeout=90000)
+        field = heat.locator("input[type=number][data-param='T0']")
+        field.fill("180")
+        expect(nav).to_be_hidden()
         answered(heat, "T0", "200")
+        expect(nav).to_be_visible()
+        expect(tabs).to_have_count(3)
         page.wait_for_function("() => document.querySelector('[data-sim=heat] [data-figure]').data[0].zmax === 200")
         assert "pyodide.mjs" in asked and "python.json" in asked
         lines = heat.locator("[data-figure]").nth(1)
@@ -3180,6 +3206,7 @@ def test_the_workshop_draws_and_recalculates_in_the_page(molecule_chromium, widt
         choose_library(page, "simulation-case", "dilution")
         dilution = page.locator('[data-sim="dilution"]')
         expect(dilution.locator("[data-figure].js-plotly-plot")).to_have_count(1)
+        expect(dilution.locator("[data-pocket-figure-nav]")).to_have_count(0)
         answered(dilution, "V2", "50")
         expect(dilution.locator("[data-result]")).to_contain_text("50 mg ÷ 50 mL")
         expect(dilution.locator("[data-result] strong")).to_have_text("1")
@@ -3218,9 +3245,13 @@ def test_the_workshop_draws_and_recalculates_in_the_page(molecule_chromium, widt
 @pytest.mark.parametrize("width", [320, 1280])
 def test_workshop_draws_magsafe_controlled_pose(molecule_chromium, width):
     """The shared hand changes only the existing TOON model inputs on release."""
+    _magsafe_controlled_pose(molecule_chromium, width, cdp_touch=width == 320)
+
+
+def _magsafe_controlled_pose(browser, width, *, cdp_touch, check_scroll=False):
     import math
     origin = os.environ["STUDIO_ORIGIN"]
-    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=width == 320) as context:
+    with browser.new_context(viewport={"width": width, "height": 844}, has_touch=width < 1000) as context:
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -3236,11 +3267,30 @@ def test_workshop_draws_magsafe_controlled_pose(molecule_chromium, width):
         expect(field).to_have_value("8")
         expect(angle).to_have_value("20")
         expect(moving).to_have_attribute("transform", "translate(8 0) rotate(-20)")
+        if check_scroll:
+            # WebKit has no CDP touch-drag API. Use a real wheel outside the pose and native mouse/Shift inside it.
+            heading = card.locator("h2")
+            heading.scroll_into_view_if_needed()
+            box = heading.bounding_box()
+            page.mouse.move(box["x"] + box["width"]/2, box["y"] + box["height"]/2)
+            y, room = page.evaluate("() => [scrollY, document.documentElement.scrollHeight - innerHeight]")
+            assert room > 0
+            page.mouse.wheel(0, 160 if y < room-20 else -160)
+            page.wait_for_function("y => Math.abs(scrollY-y)>1", arg=y, timeout=5000)
+            expect(field).to_have_value("8")
+            expect(angle).to_have_value("20")
         pose.scroll_into_view_if_needed()
         point = lambda x, y: pose.evaluate(
             "(e,p)=>{const q=new DOMPoint(...p).matrixTransform(e.getScreenCTM());return {x:q.x,y:q.y}}", [x,y])
         start, end = point(8, 0), point(0, 0)
-        if width == 320:
+        if check_scroll and width < 1000:
+            # A real WebKit touch tap (not multi-touch or physical iPhone) must leave the model unchanged.
+            page.touchscreen.tap(start["x"], start["y"])
+            expect(field).to_have_value("8")
+            expect(angle).to_have_value("20")
+            start, end = point(8, 0), point(0, 0)
+        scroll_before = page.evaluate("scrollY")
+        if cdp_touch:
             touch = context.new_cdp_session(page)
             event = lambda kind, *points: touch.send("Input.dispatchTouchEvent", {"type":kind,"touchPoints":list(points)})
             event("touchStart", start)
@@ -3251,7 +3301,9 @@ def test_workshop_draws_magsafe_controlled_pose(molecule_chromium, width):
             page.mouse.move(end["x"], end["y"], steps=4)
         expect(moving).to_have_attribute("transform", "translate(0 0) rotate(-20)")
         expect(field).to_have_value("8")
-        if width == 320:
+        if check_scroll:
+            assert abs(page.evaluate("scrollY") - scroll_before) <= 1
+        if cdp_touch:
             event("touchEnd")
         else:
             page.mouse.up()
@@ -3265,7 +3317,7 @@ def test_workshop_draws_magsafe_controlled_pose(molecule_chromium, width):
         assert expected[1]["y"] == 0
         # A cancelled drag, including a route change while held, never commits.
         start, end = point(0,0), point(-8,0)
-        if width == 320:
+        if cdp_touch:
             event("touchStart", start)
             event("touchMove", end)
             expect(moving).to_have_attribute("transform", "translate(-8 0) rotate(-20)")
@@ -3280,7 +3332,7 @@ def test_workshop_draws_magsafe_controlled_pose(molecule_chromium, width):
         expect(moving).to_have_attribute("transform", "translate(0 0) rotate(-20)")
         expect(field).to_have_value("0")
         center = point(0,0)
-        if width == 320:
+        if cdp_touch:
             right = {"x":center["x"]+30,"y":center["y"]}
             turned = {"x":center["x"]+30*math.cos(math.radians(20)),"y":center["y"]+30*math.sin(math.radians(20))}
             event("touchStart", {**center,"id":1})
@@ -3293,7 +3345,7 @@ def test_workshop_draws_magsafe_controlled_pose(molecule_chromium, width):
             page.mouse.move(center["x"]+40,center["y"],steps=5)
         expect(moving).to_have_attribute("transform", "translate(0 0) rotate(0)")
         expect(angle).to_have_value("20")
-        if width == 320:
+        if cdp_touch:
             event("touchEnd")
         else:
             page.mouse.up()
@@ -3303,7 +3355,7 @@ def test_workshop_draws_magsafe_controlled_pose(molecule_chromium, width):
         page.wait_for_function("document.querySelector('[data-sim=magsafe] [data-figure]').data.at(-1).y[0] === -14")
         # A route change also invalidates any active gesture.
         start,end=point(0,0),point(8,0)
-        if width == 320:
+        if cdp_touch:
             event("touchStart",start)
             event("touchMove",end)
         else:
@@ -3314,7 +3366,7 @@ def test_workshop_draws_magsafe_controlled_pose(molecule_chromium, width):
         retained_field = field.element_handle()
         page.evaluate("location.hash='#rotation-studio'")
         expect(card).not_to_be_visible()
-        if width == 320:
+        if cdp_touch:
             event("touchEnd")
         else:
             page.mouse.up()
@@ -3327,9 +3379,13 @@ def test_workshop_draws_magsafe_controlled_pose(molecule_chromium, width):
 @pytest.mark.parametrize("width", [320, 390, 1280])
 def test_magsafe_deep_link_renders_both_observations(molecule_chromium, width):
     """Actual published conditions and plot viewport contract (#1103); no claim of hardware capture."""
+    _magsafe_deep_link(molecule_chromium, width)
+
+
+def _magsafe_deep_link(browser, width):
     import math
     origin = os.environ["STUDIO_ORIGIN"]
-    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=width < 1000) as context:
+    with browser.new_context(viewport={"width": width, "height": 844}, has_touch=width < 1000) as context:
         page = context.new_page()
         errors, requests = [], []
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -3367,6 +3423,18 @@ def test_magsafe_deep_link_renders_both_observations(molecule_chromium, width):
             assert changed[0]["y"] == pytest.approx(-10 - 4 * math.exp(-(.8 ** 2)), abs=.001)
             assert changed[1]["y"] == 0
         assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
+@pytest.mark.skipif("webkit" not in os.environ.get("STUDIO_BROWSERS", "chromium").split(","), reason="Requires the existing Pages WebKit lane")
+@pytest.mark.parametrize("width", [320, 390, 1280])
+def test_magsafe_webkit(playwright, width):
+    """WebKit layout and real pointer/touch-tap simulation; neither CDP nor physical iPhone evidence."""
+    with playwright.webkit.launch() as browser:
+        _magsafe_deep_link(browser, width)
+        if width != 390:
+            _magsafe_controlled_pose(browser, width, cdp_touch=False, check_scroll=True)
+        assert not browser.contexts, "a MagSafe WebKit context leaked"
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
