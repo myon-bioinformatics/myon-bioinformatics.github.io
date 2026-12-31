@@ -17,7 +17,7 @@ import html
 WORKSPACE_CSS = """
 .ui-model-workspace-box{display:grid;gap:.5rem;margin-top:.75rem;padding:.65rem;border:1px solid var(--ui-border,#8888);border-radius:var(--ui-radius,8px);background:var(--ui-panel,transparent);min-width:0;box-sizing:border-box}
 .ui-model-voice{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.5rem;padding:.5rem;border:1px solid transparent;border-radius:var(--ui-radius,8px);min-width:0;box-sizing:border-box}
-.ui-model-voice[data-on]{position:sticky;top:8px;bottom:8px;z-index:3;border-color:var(--ui-accent,#c2410c);background:var(--ui-bg,Canvas)}
+.ui-model-voice[data-on]{position:sticky;top:8px;bottom:72px;z-index:3;border-color:var(--ui-accent,#c2410c);background:var(--ui-bg,Canvas)}
 .ui-model-voice .ui-button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .ui-model-voice output{flex:1 1 8rem;min-width:0;overflow-wrap:anywhere}
 .ui-model-voice output:empty{display:none}

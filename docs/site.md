@@ -11353,8 +11353,8 @@ panel:
 | `bar` | `labels`（同じ名前は1回だけ）・`values` | `title`、`name`、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`、`orientation`（`v`、ほかに `h`）、`annotations` |
 | `stacked-bar` | `labels`（1〜100）・`series`（1〜16。1件は `name`・`values`、省ける `color`） | `title`、`orientation`（`h`、ほかに `v`）、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`（3つとも図の数字に出る）、`barmode`（`stack`、ほかに `relative`・横に並べる `group`。`stack` は負の数を書けない）、`annotations` |
 | `pie` | `labels`・`values`（1〜64。0 以上で合計は正） | `title`、`colors`（`#RRGGBB` を項目の数だけ）、`hole`（0、0.9 未満でドーナツ）、`textinfo`（`label+percent`、ほかに `percent`・`label`・`value`・`label+value`・`label+value+percent`・`none`）、`sort`（`false`）、`annotations` |
-| `series` | `x`・`y` | `name`、`title`、`x_title`、`y_title`、`mode`（`lines+markers`、ほかに `lines`・`markers`）、`x_guides`・`y_guides`（下・中央・上の3つを小さい順に）、`point_labels`、`axes`、`annotations` |
-| `multi-series` | `series`（1件は `x`・`y`、省ける `name`・`mode`（`lines`、ほかに `markers`・`lines+markers`）・`color`（`#RRGGBB`）・`dash`・`point_labels`） | `title`、`x_title`、`y_title`、`shapes`（64まで）、`axes`、`annotations` |
+| `series` | `x`・`y` | `name`、`title`、`x_title`、`y_title`、`mode`（`lines+markers`、ほかに `lines`・`markers`）、`x_guides`・`y_guides`（下・中央・上の3つを小さい順に）、`point_labels`、`axes`、`annotations`、`equal_axes`（数値座標を等尺にする）、`width`・`height`・`font_size`（任意の図寸法と文字サイズ） |
+| `multi-series` | `series`（1件は `x`・`y`、省ける `name`・`mode`（`lines`、ほかに `markers`・`lines+markers`）・`color`（`#RRGGBB`）・`dash`・`point_labels`） | `title`、`x_title`、`y_title`、`shapes`（64まで）、`axes`、`annotations`、`equal_axes`（数値座標を等尺にする）、`width`・`height`・`font_size`（任意の図寸法と文字サイズ） |
 | └ `shapes` の1件 | `type`（`rect`・`circle`・`line`）・`x0`・`x1`・`y0`・`y1` | `xref`（`x`・`x domain`・`paper`）、`yref`（`y`・`y domain`・`paper`）、`fillcolor`（`#RRGGBB`。`line` には書けない）、`opacity`（0〜1）、`layer`（`above`・`below`）、`line`（`color`・`width`（0〜16 px）・`dash`） |
 | `gif-series` | `series`（1件は2点以上の `x`・`y`、省ける `name`・`color`。ほかの項目は書けない） | `title`、`x_title`、`y_title`、`width`（360、80〜800 px）、`height`（200、60〜600 px）、`frames`（24、2〜120）、`delay_cs`（1コマの長さ、1/100 秒単位。8、1〜65535）、`smear`（`false`）、`highlights`（64まで。1件は `series`・`point`・`style`（`ring`・`box`）・`label`、同じ点には1つ） |
 | `gif-chain` | `frames`（2〜240。1件は節の `[x, y]` を2つ以上並べるか、`step`（0 以上で増える整数）と `nodes`。節の数はどのコマも同じ） | `title`、`x_title`、`y_title`、`width`（360、80〜800 px）、`height`（200、60〜600 px）、`delay_cs`（1コマの長さ、1/100 秒単位。8、1〜65535）、`smear`（`false`）、`color`（`#38bdf8`）、`axes`（`label`・`unit`・`type` だけ、`type` は `continuous`） |
@@ -19341,6 +19341,35 @@ examples:
 ```
 ::::
 
+::::details 🌀 複素平面の巡回群（16）
+位相番号0は回転しない単位元です。一周後も同じ点に戻ります。
+
+```toon
+examples:
+  tool: rotation-studio
+  into: "#rotation-cyclic-order"
+  groups[1]:
+    - title: 🌀 巡回群の位数
+      rows[16]{write,shows,note}:
+        "1",C1,単位元だけ
+        "2",C2,周期格子の対称性を持つ
+        "3",C3,周期格子の対称性を持つ
+        "4",C4,周期格子の対称性を持つ
+        "5",C5,周期格子の対称性とは別
+        "6",C6,周期格子の対称性を持つ
+        "7",C7,周期格子の対称性とは別
+        "8",C8,周期格子の対称性とは別
+        "9",C9,周期格子の対称性とは別
+        "10",C10,周期格子の対称性とは別
+        "11",C11,周期格子の対称性とは別
+        "12",C12,周期格子の対称性とは別
+        "13",C13,周期格子の対称性とは別
+        "14",C14,周期格子の対称性とは別
+        "15",C15,周期格子の対称性とは別
+        "16",C16,周期格子の対称性とは別
+```
+::::
+
 ::::details 🎨 文字・時刻・画面デザイン（12）
 ```toon
 examples:
@@ -19391,7 +19420,7 @@ examples:
   tool: rotation-studio
 ```
 
-::::details 📝 デザインと言葉を書きかえる（6）
+::::details 📝 デザインと言葉を書きかえる（7）
 変える行だけを書いています。残りはもとの原稿のままです。
 
 :::samples 回転工房の原稿
@@ -19459,6 +19488,49 @@ words:
   time_axis: 時刻 [s]
   energy_axis: 回るエネルギー [J]
   loss_axis: へったエネルギー [J]
+```
+---
+**🔤 複素平面の図と検算の名前**
+
+```text
+app: rotation-studio
+words:
+  complex_title: 🌀 複素数を回す
+  complex_intro: 複素数の回転と格子の対称性を見ます。
+  complex_generator: 回す元
+  complex_lattice: 格子の形
+  complex_trace: 2cos(2π/n)
+  complex_oblique: 斜めの格子
+  complex_rectangular: 長方形の格子
+  complex_square_gaussian: 正方形の格子 Z[i]
+  complex_hexagonal_eisenstein: 六方の格子 Z[ω]
+  complex_angles: 一周の位相の順番
+  complex_choose: 巡回群の位数を選ぶ
+  complex_phase: 位相の番号 k
+  complex_coordinates: 実部と虚部の座標
+  complex_identity: 回らない元
+  complex_closure: ひと回り後
+  complex_integer_coordinate: 整数環の座標
+  complex_nonlattice: 周期的な平面格子の対称性はない
+  complex_projection: 位相番号は整数で、図の座標は近似値です。
+  complex_loading: 記録を開いています。
+  complex_unavailable: 開けなかったので前の図を残します。
+  complex_integer: 整数環の係数を並べて見ます。
+  complex_real: 実部 Re
+  complex_imag: 虚部 Im
+  complex_action: 複素座標の作用素と個々のベクトルの回帰は別です。
+  complex_operator_order: 作用素が戻る回数
+  complex_initial: はじめの座標
+  complex_vector_period: ベクトルが戻る回数
+  complex_norm_error: ノルム二乗のずれ
+  complex_not_returned: 観測中は戻らなかった
+  complex_orbit: 複素座標の軌跡
+  complex_bloch_title: 格子環の検算
+  complex_bloch_note: 固有値の単位 eV と時間発展率 s⁻¹ は区別します。
+  complex_bloch_ev: 固有値 [eV]
+  complex_bloch_rate: 模型値 [s⁻¹]
+  complex_bloch_error: Bloch 解との差
+  complex_source: 記録の原本と検算
 ```
 ---
 **❌ 断られる：並べかえ** `regions` で操作と図の順は変えられません。
@@ -20368,7 +20440,7 @@ hints[7]{target,title,text}:
 
 # 🧊 3D工房
 
-頂点と三角形の面で立体を作り、つかんで動かします。入力は端末の外へ出ません。
+頂点と三角形の面で立体を作り、つかんで動かします。入力は端末の外へ出ません（🌐 で聞く声を除く）。
 
 ```toon
 app: model-studio
@@ -23777,9 +23849,9 @@ words:
   complex_not_returned: 観測内に回帰せず
   complex_orbit: 複素座標ごとの軌跡（最初の例）
   complex_bloch_title: 格子環の固有値・量子ウォークの検算
-  complex_bloch_note: 同じ Cₙ の環でも、SSIS の固有値は eV、FFSS は時間発展の結合率 s⁻¹ に基づく模型値です。数値の単位は同一視しません。値は各提供元の記録です。
-  complex_bloch_ev: SSIS 固有値 [eV]
-  complex_bloch_rate: FFSS Bloch 模型値 [s⁻¹]
+  complex_bloch_note: 同じ Cₙ の環でも、閉形式の固有値は eV、時間発展の値は結合率 s⁻¹ に基づく模型値です。数値の単位は同一視しません。値は各提供元の記録です。
+  complex_bloch_ev: 閉形式の固有値 [eV]
+  complex_bloch_rate: Bloch 時間発展模型値 [s⁻¹]
   complex_bloch_error: Bloch 解との最大誤差
   complex_source: 正規の原本記録・検算
 ```
@@ -23795,7 +23867,7 @@ words:
 | 🎞️ 記録時刻 | 見たい時刻を選びます |
 | 🎨 任意の外観 | 📂 画像や 🔤 文字・絵文字を回します。慣性は仮定の値のままです |
 | 📈 同じ物体で抵抗を比べる | 4つの抵抗のエネルギーと損失を、同じ時刻のグラフで比べます |
-| 🌀 複素平面の回転と巡回群 | 1〜16の巡回群（位相0は単位元）、結晶格子、複素座標の作用素の位数・ベクトルの初回帰を、Aoi・SSIS・FFSS の記録から確認します |
+| 🌀 複素平面の回転と巡回群 | 1〜16の巡回群（位相0は単位元）、結晶格子、複素座標の作用素の位数・ベクトルの初回帰を、正規の検算記録から確認します |
 
 ### 🧪 仮定と条件
 

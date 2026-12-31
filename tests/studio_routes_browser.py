@@ -609,7 +609,11 @@ def test_studio_csp_admits_the_tools_chrome(browser, studio_origin, mobile):
         studio = _studio(page, studio_origin, "slide-studio")
         policy = studio.evaluate("document.querySelector('meta[http-equiv=Content-Security-Policy]').content")
         scripts = re.search(r"script-src ([^;]*);", policy)[1].split()       # ❓ 💡 the manuscript's help: only by their hashes
-        assert scripts[:2] == ["'self'", "https://myon-bioinformatics.github.io"] and all(s.startswith("'sha256-") for s in scripts[2:]), scripts
+        assert scripts[:3] == ["'self'", "https://myon-bioinformatics.github.io", "'wasm-unsafe-eval'"] and all(s.startswith("'sha256-") for s in scripts[3:]), scripts
+        # Japanese handwriting compiles local WASM, never arbitrary JS or external workers/fetch.
+        assert "'unsafe-eval'" not in scripts and "'unsafe-inline'" not in scripts
+        assert re.search(r"(?:^|; )worker-src ([^;]+);", policy)[1].split() == ["'self'"]
+        assert re.search(r"(?:^|; )connect-src ([^;]+);", policy)[1].split() == ["'self'"]
         expect(page.locator(".ui-chrome [data-clock]")).to_have_text(re.compile(r"^\d\d:\d\d:\d\d$"))
         box = page.locator('.ui-chrome [data-menu="spots"] > summary').bounding_box()
         assert (box["width"], box["height"]) == ((40, 40) if mobile else (48, 48)), box
@@ -1484,6 +1488,13 @@ def test_the_page_is_read_aloud_by_the_scrolls_voice(engine, playwright):
         heading.wait_for(state="visible")
         page.locator("#examples-panel ruby").first.wait_for(state="attached")
         page.locator(".ui-chrome[data-js] [data-ui-read][data-js]").wait_for(state="attached")
+        gear = page.locator('.ui-chrome [data-menu="settings"] > summary')
+        gear.tap()
+        choice = page.locator("[data-ui-read-voice]")
+        expect(choice).to_be_visible()
+        expect(choice).to_have_value("")  # the registered local Japanese voice remains the default
+        gear.tap()  # opening settings never starts the reader or fetches its voice
+        assert page.locator("[data-ui-read]").get_attribute("data-state") == "off"
         assert voices == []
         panel, reading = page.locator("[data-ui-read]"), page.locator("[data-ui-reading]")
         page.locator("[data-ui-read-start]").tap()
@@ -2926,11 +2937,11 @@ def test_model_studio_voice_is_pressed_on_heard_at_once_and_stopped(molecule_chr
         expect(heard).to_have_text("🤔「そうですね」は動かし方の言葉にありません。")
         assert pose.inner_text() == moved
         # 👁️ the sign that it listens, which is also the way out, stays in sight beside the solid and beside the box below it
-        for part in ("#model-view", "#model-cmd"):
-            page.locator(part).evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+        for part, block in (("#model-view", "center"), ("#model-view", "end"), ("#model-cmd", "center")):   # "end": above the page's own foot
+            page.locator(part).evaluate("(el, block) => el.scrollIntoView({block, behavior: 'instant'})", block)
             page.wait_for_timeout(200)
             expect(ear).to_be_in_viewport(ratio=1)
-            assert ear.evaluate("el => { const b = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)); }"), part
+            assert ear.evaluate("el => { const b = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)); }"), (part, block)
         # ✋ the hand finishes first, then what was said is done
         if not touch:
             page.locator("#model-stage").evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
@@ -5871,7 +5882,7 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         page.locator("#video-stop").click()
         expect(page.locator("#video-overlays span")).to_have_text(["表示一", "表示二"])
         motion_fold(page, "#video-extra-display")
-        page.locator("[data-video-track='display-1'] button").click()
+        page.locator("[data-video-track='display-1']").get_by_role("button", name="トラックを削除", exact=True).click()
         expect(page.locator("#video-overlays span")).to_have_text(["表示二"])
         expect(page.locator("#video-add-display")).to_be_focused()
         page.locator("#video-add-display").click()
@@ -7484,6 +7495,7 @@ def _recognize_synthetic_japanese_line(page, panel, requests):
     assert any("kana-power-single/" in url for url in requests)
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with the pinned local Japanese handwriting model")
 @pytest.mark.parametrize("width", [320, 1280])
 def test_workbench_japanese_handwriting_updates_only_selected_text(staged_chromium, width):
     origin = os.environ["STUDIO_ORIGIN"]
@@ -7521,6 +7533,7 @@ def test_workbench_japanese_handwriting_updates_only_selected_text(staged_chromi
         assert not errors
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with the pinned local Japanese handwriting model")
 @pytest.mark.parametrize("width", [320, 1280])
 def test_slide_tab_discards_unconfirmed_japanese(staged_chromium, width):
     origin = os.environ["STUDIO_ORIGIN"]
@@ -7551,6 +7564,7 @@ def test_slide_tab_discards_unconfirmed_japanese(staged_chromium, width):
         assert not [url for url in requests if url.startswith(("http://", "https://")) and not url.startswith(origin + "/")]
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with the pinned local Japanese handwriting model")
 @pytest.mark.parametrize("width", [320, 1280])
 def test_video_japanese_handwriting_only_updates_text_annotation(staged_chromium, width):
     origin = os.environ["STUDIO_ORIGIN"]
