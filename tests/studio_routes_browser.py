@@ -2319,7 +2319,7 @@ def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chrom
         # ✋ carried: while it is held its middle stays by the finger, and only its place changes
         near = drag(start, (56, 32), look=seen)
         assert math.dist(near, (start[0] + 56, start[1] + 32)) < 24, (start, near)
-        expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
+        expect(page.locator("#model-view + #model-status")).to_have_text("✅ 移動しました（原形の座標はそのまま）。")   # said beside the solid
         placed = middle(0)
         assert placed != first and placed[2] == first[2] and source.input_value() == shape
         page.locator("#model-undo").click()
