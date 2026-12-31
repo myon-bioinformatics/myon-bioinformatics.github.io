@@ -1887,6 +1887,33 @@ def test_everyday_words_do_what_they_say():
     assert got["turned"] == [[[1, 0, 0], [0, 1, 0]], [[-1, 0, 0], [0, -1, 0]], [[0, 1, 0], [-1, 0, 0]], [[0, -1, 0], [1, 0, 0]]]
 
 
+def test_what_a_recogniser_writes_means_what_was_said():
+    """🎙️ Numbers in kanji, a full stop, a degree sign and the usual wrong characters lead to the same operation as the typed words; ordinary talk leads to none."""
+    pairs = {"右に一": "右に1", "左に二点五動かして。": "左に2.5", "四十五度回して。": "45度回して", "45°回して": "45度回して", "x軸に三十°": "x軸に30度", "百二十度回して": "120度回して",
+             "二倍": "2倍", "三つ右": "右に3", "閉まって": "しまって", "もう一つ。": "もう1つ", "物体一をしまって": "物体 1をしまって", "x=マイナス2": "x=-2", "違う。": "元に戻して",
+             "間違えた": "元に戻して", "もう一度": "やり直して", "戻ってきて。": "戻ってきて"}
+    same, talk, hush = workspace_answers("""const op=text=>parseWorkspaceCommand(text,start(),say).op??null,plain=text=>JSON.stringify(op(text));
+      console.log(JSON.stringify([value.pairs.map(([heard,typed])=>[heard,plain(heard)===plain(typed)||plain(heard)+plain(typed)]),value.talk.map(op),value.hush.map(op)]));""",
+        {"pairs": list(pairs.items()), "talk": ["今日はいい天気", "一緒に行こう", "そうですね"], "hush": ["マイクを止めて", "聞くのをやめて", "音声オフ"]})
+    assert dict(same) == dict.fromkeys(pairs, True) and talk == [None] * 3 and hush == [{"type": "hush"}] * 3
+
+
+def test_the_voice_mode_is_off_until_pressed_and_names_where_the_sound_goes():
+    """🎙️ Both buttons start unpressed and hidden (the browser is asked first), the places are named on them, and the words for every state are written."""
+    import pysaiyanweboo as ui
+    from scripts import model_studio as model
+    page = model.model_panel(ui)["tools/#model-studio"]
+    assert re.findall(r'data-voice="(\w+)" aria-pressed="(\w+)" (hidden)>([^<]+)<', page) == [
+        ("device", "false", "hidden", "🔒 声で動かす（端末内だけで聞く）"), ("outside", "false", "hidden", "🌐 声で動かす（提供元へ送って聞く）")]
+    assert page.count("voice.start(") == 1 and "button.dataset.voice" in page and "getUserMedia" not in page
+    _, words, _ = PAGES._rich().app_words(SITE_READ(model.SOURCE), "model-studio")
+    from pswlib.sources import js_source
+    source = js_source("voice.js")
+    ends = set(re.findall(r'"(denied|silent|network|unavailable|quiet)"', source))
+    assert len(ends) == 5 and all(words["voice_" + key] for key in {*ends, "preparing", "live", "heard", "lost", *("note_" + place for place in ("device", "download", "outside", "none"))})
+    assert all("提供元" in words["voice_note_" + place] for place in ("device", "download", "outside"))
+
+
 def test_a_virtual_tool_is_a_solid_that_remembers_what_was_dialled():
     """☎️ The manuscript's tools: a closed solid wound outward, put down beside the rest; what is entered stays with the object through a step back, a throw and a file."""
     from scripts import model_studio as model

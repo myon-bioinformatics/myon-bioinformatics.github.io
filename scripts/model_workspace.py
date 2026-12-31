@@ -16,6 +16,12 @@ import html
 
 WORKSPACE_CSS = """
 .ui-model-workspace-box{display:grid;gap:.5rem;margin-top:.75rem;padding:.65rem;border:1px solid var(--ui-border,#8888);border-radius:var(--ui-radius,8px);background:var(--ui-panel,transparent);min-width:0;box-sizing:border-box}
+.ui-model-voice{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.5rem;padding:.5rem;border:1px solid transparent;border-radius:var(--ui-radius,8px);min-width:0;box-sizing:border-box}
+.ui-model-voice[data-on]{position:sticky;top:8px;bottom:8px;z-index:3;border-color:var(--ui-accent,#c2410c);background:var(--ui-bg,Canvas)}
+.ui-model-voice .ui-button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.ui-model-voice output{flex:1 1 8rem;min-width:0;overflow-wrap:anywhere}
+.ui-model-voice output:empty{display:none}
+.ui-model-voice small{flex:1 1 100%;color:var(--ui-muted,inherit)}
 .ui-model-ws-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem;min-width:0}
 .ui-model-ws-title{font-weight:600;font-size:.95rem}
 .ui-model-pose-out{font-family:var(--ui-font-mono);font-size:.82rem;color:var(--ui-muted,inherit);overflow-wrap:anywhere}
@@ -374,17 +380,24 @@ const numToken = s => {
   return Number.isFinite(n) ? n : NaN;
 };
 
+/** 一二三 (十一 and 四十五 too), 点, マイナス and ° as a recogniser may write them; a word like 一緒 stays a word. */
+const spokenNumbers = text => text.replace(/[〇一二三四五六七八九十百]+(?![緒番旦気])/g, run => {
+  let sum = 0, n = 0;
+  for (const ch of run) { const unit = {十: 10, 百: 100}[ch]; if (unit) { sum += (n || 1) * unit; n = 0; } else n = n * 10 + "〇一二三四五六七八九".indexOf(ch); }
+  return String(sum + n);
+}).replace(/(\d)点(\d)/g, "$1.$2").replace(/[°˚]/g, "度").replace(/マイナス(?=\d)/g, "-");
+
 /** 💬 Everyday words into the same operations: ``say`` is the manuscript's table of words, read from the top; ``right`` is the axis and sign that points
  * right on the screen. An object named in the text is the one meant, else the selected one. */
 function plainCommand(text, state, say, right) {
-  let rest = text.toLowerCase().replace(/\s+/g, "");
+  let rest = spokenNumbers(text.toLowerCase().replace(/\s+/g, ""));
   const named = [...state.objects].map(obj => [normalizeCmdText(obj.label).toLowerCase().replace(/[^\p{L}\p{N}-]/gu, ""), obj]).sort((a, b) => b[0].length - a[0].length).find(([label]) => rest.includes(label));
   if (named) rest = rest.replaceAll(named[0], "");
   const obj = named?.[1] ?? findObj(state), id = named?.[1].id, all = /全部|全て|すべて|みんな/.test(rest), numbers = (rest.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number), [n] = numbers;
   const spots = [...rest.matchAll(/([xyz])(?:=|:|は|を)?(-?\d+(?:\.\d+)?)/g)].map(m => ["xyz".indexOf(m[1]), +m[2]]), op = more => ({ok: true, op: {...more, ...id ? {id} : {}}});
   if (spots.length && !/度|軸/.test(rest)) return op({type: "move", relative: false, position: obj.pose.position.map((v, axis) => spots.findLast(([at]) => at === axis)?.[1] ?? v)});
   const kind = say.find(row => row.words.split(" ").some(word => rest.includes(word)))?.op;
-  if (kind === "undo" || kind === "redo") return {ok: true, op: {type: kind}};
+  if (kind === "undo" || kind === "redo" || kind === "hush") return {ok: true, op: {type: kind}};
   if (kind === "reset") return op({type: "reset_pose"});
   if (kind === "recall") return op({type: id ? "recall" : "recall_all"});
   if (kind === "stow") return op({type: all ? "stow_all" : "stow"});
@@ -592,6 +605,13 @@ function hydrateWorkspace(data) {
 """
 
 DIGITS = "1234567890"
+
+
+def voice_bar_html(words: dict[str, str]) -> str:
+    """🎙️ The voice mode, off until pressed: a button for each place the sound may go (shown once the browser has said which it has), what was heard, and that place in words."""
+    esc = {k: html.escape(v, quote=True) for k, v in words.items() if k.startswith("voice_")}
+    buttons = "".join(f'<button type="button" class="ui-button" data-voice="{place}" aria-pressed="false" hidden>{esc["voice_" + place]}</button>' for place in ("device", "outside"))
+    return f'<div id="model-voice" class="ui-model-voice" role="group" aria-label="{esc["voice_label"]}">{buttons}<output id="model-heard" aria-live="off"></output><small id="model-voice-note"></small></div>'
 
 
 def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[dict]) -> str:
