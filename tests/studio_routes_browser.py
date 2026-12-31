@@ -800,10 +800,16 @@ def test_studio_has_one_tools_destination(browser, studio_origin, mobile, route)
         home = page.locator(".ui-chrome a.ui-world-home")
         expect(home).to_be_visible()
         icon = home.locator("img.ui-world-favicon")
-        expect(icon).to_be_visible()
+        expect(home).to_have_count(1)
+        expect(page.locator(".ui-chrome .ui-gaze")).to_have_count(0)
+        if route == "home":
+            expect(icon).to_be_visible()
+            page.wait_for_function("() => document.querySelector('img.ui-world-favicon')?.naturalWidth === 32")
+            assert icon.evaluate("e => [e.width, e.height]") == [32, 32]
+        else:
+            expect(icon).to_be_hidden()
+            expect(home.locator("[data-header-glyph]")).to_have_text("📽️")
         expect(icon).to_have_attribute("alt", "")
-        page.wait_for_function("() => document.querySelector('img.ui-world-favicon')?.naturalWidth === 32")
-        assert icon.evaluate("e => [e.width, e.height]") == [24, 24]
         assert home.get_attribute("aria-label")
         home.click()
         page.wait_for_url(target)
@@ -871,6 +877,10 @@ def test_workshop_draws_round_face_header_preference(staged_chromium, request, w
         toon.fill("not_a_face: true")
         expect(editor.locator("[data-face-error]")).to_contain_text("TOONを読めません", timeout=180000)
         expect(face.locator('[fill="#1565c0"]')).to_have_count(1)
+        assert page.evaluate("localStorage.getItem('pswb-header-face:myon-portfolio')") == stored
+        page.evaluate("location.hash = '#maps'")
+        expect(home.locator("[data-header-glyph]")).to_have_text("📍")
+        expect(face).to_be_hidden()
         assert page.evaluate("localStorage.getItem('pswb-header-face:myon-portfolio')") == stored
         page.evaluate("location.hash = '#home'")
         page.wait_for_function("uiViews.current === 'home'")
@@ -1434,7 +1444,7 @@ def test_the_restore_spell_code_carries_the_site_to_another_browser(engine, play
     stored = "() => Object.fromEntries(Object.keys(localStorage).map(key => [key, localStorage.getItem(key)]))"
     told = lambda value: json.dumps(value, ensure_ascii=False, separators=(",", ":"))   # noqa: E731
     said_in = {"ui-chrome:tools-chrome": '{"lang":"ja"}'}
-    kept = {**said_in, "pswb-theme": "green", "pswb-face-style": "solid", "portfolio-world:favorites/1": '{"stars":["village-spot-inn"]}',
+    kept = {**said_in, "pswb-theme": "green", "portfolio-world:favorites/1": '{"stars":["village-spot-inn"]}',
             "portfolio-map-pins/1": told([{"lat": round(rng.uniform(26, 43), 6), "lon": round(rng.uniform(127, 143), 6), "label": f"📍 {n}"} for n in range(rng.randint(2, 6))]),
             "ui-world-rpg:overworld-map": told({"world": "overworld", "data": {"exp": rng.randrange(9999), "gold": rng.randrange(9999), "note": "🍠やくそう"}}),
             "pswb-drafts:portfolio-song-octave": str(rng.randint(2, 6)), "dragowing-heatmap/2:source": f"{rng.randrange(99)},=A1*2",
@@ -1463,9 +1473,10 @@ def test_the_restore_spell_code_carries_the_site_to_another_browser(engine, play
         now = page.evaluate(stored)
         lives = ("ui-world", "ui-chrome")                                                                 # the page itself adds to these two once it runs
         assert {key: now.get(key) for key in kept if not key.startswith(lives)} == {key: value for key, value in kept.items() if not key.startswith(lives)}
+        assert "pswb-face-style" not in now and "pswb-face" not in now
 
     try:
-        source = visit("/", {**kept, "pswb-clip": '["copied"]', "another-project": "stays home"})
+        source = visit("/", {**kept, "pswb-face-style": "solid", "pswb-face": '{"head":"#7c3aed"}', "pswb-clip": '["copied"]', "another-project": "stays home"})
         unfold(source)
         assert not [url for url in sent if "spell.mjs" in url or "qr.mjs" in url]                       # loaded at the press
         source.locator(root + '[data-spell="qr"]').click()
@@ -6667,7 +6678,8 @@ def test_pdf_studio_direct_frame_edit_synthetic(staged_chromium, width):
     geometry = {"unit": "0.01pt", "page": {"width": 20000, "height": 30000},
                 "x": [1000, 2000, 9000, 10000], "y": [4000, 6000, 10000, 10030],
                 "rects": [{"l": 1, "t": 0, "r": 2, "b": 1}, {"l": 0, "t": 2, "r": 3, "b": 3}],
-                "strokes": [{"x1": 2000, "y1": 18000, "x2": 18000, "y2": 18000, "width": 30, "dash": []}],
+                "strokes": [{"x1": 2000, "y1": 18000, "x2": 18000, "y2": 18000, "width": 30, "dash": []},
+                            {"x1": 1000, "y1": 10015, "x2": 10000, "y2": 10015, "width": 30, "dash": []}],
                 "texts": [{"id": "p1-t001", "x": 2000, "y": 3000, "size": 900, "width": 4500,
                            "font": "MS-Mincho", "text": "Synthetic label", "source": "pdf-text"}]}
     case = {"id": "geometry", "label": "Synthetic blank geometry",
@@ -6752,6 +6764,30 @@ def test_pdf_studio_direct_frame_edit_synthetic(staged_chromium, width):
         expect(shape).to_have_attribute("width", str(after))
         expect(frame.locator("[data-pdf-text-id]")).to_have_attribute("x", "2000")
         expect(page.locator("#pdf-studio-text-unlock")).not_to_be_checked()
+        # The authored stroke lies exactly on the earlier, filled thin rectangle.
+        # Select either element deliberately, then move only the chosen stroke.
+        band = frame.locator("svg > rect").nth(1)
+        line = frame.locator("svg > line").last
+        before_band = band.evaluate("e=>[e.getAttribute('x'),e.getAttribute('y'),e.getAttribute('width'),e.getAttribute('height')]")
+        before_line = line.evaluate("e=>[e.getAttribute('x1'),e.getAttribute('y1'),e.getAttribute('x2'),e.getAttribute('y2')]")
+        drag(band, 0, 0)
+        next_frame = page.locator("#pdf-studio-frame-next")
+        expect(next_frame).to_be_enabled()
+        # Touch coordinates are pixel-quantized, so either nearby target may
+        # be nearest. The explicit selector must reach both.
+        if next_frame.inner_text().endswith(" 線）"):
+            next_frame.click()
+        expect(next_frame).to_contain_text(" 矩形）")
+        expect(frame.locator("[data-pdf-frame-handle='e']")).to_have_count(1)
+        next_frame.click()
+        expect(next_frame).to_contain_text(" 線）")
+        expect(frame.locator("[data-pdf-frame-handle='first']")).to_have_count(1)
+        drag(band, 9, 16, cancel=True)
+        assert line.evaluate("e=>[e.getAttribute('x1'),e.getAttribute('y1'),e.getAttribute('x2'),e.getAttribute('y2')]") == before_line
+        drag(band, 9, 16)
+        moved_line = line.evaluate("e=>[e.getAttribute('x1'),e.getAttribute('y1'),e.getAttribute('x2'),e.getAttribute('y2')]")
+        assert moved_line != before_line
+        assert band.evaluate("e=>[e.getAttribute('x'),e.getAttribute('y'),e.getAttribute('width'),e.getAttribute('height')]") == before_band
         with page.expect_download() as saved:
             page.evaluate("document.dispatchEvent(new CustomEvent('ui-chrome-action',{bubbles:true,detail:{key:'geometry-toon'}}))")
         data = saved.value.path().read_bytes()
@@ -6760,12 +6796,19 @@ def test_pdf_studio_direct_frame_edit_synthetic(staged_chromium, width):
         rect = g["rects"][0]
         assert g["x"][rect["l"]] == moved and g["x"][rect["r"]]-moved == after
         assert g["texts"] == geometry["texts"] and g["page"] == geometry["page"]
+        assert g["strokes"][0] == geometry["strokes"][0]
+        assert [g["strokes"][1][key] for key in ("x1","y1","x2","y2")] == list(map(int, moved_line))
+        r = g["rects"][1]
+        assert [g["x"][r["l"]],g["y"][r["t"]],g["x"][r["r"]],g["y"][r["b"]]] == [1000,10000,10000,10030]
+        # Reselect first rect so the existing per-shape reset still exercises it.
+        drag(shape, 0, 0)
         page.locator("#pdf-studio-frame-reset").click()
         expect(shape).to_have_attribute("x", "2000")
         page.locator("#pdf-studio-text-file").set_input_files({"name": "synthetic.toon", "mimeType": "text/plain", "buffer": data})
         expect(page.locator("#pdf-studio-status")).to_contain_text("枠線・文字の修正を読み込みました")
         expect(shape).to_have_attribute("x", str(moved))
         expect(shape).to_have_attribute("width", str(after))
+        assert line.evaluate("e=>[e.getAttribute('x1'),e.getAttribute('y1'),e.getAttribute('x2'),e.getAttribute('y2')]") == moved_line
         expect(page.locator("#pdf-studio-frame-unlock")).not_to_be_checked()
         expect(frame.locator("[data-pdf-frame-editor]")).to_have_count(0)
         with page.expect_download() as saved:

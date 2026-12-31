@@ -264,18 +264,18 @@ def oss_doors(*outputs: str) -> tuple[dict, ...]:
     return tuple({'label': f"📜 {row['name'].rpartition('/')[2]}"[:40], 'href': row['href']} for row in oss(*names))   # 🐙 the name and its GitHub page
 
 
-def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = True, samples: frozenset = frozenset(),
+def tools_site(prefix: str = '../', tools: dict | None = None, *, samples: frozenset = frozenset(),
                doors: tuple[dict, ...] | None = None, oss: tuple[dict, ...] = ()) -> dict:
     """🧰 What this site says of itself to PySaiyanWeBoo's ``add_site_chrome`` (its ``site``), for a page ``prefix`` below the root:
-    🏠 back to the cards (``home=False``: the front page itself), ``tools``, the emoji the page adds (``{'🔗': {'label': …, 'links': […]}}``),
+    🏠 back to the cards (also on the front page), ``tools``, the emoji the page adds (``{'🔗': {'label': …, 'links': […]}}``),
     the cards' titles after what the page says of itself on the board, the cards' names in 🌐's languages (``tools_words``), 🚪 every
     page one step from the front page (``front_doors``, with ``samples``, what was recorded for it) and, after the pull-down, 🐦 who
     made the site (``front_page.about``: a card with the 👋 and the links), and 📜 ``oss``, the side's 🚪 rows for the OSS the page's modules come from (``oss_doors``). 🗒️ is each page's own."""
     if doors is None:
         doors = front_doors(samples=frozenset(samples))
-    return {'home': prefix + 'index.html#tools' if home else False,
+    return {'home': prefix + 'index.html#tools',
             'favicon': prefix + 'assets/brand/favicon-32x32.png',
-            **({'face_preference': 'myon-portfolio'} if home else {}), 'table_spacing': 'narrow', 'tools': tools or {},
+            'face_preference': 'myon-portfolio', 'table_spacing': 'narrow', 'tools': tools or {},
             'items': [{'text': card['title']} for card in _front_module().PORTAL], 'words': tools_words(),
             'door': [{'emoji': '🏠', 'label': 'Tools', 'href': prefix + 'index.html#tools'},         # 🌐 the names are the chrome's words (data-words)
                      *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in doors)],
@@ -289,15 +289,15 @@ def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = T
 @functools.lru_cache(maxsize=None)
 def spell_keys() -> dict[str, tuple[str, ...]]:
     """📜 What ⚙️'s 復活の呪文 carries on this site (PySaiyanWeBoo's ``spell``): everything it keeps in this browser, in groups to tick,
-    the ones one QR code should hold first ahead. 🎨 the colors, 🫧 and 💻 ⇄ 📱 of every page with 🌐 ⭐ and the front page's view; 🌍 each area of
+    the ones one QR code should hold first ahead. 🎨 the colors and 💻 ⇄ 📱 of every page with 🌐 ⭐ and the front page's view; 🌍 each area of
     the world (``ui-world:<id>-map``: its ⭐ 🌐 🏷️ 🫥 🎒), the ⭐ they share and 🧙 the adventure of each that has one
     (``ui-world-rpg:<id>-map``); 📍 the map's pins; 🎼 the song and its keys; 📝 the drafts of the workshops (``data-ui-draft``: each tool's design,
     the checklists) and DRAgoWing's table with its look; 🎞️ the slides and their screen's design; 📋 what was copied, which starts unticked. Exact names, or this site's own prefix: other projects share
-    this origin. Left out on purpose: 🎙️ the recorded pads (IndexedDB: sound) and ``portfolio-warm-v1`` (each device says yes to its own download)."""
+    this origin. Left out on purpose: 🎙️ the recorded pads (IndexedDB: sound) the saved header face (device-local) and ``portfolio-warm-v1`` (each device says yes to its own download)."""
     shell = _sibling('scripts/world_shell.py')
     areas = [_world().example_data(spec) for spec in dict.fromkeys(spec for spec, _ in shell.SPACES.values())]
     designs = dict.fromkeys(('model', *(tool['id'] for tool in _front_module().portal_tools())))
-    return {'🎨 設定': ('pswb-theme', 'pswb-labels', 'pswb-face', 'pswb-face-style', 'ui-chrome:tools-chrome', 'site:view-mode', 'site:view-mode-base'),
+    return {'🎨 設定': ('pswb-theme', 'pswb-labels', 'ui-chrome:tools-chrome', 'site:view-mode', 'site:view-mode-base'),
             '🌍 ワールド': ('portfolio-world:favorites/1', *(f'ui-world:{area["id"]}-map' for area in areas),
                        *(f'ui-world-rpg:{area["id"]}-map' for area in areas if area.get('rpg'))),
             '📍 地図のピン': ('portfolio-map-pins/1',),
@@ -441,6 +441,26 @@ def progress_tool(path: str) -> dict:
             **({'links': links} if links else {'body': '通知はありません'})}
 
 
+# The existing view title owns its representative glyph. The shared face binder
+# alone chooses between that glyph, the saved face, and the original favicon.
+HOME_IDENTITY_JS = r"""
+{
+ const chrome=document.querySelector('[data-ui-chrome][data-face-preference]');
+ const showHomeIdentity=()=>{
+  if(!chrome)return;
+  const name=globalThis.uiViews?.current;
+  const view=name&&document.getElementById(name);
+  const glyph=(name&&name!=='home'&&name!=='round-face-studio'&&view?.matches('[data-ui-view]'))
+     ? (view.dataset.title||'').split(' ',1)[0]||null : null;
+  document.dispatchEvent(new CustomEvent('ui-header-face-context',{detail:{scope:chrome.dataset.facePreference,glyph}}));
+ };
+ for(const event of ['ui-chrome-view','ui-view-loading','ui-chrome-ready','ui-header-face-ready'])
+    document.addEventListener(event,showHomeIdentity);
+ showHomeIdentity();
+}
+"""
+
+
 def add_skip_link(page: str) -> str:
     """⌨️ 本文へ移動: the first stop of the shared header (right after its opening tag, before the board), a button that moves focus to the shown view (its frame, else the view) or
     to ``main``. The page's own ``<html lang>`` names it (🌐 ``page_language``), ``data-texts`` follows ⚙️'s language; one page has one, and 📦 counts it."""
@@ -453,7 +473,7 @@ def add_skip_link(page: str) -> str:
     texts = dict(zip(('ja', *_front_module().LANGUAGES), ('本文へ移動', *_site()['words']['本文へ移動'])))
     skip = (f'<button type="button" hidden class="ui-skip-content" data-texts="{html.escape(json.dumps(texts, ensure_ascii=False))}">'
             f'{html.escape(texts.get(lang, texts["en"]))}</button>')
-    return stamp_page_size(psw_page.add_part(page[:head.end()] + skip + page[head.end():], {'css': _SKIP_CSS + LIBRARY_CHROME_CSS, 'js': _SKIP_JS + _NOTIFICATION_JS + LIBRARY_CHROME_JS}))   # 📦 after the last part
+    return stamp_page_size(psw_page.add_part(page[:head.end()] + skip + page[head.end():], {'css': _SKIP_CSS + LIBRARY_CHROME_CSS, 'js': _SKIP_JS + _NOTIFICATION_JS + LIBRARY_CHROME_JS + HOME_IDENTITY_JS}))   # 📦 after the last part
 
 
 # The site's placement of existing chrome controls: no new clipboard or preset
@@ -592,11 +612,11 @@ LIBRARY_CHROME_CSS = (
 )
 
 
-def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: str = 'TOOLS', home: bool = True, views: dict | None = None,
+def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: str = 'TOOLS', views: dict | None = None,
                     samples: frozenset = frozenset(), doors: tuple[dict, ...] | None = None, oss: tuple[dict, ...] = ()) -> str:
     """🧰 The parts both pages of the site share (``index.html``, ``tools/index.html``: ``path``): PySaiyanWeBoo's ``add_site_chrome``,
     the one the repositories' guides carry, told what this site is (``tools_site``): 📟 the board (what the page says of itself, then
-    the cards), 🫧, 🏠 ⭐ ⚙️, 🗒️ 🚪 (📜 ``oss``) ⋯, and 🚪 every page one step from the front page, 🐦 who made it and 📦 at the foot. What a page asks of the header it declares itself
+    the cards), 🏠 ⭐ ⚙️, 🗒️ 🚪 (📜 ``oss``) ⋯, and 🚪 every page one step from the front page, 🐦 who made it and 📦 at the foot. What a page asks of the header it declares itself
     (``chrome_rows_script``: the front page's 🧾), and ``views``, a screen's panels (name → document), bring theirs while they show.
     ⌨️ ``add_skip_link`` puts the keyboard's way past the header first."""
     from pswlib import chrome as psw_chrome, page as psw_page
@@ -606,7 +626,7 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
     if views is not None:
         tools["📚"] = {"label": "ライブラリから選択", "label_en": "Choose from library", "slot": "side",
                        "body": "この画面のライブラリ"}
-    built = psw_chrome.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples, doors=doors, oss=oss), views=views, svg_icons=True)
+    built = psw_chrome.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, samples=samples, doors=doors, oss=oss), views=views, svg_icons=True)
     built = psw_page.add_part(built, {'css': _DOOR_FOOT_CLEARANCE_CSS})          # 🚪 sticky foot is 57px; main's 16px pad leaves last controls under it (#830)
     return add_skip_link(built)
 
@@ -832,7 +852,7 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
     document, doors = _front_snapshot(root, samples) if snapshot is None else snapshot
     for part in _rich().help_parts(ui, _rich().read(front.MANUSCRIPT, root), 'home')[1]:   # ❓ 💡 as 🧰 Tools' 🏠
         document = psw_page.add_part(document, part)
-    page = add_site_chrome(document, 'index.html', chat_tool(), title='MYON', home=False, doors=doors,
+    page = add_site_chrome(document, 'index.html', chat_tool(), title='MYON', doors=doors,
                            oss=oss_doors('{documents}'))   # 📜 the rich Markdown's Shiki and Temml
     page = english_front(chat_script(ui, page, 'index.html'))   # 🌐 #834: ❓ 💡 and the 💬 controls start in English
     return {'index.html': stamp_page_size(page).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
@@ -3593,7 +3613,6 @@ CHAT_CHROME_FILE = 'assets/site-chat-chrome.js'
 CHAT_PAGE_FILE = 'assets/site-chat.js'
 SITE_CONTROLS_FILE = 'assets/site-controls.js'
 SITE_DOOR_FILE = 'assets/site-door.js'
-SITE_FACE_FILE = 'assets/site-face.js'
 _SCRIPT = re.compile(r'<script type="module">(.*?)</script>', re.S)
 
 
@@ -3664,20 +3683,17 @@ def _shared_page_chat(front: str, tools: str) -> str:
 
 
 def share_site_scripts(front: str, tools: str) -> tuple[str, str, dict[str, bytes]]:
-    """Move identical site controls, door, face and duplicated chat scripts into shared external modules."""
-    from pswlib.round_face import GAZE_AVATAR_JS
+    """Move identical site controls, door and duplicated chat scripts into shared external modules."""
     from pswlib.shared import module_script
     from pswlib import sources as psw_sources
 
     chrome = _shared_chrome_chat(_chrome_chat_script(front).group(1), _chrome_chat_script(tools).group(1))
     page = _shared_page_chat(_page_chat_script(front).group(1), _page_chat_script(tools).group(1))
-    controls = _SKIP_JS + _NOTIFICATION_JS + LIBRARY_CHROME_JS
+    controls = _SKIP_JS + _NOTIFICATION_JS + LIBRARY_CHROME_JS + HOME_IDENTITY_JS
     door = psw_sources.js_source('door.js')
-    face = GAZE_AVATAR_JS
     shared_tags = (
         (SITE_CONTROLS_FILE, module_script(controls), 'one identical site controls script'),
         (SITE_DOOR_FILE, module_script(door), 'one identical door script'),
-        (SITE_FACE_FILE, module_script(face), 'one identical face script'),
     )
 
     def replace(document: str, prefix: str) -> str:
@@ -3698,7 +3714,6 @@ def share_site_scripts(front: str, tools: str) -> tuple[str, str, dict[str, byte
         CHAT_PAGE_FILE: page.encode('utf-8'),
         SITE_CONTROLS_FILE: controls.encode('utf-8'),
         SITE_DOOR_FILE: door.encode('utf-8'),
-        SITE_FACE_FILE: face.encode('utf-8'),
     }
 
 
@@ -3747,11 +3762,6 @@ def share_site_styles(front: str, tools: str) -> tuple[str, str, dict[str, bytes
 _FRONT_LABEL_EN = {
     'SI 基本単位での値': 'Value in SI base units',
     '先に温める': 'Warm up ahead',
-    '🫧 まばたき顔の部位': '🫧 Blinking face parts',
-    '部位': 'Part',
-    '部位の色': 'Part color',
-    '既定に戻す': 'Back to default',
-    'すべて既定に': 'All to default',
 }
 _TOOLS_LABEL_JA = {
     'About': '自己紹介',

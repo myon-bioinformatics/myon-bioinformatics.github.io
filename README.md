@@ -357,13 +357,13 @@ uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gi
 
 ### 🧰 Tools の共通ヘッダー（電光掲示板・時計・🗒️ ⋯ ⭐ ⚙️）と 🚪 ドア to ドア
 
-🧰 Tools のページは、どれも同じヘッダーとサイド、そしてフッターの 🚪 プルダウンを持ちます（`add_site_chrome` の 1 か所で付けるので、ページごとの作り込みはしません）。ワールドのページは同じ部品でできた自前のヘッダーとサイドを持つので、足りない 🫧 とフッターだけを足します。ワールドの中の移動（階・土地・街）は 🛗、道具から道具へは 🚪 です。📟 掲示板に流す説明は、カードの文、なければページの `<meta name="description">`、どちらもなければ仮置きの汎用の一文（ページ名＋「🚪 でほかの道具へ、🏠 で一覧へ。」）です。
+🧰 Tools のページは、どれも同じヘッダーとサイド、そしてフッターの 🚪 プルダウンを持ちます（`add_site_chrome` の 1 か所で付けるので、ページごとの作り込みはしません）。ワールドのページは同じ部品でできた自前のヘッダーとサイドを持つので、フッターなど足りない共通部品だけを足します。ワールドの中の移動（階・土地・街）は 🛗、道具から道具へは 🚪 です。📟 掲示板に流す説明は、カードの文、なければページの `<meta name="description">`、どちらもなければ仮置きの汎用の一文（ページ名＋「🚪 でほかの道具へ、🏠 で一覧へ。」）です。
 
 | | |
 |---|---|
 | 📟 | 電光掲示板：`TOOLS`、時計（`hh:mm:ss`）、🧰 Tools のカード名が流れる |
 | 📟 🪐 | ワールドを開いている間は、その空間の掲示板（`TOOLS`・`INFO`・`🗼 パラレル`：時計・「あと N 分」・ゲージごと）がこの位置に入り、掲示板は画面に 1 つ（`scripts/world_shell.py` の `HEADER_JS`） |
-| 🏠 | 🧰 Tools のカードへもどる |
+| 🏠 | 左端のホームリンク。丸顔編集工房・トップ・一覧では保存した丸顔または既定のサイトアイコン、他の工房では既存の代表アイコン。いずれも 🧰 Tools のカードへ戻る |
 | ⭐ | 🗒️ で ☆ を付けた場所（ページや見出し）の一覧。このブラウザに保存し、どの道具のページからでも開ける |
 | ⚙️ | ⏯️ 掲示板を止める ・ 🌐 アイコンの言葉（11 言語。保存。ワールドもこの 🌐 に従い、ワールド自身の 🌐 は 🧰 Tools の中では出さない） ・ 📜 復活の呪文（このサイトがブラウザに残すものを ☑️ の組ごとに 1 つの呪文に：🎨 設定 🌍 ワールドと冒険 📍 ピン 🎼 曲 📝 下書き 🎞️ スライド、📋 コピー履歴は選んだ時だけ。🔳 で QRコード 1 枚に出し、📷 カメラ・🖼️ 写真・標準のカメラで読んで 🔮 で戻す。1 枚に入らない組は 🚫 で名前を出し、💾 のファイルなら全部入る。🎙️ 録音は大きいので入らない。キーは `project_pages.py` の `spell_keys`、縮める言葉は `assets/spell-dictionary.txt`（書いた呪文が読めなくなるので変えない）） |
 | 🗒️ | そのページ固有：このページ自身（📍）と見出し（`h2`）、ページが足した行。ほかの道具は並べない（移動は 🚪） |
@@ -383,7 +383,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 ![ドア to ドア：フッターの 🚪 プルダウンで GIF工房 → 4次元ポケットシミュレーション、ブラウザの「戻る」でも表示が付いてきて、同じドアをもう一度開け、見出し 2 つ下の「🪐 › 🏫 学校」（狭い画面では見出しは絵文字だけ）へ。そこから 🛗 で「🌍 村 › 🌲 森」「🗼 パラレル東京」へ動くと 🚪 の表示も付いてきて、🏠 でカードへ（Chromium 560×480 px、ワールドを1項目に集約する前の記録）](docs/evidence/door-to-door.gif)
 
 🗓️ 2026-11-29 · `uv run --locked --only-group browser python -m pytest tests/test_site.py -k door_to_door` writes `test-results/door-to-door/door-to-door-pulldown-<UTC>.gif`（`docs/evidence/door-to-door.gif` へコピー）。
-部品は PySaiyanWeBoo（`component_parts('chrome' | 'door' | 'gaze-avatar')`・`door_html(foot=True)`・`add_part`・`stamp_page_size`）、ポートフォリオ側は指定だけ：`scripts/project_pages.py`（`tools_site` / `front_doors` / `add_site_chrome`）。同じテストが、どの道具を開いてもヘッダーとフッターの位置・文字・余白が 🏠 と同じであることも確かめます（道具の CSS が共通部分に漏れない）。
+部品は PySaiyanWeBoo（`component_parts('chrome' | 'door')`・`door_html(foot=True)`・`add_part`・`stamp_page_size`）、ポートフォリオ側は指定だけ：`scripts/project_pages.py`（`tools_site` / `front_doors` / `add_site_chrome`）。同じテストが、どの道具を開いてもヘッダーとフッターの位置・文字・余白が 🏠 と同じであることも確かめます（道具の CSS が共通部分に漏れない）。
 
 ### 🎥 Tools のゲーム機の動く見本
 
