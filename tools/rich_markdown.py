@@ -121,7 +121,7 @@ CSS = """
 #rich-markdown-document h1{font-size:clamp(1.5rem,5vw,2rem)}
 #rich-markdown-document h2{margin-top:2rem}
 #rich-markdown-document table{border-collapse:collapse}
-#rich-markdown-document th,#rich-markdown-document td{padding:8px;text-align:left;vertical-align:top;border:1px solid var(--ui-border)}
+#rich-markdown-document th,#rich-markdown-document td{padding:var(--ui-native-table-cell-padding,8px);text-align:left;vertical-align:top;border:1px solid var(--ui-border)}
 #rich-markdown-document .rich-markdown-math-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 #rich-markdown-document .rich-markdown-math-grid>.ui-card{min-width:0;margin:0;display:grid;grid-template-rows:auto 1fr auto;gap:.75rem}
 #rich-markdown-document .rich-markdown-math-grid>.ui-card>h4,#rich-markdown-document .rich-markdown-math-grid>.ui-card>p{margin:0}
@@ -404,15 +404,25 @@ const framed = () => framing ??= (async () => {
   if (page?.location.href !== 'about:srcdoc' ||
       !page.head.querySelector('meta[http-equiv="Content-Security-Policy"]'))
     throw new Error('Preview document has no enforced policy');
-  // PSWB owns the selected theme. Follow its effective state without rendering the draft again.
-  const theme = () => {
-    const value = document.body.getAttribute('data-ui-theme');
-    if (value === null) page.body.removeAttribute('data-ui-theme');
-    else page.body.setAttribute('data-ui-theme', value);
+  // PSWB owns appearance. Reflect display settings without rendering the draft again.
+  const reflect = (from, to, name) => {
+    const value = from.getAttribute(name);
+    if (value === null) to.removeAttribute(name);
+    else to.setAttribute(name, value);
   };
-  const themed = new MutationObserver(theme);
-  themed.observe(document.body, {attributes: true, attributeFilter: ['data-ui-theme']});
-  theme();
+  const appearance = () => {
+    for (const name of ['data-ui-theme', 'data-ui-labels'])
+      reflect(document.body, page.body, name);
+    for (const name of ['data-ui-font', 'data-ui-table-spacing', 'data-ui-on', 'data-ui-off'])
+      reflect(document.documentElement, page.documentElement, name);
+    const font = document.documentElement.style.getPropertyValue('--ui-font');
+    if (font) page.documentElement.style.setProperty('--ui-font', font);
+    else page.documentElement.style.removeProperty('--ui-font');
+  };
+  const themed = new MutationObserver(appearance);
+  themed.observe(document.body, {attributes: true, attributeFilter: ['data-ui-theme', 'data-ui-labels']});
+  themed.observe(document.documentElement, {attributes: true, attributeFilter: ['data-ui-font', 'data-ui-table-spacing', 'data-ui-on', 'data-ui-off', 'style']});
+  appearance();
   const bare = page.createElement('style'), live = page.createElement('article');
   bare.textContent = 'html,body{margin:0!important;padding:0!important;height:auto!important;min-height:0!important;'
     + 'overflow:hidden!important}body{display:flow-root!important}';
@@ -1541,7 +1551,7 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
     kinds = {"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": _reviewed_equation, "calculation": calculation, "song": song, "examples": examples_html, "readings": _readings_table, **_studio_renderers(md, _studio_html)}
     composed.update(market.fence_renderers(
         markdown=md, toon=_toon_codec(), ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks,
-        kinds=kinds, moods=_emoji_for, units=is_unit, unit_si=unit_si,
+        kinds=kinds, moods=_emoji_for, units=is_unit, unit_si=unit_si, figure_spacing="narrow",
     ))
     return composed
 
@@ -1616,8 +1626,11 @@ def _search_links(markup):
 
 # 🎬 動画・GIF工房: what an owner drew as a picture (DRAgoWing's SVG, its gif-series / gif-chain GIF, a studio scene's image).
 # 🖼️ a drawn picture: an image's address (Base64), or DRAgoWing's inline SVG, which becomes one.
+# Native DRAgoWing figures keep their semantic class; metadata such as
+# data-figure-spacing belongs to the provider and is preserved by both consumers.
+_NATIVE_DRAW_FIGURE_START = r'<figure class="dragowing-figure"[^>]*>'
 DRAWN_IMAGE = re.compile(r'<[iI]mg\b[^>]*?\bsrc="(data:image/(?:svg\+xml|gif|png|jpeg|webp);base64,[A-Za-z0-9+/=]+)"'
-                         r'|<figure class="dragowing-figure">(?:(?!</figure>|<[iI]mg\b).)*?(<svg\b.*?</svg>)', re.S)
+                         r'|' + _NATIVE_DRAW_FIGURE_START + r'(?:(?!</figure>|<[iI]mg\b).)*?(<svg\b.*?</svg>)', re.S)
 
 
 def drawn_pictures(drawn):
@@ -4270,12 +4283,22 @@ def fold_tabs_css():
 # 📐 a figure drawn while hidden (Plotly's responsive ones) takes its width again on the resize the switch sends
 LIBRARY_PICKER_JS = (   # 🔗 an address inside an entry (another workshop's link to it) picks that entry, once for each address
     "(()=>{for(const pick of document.querySelectorAll('.library-picker select')){if(pick.dataset.libraryBound)continue;"
-    "pick.dataset.libraryBound='1';const all='[data-library-of=\"'+pick.id+'\"]';let at='';pick.addEventListener('change',()=>{"
-    "document.querySelectorAll(all).forEach(el=>{el.hidden=el.dataset.libraryCase!==pick.value});"
-    "dispatchEvent(new Event('resize'))});"
+    "pick.dataset.libraryBound='1';const all='[data-library-of=\"'+pick.id+'\"]',view=pick.closest('[data-ui-view]');"
+    "let at='',previous=pick.value,following=false;"
+    # Only real, registered card IDs of the current view are shareable; never derive URLs from input values or invent aliases.
+    "const anchor=(entries,value)=>entries.find(el=>el.dataset.libraryCase===value&&/^[a-z][a-z0-9_-]*$/i.test(el.id)"
+    "&&el.closest('[data-ui-view]')===view&&document.getElementById(el.id)===el&&(view?.dataset.routes||'').split(' ').includes(el.id))?.id;"
+    "pick.addEventListener('change',()=>{const entries=[...document.querySelectorAll(all)];"
+    "entries.forEach(el=>{el.hidden=el.dataset.libraryCase!==pick.value});"
+    # An actual selection replaces that history slot; initial/route-follow, other headings and unknown fragments stay put.
+    "if(!following&&previous!==pick.value&&view&&globalThis.uiViews?.current===view.id){"
+    "const raw=location.hash.slice(1),before=anchor(entries,previous),next=anchor(entries,pick.value);"
+    "if((raw===view.id||raw===before)&&(next||before)){const id=next||view.id;"
+    "if(id!==raw){try{history.replaceState(history.state,'','#'+id);at=location.hash}catch{}}}}"
+    "previous=pick.value;dispatchEvent(new Event('resize'))});"
     "const follow=()=>{if(at===location.hash||!pick.isConnected)return;at=location.hash;let entry;"
     "try{entry=document.getElementById(decodeURIComponent(at.slice(1)))?.closest(all)}catch{}if(!entry)return;"
-    "if(entry.hidden){pick.value=entry.dataset.libraryCase;pick.dispatchEvent(new Event('change',{bubbles:true}))}entry.scrollIntoView()};"
+    "if(entry.hidden){following=true;try{pick.value=entry.dataset.libraryCase;pick.dispatchEvent(new Event('change',{bubbles:true}))}finally{following=false}}entry.scrollIntoView()};"
     "document.addEventListener('ui-chrome-view',follow);follow()}})()"
 )
 
@@ -4325,7 +4348,7 @@ ESTIMATE_TRANSITION_CSS = (
 def estimate_transition_html(source, ui):
     from pswlib import parts as psw_parts, render_market as market
     fragment = market.scroll_markdown_tables(render_fragment(source, build_time={}, ffss_all_axes=True))
-    figures = re.compile(r'(?:<figure class="dragowing-figure">.*?</figure>\s*)+', re.S)
+    figures = re.compile(r'(?:' + _NATIVE_DRAW_FIGURE_START + r'.*?</figure>\s*)+', re.S)
     fragment, chart_regions = figures.subn(
         lambda match: psw_parts.scroll_html(match[0], label="図（横送り）", kind="row"), fragment)
     if chart_regions != 1 or fragment.count('data-ui-scroll="table"') != 1:

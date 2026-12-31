@@ -373,6 +373,83 @@ def test_unified_studio_imports_an_image_and_undoes_it(browser, studio_origin, m
 
 @pytest.mark.parametrize("width", [320, 1280])
 @pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_shared_history_travels_real_slide_and_holds_only_in_ram(browser, studio_origin, width, scheme):
+    page = _page(browser, studio_origin, mobile=width == 320)
+    page.set_viewport_size({"width": width, "height": 900})
+    page.emulate_media(color_scheme=scheme)
+    try:
+        studio = _studio(page, studio_origin, "slide-studio")
+        studio.wait_for_function("() => !!window.IronmateSlideStudio")
+        count = lambda: studio.evaluate("IronmateSlideStudio.deck.slides[IronmateSlideStudio.active].layers.length")
+        initial = count()
+        for key in ("undo", "undo-2", "redo", "redo-2", "restore"):
+            expect(_history_action(page, key)).to_be_disabled()
+        expect(_history_action(page, "hold")).to_be_enabled()
+        page.locator('[data-menu="more"] > summary').click()
+        studio.evaluate('IronmateSlideStudio.act("rect")')
+        assert count() == initial + 1
+        expect(_history_action(page, "undo")).to_be_enabled()
+        expect(_history_action(page, "undo-2")).to_be_disabled()
+        one = studio.evaluate("IronmateSlideStudio.deck")
+        studio.evaluate('IronmateSlideStudio.act("undo-2")')
+        assert studio.evaluate("IronmateSlideStudio.deck") == one
+        _history_action(page, "undo").click()
+        assert count() == initial
+        expect(_history_action(page, "redo-2")).to_be_disabled()
+        studio.evaluate('IronmateSlideStudio.act("redo-2")')
+        assert count() == initial
+        _history_action(page, "redo").click()
+        assert studio.evaluate("IronmateSlideStudio.deck") == one
+        page.locator('[data-menu="more"] > summary').click()
+        studio.evaluate('IronmateSlideStudio.act("rect")')
+        held = studio.evaluate("IronmateSlideStudio.deck")
+        before_storage = studio.evaluate("JSON.stringify({...localStorage})")
+        expect(_history_action(page, "undo-2")).to_be_enabled()
+        _history_action(page, "hold").click()
+        assert studio.evaluate("JSON.stringify({...localStorage})") == before_storage
+        expect(_history_action(page, "restore")).to_be_enabled()
+        page.locator('[data-menu="more"] > summary').click()
+        studio.evaluate('IronmateSlideStudio.act("rect")')
+        third = studio.evaluate("IronmateSlideStudio.deck")
+        _history_action(page, "undo-2").click()
+        assert count() == initial + 1
+        _history_action(page, "redo-2").click()
+        assert studio.evaluate("IronmateSlideStudio.deck") == third
+        _history_action(page, "restore").click()
+        assert studio.evaluate("IronmateSlideStudio.deck") == held
+        _history_action(page, "undo").click()
+        assert studio.evaluate("IronmateSlideStudio.deck") == third
+        _history_action(page, "redo").click()
+        assert studio.evaluate("IronmateSlideStudio.deck") == held
+        page.locator('[data-menu="more"] > summary').click()
+        studio.locator('[data-act="text"]').click()
+        sentinel = "synthetic-history-private-checkpoint"
+        page.keyboard.type(sentinel)
+        expect(studio.locator("#slides-edit")).to_be_focused()
+        # Invoking the common menu while inline editing must retain the accepted text.
+        old_url = page.url
+        _history_action(page, "hold").click()
+        assert page.url == old_url
+        checkpoint = studio.evaluate("IronmateSlideStudio.deck")
+        assert sentinel in json.dumps(checkpoint)
+        page.locator('[data-menu="more"] > summary').click()
+        studio.locator('[data-act="edit"]').click()
+        studio.locator("#slides-edit").fill("changed after hold")
+        studio.locator("#slides-edit").press("Tab")
+        current = _download(page, _studio_action(page, "save", "toon"))
+        assert sentinel.encode() not in current
+        _history_action(page, "restore").click()
+        assert studio.evaluate("IronmateSlideStudio.deck") == checkpoint
+        page.evaluate("location.hash='examples'")
+        page.wait_for_selector('#examples', state='visible')
+        for key in ("undo", "undo-2", "redo", "redo-2", "hold", "restore"):
+            expect(_history_action(page, key)).to_be_disabled()
+    finally:
+        page.context.close()
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, studio_origin, width, scheme):
     """Image and slide actions use one routed editor and the same model after each whole design."""
     page = _page(browser, studio_origin, mobile=width == 320)
@@ -861,6 +938,69 @@ def test_common_gear_font_and_face_workshop_link(staged_chromium, request, width
         assert "Meiryo" in body.evaluate("e=>getComputedStyle(e).fontFamily")
         assert page.evaluate("localStorage.getItem('pswb-ui-font')") is None
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["terminal", "github-like"])
+def test_common_gear_table_spacing_on_actual_document_and_simulation(staged_chromium, request, width, theme):
+    """Three shared choices control native tables in actual document and calculation routes, not the values or output."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    base = origin + "/tools/"
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}) as context:
+        page = context.new_page()
+        assert page.goto(base+"#単位つきの計算を表にする").ok
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        settings.locator(":scope > summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        picker = settings.locator("[data-ui-table-spacing-switch]")
+        expect(picker).to_have_value("narrow")
+        table = page.locator('#better-than-word [data-ui-scroll="table"] > table:not([class]):visible').first
+        expect(table).to_contain_text("体積")
+        def dimensions(t):
+            return t.evaluate("""e=>{const c=e.querySelector('td'),f=parseFloat(getComputedStyle(e).fontSize),cf=parseFloat(getComputedStyle(c).fontSize);return [parseFloat(getComputedStyle(e).marginBlockStart)/f,parseFloat(getComputedStyle(c).paddingInlineStart)/cf]}""")
+        values = table.inner_text()
+        narrow = dimensions(table)
+        picker.select_option("normal"); normal=dimensions(table)
+        picker.select_option("wide"); wide=dimensions(table)
+        assert all(a<b<c for a,b,c in zip(narrow,normal,wide)), (narrow,normal,wide)
+        assert table.inner_text()==values
+        assert narrow[0] == 0
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        # The second screenshot is a distinct original card; the same choice follows its existing route.
+        settings.locator(":scope > summary").click()
+        page.goto(base+"#音符を表にする")
+        tone=page.locator('#better-than-word [data-ui-scroll="table"] > table:not([class]):visible').first
+        expect(tone).to_contain_text("周波数")
+        assert dimensions(tone)==wide
+        page.goto(base+"#simulation")
+        case=page.locator('#simulation [data-pick-experiment="stacked-spring"]')
+        case.click()
+        calc=page.locator('#simulation [data-ui-scroll="table"] > table:not([class]):visible').first
+        expect(calc).to_contain_text("ばね定数")
+        same=calc.inner_text()
+        assert dimensions(calc)==wide
+        settings.locator(":scope > summary").click()
+        expect(picker).to_have_value("wide")
+        picker.select_option("narrow")
+        assert dimensions(calc)==narrow
+        assert calc.inner_text()==same
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        # The DRAW figure's geometry and narrow publication default belong to its
+        # native rendering, not the reader's separate live table preference.
+        settings.locator(":scope > summary").click()
+        page.goto(base+"#関係を図で読む")
+        drawing = page.locator('#better-than-word figure.dragowing-figure:visible').first
+        expect(drawing).to_have_attribute("data-figure-spacing", "narrow")
+        svg=drawing.locator("svg").first
+        expect(svg).to_be_visible()
+        geometry=svg.get_attribute("viewBox")
+        assert geometry and len(geometry.split())==4
+        settings.locator(":scope > summary").click()
+        picker.select_option("wide")
+        expect(drawing).to_have_attribute("data-figure-spacing", "narrow")
+        assert svg.get_attribute("viewBox")==geometry
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
 
 
 @pytest.mark.parametrize("mobile", [False, True], ids=["desktop", "touch-390"])
@@ -6657,11 +6797,26 @@ def test_rich_markdown_native_tables_scroll_in_place_in_build_and_live(staged_ch
         page.locator("#rich-markdown-workspace details > summary").first.click()
         values = ("n * R_gas * T / p", "101325 Pa", "24.4654 L/mol", "0.0489308 m³")
         source = (":::cards 数値\n| 記号 | 量 | 式 | 数値 | 差 | SI |\n|---|---|---|---|---|---|\n"
-                  "| p | 圧力 | `" + values[0] + "` | " + " | ".join(values[1:]) + " |\n---\n次のカード\n:::\n")
+                  "| p | 圧力 | `" + values[0] + "` | " + " | ".join(values[1:]) + " |\n---\n次のカード\n:::\n"
+                  "```toon\nseries:\n  title: 余白の例\n  x[2]: 0,1\n  y[2]: 2,3\n  spacing: wide\n```\n")
         page.locator("#rich-markdown-source").fill(source)
         frame = page.frame_locator("#rich-markdown-live")
         region = frame.locator('.markdown-card [data-ui-scroll="table"]')
         expect(region).to_be_visible(timeout=90000)
+        expect(region.locator("td").first).to_have_text("p", timeout=90000)
+        notes = region.locator(".md-unit-si")
+        expect(notes).to_have_count(2)
+        expect(notes.first).to_be_visible()
+        note_text = notes.all_text_contents()
+        switches = page.locator('.ui-chrome [data-menu="switches"]')
+        switches.locator(":scope > summary").click()
+        si = switches.locator('[data-chrome-switch="si"]')
+        expect(si).to_be_checked()
+        si.uncheck()
+        expect(notes.first).to_be_hidden()
+        assert "si" in frame.locator("html").get_attribute("data-ui-off").split()
+        assert notes.all_text_contents() == note_text
+        switches.locator(":scope > summary").click()
         assert region.locator("td").all_inner_texts() == ["p", "圧力", *values]
         state = horizontal_scroll_checkpoint(region, require_scroll=width < 400)
         assert state["ok"] and state["restored"], state
@@ -6672,3 +6827,41 @@ def test_rich_markdown_native_tables_scroll_in_place_in_build_and_live(staged_ch
         region.evaluate("e=>e.scrollLeft=e.scrollWidth-e.clientWidth")
         assert region.locator("td").last.evaluate("""e=>{const r=e.getBoundingClientRect(), b=e.closest('[data-ui-scroll]').getBoundingClientRect();return r.right<=b.right+1&&r.left>=b.left-1}""")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        # The live preview is already rendered: changing common appearance must
+        # update its root, not evaluate the manuscript again or change its data.
+        drawing = frame.locator('figure.dragowing-figure[data-figure-spacing-explicit="true"]')
+        expect(drawing).to_have_attribute("data-figure-spacing", "wide")
+        expect(frame.locator("html")).to_have_attribute("data-ui-table-spacing", "narrow")
+        svg = drawing.locator("svg").first.get_attribute("viewBox")
+        first_cell = region.locator("td").first.element_handle()
+        settings=page.locator('.ui-chrome [data-menu="settings"]')
+        settings.locator(":scope > summary").click()
+        chooser = settings.locator("[data-ui-table-spacing-switch]")
+        chooser.select_option("normal")
+        expect(frame.locator("html")).to_have_attribute("data-ui-table-spacing", "normal")
+        assert abs(region.locator("td").first.evaluate("e=>parseFloat(getComputedStyle(e).paddingLeft)/parseFloat(getComputedStyle(e).fontSize)")-.8)<.01
+        chooser.select_option("wide")
+        expect(frame.locator("html")).to_have_attribute("data-ui-table-spacing", "wide")
+        font= settings.locator("[data-ui-font-switch]")
+        font.select_option("mincho")
+        expect(frame.locator("html")).to_have_attribute("data-ui-font", "mincho")
+        assert "Noto Serif" in frame.locator("html").evaluate("e=>e.style.getPropertyValue('--ui-font')")
+        font.select_option("")
+        expect(frame.locator("html")).not_to_have_attribute("data-ui-font", "mincho")
+        assert frame.locator("html").get_attribute("data-ui-font") is None
+        assert frame.locator("html").evaluate("e=>e.style.getPropertyValue('--ui-font')") == ""
+        chooser.select_option("narrow")
+        expect(frame.locator("html")).to_have_attribute("data-ui-table-spacing", "narrow")
+        assert first_cell.evaluate("e=>e.isConnected")
+        assert page.locator("#rich-markdown-source").input_value()==source
+        assert region.locator("td").all_inner_texts()==["p", "圧力", *values]
+        expect(drawing).to_have_attribute("data-figure-spacing", "wide")
+        assert drawing.locator("svg").first.get_attribute("viewBox")==svg
+        settings.locator(":scope > summary").click()
+        switches.locator(":scope > summary").click()
+        si.check()
+        expect(notes.first).to_be_visible()
+        assert "si" not in (frame.locator("html").get_attribute("data-ui-off") or "").split()
+        assert notes.all_text_contents() == note_text
+        assert first_cell.evaluate("e=>e.isConnected")
+        assert page.locator("#rich-markdown-source").input_value()==source

@@ -3258,6 +3258,145 @@ def test_a_simulation_notes_pager_opens_the_neighbour_in_place(page):
     expect(picker).to_have_value("pendulum-wall")
 
 
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_simulation_estimate_anchors_open_the_existing_library_case(page, width, theme):
+    """Direct links open the one simulation workshop, not another app or a second selection state."""
+    from scripts import pocket_lab as lab
+
+    page.set_viewport_size({"width": width, "height": 900})
+    # This host test covers the 39 route/selection contracts rather than allocating 39 full Plotly canvases.
+    # The existing Pages browser suite independently renders/recalculates using the real Plotly and Python room.
+    page.route("**/tools/vendor/plotly.js", lambda route: route.abort())
+    assert page.goto("/tools/#simulation-magsafe").ok
+    page.wait_for_function("uiViews.current === 'simulation'")
+    choose(page, COLOURS, theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    pocket = page.locator("#simulation")
+    picker, nav = pocket.locator("#simulation-case"), pocket.locator("[data-pocket-navigation]")
+    shown = pocket.locator("[data-library-of='simulation-case']:visible")
+    topics = lab.topics()
+    categories = {row["case"]: row["category"] for row in rich_markdown.app_data(SITE_READ(lab.SOURCE), lab.TOOL)["library"]}
+
+    def selected(case):
+        expect(picker).to_have_value(case)
+        expect(shown).to_have_count(1)
+        expect(shown).to_have_attribute("id", f"simulation-{case}")
+        expect(shown).to_have_attribute("data-library-case", case)
+        expect(nav.locator("[data-pick-category][aria-pressed=true]")).to_have_attribute("data-pick-category", categories[case])
+        expect(nav.locator("[data-pick-experiment][aria-pressed=true]")).to_have_attribute("data-pick-experiment", case)
+        expect(shown.locator("[data-calculation] [data-result]")).to_be_attached()
+        expect(shown.locator("h2")).to_be_in_viewport()
+        assert page.evaluate("uiViews.current === 'simulation' && document.documentElement.scrollWidth <= innerWidth + 1")
+        expect(page.locator("[data-ui-view-not-found]")).to_have_count(0)
+        assert page.url.endswith(f"#simulation-{case}")
+
+    selected("magsafe")
+    assert pocket.locator("#simulation-magsafe input[type=number][data-param=r]").input_value() == "8"
+    expect(pocket.locator("#simulation-magsafe [data-reset]")).to_be_visible()
+    for topic in topics:
+        case = topic["id"]
+        page.evaluate("key => location.hash = 'simulation-' + key", case)
+        selected(case)
+    # History navigation and the original Ising anchor still use the same view/picker.
+    page.evaluate("location.hash = 'simulation-magsafe'")
+    selected("magsafe")
+    page.evaluate("location.hash = 'simulation-central-force'")
+    selected("central-force")
+    page.go_back()
+    selected("magsafe")
+    page.go_forward()
+    selected("central-force")
+    page.evaluate("location.hash = 'home'")
+    page.wait_for_function("uiViews.current === 'home'")
+    page.go_back()
+    selected("central-force")
+    page.evaluate("location.hash = 'simulation-ising-replay'")
+    expect(picker).to_have_value("ising-chain")
+    expect(pocket.locator("#simulation-ising-replay")).to_be_visible()
+    expect(shown).to_have_count(1)
+    assert page.evaluate("uiViews.current === 'simulation'")
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_simulation_selection_shares_the_actual_card_not_conditions(page, width, theme):
+    """The existing library selection and share menu use only a real registered card address, without another history entry."""
+    # Stub only the host clipboard (the share URL sanitizer and UI are real).
+    page.add_init_script("""window.copiedLinks=[];
+Object.defineProperty(navigator,'clipboard',{value:{writeText: async text=>window.copiedLinks.push(text)}});""")
+    page.set_viewport_size({"width": width, "height": 900})
+    page.route("**/tools/vendor/plotly.js", lambda route: route.abort())
+    page.goto("/tools/?synthetic_private=discard#home")
+    page.wait_for_function("uiViews.current === 'home'")
+    page.locator('#home a[href="#simulation"]').click()
+    page.wait_for_function("uiViews.current === 'simulation'")
+    choose(page, COLOURS, theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    picker = page.locator("#simulation-case")
+    expect(picker).to_have_value("heat")
+    assert page.url.endswith("#simulation")  # default opening does not rewrite the route
+    page.evaluate("history.replaceState({marker:'existing'},'')")
+    initial = page.evaluate("history.length")
+    choose_library(page, "simulation-case", "magsafe")
+    expect(picker).to_have_value("magsafe")
+    assert page.url.endswith("?synthetic_private=discard#simulation-magsafe")
+    assert page.evaluate("history.length") == initial and page.evaluate("history.state") == {"marker": "existing"}
+    radius = page.locator('#simulation-magsafe input[type=number][data-param=r]')
+    radius.fill("17")
+    more = page.locator('#tools-chrome [data-menu="more"]')
+    more.locator(":scope > summary").click()
+    more.locator('[data-share-link]').click()
+    expect(more.locator('[data-share-said]')).to_contain_text('✅')
+    link = page.evaluate("copiedLinks.at(-1)")
+    assert link == page.url.split('?', 1)[0] + '#simulation-magsafe'
+    more.locator(":scope > summary").click()
+    page.go_back()
+    page.wait_for_function("uiViews.current === 'home'")
+    page.go_forward()
+    expect(picker).to_have_value("magsafe")
+    assert page.url.endswith("#simulation-magsafe") and page.evaluate("history.length") == initial
+    # Another real selection changes the same history slot, not the previous card's stale link.
+    choose_library(page, "simulation-case", "central-force")
+    expect(picker).to_have_value("central-force")
+    assert page.url.endswith("#simulation-central-force") and page.evaluate("history.length") == initial
+    # An actual DOM id is insufficient until the owning view has declared it as a route.
+    page.locator('[data-library-of="simulation-case"][data-library-case="heat-pump"]').evaluate(
+        "card=>card.id='not-registered-by-view'")
+    choose_library(page, "simulation-case", "heat-pump")
+    expect(picker).to_have_value("heat-pump")
+    assert page.url.endswith("#simulation") and page.evaluate("history.length") == initial
+    # An unrelated heading and an unknown fragment aren't selected cards; leave them alone.
+    page.evaluate("location.hash='simulation-design-panel'")
+    choose_library(page, "simulation-case", "magsafe")
+    expect(picker).to_have_value("magsafe")
+    assert page.url.endswith("#simulation-design-panel")
+    page.evaluate("location.hash='unregistered-example-route'")
+    expect(page.locator('[data-ui-view-not-found]')).to_be_visible()
+    choose_library(page, "simulation-case", "central-force")
+    expect(picker).to_have_value("central-force")
+    assert page.url.endswith("#unregistered-example-route")
+    # A fresh browser has no sender-side input or storage, even after sharing.
+    fresh = page.context.browser.new_context(viewport={"width": width, "height": 900})
+    try:
+        opened = fresh.new_page()
+        opened.route("**/tools/vendor/plotly.js", lambda route: route.abort())
+        opened.goto(link)
+        expect(opened.locator("#simulation-case")).to_have_value("magsafe")
+        expect(opened.locator('#simulation-magsafe input[type=number][data-param=r]')).to_have_value("8")
+    finally:
+        fresh.close()
+    # A separate nonparticipating library has no registered selectable root anchor.
+    page.goto("/tools/#molecule")
+    select = page.locator("#molecule-case")
+    expect(select).to_be_attached()
+    options = select.locator("option").evaluate_all("all=>all.map(el=>el.value)")
+    other = next(key for key in options if key and key != select.input_value())
+    choose_library(page, "molecule-case", other)
+    expect(select).to_have_value(other)
+    assert page.url.endswith("#molecule")
+
+
 @pytest.mark.parametrize("width, theme", ((320, "terminal"), (1280, "github-like")))
 def test_the_workshop_shows_one_topic_at_a_time_with_its_calculation(page, width, theme):
     """🪄 One picker, one topic: a field's button, a topic's button, the quiz and the notes all move it, and each topic already shows its
@@ -3314,7 +3453,8 @@ def test_the_workshop_shows_one_topic_at_a_time_with_its_calculation(page, width
     expect(shown).to_have_count(1)
     expect(shown.locator(".ffss-axis .ffss-view-label")).to_have_text(["経過時間", "計算ステップ"])
     expect(shown.locator(".ffss-state")).to_be_visible()
-    # 🎨 a design moves the same controls: a number half typed stays, and only the design is kept over a reload
+    # 🎨 a design moves the same controls: a number half typed stays while editing. Reload keeps the design and the URL's
+    # actual topic, not the edited numerical condition.
     nav.locator("[data-pick-category='health']").click()
     dose, field = pocket.locator("[data-sim='oral-dose']"), pocket.locator("[data-sim='oral-dose'] input[type=number][data-param=D]")
     main, regions = pocket.locator("main[data-ui-design]"), dose.locator("[data-ui-design-workspace] > [data-ui-design-region]")
@@ -3336,7 +3476,9 @@ def test_the_workshop_shows_one_topic_at_a_time_with_its_calculation(page, width
     choose(page, '[data-chrome-choice="simulation-design"]', "textual")
     page.reload()
     expect(pocket.locator('main[data-ui-design="textual"]')).to_be_visible()
-    expect(picker).to_have_value("heat")
+    expect(picker).to_have_value("oral-dose")
+    expect(field).to_have_value("100")  # only the topic link persists, never half-typed conditions
+    assert page.url.endswith("#simulation-oral-dose")
 
 
 def _assert_figure_strip(page, strip, count):

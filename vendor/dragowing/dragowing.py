@@ -2319,9 +2319,24 @@ def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None
     return spec
 
 
-def figure_svg(spec: dict, *, id_prefix: str = "") -> bytes:
+def figure_spacing_options() -> tuple[str, ...]:
+    """📐 Canonical native drawing spacing names, also usable by a host's preference control."""
+    return static_svg().FIGURE_SPACINGS
+
+
+def figure_spacing(spec: dict, spacing: str = "normal") -> dict:
+    """Set native margin/axis spacing on a regular unplaced Plotly spec.
+
+    An existing numeric margin or an already placed graph/animation stays
+    untouched. Set topology spacing in graph_figure before label placement.
+    This is display-only and leaves the input data/axes/explicit fonts intact.
+    """
+    return static_svg().apply_spacing(spec, spacing)
+
+
+def figure_svg(spec: dict, *, id_prefix: str = "", spacing: str = "normal") -> bytes:
     """🖼️ 図の JSON を SVG に。野球の図（サブプロット・積み上げ・マスの文字）も FFSS の図も同じ道。"""
-    return static_svg().Figure(spec).to_image("svg", id_prefix=id_prefix)
+    return static_svg().Figure(spec if spacing == "normal" else figure_spacing(spec, spacing)).to_image("svg", id_prefix=id_prefix)
 
 
 def _lift(color: str, page: str, target: float, alpha: float = 1) -> str:
@@ -2342,7 +2357,7 @@ def _themed_color(color: str, target: float = 3) -> str:
     return color if light == dark else f"light-dark({light},{dark})"
 
 
-def figure_themed_svg(spec: dict, *, label: str = "", ink: str | None = None) -> str:
+def figure_themed_svg(spec: dict, *, label: str = "", ink: str | None = None, spacing: str = "normal") -> str:
     """🌗 The figure as one inline ``<svg>`` that follows the page it stands on, with no script and no second drawing.
 
     A page shows through a transparent figure, so what must be read is judged against that page (WCAG contrast):
@@ -2368,6 +2383,8 @@ def figure_themed_svg(spec: dict, *, label: str = "", ink: str | None = None) ->
         return re.sub(r'clip-path="url\(#([^)]*)\)"', lambda found: f'style="clip-path:polygon({",".join(corners[found[1]])}) view-box"',
                       re.sub(r"<clipPath .*?</clipPath>", "", svg))
 
+    if spacing != "normal":
+        spec = figure_spacing(spec, spacing)
     layout = spec["layout"]
     head = f' role="img" aria-label="{html.escape(label, quote=True)}"' if label else ""
     if any(layout.get(key) not in ("rgba(0,0,0,0)", "transparent") for key in ("paper_bgcolor", "plot_bgcolor")):
@@ -3463,7 +3480,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                  edge_dashes=None, annotations=None, center=None, steps=None,
                  layout=None, shell=None, edge_widths=None, node_size=None,
                  legend=None, legend_orientation=None, edge_opacity=None, edge_outline=None, text_halo=None,
-                 width=None, height=None, font_size=None, styles=None, node_styles=None, edge_styles=None):
+                 width=None, height=None, font_size=None, styles=None, node_styles=None, edge_styles=None, spacing="normal"):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
@@ -3522,6 +3539,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     Node IDs, input edge order and coordinates are retained; only drawing geometry changes.
     margin is an optional Plotly layout margin (l/r/t/b in nonnegative integer px).
     Omitted sides use renderer defaults; multiples of eight are recommended, not required.
+    spacing selects narrow/normal/wide before placing nodes/labels, unless a numeric margin is supplied.
     For a declared 2D native rendering size, pass width/height (px, positive integers) and/or font_size
     (px, 1..128) here, before placing edge labels and ribbons. Omitted dimensions use 700×500 and
     12 px; the same dimensions and font are emitted in the layout. Rebuild for another native size;
@@ -3541,9 +3559,26 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             or any(v is not None and (type(v) is not int or not 1 <= v <= 2**53 - 1) for v in (width, height))
             or font_size is not None and (type(font_size) is not int or not 1 <= font_size <= 128)):
         raise ValueError("2D graph width/height must be positive integer pixels and font_size 1..128 px")
+    nodes, edges, index = _graph_inputs(nodes, edges, node_labels, dims)
+    selected = static_svg().spacing_margin(spacing) if spacing != "normal" else None
+    if selected is not None and margin is None:
+        # Resolve topology margins before native collision geometry, leaving
+        # numeric caller margins and deliberate 3D dimensions untouched.
+        if dims == 2:
+            size = font_size or 12
+            names = (list(node_labels.values()) if isinstance(node_labels, dict) else nodes)
+            if edge_labels is not None and isinstance(edge_labels, (list, tuple)):
+                names = [*names, *edge_labels]
+            longest = max((static_svg()._text_width(str(label), size) for label in names), default=0)
+            selected["l"] = max(selected["l"], ceil(longest / 2 + 12))
+            selected["r"] = max(selected["r"], ceil(longest / 2 + 12))
+            selected["t"] = max(selected["t"], ceil(size * 1.4 + 16))
+            selected["b"] = max(selected["b"], ceil(size + 12))
+            width, height = (700 if width is None else width), (500 if height is None else height)
+            declared_render = True
+        margin = selected
     render_width, render_height = width or 700, height or 500
     size = font_size or 12
-    nodes, edges, index = _graph_inputs(nodes, edges, node_labels, dims)
     if styles is not None or node_styles is not None or edge_styles is not None:
         named_nodes, named_edges, named_dashes, named_widths = _graph_style_arrays(
             styles, node_styles, edge_styles, len(nodes), len(edges))
@@ -3768,7 +3803,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         # 📏 px per data unit: use the declared native size, font, exact static legend reserves and equal units.
         # No new renderer: the static renderer supplies both its legend and range mathematics.
         sv = static_svg()
-        base_side = {"l": 80, "r": 80, "t": 100, "b": 80, **(margin or {})}
+        base_side = {**static_svg().spacing_margin("normal"), **(margin or {})}
         side = dict(base_side)
         items = [{"name": escape(e["label"])} for e in legend or ()]
         if items and legend_orientation == "h":
@@ -4041,7 +4076,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         figure_layout["margin"] = dict(margin)
     if declared_render:
         figure_layout.update(width=render_width, height=render_height,
-                             margin={"l": 80, "r": 80, "t": 100, "b": 80, **(margin or {})})
+                             margin={**static_svg().spacing_margin("normal"), **(margin or {})})
         figure_layout["font"]["size"] = size
     if dims == 2:
         # Graph labels may extend into caller-supplied margins. Axis clipping
@@ -4350,7 +4385,7 @@ def _figure_record(source: str) -> dict:
     return record
 
 
-def figure_fence_spec(source: str) -> dict:
+def figure_fence_spec(source: str, *, spacing: str = "normal") -> dict:
     """Decode a bounded JSON or 📜 TOON record into an existing figure constructor, never raw Plotly JSON.
 
     The caller registers this adapter explicitly with Markdown. It accepts only
@@ -4358,7 +4393,10 @@ def figure_fence_spec(source: str) -> dict:
     still own their geometry and numeric/shape checks. No files, network, code
     evaluation, or arbitrary method names are accepted from the document.
     """
-    record = _figure_record(source)
+    return _figure_spec(_figure_record(source), spacing)
+
+
+def _figure_spec(record: dict, spacing: str) -> dict:
     builders = FIGURE_KINDS
 
     def check(value, depth=0):
@@ -4388,6 +4426,9 @@ def figure_fence_spec(source: str) -> dict:
 
     args = dict(record["args"])
     ink = args.pop("ink", None)   # 🖋️ any kind: one text colour for the whole figure (e.g. on a dark page)
+    selected = args.pop("spacing", spacing)
+    if selected != "normal":
+        static_svg().spacing_margin(selected)  # validates an authored override or the host default
     check(args)
     # Display-only formatting must not let a short format string allocate
     # an arbitrarily large label (e.g. 999999999f).
@@ -4396,10 +4437,20 @@ def figure_fence_spec(source: str) -> dict:
         if fmt is not None and (not isinstance(fmt, str)
                                 or not re.fullmatch(r",?(?:\.(?:[0-9]|1[0-2]))?[fFeEgGd%]?", fmt)):
             raise ValueError(f"figure fence {key} supports grouping and precision 0..12 only")
+    kind = record["kind"]
+    if kind == "graph":
+        args["spacing"] = selected
     try:
-        spec = builders[record["kind"]](**args)
+        spec = builders[kind](**args)
     except (TypeError, KeyError, OverflowError, IndexError, AttributeError) as exc:
         raise ValueError("invalid figure constructor arguments") from exc
+    # Constructors with fixed native space (clock, grid, spatial and graph)
+    # may own geometry. For ordinary charts the preset may adjust an internal
+    # builder default, but never a supplied numeric margin.
+    regular = kind in {"series", "multi-series", "bar", "stacked-bar", "matrix", "pie", "sankey", "waterfall"}
+    if kind != "graph" and (selected != "normal" or "spacing" in record["args"]):
+        spec = static_svg().apply_spacing(spec, selected,
+                    preserve_margin=("margin" in args or not regular))
     return _ink(spec, ink)
 
 
@@ -4508,7 +4559,7 @@ def svg_data_uri(svg: bytes) -> str:
     return "data:image/svg+xml," + _URI_UNSAFE.sub(lambda found: b"%%%02X" % found[0][0], svg).decode("utf-8")
 
 
-def figure_fence_html(source: str) -> str:
+def figure_fence_html(source: str, *, spacing: str = "normal") -> str:
     """Render a fence as inline SVG or an animated GIF image, without JS.
 
     🌗 The SVG follows the page's theme by itself (``figure_themed_svg``): it stands in the page rather than in an ``<img>``,
@@ -4517,7 +4568,21 @@ def figure_fence_html(source: str) -> str:
     A 3D graph requires an explicit interactive host: use figure_fence_spec and
     its existing Plotly renderer, never silently flatten it to 2D.
     """
-    spec = figure_fence_spec(source)
+    record = _figure_record(source)
+    args = record["args"]
+    selected = args.get("spacing", spacing)
+    spec = _figure_spec(record, spacing)
+    rendered = _figure_fence_html(record, spec)
+    # Normal retains the previous output exactly. Hosts can style the scoped
+    # outer whitespace independently of the measured native drawing.
+    if selected != "normal" or "spacing" in args:
+        explicit = ' data-figure-spacing-explicit="true"' if "spacing" in args else ""
+        rendered = rendered.replace('<figure class="dragowing-figure">',
+                    f'<figure class="dragowing-figure" data-figure-spacing="{selected}"{explicit}>', 1)
+    return rendered
+
+
+def _figure_fence_html(record: dict, spec: dict) -> str:
     if any(trace.get("type") == "scatter3d" for trace in spec["data"]):
         raise ValueError("3D figures require an explicit Plotly host")
     animated = bool(spec.get("layout", {}).get("meta", {}).get("gif"))
@@ -4530,9 +4595,9 @@ def figure_fence_html(source: str) -> str:
                  f'src="data:image/gif;base64,{base64.b64encode(raw).decode("ascii")}">')
     else:
         raw = figure_svg(spec)
-        image = figure_themed_svg(spec, label=label, ink=_figure_record(source)["args"].get("ink")).replace(
+        image = figure_themed_svg(spec, label=label, ink=record["args"].get("ink")).replace(
             "<svg ", '<svg style="max-width:100%;height:auto" ', 1)
-    if not animated and _figure_record(source)["kind"] in ("series", "multi-series"):
+    if not animated and record["kind"] in ("series", "multi-series"):
         scrub = _series_scrub(spec, raw, image)
         if scrub:
             return scrub
@@ -4764,8 +4829,8 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
     import unicodedata
     if type(width) is not int or not 24 <= width <= 240:
         raise ValueError("figure text width must be an integer in 24..240")
-    spec = figure_fence_spec(source)
     record = _figure_record(source)
+    spec = _figure_spec(record, "normal")
     kind, args = record["kind"], record["args"]
 
     if args.get("axes"):
@@ -5106,8 +5171,8 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
     return "\n".join(lines) + "\n"
 
 
-def figure_block(spec: dict, div_id: str) -> str:
-    payload = embed_json(spec)
+def figure_block(spec: dict, div_id: str, *, spacing: str = "normal") -> str:
+    payload = embed_json(spec if spacing == "normal" else figure_spacing(spec, spacing))
     attr = html.escape(div_id, quote=True)
     data_id = _js_string(div_id + "-data")
     initializer = _plotly_initializer(

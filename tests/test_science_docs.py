@@ -1091,6 +1091,30 @@ def test_a_dragowing_figure_fence_written_as_toon_draws_what_its_json_draws() ->
     assert done.stdout.strip() == str(ROOT / "vendor/toon_format/__init__.py")
 
 
+def test_published_and_live_native_figures_share_narrow_default_and_authored_spacing(monkeypatch) -> None:
+    """The host chooses spacing only for drawings without an authored override."""
+    monkeypatch.setattr(rich_markdown, "_drawn", lambda: {})
+    monkeypatch.syspath_prepend(str(ROOT / "vendor/dragowing"))
+    dw = rich_markdown._dragowing()
+    args = dict(x=[0, 1], y=[2, 3], title="観測", x_title="時間", y_title="量")
+    canonical = dw.figure_fence_spec(json.dumps({"kind": "series", "args": args}))
+    for explicit in (None, *dw.figure_spacing_options()):
+        given = {**args, **({"spacing": explicit} if explicit else {})}
+        record = {"kind": "series", "args": given}
+        native = dw.figure_fence_spec(json.dumps(record), spacing="narrow")
+        assert native["data"] == canonical["data"]
+        for source in (dw.figure_markdown("series", to="toon", **given),
+                       md.code_block(json.dumps(record, ensure_ascii=False), "dragowing-figure")):
+            published = rich_markdown.render_fragment(source, build_time={}, raw_html=False, blocks=False)
+            shown = rich_markdown.preview(source)
+            assert rich_markdown.figure_css_once(published) == shown
+            assert f'data-figure-spacing="{explicit or "narrow"}"' in shown
+            assert ('data-figure-spacing-explicit="true"' in shown) == bool(explicit)
+            assert "観測" in shown and "rich-fence-error" not in shown
+    bad = dw.figure_markdown("series", to="toon", **args).replace("  title:", "  spacing: invalid\n  title:")
+    assert "rich-fence-error" in rich_markdown.preview(bad)
+
+
 def test_named_graph_styles_in_catalogue_render_same_as_the_explicit_fields(monkeypatch) -> None:
     monkeypatch.setattr(rich_markdown, "_drawn", lambda: {})
     monkeypatch.syspath_prepend(str(ROOT / "vendor/dragowing"))
@@ -2031,7 +2055,11 @@ def test_the_catalogue_s_tables_meet_in_the_graph_only_on_a_declared_key():
     assert not [ident for ident in nodes if "\ufe0f" in ident] and nodes["Emoji:⚙"]["name"] == "gear"
     names = toon.parse_toon((ROOT / "vendor/emoji_names.toon").read_text(encoding="utf-8"))["names"]   # 🔤 QueRyu's, on the emoji the site shows and no others
     emoji = {ident.partition(":")[2]: node["name"] for ident, node in nodes.items() if node["type"] == "Emoji"}
-    assert emoji == {key: names.get(key, key) for key in emoji} and set(emoji) - set(names) == {"⋮", "═", "⋯", "⁝"}   # four symbols, not emoji
+    assert emoji == {key: names.get(key, key) for key in emoji} and set(emoji) - set(names) == {"⋮", "⁝", "⋯", "═"}   # registered menu/other symbols, not emoji
+    for role, icon, glyph in (("screen", "menu", "⋮"), ("places", "places", "═")):
+        assert edges[f"Sign:header.{role}", "shownAs"] == edges[f"icons/site.{icon}", "shownAs"] == [f"Emoji:{glyph}"]
+    assert edges["SignKind:kind.more", "shownAs"] == ["Emoji:⋯"]
+    assert edges["icons/world.more", "shownAs"] == ["Emoji:⁝"]
     assert {edge["source"].partition(":")[0] for edge in graph["edges"] if edge["target"] == "Emoji:🎨"} >= {"Sign", "Repository", "Tool"}
     assert {ident.partition("/")[0] for ident in nodes if nodes[ident]["type"] == "Task"} == {"osaka-guide", "world-guide"}
     assert {node["type"] for node in nodes.values()} >= {"Place", "Sample", "Equation", "Card", "Check", "Command", "Icon", "Puzzle", "Skill"}
@@ -2154,12 +2182,19 @@ def test_estimate_transition_scrolls_use_same_verified_examples_and_six_source_f
     source = rich_markdown.estimate_transition_scroll_projections()
     actual = {key: body for key, _, body in rich_markdown.simulation_cases() if key in source}
     assert actual.keys() == source.keys()
+    import pysaiyanweboo as ui
     for key, count in (("thin-lens-imaging", 2), ("bernoulli-streamline", 1), ("arrhenius-ramp", 3)):
         assert actual[key].count(source[key]) == 1
         assert actual[key].index(source[key]) < actual[key].rfind("type: pager")
         html = rich_markdown.render_fragment(source[key], build_time={})
         assert html.count('class="dragowing-figure') == count
         assert "<table" in html and "有効数字6桁" in html
+        wrapped = rich_markdown.estimate_transition_html(source[key], ui)
+        assert wrapped.count('data-ui-scroll="row"') == 1
+        assert wrapped.count('data-ui-scroll="table"') == 1
+        assert wrapped.count('class="dragowing-figure') == count
+        assert re.findall(r'data-figure-spacing="[^"]+"', wrapped) == re.findall(r'data-figure-spacing="[^"]+"', html)
+
     lens = [read(f)["checked-equation"] for f in rich_markdown.TOON_FENCE.findall(actual["thin-lens-imaging"])
             if re.match(r'"?checked-equation"?:', f)]
     for row, first, second in zip(record["thin_lens"], lens[0]["examples"], lens[1]["examples"], strict=True):
