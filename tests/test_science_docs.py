@@ -2031,7 +2031,7 @@ def test_the_catalogue_s_tables_meet_in_the_graph_only_on_a_declared_key():
     assert not [ident for ident in nodes if "\ufe0f" in ident] and nodes["Emoji:⚙"]["name"] == "gear"
     names = toon.parse_toon((ROOT / "vendor/emoji_names.toon").read_text(encoding="utf-8"))["names"]   # 🔤 QueRyu's, on the emoji the site shows and no others
     emoji = {ident.partition(":")[2]: node["name"] for ident, node in nodes.items() if node["type"] == "Emoji"}
-    assert emoji == {key: names.get(key, key) for key in emoji} and set(emoji) - set(names) == {"⋯", "⁝"}   # two symbols, not emoji
+    assert emoji == {key: names.get(key, key) for key in emoji} and set(emoji) - set(names) == {"⋮", "═", "⋯", "⁝"}   # four symbols, not emoji
     assert {edge["source"].partition(":")[0] for edge in graph["edges"] if edge["target"] == "Emoji:🎨"} >= {"Sign", "Repository", "Tool"}
     assert {ident.partition("/")[0] for ident in nodes if nodes[ident]["type"] == "Task"} == {"osaka-guide", "world-guide"}
     assert {node["type"] for node in nodes.values()} >= {"Place", "Sample", "Equation", "Card", "Check", "Command", "Icon", "Puzzle", "Skill"}
