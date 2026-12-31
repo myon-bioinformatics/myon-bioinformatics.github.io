@@ -388,7 +388,7 @@ jobs:
     if: github.event_name != 'pull_request' && needs.build.outputs.worlds_sample != '' && needs.build.outputs.staged_checkout != ''
     permissions:
       contents: write
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@ecde26b2cee596f9161ac72702f0329e207e0825
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@aa74a5a052749409c894f935b7ffb45c84a36435
     with:
       artifact: ${{ format('tools-sample-worlds-{0}', github.run_attempt) }}
       artifact_source_sha: ${{ needs.build.outputs.staged_checkout }}

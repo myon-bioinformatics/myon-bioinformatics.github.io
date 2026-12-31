@@ -13,7 +13,7 @@ PySaiyanWeBoo のカタログ（`chrome_word`）が正本で、ここには書�
 形（キーの重複なし、全言語そろっていること）を確かめて `WORLD_TEXT` になります。
 
 ```toon
-text[68]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+text[66]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   avatar,絵文字を変える,Change emoji,Changer d'emoji,Cambiar emoji,Mudar emoji,تغيير الرمز التعبيري,更换表情,Сменить эмодзи,Ganti emoji,Emoji ändern,Badilisha emoji
   zoom,ズーム（回して拡大・縮小）,Zoom (turn to zoom in or out),Zoom (tournez pour agrandir ou réduire),Zoom (gira para acercar o alejar),Zoom (gire para aproximar ou afastar),التكبير (أدر للتكبير أو التصغير),缩放（旋转以放大或缩小）,"Масштаб (поверните, чтобы приблизить или отдалить)",Zum (putar untuk memperbesar atau memperkecil),Zoom (drehen zum Vergrößern oder Verkleinern),Kuza (zungusha kukuza au kupunguza)
   overlay,地図の上の操作類の透け具合,How see-through the controls over the map are,Transparence des commandes sur la carte,Transparencia de los controles sobre el mapa,Transparência dos controles sobre o mapa,شفافية عناصر التحكم فوق الخريطة,地图上控件的透明度,Прозрачность элементов управления над картой,Transparansi kontrol di atas peta,Durchsichtigkeit der Bedienelemente über der Karte,Uwazi wa vidhibiti juu ya ramani
@@ -28,11 +28,9 @@ text[68]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   other,ほかの絵文字・文字（16文字まで）,Another emoji or text (up to 16 characters),Autre emoji ou texte (16 caractères max),Otro emoji o texto (hasta 16 caracteres),Outro emoji ou texto (até 16 caracteres),رمز أو نص آخر (حتى 16 حرفًا),其他表情或文字（最多16个）,Другой эмодзи или текст (до 16 символов),Emoji atau teks lain (maks. 16 karakter),Anderes Emoji oder Text (bis 16 Zeichen),Emoji au maandishi mengine (hadi herufi 16)
   ok,これにする,Use this,Choisir,Usar este,Usar este,استخدم هذا,就用这个,Выбрать,Pakai ini,Nehmen,Tumia hii
   invalid,1〜16文字の絵文字か文字を入力してください,Enter 1 to 16 emoji or characters,Saisissez 1 à 16 emoji ou caractères,Escribe de 1 a 16 emoji o caracteres,Digite de 1 a 16 emoji ou caracteres,أدخل من 1 إلى 16 رمزًا أو حرفًا,请输入1到16个表情或文字,Введите от 1 до 16 эмодзи или символов,Masukkan 1 sampai 16 emoji atau karakter,Gib 1 bis 16 Emoji oder Zeichen ein,Weka emoji au herufi 1 hadi 16
-  backdrop,写真かカメラをうしろに映す,Show a photo or the camera behind,Afficher une photo ou la caméra derrière,Mostrar una foto o la cámara detrás,Mostrar uma foto ou a câmera atrás,عرض صورة أو الكاميرا في الخلفية,在背后显示照片或相机,Показать фото или камеру на фоне,Tampilkan foto atau kamera di belakang,Foto oder Kamera dahinter zeigen,Onyesha picha au kamera nyuma
-  camera,カメラ,Camera,Caméra,Cámara,Câmera,الكاميرا,相机,Камера,Kamera,Kamera,Kamera
+  backdrop,選んだ写真をうしろに映す,Show a chosen photo behind,Afficher une photo choisie derrière,Mostrar la foto seleccionada detrás,Mostrar a foto escolhida atrás,عرض الصورة المختارة في الخلفية,在背后显示选中的照片,Показать выбранное фото на фоне,Tampilkan foto yang dipilih di belakang,Gewähltes Foto dahinter zeigen,Onyesha picha iliyochaguliwa nyuma
   photo,写真をえらぶ,Choose a photo,Choisir une photo,Elegir una foto,Escolher uma foto,اختر صورة,选择照片,Выбрать фото,Pilih foto,Foto wählen,Chagua picha
   clear,もとにもどす,Clear it,Effacer,Quitar,Remover,مسح,清除,Убрать,Hapus,Entfernen,Ondoa
-  unavailable,つかえません（許可かカメラを確認）,Not available (check permission or camera),Indisponible (vérifiez l'autorisation ou la caméra),No disponible (revisa el permiso o la cámara),Indisponível (verifique a permissão ou a câmera),غير متاح (تحقق من الإذن أو الكاميرا),无法使用（请检查权限或相机）,Недоступно (проверьте разрешение или камеру),Tidak tersedia (periksa izin atau kamera),Nicht verfügbar (Berechtigung oder Kamera prüfen),Haipatikani (angalia ruhusa au kamera)
   bag,どうぐ,Bag,Sac,Bolsa,Bolsa,الحقيبة,道具,Сумка,Tas,Tasche,Mkoba
   take,どうぐに出し入れする,Add or remove item,Ajouter ou retirer l'objet,Añadir o quitar objeto,Adicionar ou remover item,إضافة أو إزالة أداة,放入或取出道具,Добавить или убрать предмет,Tambah atau hapus barang,Gegenstand hinzufügen oder entfernen,Ongeza au ondoa kifaa
   self,自分,Me,Moi,Yo,Eu,أنا,我,Я,Saya,Ich,Mimi

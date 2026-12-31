@@ -6655,6 +6655,129 @@ def test_pdf_studio_application_assistance(staged_chromium, request, width, them
         expect(control("year")).to_have_value("")
         expect(output).to_be_empty()
 
+@pytest.mark.parametrize("width", [320, 390, 1280])
+def test_pdf_studio_direct_frame_edit_synthetic(staged_chromium, width):
+    """The generated PDF workspace, synthetic empty geometry only: touch/mouse, real TOON save/reopen, print projection."""
+    import runpy
+    from copy import deepcopy
+    import pysaiyanweboo as ui
+    from pswlib.sources import js_source
+
+    rich = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/rich_markdown.py"))
+    geometry = {"unit": "0.01pt", "page": {"width": 20000, "height": 30000},
+                "x": [1000, 2000, 9000, 10000], "y": [4000, 6000, 10000, 10030],
+                "rects": [{"l": 1, "t": 0, "r": 2, "b": 1}, {"l": 0, "t": 2, "r": 3, "b": 3}],
+                "strokes": [{"x1": 2000, "y1": 18000, "x2": 18000, "y2": 18000, "width": 30, "dash": []}],
+                "texts": [{"id": "p1-t001", "x": 2000, "y": 3000, "size": 900, "width": 4500,
+                           "font": "MS-Mincho", "text": "Synthetic label", "source": "pdf-text"}]}
+    case = {"id": "geometry", "label": "Synthetic blank geometry",
+            "href": "https://www.kyoiku.metro.tokyo.lg.jp/example-only.pdf", "source_sha256": "0"*64,
+            "pages": [{"number": 1, "omitted_drawings": 0, "omitted_images": 0, "geometry": geometry}]}
+    ids = [v["case"] for v in rich["app_data"](rich["read"]("docs/site.md#pdf-studio"), "pdf-studio")["library"]
+           if v["case"] != "library"]
+    # Every case is a local synthetic blank projection, never an original PDF or personal data.
+    cases = [rich["pdf_geometry_case"]({**deepcopy(case), "id": name}) for name in ids]
+    rich["pdf_panel"].__globals__["pdf_form_cases"] = lambda: cases
+    document = rich["pdf_panel"](ui)
+    toon = rich["_toon"]()
+    touch = width < 500
+    with staged_chromium.new_context(viewport={"width": width, "height": 850}, has_touch=touch, accept_downloads=True) as context:
+        page = context.new_page()
+        errors, requests = [], []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("request", lambda q: requests.append(q.url))
+        # The actual codec runs directly in the local test runner; no external Pyodide download.
+        page.expose_binding("fixtureToon", lambda source, op, data: toon.parse_toon(data) if op == "parse" else toon.dump_toon(data))
+        page.add_init_script("document.addEventListener('ui-toon',e=>{const d=e.detail;if(!['parse','dump'].includes(d.op))return;"
+                             "e.preventDefault();fixtureToon(d.op,d.input).then(d.resolve,d.reject);})")
+
+        def local(route):
+            url = route.request.url
+            if url == "http://fixture.invalid/tools/index.html":
+                route.fulfill(body=document, content_type="text/html; charset=utf-8")
+            elif url.startswith("http://fixture.invalid/tools/vendor/pswb/js/"):
+                route.fulfill(body=js_source(url.rsplit("/", 1)[-1]), content_type="application/javascript")
+            else:
+                route.abort()
+
+        page.route("**/*", local)
+        page.goto("http://fixture.invalid/tools/index.html")
+        page.locator("#pdf-studio-case").evaluate("(e)=>{e.value='geometry';e.dispatchEvent(new Event('change',{bubbles:true}))}")
+        frame = page.frame_locator("#pdf-studio-preview")
+        shape = frame.locator("svg > rect").first
+        expect(shape).to_have_attribute("x", "2000")
+        page.locator("#pdf-studio-frame-unlock").check()
+        expect(frame.locator("[data-pdf-frame-editor]")).to_have_count(1)
+        cdp = context.new_cdp_session(page) if touch else None
+
+        def drag(locator, dx, dy, cancel=False):
+            locator.scroll_into_view_if_needed()
+            b = locator.bounding_box()
+            x, y = b["x"] + b["width"]/2, b["y"] + b["height"]/2
+
+            def event(kind, xx=None, yy=None):
+                cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [] if xx is None else [{"x": xx, "y": yy}]})
+
+            if touch:
+                event("touchStart", x, y)
+            else:
+                page.mouse.move(x, y)
+                page.mouse.down()
+            for i in range(1, 9):
+                xx, yy = x+dx*i/8, y+dy*i/8
+                if touch:
+                    event("touchMove", xx, yy)
+                else:
+                    page.mouse.move(xx, yy)
+            if touch:
+                event("touchCancel" if cancel else "touchEnd")
+            else:
+                if cancel:
+                    frame.locator("svg").dispatch_event("pointercancel")
+                page.mouse.up()
+
+        drag(shape, 12, 10)
+        expect(page.locator("#pdf-studio-status")).to_contain_text("枠線を変更しました")
+        moved = int(shape.get_attribute("x"))
+        assert moved > 2000
+        handle = frame.locator('[data-pdf-frame-handle="e"]')
+        if handle.count() == 0:
+            handle = frame.locator('[data-pdf-frame-handle="se"]')
+        before = int(shape.get_attribute("width"))
+        drag(handle, 12, 0)
+        after = int(shape.get_attribute("width"))
+        assert after > before
+        drag(shape, 10, 12, cancel=True)
+        expect(shape).to_have_attribute("x", str(moved))
+        expect(shape).to_have_attribute("width", str(after))
+        expect(frame.locator("[data-pdf-text-id]")).to_have_attribute("x", "2000")
+        expect(page.locator("#pdf-studio-text-unlock")).not_to_be_checked()
+        with page.expect_download() as saved:
+            page.evaluate("document.dispatchEvent(new CustomEvent('ui-chrome-action',{bubbles:true,detail:{key:'geometry-toon'}}))")
+        data = saved.value.path().read_bytes()
+        decoded = toon.parse_toon(data.decode())
+        g = decoded["pages"][0]["geometry"]
+        rect = g["rects"][0]
+        assert g["x"][rect["l"]] == moved and g["x"][rect["r"]]-moved == after
+        assert g["texts"] == geometry["texts"] and g["page"] == geometry["page"]
+        page.locator("#pdf-studio-frame-reset").click()
+        expect(shape).to_have_attribute("x", "2000")
+        page.locator("#pdf-studio-text-file").set_input_files({"name": "synthetic.toon", "mimeType": "text/plain", "buffer": data})
+        expect(page.locator("#pdf-studio-status")).to_contain_text("枠線・文字の修正を読み込みました")
+        expect(shape).to_have_attribute("x", str(moved))
+        expect(shape).to_have_attribute("width", str(after))
+        expect(page.locator("#pdf-studio-frame-unlock")).not_to_be_checked()
+        expect(frame.locator("[data-pdf-frame-editor]")).to_have_count(0)
+        with page.expect_download() as saved:
+            page.evaluate("document.dispatchEvent(new CustomEvent('ui-chrome-action',{bubbles:true,detail:{key:'paged-html'}}))")
+        printed = saved.value.path().read_text()
+        assert f'x="{moved}"' in printed and 'viewBox="0 0 20000 30000"' in printed
+        assert "data-pdf-frame-editor" not in printed and "data-pdf-frame-handle" not in printed
+        assert not errors and all(url.startswith("http://fixture.invalid/") for url in requests), (errors, requests)
+        if cdp:
+            cdp.detach()
+
+
 @pytest.mark.parametrize("width,theme", [(320,"modern"), (1280,"github-like")])
 def test_pdf_studio_application_assistance_manuscript_editor(staged_chromium, request, width, theme):
     """Edit both canonical source kinds in PDF, with lossless protected fields and failed-edit retention."""

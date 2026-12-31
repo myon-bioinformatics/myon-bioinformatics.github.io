@@ -43,6 +43,104 @@ def test_every_preset_note_draws_its_figures_without_scripts_and_its_links_resol
             assert (ROOT / target).is_file(), (path, target)
 
 
+def test_site_pages_reuses_only_identical_small_fence_classifications_within_one_request(monkeypatch):
+    from collections import Counter
+    rich = rich_markdown
+    good = "```toon\nmath:\n  frac[2]: x,2\n```\n"
+    bad = "```toon\nunknown: x\n```\n"
+    app = "```toon\napp: test\n```\n"
+    large = "```toon\nunknown: " + "x" * 65536 + "\n```\n"
+    code = "```text\nordinary code\n```\n"
+    front = "# トップ\n\n" + good + bad + app
+    documents = {rich.SITE: front, f"{rich.SITE}#one": "# 一\n\n" + good + bad + large + code,
+                 f"{rich.SITE}#two": "# 二\n\n" + app + good + large + code}
+    monkeypatch.setattr(rich, "_site_written", lambda: (front, [{"id": "one"}, {"id": "two"}]))
+    monkeypatch.setattr(rich, "read", documents.__getitem__)
+    calls = Counter()
+    actual = rich.render_fragment
+
+    def observe(fence, **options):
+        assert options == {"build_time": {}}
+        calls[fence.rstrip()] += 1
+        return actual(fence, **options)
+
+    monkeypatch.setattr(rich, "render_fragment", observe)
+    from errlib.vital_monitor import WorkObservation, validate_work_receipt
+    work = WorkObservation()
+    with rich.observe_site_classification(work):
+        result = rich.site_pages([])
+    first = work.receipt()
+    validate_work_receipt(first)
+    row, = first['operations']
+    assert (row['calls'], row['unique_inputs'], row['repeat_calls']) == (5, 4, 1)
+    assert result.count(good.rstrip()) == 3
+    assert result.count("> 📄 `unknown`：サイトが表や一覧に描くデータ（原稿にそのまま）") == 4
+    assert result.count("> 🧰 `app: test`：ここで道具が動きます（サイトの画面）") == 2
+    assert result.count(code.rstrip()) == 2
+    assert calls == Counter({good.rstrip(): 1, bad.rstrip(): 1, app.rstrip(): 1, large.rstrip(): 2})
+    assert result.count("原稿：") == 3
+    # A second invocation revalidates every distinct fence; no stale result
+    # persists across requests or a change in provider behavior.
+    calls.clear()
+    with rich.observe_site_classification(work):
+        assert rich.site_pages([]) == result
+    assert calls == Counter({good.rstrip(): 1, bad.rstrip(): 1, app.rstrip(): 1, large.rstrip(): 2})
+    accumulated = work.receipt()
+    validate_work_receipt(accumulated)
+    row, = accumulated['operations']
+    assert (row['calls'], row['unique_inputs'], row['repeat_calls']) == (10, 4, 6)
+    # Editing/out-of-stage work is not observed, and no source fence is retained.
+    assert rich.site_pages([]) == result and work.receipt() == accumulated
+    assert 'unknown: ' not in json.dumps(accumulated) and 'frac[2]' not in json.dumps(accumulated)
+
+
+def test_stage_classification_nested_boundaries_exclude_child_duration(monkeypatch):
+    from errlib.vital_monitor import WorkObservation, validate_work_receipt
+    rich = rich_markdown
+    text = "# トップ\n\n```toon\nmath:\n  frac[2]: x,2\n```\n"
+    monkeypatch.setattr(rich, '_site_written', lambda: (text, []))
+    monkeypatch.setattr(rich, 'read', lambda path: text)
+    ticks = iter((0, 10, 20, 40))
+    monkeypatch.setattr(rich, 'perf_counter_ns', lambda: next(ticks))
+    nested = False
+
+    def render(*args, **kwargs):
+        nonlocal nested
+        if not nested:
+            nested = True
+            rich.site_pages([])
+        return '<p>rendered</p>'
+
+    monkeypatch.setattr(rich, 'render_fragment', render)
+    work = WorkObservation()
+    with rich.observe_site_classification(work):
+        rich.site_pages([])
+    receipt = work.receipt()
+    validate_work_receipt(receipt)
+    row, = receipt['operations']
+    assert (row['calls'], row['unique_inputs'], row['repeat_calls']) == (2, 1, 1)
+    assert (row['exclusive_ns'], row['repeat_exclusive_ns']) == (40, 30)
+
+
+def test_preset_documents_projects_only_the_requested_catalogue_manuscript(monkeypatch):
+    rich = rich_markdown
+    source = rich.read(rich.SOURCE)
+    expected = rich.gathered_markdown(source, rich.catalog_notes())
+    actual = rich.gathered_markdown
+    calls = []
+
+    def gather(text, notes):
+        calls.append(text)
+        return actual(text, notes)
+
+    monkeypatch.setattr(rich, "gathered_markdown", gather)
+    assert rich.preset_documents(paths=(rich.SOURCE,)) == {rich.SOURCE: expected}
+    assert calls == [source]  # neither a site-pages expansion nor another note is rendered
+    with pytest.raises(ValueError, match="unknown Markdown preset"):
+        rich.preset_documents(paths=("docs/not-in-catalogue.md",))
+    assert calls == [source]
+
+
 def test_science_rich_markdown_docs_render_with_condition_tables_and_figures() -> None:
     for name, expect_table in (
         ("heat-pump.md", False),

@@ -369,6 +369,8 @@ def test_stage_reuses_verified_output_without_a_second_generation(tmp_path, monk
     assets.stage(output, root)
     assert calls == [('validate-and-generate', root), ('copy', output, root), ('stage-tools', output, root),
                      ('assemble', output, root)]
+    receipt, = (root / 'test-results' / 'work').glob('*work-receipt.json')
+    assert json.loads(receipt.read_text())['complete'] is False   # this fake build observed nothing
 
 
 def test_stage_does_not_copy_or_build_when_verification_fails(tmp_path, monkeypatch):
@@ -383,6 +385,76 @@ def test_stage_does_not_copy_or_build_when_verification_fails(tmp_path, monkeypa
     with pytest.raises(ValueError, match='asset hash mismatch'):
         assets.stage(output, root)
     assert not output.exists()
+    receipt, = (root / 'test-results' / 'work').glob('*work-receipt.json')
+    assert json.loads(receipt.read_text())['complete'] is False
+
+
+def test_stage_work_receipt_is_aggregate_once_per_actual_stage_and_not_published(tmp_path, monkeypatch):
+    from errlib.vital_monitor import validate_work_receipt
+    rich = assets._rich()
+    root = tmp_path / 'source'
+    root.mkdir()
+    manuscript = "# トップ\n\n```toon\nunknown: synthetic-private-marker\n```\n"
+    monkeypatch.setattr(rich, '_site_written', lambda: (manuscript, []))
+    monkeypatch.setattr(rich, 'read', lambda path: manuscript)
+    monkeypatch.setattr(rich, 'render_fragment', lambda *args, **kwargs: '<p>generated</p>')
+    builds = []
+
+    def generate(source):
+        builds.append(source)
+        assert rich.site_pages([]) == rich.site_pages([])
+        return {'tools/#demo': b'<p>generated</p>'}
+
+    monkeypatch.setattr(assets, 'generate', generate)
+    monkeypatch.setattr(assets, 'copy_source', lambda *args: None)
+    monkeypatch.setattr(assets, 'stage_tools', lambda *args: None)
+    monkeypatch.setattr(assets, '_write_site', lambda destination, source, generated: destination.mkdir(parents=True))
+    monkeypatch.setenv('GITHUB_RUN_ID', 'synthetic-work-activity')
+    monkeypatch.setenv('GITHUB_RUN_ATTEMPT', '1')
+    monkeypatch.setenv('GITHUB_JOB', 'test')
+    monkeypatch.setattr(assets.tempfile, 'gettempdir', lambda: str(tmp_path))
+    for target in (tmp_path / 'first', tmp_path / 'second'):
+        assets.stage_once(target, root)
+        assert not (target / 'test-results').exists()
+    assert builds == [root]  # the second test only copied the already-staged site
+    receipt_path, = (root / 'test-results' / 'work').glob('*work-receipt.json')
+    data = receipt_path.read_bytes()
+    receipt = json.loads(data)
+    validate_work_receipt(receipt)
+    assert b'synthetic-private-marker' not in data and receipt['source_commit_sha'] is None
+    row, = receipt['operations']
+    assert row['operation'] == 'site_pages.render_fragment'
+    assert (row['calls'], row['unique_inputs'], row['repeat_calls']) == (2, 1, 1)
+    # A derived level's evidence survives its temporary source cleanup, exactly as measured.
+    dest = tmp_path / 'original'
+    assets._preserve_level_work(root, dest, 'everything')
+    retained, = (dest / 'test-results' / 'work').glob('everything-*work-receipt.json')
+    assert retained.read_bytes() == data
+
+
+def test_stage_work_source_identity_is_actual_clean_checkout_only(tmp_path, monkeypatch):
+    import gh_identity
+    from errlib.vital_monitor import WorkObservation, validate_work_receipt
+    root = tmp_path / 'source'
+    root.mkdir()
+    assert assets._stage_source_commit(root) is None
+    (root / '.git').touch()
+    actual = {'sha': 'a' * 40, 'dirty': False, 'source': 'git'}
+
+    def observe(*, cwd, env):
+        assert cwd == str(root) and env == {}  # never trust ambient GITHUB_SHA for local checkout
+        return actual
+
+    monkeypatch.setattr(gh_identity, 'local_identity', observe)
+    assert assets._stage_source_commit(root) == 'a' * 40
+    work = WorkObservation(source_commit_sha=assets._stage_source_commit(root))
+    work.record('public.operation', b'public example', 1)
+    actual['dirty'] = True
+    assets._save_stage_work(root, work)
+    observed, = (root / 'test-results' / 'work').glob('*work-receipt.json')
+    doc = json.loads(observed.read_text())
+    validate_work_receipt(doc)
+    assert doc['source_commit_sha'] is None and work.receipt()['source_commit_sha'] == 'a' * 40
 
 
 @pytest.mark.parametrize('tamper', ['missing', 'path', 'empty', 'commit', 'installed', 'collision'])

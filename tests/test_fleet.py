@@ -21,7 +21,7 @@ PARENT_SUITE_SELECTION_PIN = "main"  # 🔁 own sources follow main
 PARENT_PARITY_PIN = "main"  # 🔁 own sources follow main
 PARENT_CHROMIUM_PIN = "main"  # 🔁 own sources follow main
 # 🔒 reviewed write-capable provider (waits out a late read-back; source-guarded when artifact_source_sha is given, #875): one pin (#1049)
-PARENT_EVIDENCE_COMMIT_PIN = "ecde26b2cee596f9161ac72702f0329e207e0825"
+PARENT_EVIDENCE_COMMIT_PIN = "aa74a5a052749409c894f935b7ffb45c84a36435"
 PARENT_JS_ADOPTION_PIN = "3387c52996e65bc8919a8f9015b790625b592f79 # 📌 canonical JS adoption retry (#837)"  # 📌 reviewed diagnostics provider
 
 
@@ -72,21 +72,19 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
     assert "artifact_source_sha: ${{ needs.build.outputs.staged_checkout }}" in pages_evidence
     assert "needs.build.outputs.staged_checkout != \'\'" in pages_evidence
 
-    recorded = {"evidence-front": ("portfolio-browser-evidence-front", [
-                    "docs/evidence/home-screen.gif=home-screen/home-screen-shortcut-*.gif", "docs/evidence/chat.gif=chat/chat-conversation-*.gif",
-                    "docs/evidence/chat-gauge.gif=chat-gauge/chat-gauge-*.gif", "docs/evidence/maps.gif=maps/map-links-pins-*.gif",
-                    "docs/evidence/browser.gif=browser/browser.gif", "docs/evidence/browser.json=browser/browser.json"]),
-                "evidence-world": ("portfolio-browser-evidence-levels", [
-                    "docs/evidence/tools-chrome.gif=tools-chrome/tools-chrome-star-and-language-*.gif"])}
-    for job, (artifact, files) in recorded.items():
-        evidence = fleet.workflow_job(ROOT, job, "ci.yml")
-        assert f"uses: {fleet.PARENT}/.github/workflows/reusable-evidence-commit.yml@{PARENT_EVIDENCE_COMMIT_PIN}" in evidence
-        assert "contents: write" in evidence and "github.event_name != 'pull_request'" in evidence
-        assert f"      artifact: {artifact}\n" in evidence
-        assert [line.strip() for line in evidence.partition("      files:")[2].splitlines() if line.strip() not in ("", ">-")] == files
-    assert "    if: github.event_name != 'pull_request' && needs.changes.outputs.full == 'true'\n" in fleet.workflow_job(ROOT, "evidence-front", "ci.yml")
-    assert ("needs.browser.result == 'success' && needs.evidence-front.result != 'failure' && github.event_name != 'pull_request'"
-            " && needs.changes.outputs.world == 'true' }}\n") in fleet.workflow_job(ROOT, "evidence-world", "ci.yml")
+    evidence = fleet.workflow_job(ROOT, "evidence", "ci.yml")
+    assert f"uses: {fleet.PARENT}/.github/workflows/reusable-evidence-commit.yml@{PARENT_EVIDENCE_COMMIT_PIN}" in evidence
+    assert "contents: write" in evidence
+    assert "needs: [changes, browser]" in evidence
+    assert "    if: github.event_name != 'pull_request' && (needs.changes.outputs.full == 'true' || needs.changes.outputs.world == 'true')" in evidence
+    assert "artifact: ${{ needs.changes.outputs.full == 'true' && 'portfolio-browser-evidence-front' || 'portfolio-browser-evidence-levels' }}" in evidence
+    assert "artifact_secondary: ${{ needs.changes.outputs.full == 'true' && needs.changes.outputs.world == 'true' && 'portfolio-browser-evidence-levels' || '' }}" in evidence
+    assert "needs.changes.outputs.full == 'true' && 'docs/evidence/home-screen.gif=home-screen/home-screen-shortcut-*.gif docs/evidence/chat.gif=chat/chat-conversation-*.gif docs/evidence/chat-gauge.gif=chat-gauge/chat-gauge-*.gif docs/evidence/maps.gif=maps/map-links-pins-*.gif docs/evidence/browser.gif=browser/browser.gif docs/evidence/browser.json=browser/browser.json' || ''" in evidence
+    assert ("needs.changes.outputs.world == 'true' && (needs.changes.outputs.full == 'true' && "
+            "'docs/evidence/tools-chrome.gif=../evidence-secondary/tools-chrome/tools-chrome-star-and-language-*.gif' || "
+            "'docs/evidence/tools-chrome.gif=tools-chrome/tools-chrome-star-and-language-*.gif') || ''" in evidence)
+    assert "  evidence-front:" not in (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert "  evidence-world:" not in (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
 
 
 def test_makimono_browser_builder_checkout_includes_canonical_cache_provider():
