@@ -92,7 +92,7 @@ const currentSample = () => Object.keys(input.samples).find(key => input.samples
 const syncSample = () => { picker.value = currentSample(); };
 // 🗨️ One status line, beside what was just touched: under the solid for a hand or a word, under the editor for its own buttons.
 const say = key => {
-  const by = /^(ws_|cmd_|rotary_)/.test(key) ? view : $("save-stl").parentElement;
+  const by = /^(ws_|cmd_|rotary_)/.test(key) ? view : home.querySelector(".ui-model-ar-bar");
   if (by.nextElementSibling !== status) by.after(status);
   status.textContent = words[key];
 };
