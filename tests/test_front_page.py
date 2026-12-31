@@ -1600,6 +1600,30 @@ math:
     layer.select_option("paged")
     preview = live.locator("section.markdown-page")
     expect(preview).to_have_count(3)
+    nav = page.locator("#rich-markdown-page-nav")
+    tabs = nav.locator("[data-ui-artifact-tab]")
+    expect(tabs).to_have_count(3)
+    expect(tabs.first).to_have_attribute("aria-current","page")
+    tabs.nth(1).click()  # even a deliberate empty completed page is a real page
+    expect(tabs.nth(1)).to_have_attribute("aria-current","page")
+    pager = nav.locator("#rich-markdown-page-pager")
+    pin = nav.locator("[data-ui-operation-pin]")
+    pin.click()
+    pager.locator('[data-ui-pager-part="next"]').click()
+    expect(tabs.nth(2)).to_have_attribute("aria-current","page")
+    pager.locator('[data-ui-pager-part="prev"]').click()
+    expect(tabs.nth(1)).to_have_attribute("aria-current","page")
+    pin.click()
+    tabs.last.click()
+    live.locator('a[href="#page-1"]').click()
+    expect(tabs.first).to_have_attribute("aria-current", "page")
+    # Selecting a completed page does not alter the authored full-document export.
+    tabs.last.click()
+    if not page.locator(menu).evaluate("d => d.open"):
+        page.locator(menu + " > summary").click()
+    with page.expect_download(timeout=60000) as selected_export:
+        page.locator(menu + ' [data-chrome-action="paged-html"]:visible').click()
+    assert Path(selected_export.value.path()).read_bytes() == target.read_bytes()
     expect(preview.first.locator("pre code")).to_have_text("---")
     expect(preview.nth(1)).to_be_empty()
     expect(preview.last.locator(".dragowing-figure svg")).to_be_visible()
@@ -1607,8 +1631,10 @@ math:
     edited = manuscript + "\n---\n\n## 追記\n"
     source.fill(edited)
     expect(preview).to_have_count(4)
+    expect(tabs).to_have_count(4)
     expect(preview.last.locator("h2")).to_have_text("追記")
     layer.select_option("")
+    expect(nav).to_be_hidden()
     expect(live.locator("hr")).to_have_count(3)
     expect(preview).to_have_count(0)
     expect(source).to_have_value(edited)
@@ -4310,9 +4336,13 @@ def test_motion_plan_selected_before_deferred_module_is_consumed_once(page):
     # Deliberately hold the actual module: the deferred view can expose its native
     # file picker before its script binds. An already-selected File must not be lost.
     held = []
+    page.expose_function("motionPlanModuleHeld", lambda: bool(held))
     page.route("**/tools/motion/studio.mjs", lambda route: held.append(route))
     page.goto("/tools/#motion", wait_until="domcontentloaded")
     page.wait_for_function("uiViews.current === 'motion'")
+    # A route callback is delivered asynchronously even after the view is visible.
+    # Wait for the actual held request, not for an arbitrary delay or a ready view.
+    page.wait_for_function("() => window.motionPlanModuleHeld()")
     plan = {"schema": "portfolio-video-plan/1",
             "speech": [{"text": "early speech", "duration_us": 1000000}],
             "text_tracks": [{"id": "display-1", "text": "early caption|1000"},
