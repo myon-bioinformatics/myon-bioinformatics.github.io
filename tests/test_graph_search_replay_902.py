@@ -1,6 +1,6 @@
 """🕸️ #902: the algorithm visualization workshop shows BFS, DFS, A* and Kruskal step by step beside Dijkstra, from ONTO's own traces.
 
-The old route name #pyramid-sort-wave stays; #algorithm-visualizer opens the same view."""
+The canonical route is #pyramid-sort-wave."""
 import importlib.util
 import json
 import re
@@ -96,12 +96,11 @@ def test_replays_match_onto_search_order_and_keep_dijkstra(view):
     assert '&lt;span' not in page.split('class="fold-tabs">', 1)[1]      # 🌐 the words of both languages are elements, never shown as markup
 
 
-def test_algorithm_visualizer_hash_opens_the_existing_workshop(view):
+def test_algorithm_visualizer_canonical_route_is_registered(view):
     site, _ = view
     shell = (site / 'tools/index.html').read_text(encoding='utf-8')
-    assert '"#algorithm-visualizer":"#pyramid-sort-wave"' in shell
-    assert '"#search":"#judgment"' in shell
-    assert 'id="pyramid-sort-wave"' in shell or 'pyramid-sort-wave' in shell
+    assert 'canonicalToolRoute' not in shell
+    assert 'id="pyramid-sort-wave"' in shell
 
 
 def localized_words(fragment):

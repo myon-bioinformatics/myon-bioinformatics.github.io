@@ -3363,14 +3363,6 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
             '<meta name="twitter:card" content="summary">'
             + _front_module().structured('WebApplication', SHELL_TITLE, address, description))   # 🪞 what a crawler reads of the screen
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head>{meta}', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
-    # ⚖️ Old #search bookmarks open the judgment workshop; the alias mechanism stays for explicitly retained routes (#830).
-    route_aliases = {'#search': '#judgment', '#algorithm-visualizer': '#pyramid-sort-wave'}   # 🔺 #902: the workshop's new name opens the same view
-    aliases = {old: new for old, new in route_aliases.items() if new[1:] in names}
-    if aliases:
-        page = page.replace('</head>', '<script>function canonicalToolRoute(){const next='
-                            + json.dumps(aliases, separators=(',', ':')) + '[location.hash];'
-                            'if(next)history.replaceState(history.state,"",next)}canonicalToolRoute();'
-                            'addEventListener("hashchange",canonicalToolRoute,true)</script></head>', 1)
     # 🎞️ in <head>, so its hashchange listener runs before PSWB views.js binds the route (#841)
     page = page.replace('</head>', '<style>' + ROUTE_HOLD_CSS + '</style><script>' + ROUTE_HOLD_JS.strip() + '</script></head>', 1)
     page = psw_page.add_part(page, {'js': screen['js']})                         # 📂 💾 📋 ⋯ already sit in PSWB's side

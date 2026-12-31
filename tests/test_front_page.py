@@ -2047,19 +2047,16 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
     expect(overview).not_to_contain_text("別の質問")
 
 
-def test_judgment_is_canonical_and_old_search_lands_on_the_workshop(page):
-    """⚖️ #830: /tools/#search is the old workshop hash; it lands on #judgment. Direct and in-page canonical navigation still agree with the selector."""
-    page.goto("/tools/#search")
+def test_judgment_canonical_navigation_agrees_with_the_selector(page):
+    """⚖️ Direct and in-page canonical navigation agree with the selector."""
+    page.goto("/tools/#judgment")
     page.wait_for_function("uiViews.current === 'judgment' && location.hash === '#judgment'")
     expect(page.locator("#judgment")).to_be_visible()
     expect(page.locator("#home")).to_be_hidden()
     assert page.locator("#door-select").input_value() == "../tools/#judgment"
-    page.goto("/tools/#judgment")
-    page.wait_for_function("uiViews.current === 'judgment' && location.hash === '#judgment'")
-    expect(page.locator("#judgment")).to_be_visible()
     page.evaluate("location.hash = '#motion'")
     page.wait_for_function("uiViews.current === 'motion'")
-    page.evaluate("location.hash = '#search'")
+    page.evaluate("location.hash = '#judgment'")
     page.wait_for_function("uiViews.current === 'judgment' && location.hash === '#judgment'")
     expect(page.locator("#judgment")).to_be_visible()
     expect(page.locator("#motion")).to_be_hidden()
@@ -2072,10 +2069,11 @@ def test_judgment_is_canonical_and_old_search_lands_on_the_workshop(page):
 
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("terminal", "github-like"))
-def test_unknown_tool_fragment_provides_list_link_without_breaking_known_routes(page, width, theme):
+@pytest.mark.parametrize("unknown", ("molecule-viewer", "search", "algorithm-visualizer"))
+def test_unknown_tool_fragment_provides_list_link_without_breaking_known_routes(page, width, theme, unknown):
     """The staged Tools shell gives a readable return path for unknown or malformed fragments (#1060)."""
     page.set_viewport_size({"width": width, "height": 800})
-    page.goto("/tools/#molecule-viewer", wait_until="domcontentloaded")
+    page.goto(f"/tools/#{unknown}", wait_until="domcontentloaded")
     page.wait_for_function("globalThis.uiViews?.current === 'home'")
     choose(page, COLOURS, theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()

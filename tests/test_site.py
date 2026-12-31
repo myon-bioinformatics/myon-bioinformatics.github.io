@@ -157,7 +157,7 @@ def test_every_button_this_site_writes_says_its_type():
 
 
 def test_tools_screen_keeps_judgment_hash_footer_clearance_and_chat_heading_order():
-    """⚖️ #830: old #search bookmarks canonicalize to #judgment; main clears the sticky foot; the closed chat title is not the first h1/h2."""
+    """⚖️ Canonical judgment/sort routes; main clears the sticky foot; the closed chat title is not the first h1/h2."""
     shared_css = (SITE / PAGES.SITE_CHROME_CSS_FILE).read_text(encoding='utf-8')
     assert 'padding-bottom:calc(57px + 1.5rem)' in shared_css and 'scroll-padding-bottom:calc(57px + 1.5rem)' in shared_css
     for name, prefix in (('index.html', './'), (PAGES.SHELL_PAGE, '../')):
@@ -170,8 +170,10 @@ def test_tools_screen_keeps_judgment_hash_footer_clearance_and_chat_heading_orde
         main = page.index('<main')
         assert page.index('id="tools-chat-sheet"') < main, name   # 💬 PSWB still binds the sheet inside the chrome menu
     shell = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
-    assert 'canonicalToolRoute' in shell and '"#search":"#judgment"' in shell
-    assert '"#algorithm-visualizer":"#pyramid-sort-wave"' in shell   # 🔺 #902: the workshop's new name opens the same view
+    assert 'canonicalToolRoute' not in shell
+    for route in ("judgment", "pyramid-sort-wave"):
+        assert f'id="{route}"' in shell
+        assert f'href="#{route}"' in shell or f'href="../tools/#{route}"' in shell
 
 
 def test_every_view_of_the_screen_has_one_h1():
