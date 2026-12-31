@@ -122,7 +122,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。 | このサイト | PySaiyanWeBoo · OnTautoLogy | [開く](https://myon-bioinformatics.github.io/tools/#worlds) |
 | 💬 横断チャット | Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・🔌 MCP を Python と 🤖 LLM で。 | このサイト | markdown · ascii_artist · cli_args · xprobe · TalkCompress · MAKIMONO · Err-o-RoadRunner · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
 | 🎬 動画・GIF工房 | Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末内で。 | このサイト | markdown · DRAgoWing · MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#motion) |
-| 🪄 推定・推移工房 | 物理・化学・生命から資格試験の計算まで35題材。条件を動かすと、図と計算（式・途中の値・結果）が一緒に変わる。 | このサイト | FluidFullSpeedSimulation · DRAgoWing · MAKIMONO · PySaiyanWeBoo · SciSeqInfSuites · Aoi | [開く](https://myon-bioinformatics.github.io/tools/#simulation) |
+| 🪄 推定・推移工房 | 物理・化学・生命から資格試験の計算まで59題材。条件を動かすと、図と計算（式・途中の値・結果）が一緒に変わる。 | このサイト | FluidFullSpeedSimulation · DRAgoWing · MAKIMONO · PySaiyanWeBoo · SciSeqInfSuites · Aoi | [開く](https://myon-bioinformatics.github.io/tools/#simulation) |
 | 🎵 音楽工房 | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#listen-compose) |
 | ⚛️ 分子ビューア | 分子のファイルか PDB ID を開いて立体を回し、📏 原子の距離を図に。ファイルは端末内だけ。 | このサイト | MAKIMONO · SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#molecule) |
 | 🔺 アルゴリズム可視化工房 | 48本の棒を18種のソートで並べ替え、同じ表示で途中の状態と操作回数を確認する。 | このサイト | PySaiyanWeBoo · FluidFullSpeedSimulation · DRAgoWing · ONTO · Aoi | [開く](https://myon-bioinformatics.github.io/tools/#pyramid-sort-wave) |

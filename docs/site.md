@@ -211,7 +211,7 @@ tools[24]{id,in,title,text,text_en,from}:
   worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.,PySaiyanWeBoo OnTautoLogy
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・🔌 MCP を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, error hints and MCP with Python and LLMs.",markdown ascii_artist cli_args xprobe TalkCompress MAKIMONO Err-o-RoadRunner PySaiyanWeBoo
   motion,"",🎬 動画・GIF工房,Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末内で。,"Turn a Markdown+TOON manuscript's headings and figures into frames, time them with speech, SFX and images, then make a GIF or WebM locally.",markdown DRAgoWing MAKIMONO PySaiyanWeBoo
-  simulation,"",🪄 推定・推移工房,物理・化学・生命から資格試験の計算まで35題材。条件を動かすと、図と計算（式・途中の値・結果）が一緒に変わる。,"35 topics from physics to exam arithmetic: move a condition and the figure and its worked calculation change together.",FluidFullSpeedSimulation DRAgoWing MAKIMONO PySaiyanWeBoo SciSeqInfSuites Aoi
+  simulation,"",🪄 推定・推移工房,物理・化学・生命から資格試験の計算まで59題材。条件を動かすと、図と計算（式・途中の値・結果）が一緒に変わる。,"59 topics from physics to exam arithmetic: move a condition and the figure and its worked calculation change together.",FluidFullSpeedSimulation DRAgoWing MAKIMONO PySaiyanWeBoo SciSeqInfSuites Aoi
   listen-compose,"",🎵 音楽工房,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF.",SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   molecule,"",⚛️ 分子ビューア,分子のファイルか PDB ID を開いて立体を回し、📏 原子の距離を図に。ファイルは端末内だけ。,"Open a molecule file or PDB ID, rotate it, and chart atomic distances. Files stay on your device.",MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   pyramid-sort-wave,"",🔺 アルゴリズム可視化工房,48本の棒を18種のソートで並べ替え、同じ表示で途中の状態と操作回数を確認する。,"Sort 48 bars using 18 algorithms and inspect states and operation counts in the same display.",PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing ONTO Aoi
@@ -21166,7 +21166,7 @@ graph:
     readings,unit,measuredIn,Unit
     values,uses,uses,Quantity
     values,reads,uses,Reading
-library[56]{case,category,note}:
+library[59]{case,category,note}:
   heat,physics,熱が広がって縁から逃げる様子を色で見て、冷める速さを式で見積もる
   orbit,physics,三体の軌道の乱れとエネルギー保存を3Dで見る
   beat,physics,2つの音の差で音量がふくらむうなりを、聞いて数えて確かめる
@@ -21184,6 +21184,9 @@ library[56]{case,category,note}:
   thin-lens-imaging,physics,物体距離と焦点距離から実像・虚像と倍率の符号を確かめる
   bernoulli-streamline,physics,同じ高さの理想流線で速度と静圧の関係を確かめる
   ising-chain,physics,隣とそろう磁石の列で、エネルギーと磁化の動きを見る
+  magsafe,physics,磁石の輪のずれと回転が、中心と縦向きへ引き戻される力を見る
+  central-force,physics,中心力の指数で、回り続ける軌道とらせん落下が分かれるのを見る
+  brunelleschi-dome,physics,ドームの膜力の符号が変わる所と、チェーンが受ける外向きの推力を見る
   titration,chemistry,pH が急に変わる所と、式で求めた当量点が重なるのを見る
   reversible,chemistry,進む速さと戻る速さから、落ち着く濃度を見積もる
   brusselator,chemistry,条件がしきい値を超えると、濃度がひとりでに振動し始める
@@ -21628,6 +21631,120 @@ estimate:
     label: 図の最後の速さとの差
     formula: abs(last(velocity_mps) - v)
     unit: m/s
+```
+
+## 🧲 MagSafe の磁気スナップ
+
+円環状の磁石と下部の整列マグネットは、中心からずれると引き戻し、回転がずれると縦向きへ戻そうとします。ここでは実測ではなく、捕捉ゾーンの外でほぼ消えるガウス型ポテンシャルの模式モデルで、ずれと角度に対するポテンシャル・復元力・整列トルクを見ます。リング外径は約 54〜56 mm、内径は約 44〜46 mm とされる寸法の目安です。
+
+```toon
+U = -A*exp(-(r/w)^2) - B*exp(-(θ/θ_w)^2)
+```
+
+```toon
+F = -2*A*r/w^2*exp(-(r/w)^2)
+```
+
+```toon
+estimate:
+  id: magsafe
+  x:
+    key: r
+    label: 中心からのずれ
+    unit: mm
+  params[5]{name,label,unit,value,min,max,step}:
+    r,🧲 中心からのずれ,mm,8,-30,30,1
+    θ,🧭 回転のずれ,°,20,-90,90,1
+    A,⭕ リングの深さ,mJ,10,1,30,0.5
+    w,📏 捕捉ゾーンの幅,mm,8,3,20,0.5
+    B,⬇️ 整列マグネットの深さ,mJ,4,0,15,0.5
+  lines[2]{key,label,unit}:
+    U,ポテンシャル,mJ
+    F,引き戻す力,N
+  values[4]{name,label,formula,unit}:
+    θ_w,整列の幅,"25",°
+    U,ポテンシャル,-A*exp(-(r/w)**2) - B*exp(-(θ/θ_w)**2),mJ
+    F,引き戻す力,-2*A*r/(w**2)*exp(-(r/w)**2),N
+    τ,整列トルク,"-2*B*(θ*pi/180)/((θ_w*pi/180)**2)*exp(-(θ/θ_w)**2)",mN·m
+  check:
+    label: 中心でのポテンシャルとの差
+    formula: abs(at(U, 0) + A + B*exp(-(θ/θ_w)**2))
+    unit: mJ
+```
+
+## 🌀 中心力の指数と軌道
+
+引力が距離の2乗に反比例すると惑星は楕円を回り続けますが、3乗に反比例すると角運動量の遠心力ポテンシャルと釣り合えず、らせんを描いて落ちます。同じ初期距離から、逆2乗の閉形式 r(θ) と逆3乗のらせん（双曲線関数解）を重ねます。長さは初期距離を1とする無次元量です。
+
+```toon
+r_2 = p/(1 + e*cos(θ))
+```
+
+```toon
+r_3 = 1/cosh(k*θ)
+```
+
+```toon
+estimate:
+  id: central-force
+  x:
+    key: θ
+    label: 回った角度
+    unit: °
+  params[4]{name,label,unit,value,min,max,step}:
+    θ,🌀 回った角度,°,360,0,720,5
+    p,📐 半通径,"",1,0.5,2,0.05
+    e,🥚 離心率,"",0.4,0,0.9,0.05
+    k,📉 らせんの落ちる速さ,"",0.35,0.05,1,0.05
+  lines[2]{key,label,unit}:
+    r2,逆2乗の距離,""
+    r3,逆3乗の距離,""
+  values[4]{name,label,formula,unit}:
+    r2,逆2乗の距離,p/(1 + e*cos(θ*pi/180)),""
+    r3,逆3乗の距離,"2/(exp(k*θ*pi/180) + exp(-k*θ*pi/180))",""
+    近日点,逆2乗の近日点,p/(1 + e),""
+    遠日点,逆2乗の遠日点,p/(1 - e),""
+  check:
+    label: θ=0 での逆2乗の距離との差
+    formula: abs(at(r2, 0) - p/(1 + e))
+    unit: ""
+```
+
+## 🏛️ ブルネレスキのドームと膜力
+
+型枠なしで閉じる二重殻ドームでは、殻の重さが子午線方向の圧縮と、緯線方向（フープ）の力に分かれます。球殻の膜理論では、頂点から測った角度 φ が約 51.8° を超えるとフープ力が引張に変わり、外向きの推力を埋設チェーンが受けます。ここでは半径と殻の面重量から膜力の符号反転と推力を見ます。実寸の再現ではなく模式モデルです。
+
+```toon
+N_φ = -R*w/(1 + cos(φ))
+```
+
+```toon
+N_θ = R*w*(1/(1 + cos(φ)) - cos(φ))
+```
+
+```toon
+estimate:
+  id: brunelleschi-dome
+  x:
+    key: φ
+    label: 頂点からの角度
+    unit: °
+  params[3]{name,label,unit,value,min,max,step}:
+    φ,📐 頂点からの角度,°,51.8,0,90,0.5
+    R,🏛️ ドームの半径,m,21,5,40,0.5
+    w,🧱 殻の面重量,kN/m²,8,1,20,0.5
+  lines[2]{key,label,unit}:
+    Nφ,子午線力（圧縮が負）,kN/m
+    Nθ,フープ力（引張が正）,kN/m
+  values[4]{name,label,formula,unit}:
+    Nφ,子午線力,-R*w/(1 + cos(φ*pi/180)),kN/m
+    Nθ,フープ力,R*w*(1/(1 + cos(φ*pi/180)) - cos(φ*pi/180)),kN/m
+    反転角,フープ力が0になる角度,"51.83",°
+    推力,外向き推力の目安,abs(Nφ)*sin(φ*pi/180),kN/m
+  check:
+    label: 反転角でのフープ力の大きさ
+    formula: abs(at(Nθ, 51.83))
+    unit: kN/m
 ```
 
 ## 🧪 酸と塩基の滴定
@@ -22715,7 +22832,7 @@ estimate:
 
 計算はこのページの中で行い、入れた数はどこにも送りません。数値はモデルの計算結果で、実測ではありません。
 
-35題材の条件・式・値は、知識グラフ（[TOON](https://myon-bioinformatics.github.io/docs/knowledge-graph.toon)・[Turtle](https://myon-bioinformatics.github.io/docs/knowledge-graph.ttl)）でも読めます。
+59題材の条件・式・値は、知識グラフ（[TOON](https://myon-bioinformatics.github.io/docs/knowledge-graph.toon)・[Turtle](https://myon-bioinformatics.github.io/docs/knowledge-graph.ttl)）でも読めます。
 
 ## 💡 ヒント
 
