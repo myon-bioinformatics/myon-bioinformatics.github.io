@@ -361,7 +361,7 @@ def cmd_pages_clipboard_install(_args: argparse.Namespace) -> int:
 
 
 def cmd_pages_clipboard(_args: argparse.Namespace) -> int:
-    """📋 Firefox / WebKit: the clipboard, 🔊 the page read aloud and 🔳 the restore spell's code only. Chromium: what only the staged Pages artifact can run (the built Tone, 3Dmol,
+    """📋 Firefox / WebKit: the smaller existing selection; WebKit also checks the MagSafe shared pointer and scroll path. Chromium: what only the staged Pages artifact can run (the built Tone, 3Dmol,
     Plotly, MAKIMONO's modules and archify); the clipboard, the world styles, the composer's TOON round trips, ✏️ the etch sketch
     and 🎬 the Video Studio's controls, tracks, annotations and exports run in Chromium on CI's levels lane (studio_origin), so not twice."""
     browsers, environment = _pages_clipboard_environment()
@@ -369,8 +369,10 @@ def cmd_pages_clipboard(_args: argparse.Namespace) -> int:
     if "chromium" in browsers:
         workers = ["-n", "2"]   # 🧵 two processes (pytest-xdist): the 3Dmol, Tone and live ESM checks were one 160 s queue
         others = "takes_the_clipboard and not chromium" if set(browsers) - {"chromium"} else ""
-        selection = " or ".join(filter(None, [others, ("(tone_composer or read_aloud or restore_spell_code or text_art_box_cells or molecule or model_studio or rich_markdown_live_esm or reviewed_equations_across_three_workshops or unit_studio_handwriting_and_pc_candidates or pdf_studio_application_assistance or procedure_guide_leads_from_words or line_chart_time or spectral_readouts or video_archify or workshop_draws or switching_tools or standard_sort_replay)"
+        selection = " or ".join(filter(None, [others, ("(tone_composer or read_aloud or restore_spell_code or text_art_box_cells or molecule or model_studio or rich_markdown_live_esm or reviewed_equations_across_three_workshops or unit_studio_handwriting_and_pc_candidates or workbench_japanese_handwriting or slide_tab_discards_unconfirmed_japanese or video_japanese_handwriting or video_common_voice_assets_restore_without_resynthesis or pdf_studio_application_assistance or procedure_guide_leads_from_words or line_chart_time or spectral_readouts or video_archify or workshop_draws or magsafe_deep_link or switching_tools or standard_sort_replay)"
                      " and not (tone_composer_toon or tone_composer_restores_swapped or tone_composer_keeps_whole_draft)")]))
+    if "webkit" in browsers:
+        selection += " or magsafe_webkit"  # same staged Pages, actual WebKit layout and pointer path
     _run([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10", *workers, "-k", selection])
     return 0
 

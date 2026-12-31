@@ -487,6 +487,74 @@ def test_the_workshops_steps_have_the_units_and_values_aoi_calculates() -> None:
                                       "literal definition", "result", "gap", "abs", "max", "floor"}, remaining
 
 
+def test_error_overlays_match_closed_form_and_provider_observations() -> None:
+    """Use the pinned FFSS samples, independently evaluated closed forms and the existing UI projection."""
+    import csv
+    from io import StringIO
+    from fluidlib.central_force_error_sim import simulate_central_force_error
+    from fluidlib.dome_membrane_error_sim import simulate_dome_membrane_error
+
+    lab, specs = _estimates()
+    central = specs["central-force"]
+    for n in (2, 3):
+        for speed in range(7, 19):
+            v = speed / 20
+            names, run = lab.worked(central, {"n": n, "v": v})
+            provider = simulate_central_force_error(duration_s=1, steps=1000,
+                                                    exponent=n, v_perp0_mps=v, sample_count=41)
+            assert run.rows == provider["samples"]
+            assert run.results["outcome"] == "completed" and run.results["exact_undefined_sample_count"] == 0
+            assert run.rows[0]["numeric_radius_m"] == run.rows[0]["exact_radius_m"] == 1
+            previous = -1
+            for row in run.rows:
+                theta = math.radians(row["theta_deg"])
+                assert theta > previous
+                previous = theta
+                u = (1/v**2 + (1 - 1/v**2)*math.cos(theta) if n == 2
+                     else math.cosh(math.sqrt(1/v**2 - 1)*theta))
+                assert row["exact_radius_m"] == pytest.approx(1/u, rel=1e-12)
+            assert names["誤差"] == provider["max_radius_error_m"] < 1e-5
+            assert 3.9 < names["収束比"] == provider["convergence_ratio"] < 4.1
+            assert names["エネルギー誤差"] == provider["max_energy_error_j_per_kg"] < 2e-4
+            assert names["角運動量誤差"] == provider["max_angular_momentum_error_m2_s"] < 1e-12
+
+    dome = specs["brunelleschi-dome"]
+    for radius in (5, 21, 40):
+        for angle in (0, 51.8, 90):
+            names, run = lab.worked(dome, {"R": radius, "φ": angle, "w": 8})
+            provider = simulate_dome_membrane_error(rings=24, radius_m=radius, springing_angle_deg=90)
+            assert run.rows == provider["samples"]
+            assert len(run.rows) == 25 and provider["hoop_bracket_contains_exact"] is True
+            for row in run.rows:
+                phi = math.radians(row["angle_deg"])
+                assert row["exact_cap_weight_normalised"] == pytest.approx(radius*(1-math.cos(phi)), abs=1e-12)
+            assert names["誤差"] == provider["max_cap_weight_error"] < .011
+            assert 3.9 < names["収束比"] == provider["convergence_ratio"] < 4.1
+            phi = math.radians(angle)
+            assert names["推力"] == pytest.approx(radius*8*math.cos(phi)/(1+math.cos(phi)))
+            if angle == 90:
+                assert abs(names["推力"]) < 1e-12
+
+    for spec, given, before, expected_traces in (
+        (central, {"n": 2}, {"n": 3}, (4,)),
+        (dome, {"φ": 90}, {"φ": 51.8}, (4, 4)),
+    ):
+        names, run = lab.worked(spec, given)
+        result = lab.evaluate(spec, given, before)
+        assert "—" not in result["html"]
+        json.dumps(result, allow_nan=False)
+        assert tuple(len(item["figure"]["data"]) for item in result["figures"]) == expected_traces
+        for item in result["figures"]:
+            traces = item["figure"]["data"]
+            assert sum(trace["line"]["dash"] == "dot" for trace in traces) == len(traces)//2
+            for trace in traces:
+                assert len(trace["x"]) == len(trace["y"]) and all(x is not None for x in trace["y"])
+        rows = list(csv.reader(StringIO(lab.csv_text(spec, given))))
+        assert len(rows) == len(run.rows) + 1
+        assert [[float(cell) for cell in row] for row in rows[1:]] == [
+            list(row) for row in zip(*(run.column(column["key"], names) for column in [spec["x"], *spec["lines"]]), strict=True)]
+
+
 def test_new_angle_topics_assumptions_and_remaining_values() -> None:
     """Separate the new three models' defaults and literals; no hardware or historic validation."""
     from fluidlib.magsafe_sim import simulate_magsafe_snap
@@ -510,7 +578,7 @@ def test_new_angle_topics_assumptions_and_remaining_values() -> None:
     # cos φ solves c²+c-1=0. The manuscript states the rounded angle.
     reversal = math.degrees(math.acos((math.sqrt(5) - 1) / 2))
     assert names["反転角"] == pytest.approx(reversal, abs=.01)
-    thrust = _aoi(f"sqrt(({names['Nφ']} kN/m)^2)*sin({names['φ']} °) -> kN/m")
+    thrust = _aoi(f"sqrt(({names['Nφ']} kN/m)^2)*cos({names['φ']} °) -> kN/m")
     assert names["推力"] == pytest.approx(thrust, rel=1e-9)
     for topic, tolerance in (("magsafe", 1e-12), ("central-force", 1e-5), ("brunelleschi-dome", .011)):
         spec = specs[topic]
@@ -734,6 +802,49 @@ def test_decay_chain_retains_precision_at_slider_boundaries_and_equal_rates() ->
 
 
 
+def test_simulation_draw_accepts_only_the_latest_result_and_recovers_after_failure():
+    import shutil
+    import subprocess
+    from scripts import pocket_lab as lab
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node is needed to exercise the existing Plotly render arbitration")
+    source = lab.SCRIPT[lab.SCRIPT.index("function draw(card, answer, turn)"):lab.SCRIPT.index("const earlier = card")]
+    script = r'''
+import assert from "node:assert/strict";
+const renderLog=[],accepted=[];
+let resolve,firstStart;
+const wait=new Promise(r=>firstStart=r);
+const views=[{id:"a",querySelectorAll:()=>[]},{id:"b",querySelectorAll:()=>[]}];
+const card={pocket:{turn:1},dataset:{sim:"fixture"},querySelector:()=>({replaceChildren:()=>{}}),querySelectorAll:()=>views};
+class Parser{parseFromString(){return {body:{childNodes:[]}}}}
+const plotly={renderFigure:async(v,figure)=>{
+ renderLog.push([v.id,figure.data[0]]);
+ if(figure.data[0]==="old"){firstStart();await new Promise(r=>resolve=r)}
+ if(figure.data[0]==="failure")throw Error("fixture");
+ v.shown=figure.data[0];
+},default:{addFrames:async()=>{}}};
+const lib=async()=>plotly;
+const acceptFigureNavigation=async(_card,answer,turn)=>accepted.push([answer.figures[0].figure.data[0],turn]);
+const blockFigureNavigation=()=>{};
+const draw=new Function("lib","DOMParser","acceptFigureNavigation","blockFigureNavigation",SOURCE+";return draw")(lib,Parser,acceptFigureNavigation,blockFigureNavigation);
+const answer=name=>({html:"",figures:[{figure:{data:[name],layout:{}}},{figure:{data:[name],layout:{}}}]});
+const old=draw(card,answer("old"),1);await wait;
+card.pocket.turn=2;const latest=draw(card,answer("new"),2);
+assert.deepEqual(renderLog,[["a","old"]]);
+resolve();assert.equal(await old,false);assert.equal(await latest,true);
+assert.deepEqual(renderLog,[["a","old"],["a","new"],["b","new"]]);
+assert.deepEqual(accepted,[["new",2]]);assert.deepEqual(views.map(x=>x.shown),["new","new"]);
+card.pocket.turn=3;await assert.rejects(draw(card,answer("failure"),3));
+card.pocket.turn=4;assert.equal(await draw(card,answer("recovered"),4),true);
+assert.deepEqual(accepted,[["new",2],["recovered",4]]);
+assert.deepEqual(renderLog,[["a","old"],["a","new"],["b","new"],["a","failure"],["a","recovered"],["b","recovered"]]);
+'''
+    subprocess.run([node, "--input-type=module", "-e", "const SOURCE=" + json.dumps(source) + ";\n" + script],
+                   check=True, timeout=20)
+
+
 def test_simulation_csv_uses_standard_escaping_without_changing_numeric_output(monkeypatch):
     from csv import reader
     from io import StringIO
@@ -877,7 +988,10 @@ def test_workshop_room_ships_the_exact_locked_ssis_primitives(tmp_path) -> None:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(source, encoding="utf-8")
     # Fresh interpreter with only the shipped room sources, not the checkout or installed FFSS/SSIS.
-    for topic, given in (("decay-chain", {"T_A": 6, "T_B": 6}), ("oral-dose", {"T": 1, "k_a": math.log(2)})):
+    for topic, given in (("decay-chain", {"T_A": 6, "T_B": 6}), ("oral-dose", {"T": 1, "k_a": math.log(2)}),
+                         ("resonance", {"m": 2, "c": .7, "k": 25, "ω": 3.5, "F": 3}),
+                         ("central-force", {"n": 2, "v": .35}),
+                         ("brunelleschi-dome", {"R": 40, "φ": 90})):
         spec = specs[topic]
         code = ("import sys; sys.path.insert(0, sys.argv[1]); "
                 "from makimono_pyodide import invoke_json; "

@@ -11353,8 +11353,8 @@ panel:
 | `bar` | `labels`（同じ名前は1回だけ）・`values` | `title`、`name`、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`、`orientation`（`v`、ほかに `h`）、`annotations` |
 | `stacked-bar` | `labels`（1〜100）・`series`（1〜16。1件は `name`・`values`、省ける `color`） | `title`、`orientation`（`h`、ほかに `v`）、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`（3つとも図の数字に出る）、`barmode`（`stack`、ほかに `relative`・横に並べる `group`。`stack` は負の数を書けない）、`annotations` |
 | `pie` | `labels`・`values`（1〜64。0 以上で合計は正） | `title`、`colors`（`#RRGGBB` を項目の数だけ）、`hole`（0、0.9 未満でドーナツ）、`textinfo`（`label+percent`、ほかに `percent`・`label`・`value`・`label+value`・`label+value+percent`・`none`）、`sort`（`false`）、`annotations` |
-| `series` | `x`・`y` | `name`、`title`、`x_title`、`y_title`、`mode`（`lines+markers`、ほかに `lines`・`markers`）、`x_guides`・`y_guides`（下・中央・上の3つを小さい順に）、`point_labels`、`axes`、`annotations` |
-| `multi-series` | `series`（1件は `x`・`y`、省ける `name`・`mode`（`lines`、ほかに `markers`・`lines+markers`）・`color`（`#RRGGBB`）・`dash`・`point_labels`） | `title`、`x_title`、`y_title`、`shapes`（64まで）、`axes`、`annotations` |
+| `series` | `x`・`y` | `name`、`title`、`x_title`、`y_title`、`mode`（`lines+markers`、ほかに `lines`・`markers`）、`x_guides`・`y_guides`（下・中央・上の3つを小さい順に）、`point_labels`、`axes`、`annotations`、`equal_axes`（数値座標を等尺にする）、`width`・`height`・`font_size`（任意の図寸法と文字サイズ） |
+| `multi-series` | `series`（1件は `x`・`y`、省ける `name`・`mode`（`lines`、ほかに `markers`・`lines+markers`）・`color`（`#RRGGBB`）・`dash`・`point_labels`） | `title`、`x_title`、`y_title`、`shapes`（64まで）、`axes`、`annotations`、`equal_axes`（数値座標を等尺にする）、`width`・`height`・`font_size`（任意の図寸法と文字サイズ） |
 | └ `shapes` の1件 | `type`（`rect`・`circle`・`line`）・`x0`・`x1`・`y0`・`y1` | `xref`（`x`・`x domain`・`paper`）、`yref`（`y`・`y domain`・`paper`）、`fillcolor`（`#RRGGBB`。`line` には書けない）、`opacity`（0〜1）、`layer`（`above`・`below`）、`line`（`color`・`width`（0〜16 px）・`dash`） |
 | `gif-series` | `series`（1件は2点以上の `x`・`y`、省ける `name`・`color`。ほかの項目は書けない） | `title`、`x_title`、`y_title`、`width`（360、80〜800 px）、`height`（200、60〜600 px）、`frames`（24、2〜120）、`delay_cs`（1コマの長さ、1/100 秒単位。8、1〜65535）、`smear`（`false`）、`highlights`（64まで。1件は `series`・`point`・`style`（`ring`・`box`）・`label`、同じ点には1つ） |
 | `gif-chain` | `frames`（2〜240。1件は節の `[x, y]` を2つ以上並べるか、`step`（0 以上で増える整数）と `nodes`。節の数はどのコマも同じ） | `title`、`x_title`、`y_title`、`width`（360、80〜800 px）、`height`（200、60〜600 px）、`delay_cs`（1コマの長さ、1/100 秒単位。8、1〜65535）、`smear`（`false`）、`color`（`#38bdf8`）、`axes`（`label`・`unit`・`type` だけ、`type` は `continuous`） |
@@ -19341,6 +19341,35 @@ examples:
 ```
 ::::
 
+::::details 🌀 複素平面の巡回群（16）
+位相番号0は回転しない単位元です。一周後も同じ点に戻ります。
+
+```toon
+examples:
+  tool: rotation-studio
+  into: "#rotation-cyclic-order"
+  groups[1]:
+    - title: 🌀 巡回群の位数
+      rows[16]{write,shows,note}:
+        "1",C1,単位元だけ
+        "2",C2,周期格子の対称性を持つ
+        "3",C3,周期格子の対称性を持つ
+        "4",C4,周期格子の対称性を持つ
+        "5",C5,周期格子の対称性とは別
+        "6",C6,周期格子の対称性を持つ
+        "7",C7,周期格子の対称性とは別
+        "8",C8,周期格子の対称性とは別
+        "9",C9,周期格子の対称性とは別
+        "10",C10,周期格子の対称性とは別
+        "11",C11,周期格子の対称性とは別
+        "12",C12,周期格子の対称性とは別
+        "13",C13,周期格子の対称性とは別
+        "14",C14,周期格子の対称性とは別
+        "15",C15,周期格子の対称性とは別
+        "16",C16,周期格子の対称性とは別
+```
+::::
+
 ::::details 🎨 文字・時刻・画面デザイン（12）
 ```toon
 examples:
@@ -19391,7 +19420,7 @@ examples:
   tool: rotation-studio
 ```
 
-::::details 📝 デザインと言葉を書きかえる（6）
+::::details 📝 デザインと言葉を書きかえる（7）
 変える行だけを書いています。残りはもとの原稿のままです。
 
 :::samples 回転工房の原稿
@@ -19459,6 +19488,49 @@ words:
   time_axis: 時刻 [s]
   energy_axis: 回るエネルギー [J]
   loss_axis: へったエネルギー [J]
+```
+---
+**🔤 複素平面の図と検算の名前**
+
+```text
+app: rotation-studio
+words:
+  complex_title: 🌀 複素数を回す
+  complex_intro: 複素数の回転と格子の対称性を見ます。
+  complex_generator: 回す元
+  complex_lattice: 格子の形
+  complex_trace: 2cos(2π/n)
+  complex_oblique: 斜めの格子
+  complex_rectangular: 長方形の格子
+  complex_square_gaussian: 正方形の格子 Z[i]
+  complex_hexagonal_eisenstein: 六方の格子 Z[ω]
+  complex_angles: 一周の位相の順番
+  complex_choose: 巡回群の位数を選ぶ
+  complex_phase: 位相の番号 k
+  complex_coordinates: 実部と虚部の座標
+  complex_identity: 回らない元
+  complex_closure: ひと回り後
+  complex_integer_coordinate: 整数環の座標
+  complex_nonlattice: 周期的な平面格子の対称性はない
+  complex_projection: 位相番号は整数で、図の座標は近似値です。
+  complex_loading: 記録を開いています。
+  complex_unavailable: 開けなかったので前の図を残します。
+  complex_integer: 整数環の係数を並べて見ます。
+  complex_real: 実部 Re
+  complex_imag: 虚部 Im
+  complex_action: 複素座標の作用素と個々のベクトルの回帰は別です。
+  complex_operator_order: 作用素が戻る回数
+  complex_initial: はじめの座標
+  complex_vector_period: ベクトルが戻る回数
+  complex_norm_error: ノルム二乗のずれ
+  complex_not_returned: 観測中は戻らなかった
+  complex_orbit: 複素座標の軌跡
+  complex_bloch_title: 格子環の検算
+  complex_bloch_note: 固有値の単位 eV と時間発展率 s⁻¹ は区別します。
+  complex_bloch_ev: 固有値 [eV]
+  complex_bloch_rate: 模型値 [s⁻¹]
+  complex_bloch_error: Bloch 解との差
+  complex_source: 記録の原本と検算
 ```
 ---
 **❌ 断られる：並べかえ** `regions` で操作と図の順は変えられません。
@@ -20368,7 +20440,7 @@ hints[7]{target,title,text}:
 
 # 🧊 3D工房
 
-頂点と三角形の面で立体を作り、つかんで動かします。入力は端末の外へ出ません。
+頂点と三角形の面で立体を作り、つかんで動かします。入力は端末の外へ出ません（🌐 で聞く声を除く）。
 
 ```toon
 app: model-studio
@@ -20459,6 +20531,20 @@ words:
   ws_redo: ↪️ やり直す
   ws_reset: 🔁 原点へ
   ws_all_stowed: すべての物体を退避中です。「戻ってきて」または 🧲 呼び戻す で元の位置に戻ります。
+  marker_summary: 📷 マーカーで払って退避
+  marker_note: この工房専用のマーカーを別の画面または印刷物に表示し、カメラを明示的に起動して、選んだ物体の位置に少し留めてから素早く払います。手や顔の認識ではありません。映像は表示・保存・外部送信せず、床の点だけ出ます。表示できない場合も通常の「退避」で操作できます。
+  marker_make: 🔳 マーカーを作る・保存
+  marker_start: 📷 選択物体を払う
+  marker_stop: ■ 停止
+  marker_idle: マーカーを作ってから開始してください。
+  marker_ready: マーカーを別の画面などに表示してください。まだカメラは起動していません。
+  marker_select: 表示中の物体を一つ選んでください。
+  marker_requesting: ⏳ カメラの許可を待っています。
+  marker_live: 選んだ物体の位置にマーカーを留めてから払ってください。
+  marker_done: ✅ 払って退避しました。呼び戻すと元の位置・形状に戻ります。
+  marker_lost: マーカーを見失ったため停止しました。物体はそのままです。
+  marker_stopped: カメラとマーカーを停止しました。
+  marker_unavailable: カメラまたはマーカーを利用できません。通常の退避も使えます。
   dial_yaw: 回転 (°)
   dial_scale: 倍率
   cmd_label: 操作コマンド
@@ -20533,13 +20619,14 @@ words:
 | ☎️ 回転ダイヤル | 穴に指を置いて止まるまで回し、離すと1文字入る。黒電話と金庫は入った文字を覚える（発信はしない）。ほかの物では `角度へ適用 (°)` で回転へ反映 |
 | 操作コマンド | 「戻ってきて」「右に1」「x軸に30度回して」「物体 2をしまって」のような言葉か、「位置 2 -1」「回転 45」「倍率 1.5」を送る。手の操作と同じ物が動く |
 | 🎙️ 声で動かす | 押してから話すと、短い言葉がそのまま操作になる（送信は不要）。もう一度押すか「マイクを止めて」で終わる。画面を離れた時と、2分ほど声が無い時も止まる |
+| 📷 マーカーで払う | 専用マーカーを作って別画面等に表示し、選んだ物体の位置に少し留めて払う。映像は表示・保存・送信せず、見失うと停止。呼び戻すと元の状態に戻る |
 | ↩️ ↪️ | 手でも言葉でも声でも、1つずつ戻す・やり直す。聞き間違いは「違う」でも戻る。閉じて開き直しても、並べた物はそのまま |
 | 📂 / 💾 | TOON か、Plotly の mesh3d の JSON を開く。保存はメッシュ TOON または作業空間 TOON（TOON を使えないときは JSON） |
 | 📏 実寸・造形チェック | 選んだ単位で外接寸法・AR 実寸（m）・表面積・体積・閉立体/多様体の適性を確認する |
 | 💾 GLB / 💾 STL | GLB（AR用・Y-up・メートル）または Binary STL（3Dプリント用・Z-up・mm）を書き出す |
 | ⚙️ 画面デザイン | 標準・編集優先（原稿を広く）・観察優先（立体を広く）を切り替える。入力は変わらない |
 
-1,000 頂点・2,000 三角形、256 KiB までです。CAD・テクスチャ・骨組み（リギング）・OBJ には対応していません。📏 実寸・造形チェックと、GLB（AR用・Y-up・メートル）／STL（3Dプリント用・Z-up・mm）への書き出しに対応します。操作はマウス・タッチ・文字と、🎙️ を押してから止めるまでの声が対象です。カメラ空間追跡（WebXR）は今後の明示ON拡張として分離しています。
+1,000 頂点・2,000 三角形、256 KiB までです。CAD・テクスチャ・骨組み（リギング）・OBJ には対応していません。📏 実寸・造形チェックと、GLB（AR用・Y-up・メートル）／STL（3Dプリント用・Z-up・mm）への書き出しに対応します。操作はマウス・タッチ・文字と、🎙️ を押してから止めるまでの声が対象です。カメラの明示ONでは専用QRマーカーの2次元位置だけを利用して選択物体を退避できます。手・顔認識やカメラ空間追跡（WebXR）ではありません。
 
 ### 毛束の見本
 
@@ -20696,10 +20783,17 @@ words:
   preparing_speech: 🗣️ 読み上げを音声にしています…
   sound: 🔊 サウンド
   speech: 🗣️ 読み上げ
+  speech_voice: 読み上げの声
+  speech_voice_ja: 日本語
+  speech_voice_bilingual: 日本語・英語
+  speech_voice_en_only: 英語学習の声
+  speech_voice_unavailable: 音声の一覧を読み込めませんでした。
+  speech_voice_budget: 読み上げの保存データが端末内の上限を超えました。
+  speech_voice_late: 読み上げの復元が予定時刻に間に合いませんでした。
   speech_note: 1行が1フレーズ、`|1200` は長さ（ms）です。声のほうが長い行は、▶ や 💾 のときに声が終わるまで延びます。
   speech_example: "画面右上の共有ボタンを押します|4000\nPDF形式を選んで保存します|4000\n保存したファイルを確認します|4000"
   sfx: 💿 効果音
-  sfx_note: メニューの 📂 で音声を追加します。
+  sfx_note: 利用許諾のある読み上げ・歌唱WAVや効果音も 📂 から追加し、開始秒を指定します。外部音源は計画保存に含まれないため、再読込時に選び直してください。必要なクレジットは作品に別途記載してください。
   sfx_open: 📂 効果音
   sfx_io: 効果音を追加
   sfx_list: 効果音クリップ
@@ -20724,6 +20818,15 @@ words:
   saved_plan_json: 🧾 TOON を書けなかったので video-plan.json を書き出しました。
   restored: 計画の読み上げを復元しました。GIF／効果音ファイルは改めて📂してください。
   unreadable_plan: 計画（TOON・JSON）を読めませんでした。
+en:
+  speech_voice: Narration voice
+  speech_voice_ja: Japanese
+  speech_voice_bilingual: Japanese and English
+  speech_voice_en_only: Voice trained in English
+  speech_voice_unavailable: Voice catalogue unavailable.
+  speech_voice_budget: The stored narration exceeds local capacity.
+  speech_voice_late: Narration restoration missed its scheduled time.
+  sfx_note: Add permitted speech or singing WAV files and sound effects with 📂, then set the start time. The plan does not contain these audio files; select them again after reopening. Include required credits separately in your finished work.
 ```
 
 ## ❓ 使い方
@@ -21163,8 +21266,8 @@ estimate:
     duration_s: 40
     steps: 8000
     mass_kg: =m
-    damping_c: =c
-    spring_k: =k
+    damping_newtons_times_seconds_per_meter: =c
+    stiffness_newtons_per_meter: =k
     drive_force_n: =F
     drive_omega_rad_s: =ω
     sample_count: 801
@@ -21405,7 +21508,7 @@ estimate:
 
 ## 🧲 MagSafe の磁気スナップ
 
-円環状の磁石と下部の整列マグネットは、中心からずれると引き戻し、回転がずれると縦向きへ戻そうとします。ここでは実測ではなく、捕捉ゾーンの外でほぼ消えるガウス型ポテンシャルの模式モデルで、ずれと角度に対するポテンシャル・復元力・整列トルクを見ます。リング外径は約 54〜56 mm、内径は約 44〜46 mm とされる寸法の目安です。
+円環状の磁石と下部の整列マグネットは、中心からずれると引き戻し、回転がずれると縦向きへ戻そうとします。ここでは実測ではなく、捕捉ゾーンの外でほぼ消えるガウス型ポテンシャルの模式モデルで、ずれと角度に対するポテンシャル・復元力・整列トルクを見ます。リング外径は約 54〜56 mm、内径は約 44〜46 mm とされる寸法の目安です。図のリングを横方向にドラッグ、2本指で回すか Shift キーを押しながら横にドラッグすると回転のずれも変更できます。手を離すと同じ条件欄で再計算します（物理的な吸着動作の再現ではありません）。
 
 ```toon
 U = -A*exp(-(r/w)^2) - B*exp(-(θ/θ_w)^2)
@@ -21444,7 +21547,7 @@ estimate:
 
 ## 🌀 中心力の指数と軌道
 
-同じ初期条件（距離1 m、動径速度0、横向き初速0.5 m/s）でも、引力が距離の2乗に反比例すれば楕円軌道を回り続け、3乗に反比例すれば角運動量による遠心項より引力が強く、内向きにらせんを描いて落ちます。すべての逆3乗軌道が落下するわけではありません。指数 n を2と3で切り替えると、前回の図が点線で残るので同じ初期条件のまま形の違いを重ねられます。数値積分の軌道と閉形式 r(θ) を重ね描きし、その最大差・刻み2倍での誤差の縮み・エネルギーと角運動量の保存量誤差も表示します。動画本編の映像・音声・字幕は未確認です。
+同じ初期条件（距離1 m、動径速度0、横向き初速0.5 m/s）でも、引力が距離の2乗に反比例すれば楕円軌道を回り続け、3乗に反比例すれば角運動量による遠心項より引力が強く、内向きにらせんを描いて落ちます。すべての逆3乗軌道が落下するわけではありません。指数 n を2と3で切り替えると、前回の図が点線で残るので同じ初期条件のまま形の違いを重ねられます。落下の特異点に達する前の1秒間を数値積分し、閉形式 r(θ) と重ね描きします。その最大差・刻み半分での誤差の縮み・エネルギーと角運動量の保存量誤差も表示します。動画本編の映像・音声・字幕は未確認です。
 
 ```toon
 F(r) = -1/r^n
@@ -21487,7 +21590,7 @@ estimate:
 
 ## 🏛️ ブルネレスキのドームと膜力
 
-型枠なしで閉じる二重殻ドームでは、殻の重さが子午線方向の圧縮と、緯線方向（フープ）の力に分かれます。球殻の膜理論では、頂点から測った角度 φ が約 51.8° を超えるとフープ力が引張に変わり、外向きの推力を埋設チェーンが受けます。ここでは半径と殻の面重量から膜力の符号反転と推力を見ます。実寸の再現ではなく模式モデルです。 反転角は膜理論式から求まる約51.83°です。あわせて24コースの離散積層で積んだキャップ重量と膜理論の厳密値を重ね、検査値としてその最大差を示します。コース数を2倍にしたときの誤差の縮み（収束比）も表示します。
+型枠なしで閉じる二重殻ドームでは、殻の重さが子午線方向の圧縮と、緯線方向（フープ）の力に分かれます。球殻の膜理論では、頂点から測った角度 φ が約 51.8° を超えるとフープ力が引張に変わり、外向きの推力を埋設チェーンが受けます。ここでは半径と殻の面重量から膜力の符号反転と推力を見ます。実寸の再現ではなく模式モデルです。 反転角は膜理論式から求まる約51.83°です。あわせて24コースの離散積層で積んだキャップ重量と膜理論の厳密値を重ね、検査値としてその最大差を示します。重量は 2πRw で割った長さの次元（m）で比較し、両者を同じ条件で正規化した値です。コース数を2倍にしたときの誤差の縮み（収束比）も表示します。子午線力の水平方向成分である推力は半球の脚部（90°）ではゼロになります。
 
 ```toon
 N_φ = -R*w/(1 + cos(φ))
@@ -21516,13 +21619,13 @@ estimate:
   lines[4]{key,label,unit}:
     -R*w/(1 + cos(angle_deg*pi/180)),子午線力（圧縮が負）,kN/m
     R*w*(1/(1 + cos(angle_deg*pi/180)) - cos(angle_deg*pi/180)),フープ力（引張が正）,kN/m
-    discrete_cap_weight_normalised,離散積層のキャップ重量,m
-    exact_cap_weight_normalised,膜理論のキャップ重量,m
+    discrete_cap_weight_normalised,離散積層の正規化キャップ重量,m
+    exact_cap_weight_normalised,膜理論の正規化キャップ重量,m
   values[6]{name,label,formula,unit}:
     Nφ,子午線力,-R*w/(1 + cos(φ*pi/180)),kN/m
     Nθ,フープ力,R*w*(1/(1 + cos(φ*pi/180)) - cos(φ*pi/180)),kN/m
     反転角,フープ力が0になる角度,"51.83",°
-    推力,外向き推力の目安,abs(Nφ)*sin(φ*pi/180),kN/m
+    推力,水平方向の推力,abs(Nφ)*cos(φ*pi/180),kN/m
     誤差,離散と厳密の最大差,"gap(discrete_cap_weight_normalised, exact_cap_weight_normalised)",m
     収束比,コース数2倍での誤差の縮み,"result(convergence_ratio)",""
   check:
@@ -22819,6 +22922,17 @@ words:
     song_sample_title: 録音した音を鍵盤で鳴らす
     song_sample_hint: 録音すると、その音程を基準に鍵盤で音階演奏できます。➕ でトラックにもなります。
     song_sample_track: ➕ 録音をトラックに追加
+    song_vocal:
+      import: ボーカルWAVを選択パッドに取り込む
+      note: 利用許諾のある読み上げ・歌唱WAV（整数PCM、8MiB以下）を選択パッドへ取り込んでトラックに割り当てます。既定は音階OFFです。音源はこの端末に保存され、TOON・MusicXMLに同梱されません。必要なクレジットは作品に別途記載してください。
+      pitch: 音階で変調
+      pitch_note: 既定OFFで原音高・速度。ONのとき選択パッドの音を基準に変調する。曲では音価が鳴る長さを決めます。
+      sample: ボーカル
+      preparing: ⏳ ボーカルの保存・復元を準備しています…
+      saved: "{pad} に原本{source}Bを保存（符号化資産{bytes}B）。"
+      invalid: ⚠️ 8MiB以下・モノラル／ステレオの整数PCM WAVを確認できませんでした。元のパッドは保持します。
+      budget: ⚠️ ボーカルの保存データが端末内32MiBの上限を超えます。
+      decode_budget: ⚠️ 選択したボーカルの復元音声が同時32MiBの上限を超えます。
     song_sample_name: 🎙 録音 {n}
     song_sample_added: {name} を追加しました（{pad}）。録音はこのブラウザに残ります。
     song_sample_missing: ⚠️ {name} の録音はこのブラウザにないので、{voice} で鳴ります。
@@ -22899,6 +23013,18 @@ words:
     and: 、
     missing: —（null）
 en:
+  _pads:
+    song_vocal:
+      import: Import vocal WAV to selected pad
+      note: Import permitted speech or singing WAV (integer PCM, up to 8 MiB) into the selected pad and assign it to a track. Pitch by notes defaults to off. Audio is saved on this device, not embedded in TOON or MusicXML. Include required credits separately in your finished work.
+      pitch: Pitch by notes
+      pitch_note: Default off keeps original pitch and speed. On uses the selected pad as the reference pitch. Note values gate sound in a score.
+      sample: Vocal
+      preparing: Preparing locally stored vocal…
+      saved: "Stored {source}B of source on {pad} ({bytes}B encoded)."
+      invalid: Invalid mono or stereo integer PCM WAV (up to 8 MiB). The previous pad is retained.
+      budget: The 32 MiB local vocal storage limit would be exceeded.
+      decode_budget: The selected vocal samples exceed the 32 MiB decoded playback limit.
   _files:
     song_export: Export MusicXML
     song_import: Import MusicXML
@@ -23745,6 +23871,42 @@ words:
   time_axis: 時刻 [s]
   energy_axis: 回転エネルギー [J]
   loss_axis: 散逸エネルギー [J]
+  complex_title: 🌀 複素平面の回転と巡回群
+  complex_intro: 複素数の位相を回す離散的な模型です。軸抵抗のある鉄球の回転とは別です。二次元の結晶格子で許される対称性は正規の格子判定を表示します。
+  complex_generator: 生成元
+  complex_lattice: 格子
+  complex_trace: 2cos(2π/n)
+  complex_oblique: 斜交格子
+  complex_rectangular: 長方格子
+  complex_square_gaussian: 正方格子 Z[i]
+  complex_hexagonal_eisenstein: 六方格子 Z[ω]
+  complex_angles: 位相の順番（最初と一周後の 0 は同じ点）
+  complex_choose: 巡回群の位数 n（1〜16）
+  complex_phase: 位相指数 k
+  complex_coordinates: 座標（実部・虚部）
+  complex_identity: 単位元・回転なし
+  complex_closure: 一周後
+  complex_integer_coordinate: 正規の整数環座標
+  complex_nonlattice: 二次元周期格子の回転対称性ではない
+  complex_projection: 位相指数は厳密な整数です。実部・虚部は描画用の近似値で、整数格子座標とはしません。
+  complex_loading: 記録を読み込み中
+  complex_unavailable: 記録を開けません。前の図を保持します。
+  complex_integer: 整数環の座標 (a,b) の順序です。実整数環は (a,0)、正方格子は a+bi、六方格子は a+bω で、元の整数点に戻ります。
+  complex_real: 実部 Re
+  complex_imag: 虚部 Im
+  complex_action: ℂ^d は d 個の複素座標を持つ空間（実次元は d の2倍）で、巡回群 Cₙ とは別です。この例は U(z₁,z₂)=(i z₁,z₂) が生成する巡回部分群で、作用素の位数と各初期ベクトルが最初に戻る回数は別です。第1座標がゼロなら変わらず、ごく小さい非ゼロでも回転します。
+  complex_operator_order: 作用素の位数
+  complex_initial: 初期座標（実部・虚部）
+  complex_vector_period: ベクトルの初回帰
+  complex_norm_error: ノルム二乗の最大誤差
+  complex_not_returned: 観測内に回帰せず
+  complex_orbit: 複素座標ごとの軌跡（最初の例）
+  complex_bloch_title: 格子環の固有値・量子ウォークの検算
+  complex_bloch_note: 同じ Cₙ の環でも、閉形式の固有値は eV、時間発展の値は結合率 s⁻¹ に基づく模型値です。数値の単位は同一視しません。値は各提供元の記録です。
+  complex_bloch_ev: 閉形式の固有値 [eV]
+  complex_bloch_rate: Bloch 時間発展模型値 [s⁻¹]
+  complex_bloch_error: Bloch 解との最大誤差
+  complex_source: 正規の原本記録・検算
 ```
 
 ## ❓ 使い方
@@ -23758,6 +23920,7 @@ words:
 | 🎞️ 記録時刻 | 見たい時刻を選びます |
 | 🎨 任意の外観 | 📂 画像や 🔤 文字・絵文字を回します。慣性は仮定の値のままです |
 | 📈 同じ物体で抵抗を比べる | 4つの抵抗のエネルギーと損失を、同じ時刻のグラフで比べます |
+| 🌀 複素平面の回転と巡回群 | 1〜16の巡回群（位相0は単位元）、結晶格子、複素座標の作用素の位数・ベクトルの初回帰を、正規の検算記録から確認します |
 
 ### 🧪 仮定と条件
 

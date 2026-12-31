@@ -45,7 +45,8 @@ def publish(office, output, *, manuscript=None):
     shell = json.loads((office / "ironlib/slide_shell.json").read_text(encoding="utf-8"))
     model = (office / "ironlib/studio_model.cjs").read_bytes()
     layout, design = slide_app(manuscript)
-    page = workbench.workbench_pages(shell, preset_catalog(), layout=layout, design_presets=design)["index.html"].decode()
+    page = workbench.workbench_pages(shell, preset_catalog(), layout=layout, design_presets=design,
+                                   handwriting_module="../handwriting-text.mjs")["index.html"].decode()
     # The embedded editor has no standalone app, icon or manifest; Portfolio owns those.
     page = re.sub(r'^ +<link [^\n]*href="brand/[^"]+"[^\n]*\n', '', page, flags=re.M)
     page = page.replace('<meta name="apple-mobile-web-app-title" content="Ironmate" />', '')

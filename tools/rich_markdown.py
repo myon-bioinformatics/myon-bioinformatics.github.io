@@ -136,7 +136,9 @@ CSS = """
 #rich-markdown-source{display:block;width:100%;min-height:16rem;max-height:32rem;field-sizing:content;overscroll-behavior:contain;resize:vertical;padding:12px;font:inherit;font-family:var(--ui-font-mono,monospace);tab-size:2;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px}
 #rich-markdown-live{width:100%;border:0}
 #rich-markdown-live:not([hidden]){display:block}
-#rich-markdown-preview[data-layer]>:is(#rich-markdown-document,#rich-markdown-live){display:none}
+#rich-markdown-preview[data-layer]>:is(#rich-markdown-document,#rich-markdown-live,#rich-markdown-page-nav){display:none}
+#rich-markdown-page-nav[hidden]{display:none}
+@media print{#rich-markdown-page-nav{display:none!important}}
 #rich-markdown-layer-view{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;max-height:48rem;overflow:auto;padding:16px;border:1px solid var(--ui-border);border-radius:8px}
 #rich-markdown-layer{min-height:48px;max-width:100%}
 #rich-markdown-panel summary{cursor:pointer;padding:12px 0}
@@ -323,15 +325,62 @@ const pagedDocument = (pages, css) => {
 
 SCRIPT = r"""
 import { pythonRoom } from './vendor/pswb/js/async-task.js';
+import { bindArtifactTabs } from "./vendor/pswb/js/artifact-tabs.js";
+import { pagerSet } from "./vendor/pswb/js/pager.js";
+import { bindOperationBar } from "./vendor/pswb/js/ui.js";
 const at = name => document.getElementById('rich-markdown-' + name), cfg = JSON.parse(at('config').textContent);
 // This view can be parked while its asynchronous preview finishes. Keep the actual status node, not a document lookup.
 const box = at('source'), article = at('document'), frame = at('live'), status = at('status');
 const say = text => { status.textContent = text; };
 const failure = error => '⚠️ ' + String(error?.message ?? error).trim().split('\n').pop();
+// The native renderer owns each completed page and its ID. The rail and pager only navigate
+// those sections; neither the manuscript, full preview nor print/save uses a second page model.
+const pageNav=at('page-nav'), pagePager=at('page-pager');
+let paged=false, pagePending=false, pageDoc=null, pageItems=[], pageSelected=null;
+const sectionFor=id=>pageDoc?.body.firstElementChild?.querySelector(':scope > section.markdown-page#'+CSS.escape(id));
+const currentPages=()=>paged&&!pagePending&&frame.isConnected&&frame.contentDocument===pageDoc&&pageItems.length;
+const syncDocumentPages=()=>{
+  pageNav.hidden=!currentPages();
+  if(pageNav.hidden)pageBar(false);
+  pageTabs.render();
+  pagerSet(pagePager,Math.max(0,pageItems.findIndex(item=>item.id===pageSelected)),Math.max(1,pageItems.length));
+};
+const selectDocumentPage=id=>{
+  if(!currentPages()||!pageItems.some(item=>item.id===id))return;
+  const section=sectionFor(id);if(section)jump(section);
+};
+const pageTabs=bindArtifactTabs(pageNav.querySelector('[data-ui-artifact-tabs]'),{
+  read:()=>({items:pageItems,selected:pageSelected,blocked:pagePending}),select:selectDocumentPage
+});
+const pageBar=bindOperationBar(pagePager.closest('[data-ui-operation-bar]'));
+pagePager.addEventListener('ui-pager',event=>{
+  if(event.target===pagePager&&pageItems[event.detail.index])selectDocumentPage(pageItems[event.detail.index].id);
+});
+const commitDocumentPages=page=>{
+  pageDoc=page;pagePending=false;
+  const sections=paged?[...page.body.firstElementChild.querySelectorAll(':scope > section.markdown-page[id]')]:[];
+  pageItems=sections.every((section,index)=>section.id==='page-'+(index+1))?sections.map((section,index)=>{
+    const heading=section.querySelector('h1,h2,h3')?.textContent.trim();
+    return {id:section.id,label:(index+1)+'頁'+(heading?' '+heading:'')};
+  }):[];
+  if(!pageItems.some(item=>item.id===pageSelected))pageSelected=pageItems[0]?.id??null;
+  syncDocumentPages();
+};
+const pendingDocumentPages=()=>{pagePending=true;syncDocumentPages()};
+const pageFromTarget=target=>{
+  if(!currentPages()||target?.ownerDocument!==pageDoc)return;
+  const section=target.closest('section.markdown-page[id]');
+  if(section&&section.parentElement===pageDoc.body.firstElementChild&&pageItems.some(item=>item.id===section.id)){
+    pageSelected=section.id;syncDocumentPages();
+  }
+};
+// Explicit navigation owns the selected tab. The enclosing page also scrolls for editing
+// and browser layout changes; those are not requests to select a different completed page.
 // 🔗 A link to a heading of the document scrolls to it where it stands (no smooth scrolling); the page's own address stays.
 // A heading in a closed fold (📗 a section of the handbook) opens it first: native <details> of one name close the last one.
 const jump = target => {
   for (let fold = target?.closest('details:not([open])'); fold; fold = fold.parentElement.closest('details:not([open])')) fold.open = true;
+  pageFromTarget(target);
   target?.scrollIntoView({behavior: 'instant', block: 'start'});
 };
 // 🧰 another page of this screen, or a heading of it (its id opens with the page's: #examples-maps): its route opens it
@@ -397,7 +446,7 @@ frame.addEventListener('load', () => {
   if (!built || frame.contentDocument === built) return;
   for (const watch of watching) watch.disconnect();
   watching = []; framing = built = null;
-  if (shown !== undefined) framed().then(page => fill(page, shown)).catch(error => say(failure(error)));
+  if (shown !== undefined) framed().then(page => { fill(page, shown); if (!pagePending) commitDocumentPages(page); }).catch(error => say(failure(error)));
 });
 const framed = () => framing ??= (async () => {
   if (frame.contentDocument?.location.href !== 'about:srcdoc' || frame.contentDocument.readyState !== 'complete')
@@ -532,7 +581,7 @@ const enhance = async drawn => {
 };
 // 🔍 A layer between the manuscript and the page (``layer`` in Python) shows in the page's place; the page itself stays drawn under it.
 const layerSelect = at('layer'), layerView = at('layer-view'), preview = at('preview');
-let layerTurn = 0, paged = false;
+let layerTurn = 0;
 const showLayer = async report => {
   const kind = layerSelect.value, turn = ++layerTurn;
   if (!kind || kind === 'paged') { delete preview.dataset.layer; layerView.hidden = true; return; }
@@ -554,6 +603,7 @@ layerSelect.addEventListener('change', async () => {
 });
 const show = async (report, prebuilt) => {
   const turn = ++asked;
+  pendingDocumentPages();
   try {
     let content = paged ? undefined : prebuilt;
     if (content === undefined) {
@@ -565,6 +615,7 @@ const show = async (report, prebuilt) => {
     const page = await framed();
     if (turn !== asked) return;
     fill(page, content);
+    commitDocumentPages(page);
     await showLayer(report);
     refreshAppearance();
     return true;
@@ -574,6 +625,7 @@ const show = async (report, prebuilt) => {
 };
 box.addEventListener('input', () => {
   ++asked; // invalidate an in-flight preview before the next debounce fires
+  pendingDocumentPages();
   ++manuscriptVersion;
   selectManuscript('');
   clearTimeout(later);
@@ -798,7 +850,7 @@ EXCHANGE_IDS = frozenset({
     "rich-markdown-exchange-forward", "rich-markdown-exchange-reverse", "rich-markdown-exchange-status",
 })
 RESERVED_IDS = EXCHANGE_IDS | frozenset({
-    "tools-chrome", "tools-chat-sheet", "tools-chat-sheet-title", "tools-chat", "tools-chat-log", "tools-chat-input", "home",
+    "tools-chrome", "tools-chat-sheet", "tools-chat-sheet-title", "tools-chat", "tools-chat-log", "tools-chat-input", "tools-read-status", "home",
     "examples",   # 🗃️ the view that stands first on the shelf, ahead of the document (EXAMPLES, below)
     "portfolio-discovery-form", *(f"discovery-{part}" for part in ("heading", "query", "kind", "topic", "status", "results")),
     "chat-command-choice", "chat-command-example", "chat-design-choice", "chat-design-workspace", "judgment-design-choice",
@@ -806,7 +858,7 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
-    "rich-markdown-case",
+    "rich-markdown-case", "rich-markdown-page-nav", "rich-markdown-page-rail", "rich-markdown-page-pager",
     "pdf-studio", "pdf-studio-design-choice", "pdf-studio-panel", "pdf-studio-fields", "pdf-studio-field-form",
     "pdf-studio-config", "pdf-studio-workspace", "pdf-studio-source", "pdf-studio-status", "pdf-studio-preview", "pdf-studio-case", "pdf-studio-original-edit", "pdf-studio-original-load", "pdf-studio-original-file", "pdf-studio-original-draft", "pdf-studio-original-apply", "pdf-studio-original-status",
     "pdf-studio-text", "pdf-studio-mode", "pdf-studio-text-unlock", "pdf-studio-page-toc", "pdf-studio-text-visible", "pdf-studio-text-choice", "pdf-studio-text-value", "pdf-studio-text-file",
@@ -861,7 +913,7 @@ def toon_sources(root=ROOT):
 SHARED_ROOMS = {"toon": ("toon_format/", "ironlib/json_structure.py"), "words": ("ascii_artist.py", "markdown.py"), "cli": ("cli_args.py",),
                 "figure": ("dragowing.py", "dragolib/static_svg.py"), "xml": ("ironlib/xml_structure.py",),
                 "ooxml": ("ironlib/page_ooxml.py", "ironlib/xlsx_ooxml.py", "ironlib/xlsx_spec.py"), "room": ("makimono_pyodide.py",),
-                "look": ("pswlib/element_appearance.py", "ironlib/html_structure.py"), "unit": ("unitcalc.py",),
+                "look": ("pswlib/element_appearance.py", "ironlib/html_structure.py"), "cache": ("pswlib/cacherecycle.py",), "unit": ("unitcalc.py",),
                 "song": ("song_toon.py", "ssislib/signal.py", "queryu.py"),
                 "onto": ("ontolib/knowledgegraph.py",)}
 
@@ -2654,6 +2706,9 @@ const pdfFrameDrag=(a,dx,dy,mode,dim,rect)=>{
 PDF_STUDIO_JS = r"""
 import { pythonRoom } from "./vendor/pswb/js/async-task.js";
 import { bindHand } from "./vendor/pswb/js/hand.js";
+import { bindArtifactTabs } from "./vendor/pswb/js/artifact-tabs.js";
+import { pagerSet } from "./vendor/pswb/js/pager.js";
+import { bindOperationBar } from "./vendor/pswb/js/ui.js";
 const panel = document.getElementById('pdf-studio-panel');
 const config = JSON.parse(panel.querySelector('#pdf-studio-config').textContent);
 const fieldsPanel = panel.querySelector('#pdf-studio-fields'), fieldForm = panel.querySelector('#pdf-studio-field-form');
@@ -2787,7 +2842,7 @@ const update = () => {
     readText();
   }
   source.value = item.source; // immutable source; edited values are saved as a separate exported TOON
-  preview.srcdoc = projection(false);
+  refreshPreview();
 };
 textChoice.addEventListener("change",()=>{++editRevision;readText();});
 for (const choice of [viewFrames, textVisible]) choice.addEventListener("change",()=>{++editRevision;reviewInvalidateOutput();update();});
@@ -2795,8 +2850,8 @@ unlock.addEventListener("change",()=>{++editRevision;update();});
 for (const node of valuePanels) {
   const form = node.querySelector("form");
   form.addEventListener("submit",event=>event.preventDefault());
-  form.addEventListener("input",()=>{++editRevision;preview.srcdoc=projection(false);status.textContent="プレビューに反映しました。未入力の欄は印刷で空欄です。";});
-  form.addEventListener("reset",()=>{++editRevision;setTimeout(()=>{preview.srcdoc=projection(false);status.textContent="";},0);});
+  form.addEventListener("input",()=>{++editRevision;refreshPreview();status.textContent="プレビューに反映しました。未入力の欄は印刷で空欄です。";});
+  form.addEventListener("reset",()=>{++editRevision;setTimeout(()=>{refreshPreview();status.textContent="";},0);});
 }
 textValue.addEventListener("input",()=>{
   const row=currentText(),item=geometryCase();
@@ -2807,7 +2862,7 @@ textValue.addEventListener("input",()=>{
   if (textValue.value===row.text) edits.delete(row.id);else edits.set(row.id,textValue.value);
   textValue.placeholder = edits.has(row.id) && textValue.value === "" ? "（空文字に修正済み）" : row.text;
   // Avoid resetting the selector, input focus or original on each edit.
-  reviewInvalidateOutput();preview.srcdoc=projection(false);
+  reviewInvalidateOutput();refreshPreview();
 });
 textPanel.querySelector("[data-pdf-text-reset]").addEventListener("click",()=>{
   const row=currentText(),item=geometryCase();if(!unlock.checked||!row||!item)return;
@@ -2815,7 +2870,7 @@ textPanel.querySelector("[data-pdf-text-reset]").addEventListener("click",()=>{
   const edits=editsFor(item);
   edits.delete(row.id);
   if(!edits.size)textEdits.delete(item.id);
-  readText();reviewInvalidateOutput();preview.srcdoc=projection(false);
+  readText();reviewInvalidateOutput();refreshPreview();
 });
 picker.addEventListener('change', () => {++editRevision;unlock.checked=false;frameUnlock.checked=false;update();});
 // A geometry-only manual action is an explicit request to see that control.
@@ -2939,28 +2994,59 @@ frameUnlock.addEventListener("change",()=>{++editRevision;bindFrameEditor();});
 frameReset.addEventListener("click",()=>currentFrame?.reset());
 frameNext.addEventListener("click",()=>currentFrame?.next());
 
+// The completed artifact rail projects the actual iframe sections. One selected ID follows its viewport;
+// the native pager and direct tabs use exactly the same operation, with no second document model.
+const pageToc=panel.querySelector("#pdf-studio-page-toc"), pagePager=panel.querySelector("#pdf-studio-page-pager");
+let pageDoc=null,pageItems=[],pageSelected=null,pagePending=false;
+const pageTarget=id=>{
+  const section=pageDoc?.getElementById(id),win=pageDoc?.defaultView,scroller=pageDoc?.scrollingElement;
+  return section&&win&&scroller ? Math.max(0,Math.min(scroller.scrollHeight-scroller.clientHeight,section.getBoundingClientRect().top+win.scrollY)) : null;
+};
+const syncPageControls=()=>{
+  pageTabs.render();pagerSet(pagePager,Math.max(0,pageItems.findIndex(item=>item.id===pageSelected)),Math.max(1,pageItems.length));
+};
+const selectPdfPage=id=>{
+  if(pagePending||preview.contentDocument!==pageDoc||!pageItems.some(item=>item.id===id)){syncPageControls();return;}
+  const target=pageTarget(id);if(target===null)return;
+  const hostX=window.scrollX,hostY=window.scrollY;
+  pageSelected=id;pageDoc.defaultView.scrollTo({top:target,behavior:"instant"});
+  syncPageControls();window.scrollTo(hostX,hostY);
+};
+const pageTabs=bindArtifactTabs(pageToc.querySelector("[data-ui-artifact-tabs]"),{
+  read:()=>({items:pageItems,selected:pageSelected,blocked:pagePending}),select:selectPdfPage
+});
+const pageBar=bindOperationBar(pagePager.closest("[data-ui-operation-bar]"));
+pagePager.addEventListener("ui-pager",event=>{
+  if(event.target===pagePager&&pageItems[event.detail.index])selectPdfPage(pageItems[event.detail.index].id);
+});
+const followPdfScroll=()=>{
+  if(pagePending||preview.contentDocument!==pageDoc||!pageItems.length)return;
+  const y=pageDoc.defaultView.scrollY,held=pageTarget(pageSelected);
+  if(held!==null&&Math.abs(y-held)<=1)return; // retain an explicit selection when several final pages share the scroll limit
+  let nearest=pageSelected,distance=Infinity;
+  for(const item of pageItems){const target=pageTarget(item.id);if(target===null)continue;
+    const delta=Math.abs(y-target);if(delta<distance){distance=delta;nearest=item.id;}}
+  if(nearest!==pageSelected){pageSelected=nearest;syncPageControls();}
+};
+const refreshPreview=()=>{
+  const markup=projection(false);
+  pagePending=true;syncPageControls();preview.srcdoc=markup;
+};
 preview.addEventListener('load', () => {
   bindFrameEditor();
-  const body = preview.contentDocument?.body;
-  if (body) {
-    preview.style.height = Math.max(320, body.scrollHeight + 32) + 'px';   // 📏 up to the frame's own max-height, then it scrolls inside
-    // Derive navigation from the actual paged preview, not a second page list.
-    const toc = panel.querySelector("#pdf-studio-page-toc ol");
-    toc.replaceChildren(...[...body.querySelectorAll(".markdown-page")].map((section,index)=>{
-      const li=document.createElement("li"), button=document.createElement("button");
-      button.type="button";button.className="ui-button";
-      const heading=section.querySelector("h1,h2,h3")?.textContent?.trim();
-      button.textContent=(index+1)+"頁"+(heading?" "+heading:"");
-      button.dataset.pdfPage=section.id;
-      // 📄 scroll the preview's own frame to the page; the screen around it stays where it is (#808 #832)
-      button.addEventListener("click",event=>{event.preventDefault();
-        const hostX=window.scrollX, hostY=window.scrollY;
-        const doc=preview.contentDocument,page=doc?.getElementById(button.dataset.pdfPage);
-        if(page)doc.defaultView.scrollTo({top:page.getBoundingClientRect().top+doc.defaultView.scrollY});
-        window.scrollTo(hostX, hostY);});
-      li.append(button);return li;
-    }));
-  }
+  pageDoc?.defaultView?.removeEventListener("scroll",followPdfScroll);
+  pageDoc=preview.contentDocument;pagePending=false;
+  const body=pageDoc?.body;
+  if(body)preview.style.height=Math.max(320,body.scrollHeight+32)+'px'; // the iframe owns its vertical scroll
+  const sections=[...(body?.querySelectorAll(".markdown-page[id]")??[])];
+  pageItems=sections.map((section,index)=>{
+    const heading=section.querySelector("h1,h2,h3")?.textContent?.trim();
+    return {id:section.id,label:(index+1)+"頁"+(heading?" "+heading:"")};
+  });
+  pageSelected=pageItems[0]?.id??null;
+  pageToc.hidden=!pageItems.length;
+  if(pageItems.length){syncPageControls();followPdfScroll();pageDoc.defaultView.addEventListener("scroll",followPdfScroll,{passive:true});}
+  else {pageBar(false);syncPageControls();}
 });
 let busy = false;
 const textFile = panel.querySelector('#pdf-studio-text-file');
@@ -3355,7 +3441,7 @@ def pdf_panel(ui, guide=None):
     from pswlib import shared as _psw_shared
     from pswlib import forms as psw_forms
     from pswlib import theme as psw_theme
-    from pswlib import chrome as psw_chrome, page as psw_page
+    from pswlib import chrome as psw_chrome, page as psw_page, controls as psw_controls, sources as psw_sources
     import ascii_artist as aa
     import markdown as md
     from pswlib import render_market as market
@@ -3445,8 +3531,11 @@ def pdf_panel(ui, guide=None):
         + '<button type="button" class="ui-button" id="pdf-studio-frame-reset" disabled>選んだ枠線を原本位置に戻す</button>'
         + '<button type="button" class="ui-button" id="pdf-studio-frame-next" disabled>重なる枠線を選び直す</button>'
         '<p>枠線を1本ずつ選んでドラッグ、青い丸で端・角を調整。隣の線・項目名・記入欄・頁の実寸は自動で変えません。編集を終了すると通常のスクロールに戻ります。</p></div>'
-        f'<h2{psw_theme.design_label_attrs("📑 改ページプレビュー")}>📑 改ページプレビュー</h2><nav id="pdf-studio-page-toc" aria-label="ページ目次"><ol></ol></nav>'
-        '<div class="ui-studio-output" data-ui-studio-output><iframe id="pdf-studio-preview" title="帳票プレビュー" sandbox="allow-same-origin" data-ui-reloads></iframe></div>'
+        f'<h2{psw_theme.design_label_attrs("📑 改ページプレビュー")}>📑 改ページプレビュー</h2><nav id="pdf-studio-page-toc" aria-label="ページ目次" hidden>'
+        + psw_controls.artifact_tabs_html(label="完成した頁", rail_id="pdf-studio-page-rail", wrap_layout=True)
+        + psw_controls.operation_bar_html(psw_controls.pager_html(1, id="pdf-studio-page-pager", label="ページ移動",
+              words={"prev":"前の頁","next":"次の頁","page":"頁"}), label="ページ移動", pin_label="ページ移動を浮かせる")
+        + '</nav><div class="ui-studio-output" data-ui-studio-output><iframe id="pdf-studio-preview" title="帳票プレビュー" sandbox="allow-same-origin" data-ui-reloads></iframe></div>'
     )
     original = (
         '<details id="pdf-studio-original-edit"><summary>⋯ 原稿（Markdown＋TOON）の編集</summary>'
@@ -3479,6 +3568,7 @@ def pdf_panel(ui, guide=None):
         + '</main>'
     )
     page = psw_page.render_document(title="📄 申請・PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS + assistance.CSS +
+                              "\n".join(psw_sources.css_source(name) for name in ("artifact-tabs.css","operation-bar.css","pager.css")) +
                               "#pdf-studio-panel{min-width:0;--ui-max:72rem}"
                               "#pdf-studio-workspace>*{min-width:0}"
                               # 📝 | 📑 the fields beside their preview, and the preview a window of one height that scrolls inside
@@ -3494,7 +3584,6 @@ def pdf_panel(ui, guide=None):
                               "#pdf-studio-text,#pdf-studio-workspace+details{margin-block-start:8px}#pdf-studio-text{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}"
                               "#pdf-studio-text :is(select,input:not([type=checkbox])){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
                               "#pdf-studio-workspace h2{margin:0}#pdf-studio-status{margin:0}"
-                              "#pdf-studio-page-toc ol{display:flex;gap:8px;list-style:none;margin:8px 0;padding:0 0 8px;overflow-x:auto}#pdf-studio-page-toc li{flex:none}"
                               "#pdf-studio-text-file,#pdf-studio-original-file{min-width:0;max-width:100%;box-sizing:border-box}"
                               "#pdf-studio-review{min-width:0;max-width:100%;overflow-wrap:anywhere}"
                               "#pdf-studio-review :is(select,textarea,input[type=file]){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
@@ -3506,11 +3595,7 @@ def pdf_panel(ui, guide=None):
                               # 📱 #842: on a narrow screen the form alone fills the first view, so 📑 改ページプレビュー
                               # comes first there; the authored DOM order (form, preview) stays for wider screens and readers.
                               "@media(max-width:900px){#pdf-studio-workspace{display:flex;flex-direction:column}#pdf-studio-preview{max-height:480px}"
-                              "#pdf-studio-workspace>[data-ui-design-region=preview]{order:-1}}"
-                              # Page navigation is host UI: unlike the preview, it must not require horizontal panning.
-                              "@media(max-width:900px){#pdf-studio-page-toc ol{flex-wrap:wrap;overflow-x:visible}"
-                              "#pdf-studio-page-toc li{min-width:0;max-width:100%}"
-                              "#pdf-studio-page-toc button{display:block;min-width:0;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;text-align:start}}" + ("#procedure-guide-fold:not([open])> :not(summary){display:none}" + guide[1] if guide else ""))
+                              "#pdf-studio-workspace>[data-ui-design-region=preview]{order:-1}}" + ("#procedure-guide-fold:not([open])> :not(summary){display:none}" + guide[1] if guide else ""))
     return psw_page.add_part(page, {"js": PAGED_SAVE_JS + PDF_FIELD_JS + PDF_LOCAL_REVIEW_HELPERS_JS + PDF_FRAME_HELPERS_JS + PDF_STUDIO_JS + assistance.SCRIPT + document_design_js(design, "pdf-studio-panel")})
 
 
@@ -3534,6 +3619,13 @@ def ffss_files(*modules):
     return dict(sorted(held.items()))
 
 
+def waveform_shared_paths():
+    """The two already adopted modules shared by video/music waveform rooms."""
+    from importlib.resources import files
+    return {"cli_args.py": importlib.util.find_spec("cli_args").origin,
+            "pswlib/cacherecycle.py": files("pswlib") / "cacherecycle.py"}
+
+
 def room_paths():
     """🐍 The room's own files and where each is read from (the TOON codec and the drawn cache join them in ``panel``)."""
     from importlib.resources import files
@@ -3549,12 +3641,12 @@ def room_paths():
     room = {**drawing_room, "makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
             **{f"pswlib/{name}": files("pswlib") / name for name in (
                 "element_appearance.py", "interactive_preview.py", "render_market.py",
-                "studio.py", "slide_deck.py", "shared.py", "assets.py", "assets/page-words.json", "cacherecycle.py")},   # 📽️ a scene typed in the room
+                "studio.py", "slide_deck.py", "shared.py", "assets.py", "assets/page-words.json")},   # 📽️ a scene typed in the room
             # 🏷 Ironmate's modules PSWB calls (ironlib.*) are installed beside pswlib; this site's own pins below replace the ones it also holds
             **{f"ironlib/{name}": Path(str(files("pswlib"))).parent / "ironlib" / name for name in ("html_structure.py", "mathml.py", "math-notation.toon")},
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "rich_markdown.py": __file__,
             # 📦 the bundle 💬 loads holds cli_args.py: DRAgoWing's own pin of the same bytes (vendor/cli_args/) is written from it
-            "cli_args.py": importlib.util.find_spec("cli_args").origin,
+            **waveform_shared_paths(),
             **{f"ironlib/{name}": ROOT / "vendor/ironlib" / name for name in (
                 "json_structure.py", "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
     # 🪄 FFSS's circuit engine, so an ffss fence typed in the room is computed there too.
@@ -3566,6 +3658,41 @@ def room_paths():
     return room
 
 
+def waveform_room_bundle() -> str:
+    """Exact official waveform bridge in the existing motion PythonRoom; common CCCC/CLI bytes are aliases, not downloads."""
+    import hashlib
+    root = ROOT / "vendor/talkcompress"
+    wanted = {"talkcompress.py", "RulePeerCodec/snapshot_delta.py", "RulePeerCodec/numeric_rows.py",
+              "RulePeerCodec/predictive_rows.py", "RulePeerCodec/waveform.py", "RulePeerCodec/waveform_json.py",
+              "shared/__init__.py", "LICENSE"}
+    files = {}
+    locked = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
+    for row in locked:
+        path = ROOT / row["destination"]
+        if not path.is_relative_to(root):
+            continue
+        rel = path.relative_to(root).as_posix()
+        if rel not in wanted or rel in files or row["repository"] != "myon-bioinformatics/TalkCompress" or row["source"] != rel:
+            raise ValueError("unexpected waveform-room provider file")
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != row["sha256"]:
+            raise ValueError("waveform-room locked source mismatch: " + rel)
+        files[rel] = raw.decode("utf-8")
+    if set(files) != wanted:
+        raise ValueError("waveform-room source closure missing")
+    files["talkcompress.LICENSE"] = files.pop("LICENSE")
+    existing = waveform_shared_paths()
+    aliases = {
+        "vendor/cli_args.py": ("cli_args.py", "33060cc21f4e9ab959da532ae6f5ad3c8c6d73fe95cecafbdc9ef6cdca9460cb"),
+        "vendor/makimonolib/_cacherecycle.py": ("pswlib/cacherecycle.py", "39180474b70981cbe960c972029a3914711ced78a77a35501861717ebdfcc3f5"),
+    }
+    for destination, (target, digest) in aliases.items():
+        if hashlib.sha256(Path(existing[target]).read_bytes()).hexdigest() != digest:
+            raise ValueError("waveform-room shared source differs from official TalkCompress pin: " + target)
+        files[destination] = {"same": target}
+    return json.dumps(files, ensure_ascii=False)
+
+
 def room_addresses():
     """📦 What the room loads, in order and from tools/: the shared bundles (``SHARED_ROOMS``), then its own."""
     names = [*room_paths(), *toon_sources(), "rich_markdown_drawn.json"]
@@ -3574,6 +3701,7 @@ def room_addresses():
 
 def panel(ui):
     """A #view of the one screen: the document as the build draws it, its Markdown to type, and what the room loads."""
+    from pswlib import controls as psw_controls
     from pswlib import shared as _psw_shared
     from pswlib import forms as psw_forms
     from pswlib import theme as psw_theme
@@ -3684,7 +3812,11 @@ def panel(ui):
     )
     preview_region = (
         '<div id="rich-markdown-preview" class="ui-studio-output" data-ui-studio-output data-ui-design-region="preview" data-ui-design-live><p id="rich-markdown-status" class="ui-studio-status" role="status" aria-live="polite"></p>'
-        '<article id="rich-markdown-document">' + fragment + '</article>'
+        '<nav id="rich-markdown-page-nav" aria-label="ページ目次" hidden>'
+        + psw_controls.artifact_tabs_html(label="完成した頁", rail_id="rich-markdown-page-rail", wrap_layout=True)
+        + psw_controls.operation_bar_html(psw_controls.pager_html(1, id="rich-markdown-page-pager", label="ページ移動",
+              words={"prev":"前の頁","next":"次の頁","page":"頁"}), label="ページ移動", pin_label="ページ移動を浮かせる")
+        + '</nav><article id="rich-markdown-document">' + fragment + '</article>'
         '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" data-ui-reloads hidden srcdoc="'
         + html.escape(PREVIEW_DOCUMENT, quote=True) + '"></iframe>'
         '<pre id="rich-markdown-layer-view" tabindex="0" data-chrome-copy="🔍 中間データ" hidden></pre>'

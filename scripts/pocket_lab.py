@@ -29,7 +29,8 @@ from ssislib.math_primitives import exp_diff_ratio, log_ratio_over_diff
 TOOL = "simulation"
 ROOM = "tools/simulation/python.json"   # 🐍 fetched when a condition is moved (the first figures are drawn from the build's answers)
 MODULES = {"plotly": "./vendor/plotly.js", "tone": "./vendor/tone-studio.min.js", "records": "./vendor/pswb/js/records.js",
-           "room": "./vendor/pswb/js/async-task.js"}
+           "room": "./vendor/pswb/js/async-task.js", "hand": "./vendor/pswb/js/hand.js",
+           "tabs": "./vendor/pswb/js/artifact-tabs.js", "pager": "./vendor/pswb/js/pager.js", "ui": "./vendor/pswb/js/ui.js"}
 CSS = """
 .pocket-lab{display:grid;gap:16px}
 .pocket-lab .ui-card{min-width:0;display:grid;gap:var(--ui-pocket-space);align-content:start}
@@ -46,6 +47,8 @@ CSS = """
 .pocket-note{font-weight:bold}
 .pocket-view{width:100%;height:clamp(320px,40vh,440px);min-width:0;overflow:hidden}
 [data-undrawn] .pocket-view:empty{height:16px}   /* 🫥 no drawing came: no room is kept for it */
+.pocket-observation [data-pocket-figure-nav][hidden]{display:none}
+@media print{.pocket-observation [data-pocket-figure-nav]{display:none!important}}
 .pocket-observation .ui-shelf-row{margin:0;padding:0 0 8px}
 .pocket-observation .ui-shelf-row>.pocket-figure{flex:0 0 min(92%,640px);min-width:0}
 .pocket-scroll{overflow-x:auto;max-width:100%}
@@ -508,7 +511,10 @@ document.querySelector("[data-simulation-library]")?.addEventListener("click", e
 const say = (card, text) => { card.querySelector("[role=status]").textContent = text; if (text === words.unavailable) card.dataset.undrawn = ""; };
 const fields = card => [...card.querySelectorAll("input[type=number][data-param]")];
 const params = card => Object.fromEntries(fields(card).map(el => [el.dataset.param, el.valueAsNumber]));
-const put = (card, given) => { for (const el of card.querySelectorAll("[data-param]")) if (el.dataset.param in given) el.value = given[el.dataset.param]; };
+const put = (card, given) => {
+  for (const el of card.querySelectorAll("[data-param]")) if (el.dataset.param in given) el.value = given[el.dataset.param];
+  card.magsafePose?.();
+};
 // 🐍 the build's own function (scripts/pocket_lab.py) in MAKIMONO's room, one call at a time
 const ask = (card, name, ...args) => calls = calls.catch(() => {}).then(async () => {
   const {pythonRoom} = await lib("room");
@@ -518,20 +524,78 @@ const ask = (card, name, ...args) => calls = calls.catch(() => {}).then(async ()
     return JSON.parse(await room.call("invoke_json", ["pocket_lab", name, JSON.stringify({args})]));
   } catch (error) { if (!room.ready) room = undefined; throw error; }
 });
-async function draw(card, answer) {
-  const calculation = card.querySelector("[data-calculation]");
-  const parsed = new DOMParser().parseFromString(answer.html, "text/html");
-  calculation.replaceChildren(...parsed.body.childNodes);   // our own page's Python, every word in it escaped there
-  delete card.dataset.undrawn;   // 📐 a figure is drawn into its full height
-  const plotly = await lib("plotly"), views = [...card.querySelectorAll("[data-figure]")];
-  for (const [index, view] of views.entries()) {
-    const {figure} = answer.figures[index];
-    // 📐 the topic's name keeps the reader's zoom from one answer to the next (uirevision)
-    await plotly.renderFigure(view, {data: figure.data, layout: {uirevision: card.dataset.sim, ...figure.layout}}, {inheritTheme:true, config:{responsive:true, displaylogo:false}});
-    if (figure.frames) await plotly.default.addFrames(view, figure.frames);   // same names each time: the new frames take the old ones' place
-    // 🆔 Plotly tags a 3D plot's container id="scene" (it keeps its own reference); on a screen of views that id repeats, so drop it
-    for (const tagged of view.querySelectorAll(".gl-container > [id]")) tagged.removeAttribute("id");
+// The existing plots are the completed artifacts. A tab never starts a calculation or draws a second plot.
+const blockFigureNavigation=card=>{
+  const nav=card.querySelector("[data-pocket-figure-nav]");
+  if(nav)nav.hidden=true;
+  card.pocket?.figureNavigation?.block();
+};
+async function acceptFigureNavigation(card,answer,turn) {
+  const nav=card.querySelector("[data-pocket-figure-nav]"), state=card.pocket;
+  const current=()=>{
+    const given=params(card);
+    return state===card.pocket&&state.turn===turn&&Object.keys(given).length===Object.keys(answer.params).length
+      &&Object.entries(answer.params).every(([key,value])=>given[key]===value);
+  };
+  if(!nav||!current())return;
+  if(!state.figureNavigation){
+    const [{bindArtifactTabs},{pagerSet},{bindOperationBar}]=await Promise.all([lib("tabs"),lib("pager"),lib("ui")]);
+    if(!current())return;
+    const pager=nav.querySelector("[data-ui-pager]"), strip=card.querySelector(".pocket-observation .ui-shelf-row");
+    let items=[],selected=null,blocked=true;
+    const sync=()=>{
+      tabs.render();
+      pagerSet(pager,Math.max(0,items.findIndex(item=>item.id===selected)),Math.max(1,items.length));
+    };
+    const select=id=>{
+      if(blocked||nav.hidden)return;
+      const index=items.findIndex(item=>item.id===id),row=strip.children[index];
+      if(index<0||!row)return;
+      selected=id;sync();
+      strip.scrollTo({left:strip.scrollLeft+row.getBoundingClientRect().left-strip.getBoundingClientRect().left,behavior:"instant"});
+    };
+    const tabs=bindArtifactTabs(nav.querySelector("[data-ui-artifact-tabs]"),{read:()=>({items,selected,blocked}),select});
+    const bar=bindOperationBar(pager.closest("[data-ui-operation-bar]"));
+    pager.addEventListener("ui-pager",event=>{if(event.target===pager&&items[event.detail.index])select(items[event.detail.index].id)});
+    state.figureNavigation={
+      block(){blocked=true;bar(false);nav.hidden=true;sync()},
+      accept(figures){
+        const views=[...strip.querySelectorAll("[data-figure]")];
+        if(views.length!==figures.length||views.some(view=>!view.classList.contains("js-plotly-plot"))){this.block();return}
+        items=figures.map((figure,index)=>({id:"figure-"+(index+1),label:figure.title}));
+        if(!items.some(item=>item.id===selected))selected=items[0]?.id??null;
+        blocked=false;nav.hidden=false;sync();
+      }
+    };
   }
+  if(current())state.figureNavigation.accept(answer.figures);
+}
+// The existing turn owns completion. Queue only writes to the same Plotly views so a slow old
+// render cannot finish over a newer accepted set; each numerical answer still uses the same room.
+function draw(card, answer, turn) {
+  const state=card.pocket,current=()=>state===card.pocket&&turn===state.turn;
+  const drawn=(state.drawing??Promise.resolve()).catch(()=>{}).then(async()=>{
+    if(!current())return false;
+    const calculation = card.querySelector("[data-calculation]");
+    const parsed = new DOMParser().parseFromString(answer.html, "text/html");
+    calculation.replaceChildren(...parsed.body.childNodes);   // our own page's Python, every word in it escaped there
+    delete card.dataset.undrawn;   // 📐 a figure is drawn into its full height
+    const plotly = await lib("plotly"), views = [...card.querySelectorAll("[data-figure]")];
+    for (const [index, view] of views.entries()) {
+      if(!current())return false;
+      const {figure} = answer.figures[index];
+      // 📐 the topic's name keeps the reader's zoom from one answer to the next (uirevision)
+      await plotly.renderFigure(view, {data: figure.data, layout: {uirevision: card.dataset.sim, ...figure.layout}}, {inheritTheme:true, config:{responsive:true, displaylogo:false}});
+      // 🆔 Plotly tags a 3D plot's container id="scene" (it keeps its own reference); on a screen of views that id repeats, so drop it even for a superseded draw.
+      for (const tagged of view.querySelectorAll(".gl-container > [id]")) tagged.removeAttribute("id");
+      if(!current())return false;
+      if (figure.frames) await plotly.default.addFrames(view, figure.frames);   // same names each time: the new frames take the old ones' place
+    }
+    if(!current())return false;
+    try{await acceptFigureNavigation(card,answer,turn)}catch{blockFigureNavigation(card)} // the plotted answer remains usable
+    return current();
+  });
+  state.drawing=drawn;return drawn;
 }
 const earlier = card => (document.documentElement.dataset.uiOff || "").split(" ").includes("simulation-before") ? null : card.pocket.before;   // 🔘 on unless switched off
 async function open(card) {   // 📖 the build's answer for the manuscript's own conditions: the first figures need no Python
@@ -541,7 +605,7 @@ async function open(card) {   // 📖 the build's answer for the manuscript's ow
     try {
       const {spec, answer} = await (await fetch(card.dataset.answer)).json();
       Object.assign(card.pocket, {spec, shown: answer.params});
-      if (!card.pocket.turn) await draw(card, answer);
+      if (!card.pocket.turn) await draw(card, answer, 0);
     } catch (error) {   // no figures here: the calculation still answers
       if (!card.pocket.spec) card.pocket = undefined;
       say(card, words.unavailable);
@@ -549,19 +613,22 @@ async function open(card) {   // 📖 the build's answer for the manuscript's ow
   })();
 }
 async function run(card, given = params(card)) {
+  blockFigureNavigation(card);
   await open(card);
   const state = card.pocket;
   if (!state || Object.values(given).some(value => !Number.isFinite(value))) return;
+  blockFigureNavigation(card);
   const turn = ++state.turn;
   say(card, words.running);
   try {
     if (JSON.stringify(given) !== JSON.stringify(state.shown)) state.before = state.shown;
     const answer = await ask(card, "evaluate", state.spec, given, earlier(card));
     if (turn !== state.turn) return;   // a later condition is on its way
-    state.shown = answer.params;
     if (!card.contains(document.activeElement)) put(card, answer.params);
-    await draw(card, answer);
-    say(card, words.done);
+    if(await draw(card,answer,turn)&&turn===state.turn){
+      state.shown = answer.params;
+      say(card, words.done);
+    }
   } catch (error) { if (turn === state.turn) say(card, words.unavailable); }
 }
 async function save(card, name, type, extension) {
@@ -573,17 +640,95 @@ async function save(card, name, type, extension) {
     say(card, words.done);
   } catch (error) { say(card, words.unavailable); }
 }
+// The SVG is a controlled projection of the native r / θ inputs; only the existing
+// run() on release calculates the TOON model. No second magnetic model or clock.
+async function bindMagsafe(card, commit) {
+  const surface = card.querySelector("[data-magsafe-pose]");
+  if (!surface) return;
+  const moving = surface.querySelector("[data-magsafe-movable]");
+  const r = fields(card).find(el => el.dataset.param === "r");
+  const theta = fields(card).find(el => el.dataset.param === "θ");
+  const radius = Number(moving.querySelector("circle").getAttribute("r"));
+  const {bindHand} = await lib("hand");
+  const active = () => card.isConnected && !card.closest("[hidden]") && picker.value === card.dataset.sim
+    && /^#simulation(?:$|[-?])/.test(location.hash);
+  const pose = (offset, angle) => moving.setAttribute("transform", `translate(${offset} 0) rotate(${-angle})`);
+  const valid = () => Number.isFinite(r.valueAsNumber) && Number.isFinite(theta.valueAsNumber);
+  const show = () => { if (valid()) pose(r.valueAsNumber, theta.valueAsNumber); };
+  const coordinate = point => new DOMPoint(point.x + surface.getBoundingClientRect().left,
+    point.y + surface.getBoundingClientRect().top).matrixTransform(surface.getScreenCTM().inverse());
+  const snap = (el, value) => Math.max(Number(el.min), Math.min(Number(el.max),
+    Number(el.min) + Math.round((value - Number(el.min)) / Number(el.step)) * Number(el.step)));
+  let held;
+  const clear = () => { held = undefined; show(); };
+  const hit = point => {
+    const at = coordinate(point);
+    return Math.hypot(at.x-r.valueAsNumber, at.y) <= radius;
+  };
+  const hand = bindHand(surface, {
+    grab(point) {
+      if (!active() || !valid() || !hit(point)) return false;
+      const at = coordinate(point);
+      held = {x: at.x, r: r.valueAsNumber, theta: theta.valueAsNumber,
+        nextR: r.valueAsNumber, nextTheta: theta.valueAsNumber};
+      return true;
+    },
+    move(point) {
+      if (!held || !active()) return;
+      held.nextR = snap(r, held.r + coordinate(point).x - held.x);
+      pose(held.nextR, held.nextTheta);
+    },
+    spread({turn}) {
+      if (!held || !active()) return;
+      held.nextTheta = snap(theta, held.theta - turn);
+      pose(held.nextR, held.nextTheta);
+    },
+    drop() {
+      const before = held;
+      clear();
+      if (!before || !active() || r.valueAsNumber !== before.r || theta.valueAsNumber !== before.theta) return;
+      if (before.nextR !== before.r || before.nextTheta !== before.theta)
+        commit({r: before.nextR, θ: before.nextTheta});
+    },
+    cancel: clear
+  });
+  card.magsafePose = () => { if (held) hand.hand.cancel(); show(); };
+  const ending = new Set(); // normal pointerup releases capture after the event
+  surface.addEventListener("pointerdown", event => ending.delete(event.pointerId), true);
+  surface.addEventListener("pointerup", event => { if (surface.hasPointerCapture(event.pointerId)) ending.add(event.pointerId); }, true);
+  surface.addEventListener("lostpointercapture", event => {
+    if (!ending.delete(event.pointerId)) hand.hand.cancel();
+  });
+  const lifetime = new AbortController();
+  const release = () => { hand.dispose(); lifetime.abort(); };
+  picker.addEventListener("change", () => hand.hand.cancel(), {signal:lifetime.signal});
+  window.addEventListener("hashchange", () => {
+    if (!card.isConnected || !/^#simulation(?:$|[-?])/.test(location.hash)) release();
+    else hand.hand.cancel();
+  }, {signal:lifetime.signal});
+  window.addEventListener("pagehide", release, {signal:lifetime.signal});
+  show();
+}
 for (const card of cards) {
   let waiting;
+  bindMagsafe(card, given => {
+    clearTimeout(waiting);
+    put(card, given);
+    run(card);
+  }).catch(() => {}); // the native numbers still operate if the optional hand module is unavailable
   card.addEventListener("input", event => {
     const name = event.target.dataset?.param;
     if (!name) return;
     for (const el of card.querySelectorAll("[data-param]")) if (el !== event.target && el.dataset.param === name) el.value = event.target.value;
+    card.magsafePose?.();
+    blockFigureNavigation(card); // stale completed tabs disappear even during the existing debounce
     clearTimeout(waiting);
     waiting = setTimeout(() => run(card), 250);
   });
   card.querySelector("[data-reset]").addEventListener("click", () => {
     for (const el of card.querySelectorAll("[data-param]")) el.value = el.defaultValue;
+    card.magsafePose?.();
+    clearTimeout(waiting);
     run(card);
   });
   card.querySelector("[data-csv]").addEventListener("click", () => save(card, "csv_text", "text/csv", "csv"));
@@ -858,7 +1003,7 @@ def _navigator(categories, words, selected):
 
 
 def _card(topic, words, answer, note, shown=True):
-    from pswlib import theme as psw_theme
+    from pswlib import theme as psw_theme, controls as psw_controls
     esc = lambda value: html.escape(str(value), quote=True)
     spec, said = topic["spec"], lambda name: f'<h3{psw_theme.design_label_attrs(words[name])}>{esc(words[name])}</h3>'
     button = lambda name, attribute: f'<button type="button" class="ui-button" {attribute}{psw_theme.design_label_attrs(words[name])}>{esc(words[name])}</button>'
@@ -870,6 +1015,20 @@ def _card(topic, words, answer, note, shown=True):
     figures = _rich().figure_strip([
         (f'<p class="pocket-figure-title">📈 {esc(one["title"])}</p><div class="pocket-view" data-figure role="img" aria-label="{esc(topic["title"])}: {esc(one["title"])}"></div>', "pocket-figure")
         for one in answer["figures"]])
+    figure_nav = (
+        '<nav data-pocket-figure-nav aria-label="完成した観察図" hidden>'
+        + psw_controls.artifact_tabs_html(label="完成した観察図", rail_id=f'simulation-{topic["id"]}-figure-tabs', wrap_layout=True)
+        + psw_controls.operation_bar_html(psw_controls.pager_html(1, id=f'simulation-{topic["id"]}-figure-pager', label="図の移動",
+              words={"prev":"前の図","next":"次の図","page":"図"}), label="図の移動", pin_label="図の移動を浮かせる")
+        + '</nav>'
+    ) if len(answer["figures"])>1 else ""
+    pose = ""
+    if topic["id"] == "magsafe":
+        from pswlib.magsafe_ui import magsafe_pose_html
+        controls = {row["name"]: row for row in spec["params"]}
+        pose = magsafe_pose_html(label=topic["title"], offset_mm=answer["params"]["r"],
+                                 angle_deg=answer["params"]["θ"],
+                                 offset_limit_mm=max(abs(controls["r"]["min"]), abs(controls["r"]["max"])))
     saved = lambda name: button(name, f'data-{name} data-chrome-io="{esc(words[name])}"')   # 💾 the header's save menu lists the topic's own
     extra = ((saved("gif") if spec.get("view", {}).get("kind") == "map" else "")
              + (button("play", f'data-play="{esc(" ".join(spec["play"]))}"') if "play" in spec else ""))
@@ -880,7 +1039,7 @@ def _card(topic, words, answer, note, shown=True):
             f'<div class="pocket-prose">{_rich().render_fragment(topic["prose"], build_time={})}</div>{said("conditions")}<div class="ui-studio-row pocket-params">{inputs}</div>'
             f'<div class="ui-studio-row">{button("reset", "data-reset")}{saved("csv")}{extra}'
             f'<p class="ui-studio-status" role="status" aria-live="polite"></p></div></div>'
-            f'<div class="pocket-observation ui-studio-output" data-ui-studio-output data-ui-design-region="observation">{said("observation")}{figures}'
+            f'<div class="pocket-observation ui-studio-output" data-ui-studio-output data-ui-design-region="observation">{said("observation")}{pose}{figure_nav}{figures}'
             f'{said("calculation")}<div data-calculation>{answer["html"]}</div></div></div></section>')
 
 

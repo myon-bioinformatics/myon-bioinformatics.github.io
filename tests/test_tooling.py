@@ -990,13 +990,15 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/xprobe.py', 'vendor/xprobe-LICENSE',                                      # the chat's canonical search provider
         'vendor/fleet_check.py',                                                          # 🔍 the parent's check_imports: which errlib modules the chat's room needs
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py',   # 🎧 the listen card's maker and what it loads
-        'scripts/motion_lab.py', 'scripts/model_studio.py', 'scripts/model_workspace.py', 'scripts/hair_mesh.py', 'scripts/pocket_lab.py', 'scripts/sort_wave_lab.py',                                                               # 🎬 the video & GIF workshop panel
+        'scripts/motion_lab.py', 'scripts/handwriting_text.py', 'scripts/model_studio.py', 'scripts/model_workspace.py', 'scripts/hair_mesh.py', 'scripts/pocket_lab.py', 'scripts/sort_wave_lab.py',                                                               # 🎬 the video & GIF workshop panel
         'vendor/ssislib/math_primitives.py', 'vendor/ssislib/vacuum_validation.py',  # 🧮 the workshop's exact divided differences
         'vendor/speech/openjtalk-wasm-wrapper.source', 'vendor/speech/openjtalk-wasm.wasm', 'vendor/speech/open_jtalk_dic_utf_8-1.11.tar.gz',
         'vendor/speech/mei_normal.htsvoice', 'vendor/speech/LICENSE.openjtalkjs', 'vendor/speech/LICENSE.hts_engine',
         'vendor/speech/LICENSE.mei_normal.htsvoice', 'vendor/speech/COPYING.open_jtalk_dic', 'vendor/speech/NOTICE',                         # 🗣️ narration audio the workshop publishes
         *(row['destination'] for row in json.loads((ROOT / 'vendor.lock.json').read_text())['files']
           if row['destination'].startswith('vendor/dragowing/')),  # same locked drawing layout as the editor room
+        *(row['destination'] for row in json.loads((ROOT / 'vendor.lock.json').read_text())['files']
+          if row['destination'].startswith('vendor/talkcompress/')),  # the same fixed voice-room sources in this isolated build
         'vendor/quiz-ui.toon',  # FFSS's generated quiz UI payload
         'vendor/ontolib/knowledgegraph.py',                                                     # 🕸️ ONTO checks an onto fence
         'vendor/onto.py', 'vendor/ontolib/graph_algorithms.py',                                # 📈 ONTO scores each subpage from the published links
@@ -1006,7 +1008,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/pyramid_sort_wave_ffss.py',                                                     # 🔺 FFSS's sort traces (sort_wave_lab.py)
         'scripts/stick_studio.py', 'vendor/stick_layout.py', 'vendor/stick-experience.md', 'vendor/ssislib/sound_intensity_reference.py',
         'scripts/math_replay.py', 'vendor/math-replay.md', 'scripts/pixel_toy.py', 'vendor/stick-scene-replay.md',                     # verified replay and virtual toy makers
-        'scripts/rotation_lab.py', 'vendor/rotor-replay.md', 'vendor/estimate-transition-scrolls.md',                                  # 🌀 verified Aoi rotor observations
+        'scripts/rotation_lab.py', 'vendor/rotor-replay.md', 'vendor/cyclotomic-replay.md', 'vendor/estimate-transition-scrolls.md',                                  # 🌀 verified Aoi rotor observations
         'vendor/tetris-board-trace.json',                                                      # 🧱 FFSS's board frames (sort_wave_lab.py)
         'scripts/procedure_guide.py', 'docs/procedures.md', 'vendor/pythdragoras_conditions.py', 'vendor/pythdragoras_observable_choice.py',   # 🧭 the procedures guide and PythDRagoras's decisions
         'scripts/unit_studio.py', 'vendor/unitcalc.py', 'vendor/units-in-use.toon', 'vendor/wolfram.py',   # 📐 Aoi's unit calculator, its record of the units in use, 🐺 MAKIMONO's way to Wolfram|Alpha
@@ -1340,9 +1342,18 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
     with pytest.raises(ValueError, match=r'pswb/js/sfx\.js'):                                 # 💥 no effects' module
         publish(tmp_path)
     (tmp_path / 'tools/vendor/pswb/js/sfx.js').write_text('', encoding='utf-8')
+    for module in ("artifact-tabs", "pager"):
+        with pytest.raises(ValueError, match=module + r'\.js'):
+            publish(tmp_path)
+        (tmp_path / f'tools/vendor/pswb/js/{module}.js').write_text('', encoding='utf-8')
     with pytest.raises(ValueError, match=r'listen/python\.json'):                             # 🐍 no song model for the room
         publish(tmp_path)
     (tmp_path / 'tools/listen/python.json').write_text('', encoding='utf-8')
+    for asset in ('tools/audio/python.json', 'tools/python/cache.json', 'tools/python/cli.json'):
+        with pytest.raises(ValueError, match=re.escape(asset)):
+            publish(tmp_path)
+        (tmp_path / asset).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / asset).write_text('', encoding='utf-8')
     with pytest.raises(ValueError, match=r'guitar-acoustic\.LICENSE\.txt'):                  # 🎸 no recordings' credit
         publish(tmp_path)
     (tmp_path / 'tools/vendor/guitar-acoustic.LICENSE.txt').write_text('', encoding='utf-8')
@@ -1364,11 +1375,15 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     lab = listen_document(ui, {"rate": 8000, "clips": []}).encode()
     lab, panel = lab[lab.index(b'<main'):], b'<details class="ui-panel listen-preview"'
     assert lab.index(b'id="song-play"') < lab.index(panel) < lab.index(b'/tools/listen/audition.mjs') < lab.index(b'</body>')
+    transport = re.search(rb'<div class="ui-operation-bar"[^>]*>(.*?)</div>', lab, re.S)[1]
+    assert set(re.findall(rb'id="(song-[^"]+)"', transport)) == {b"song-play", b"song-stop", b"song-loop"}
+    assert b'id="song-track-tabs"' in lab and b'data-ui-artifact-rail' in lab
     assert b'model.js' not in lab and b'workbench-shell' not in lab and b'data-ui-draft="portfolio-song-' not in lab.replace(b'portfolio-song-octave', b'').replace(b'portfolio-song-mark', b'').replace(b'portfolio-song-loop"', b'')
     player = audition_js('https://runtime.example/pyodide/')
     assert 'import {pythonRoom} from "../vendor/pswb/js/async-task.js";' in player and '.mjs"' not in player.replace('audition.mjs', '')
     assert 'from "../vendor/pswb/js/element-appearance.js";' in player and 'portfolio-studio-appearance' not in player
     assert 'id: track.id || box.dataset.trackId' in player
+    assert player.index('const trackTabs=bindArtifactTabs(') < player.index('  syncChannels();', player.index('  const selectedChannel = '))
     assert player.index('const restored = boxes.map(') < player.index('trackAppearances.clear();')
     assert player.index('trackAppearances.set(id, appearance);') < player.index('applyTrack(box, restored[index].track)')
     assert 'id: id || ("track-" + index)' in player
@@ -1453,7 +1468,10 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert 'id="song-save" data-chrome-io="MusicXML を書き出す"'.encode() in lab
     assert 'id="song-open" accept=".musicxml,.xml" data-chrome-io="MusicXML を読み込む"'.encode() in lab
     assert 'sonic-pi-net/sonic-pi（CC0）'.encode() in lab and 'ESC-10（CC BY 3.0）'.encode() in lab
-    assert 'new URL("../vendor/tone-studio.build.json", import.meta.url)' in player and 'await player.play(plan);' in player
+    assert 'new URL("../vendor/tone-studio.build.json", import.meta.url)' in player
+    assert 'await player.play(toneNotes,undefined,prepared)' in player
+    assert player.count('createAudioPlayer(') == 1 and 'const started = padContext().currentTime' not in player
+    assert 'schedule:(ctx,when,duration)=>schedulePadSample(ctx,note.midi,held,when,duration)' in player
     assert '"[data-song-track]"' in player and '"[data-track]"' not in player             # the timeline owns data-track
     assert 'IronmateComposition' not in player
     assert 'export function createAudioPlayer(' in psw_sources.js_source('studio-audio.js')

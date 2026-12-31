@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
@@ -54,7 +54,7 @@ wheels = [
 [[package]]
 name = "browsertestkit"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#249874df8ec746a8435e432f1aa4a254441eaf26" }
+source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#9ca64fcb2c423033d04d72c8d75584f23b1291bb" }
 
 [[package]]
 name = "certifi"
@@ -262,7 +262,7 @@ wheels = [
 [[package]]
 name = "fluid-full-speed-simulation"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation?branch=main#a9b115a750382068c25f5d3fea9c1865b1f90f03" }
+source = { git = "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation?branch=main#c5cdea0903b68b1adb07fce0e7607ff971696de6" }
 
 [[package]]
 name = "gh-identity-dev"
@@ -400,6 +400,7 @@ source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#ff
 name = "myon-bioinformatics-github-io-tests"
 version = "0.0.0"
 source = { virtual = "." }
+default-groups = ["test"]
 
 [package.dev-dependencies]
 browser = [
@@ -868,7 +869,7 @@ crypto = [
 [[package]]
 name = "pysaiyanweboo"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#132735def592cf71181768b741a97619d3d688fd" }
+source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#780432ecc27bedd7f812a0647e4f4695b6e696a1" }
 
 [[package]]
 name = "pytest"

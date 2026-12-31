@@ -1044,9 +1044,13 @@ def test_a_line_lasts_until_its_voice_ends_and_carries_what_is_shown_over_it() -
 
     page = motion_lab.studio_js()
     script = ('const mediaDurationUs = tracks => tracks.reduce((end, track) => track.clips.reduce((last, clip) => Math.max(last, clip.start_us + clip.duration_us), end), 0);'
-              + between(page, "const extraKind", "const trackLabel") + between(page, "const voiceUs", "const sfxPlan")
-              + 'process.stdout.write(JSON.stringify(JSON.parse(require("fs").readFileSync(0,"utf8")).map(({voices, plan}) => {'
-              'voiceUs.clear(); for (const [text, us] of voices) voiceUs.set(text, us); return voicedPlan(plan); })))')
+              + between(page, "const extraKind", "const trackLabel")
+              + between(page, "const defaultSpeechVoice", "const voiceLabel")
+              + between(motion_lab.SPEECH_MJS, "export function voiceRecipe", "/** An explicit synthesis").replace("export ", "")
+              + between(page, "const voiceForPlan", "const sfxPlan")
+              + 'const durations = new Map(); const narrationAssets = {durationOf: recipe => durations.get(voiceAssetKey(recipe)) ?? 0};'
+              'process.stdout.write(JSON.stringify(JSON.parse(require("fs").readFileSync(0,"utf8")).map(({voices, plan}) => {'
+              'durations.clear(); for (const [text, us] of voices) durations.set(voiceAssetKey(voiceRecipe(defaultSpeechVoice,text)), us); return voicedPlan(plan); })))')
     draw = random.Random(20261229)
     span = lambda: draw.randint(40, 4000) * 1000   # noqa: E731
 
@@ -1086,10 +1090,13 @@ def test_a_line_lasts_until_its_voice_ends_and_carries_what_is_shown_over_it() -
 def test_plans_open_or_are_refused_by_the_page_s_own_check() -> None:
     page = motion_lab.studio_js()
     check = between(page, "    if (plan?.schema !==", "    stopPlayback();\n    if (state.source)")
-    script = (between(page, "const extraKind", "const trackLabel") + between(page, "const MARKS", "const addMarkFields") + "const read = plan => {" + check
+    script = (between(page, "const extraKind", "const trackLabel") + between(page, "const MARKS", "const addMarkFields")
+              + between(page, "const defaultSpeechVoice", "const voiceLabel")
+              + 'const ensureSpeechVoices = async () => speechVoices;'  # the real catalogue and choice path are separately exercised in Chromium
+              + "const read = async plan => {" + check
               + 'return {speech, kinds: savedTracks.map(row => extraKind(row.id))}};'
-              'const rows = JSON.parse(require("fs").readFileSync(0,"utf8")).map(plan => { try { return read(plan) } catch (error) { return {error: error.message} } });'
-              'process.stdout.write(JSON.stringify({rows, marks: MARKS, fields: Object.keys(markFields)}))')
+              'Promise.all(JSON.parse(require("fs").readFileSync(0,"utf8")).map(async plan => { try { return await read(plan) } catch (error) { return {error: error.message} } }))'
+              '.then(rows => process.stdout.write(JSON.stringify({rows, marks: MARKS, fields: Object.keys(markFields)})))')
     rows = [(row, parse(row["write"])) for row in taken("motion", "#video-open-plan")]
     plans = [(row, plan) for row, plan in rows if "diagram" not in plan and "diagram_type" not in plan]
     out = run_node(script, [plan for _, plan in plans])
@@ -1105,7 +1112,7 @@ def test_plans_open_or_are_refused_by_the_page_s_own_check() -> None:
     assert kinds == set(re.search(r"\^\(([a-z|]+)\)-", page)[1].split("|"))   # extraKind's own list
     assert {mark["mark"] for mark in marks} == set(out["marks"])
     assert all(set(mark) == {"mark", *out["fields"]} for mark in marks)
-    read = set(re.findall(r"\bplan\??\.(\w+)", between(page, '$("video-open-plan").addEventListener', "\nhydrateVideoAppearances(")))
+    read = set(re.findall(r"\bplan\??\.(\w+)", between(page, "const openVideoPlan=async input=>{", "\nplanInput.addEventListener")))
     assert read - {"diagram_type", "diagram"} | {"appearance", "tracks"} <= {key for _, plan in plans for key in plan}
 
 
@@ -1971,7 +1978,7 @@ def test_the_examples_page_holds_no_section_that_no_tool_shows() -> None:
 
 
 MAKE = {"etch-sketch": sort_wave_lab.etch_panel, "tetris-board": sort_wave_lab.tetris_panel, "pixel-toy": pixel_toy.pixel_toy_panel,
-        "stick-studio": lambda ui: stick_studio.stick_panel(ui)["tools/#stick-studio"], "rotation-studio": rotation_lab.rotation_panel}
+        "stick-studio": lambda ui: stick_studio.stick_panel(ui)["tools/#stick-studio"], "rotation-studio": lambda ui: rotation_lab.rotation_panel(ui)["tools/#rotation-studio"]}
 DESIGNED = ("etch-sketch", "tetris-board", "rotation-studio")
 
 
@@ -2068,13 +2075,14 @@ def test_every_field_of_a_page_has_an_example(tool):
 
 @pytest.mark.parametrize("tool,into", [("stick-studio", "#stick-studio-role"), ("stick-studio", "#stick-studio-step"), ("stick-studio", "[data-choice]"),
                                        ("rotation-studio", "[data-rotor-shape]"), ("rotation-studio", "[data-rotor-drag]"),
+                                       ("rotation-studio", "#rotation-cyclic-order"),
                                        *((tool, f"#{tool}-design-choice") for tool in DESIGNED)])
 def test_every_option_of_a_select_has_its_row(tool, into):
     box = re.search(r"<select\b[^>]*" + re.escape(into.strip("#[]")) + r"\b.*?</select>", panel(tool), re.S)[0]
     options = dict(re.findall(r'<option value="([^"]*)"[^>]*>([^<]*)', box))
     given = field_rows(tool, into)
     assert list(given) == list(options)
-    if into == "[data-choice]" or into.endswith("design-choice"):
+    if into in {"[data-choice]", "#rotation-cyclic-order"} or into.endswith("design-choice"):
         assert [row["shows"] for row in given.values()] == list(options.values())
 
 

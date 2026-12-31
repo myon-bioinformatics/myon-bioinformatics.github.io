@@ -62,7 +62,7 @@ def _rich() -> ModuleType:
 
 
 ASSET_BASE = 'tools/vendor/pswb/'
-ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/coordinate-route.js', 'js/async-task.js', 'js/studio-audio.js', 'js/media-timeline.js', 'js/element-appearance.js', 'js/imagestudio.js', 'js/pixel-grid.js', 'js/play.js', 'js/sfx.js', 'js/nli-judge.js', 'js/local-model.js', 'js/handwriting.js', 'js/dial.js', 'js/hand.js', 'js/voice.js')   # 📜 the modules a page or a tool imports
+ASSETS = ('js/navigation.js', 'js/ui.js', 'js/artifact-tabs.js', 'js/pager.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/coordinate-route.js', 'js/async-task.js', 'js/studio-audio.js', 'js/media-timeline.js', 'js/element-appearance.js', 'js/imagestudio.js', 'js/pixel-grid.js', 'js/play.js', 'js/sfx.js', 'js/nli-judge.js', 'js/local-model.js', 'js/handwriting.js', 'js/dial.js', 'js/hand.js', 'js/voice.js', 'js/camera-session.js', 'js/marker-camera.js')   # 📜 the modules a page or a tool imports
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
 STYLESHEET_BUNDLES = {'css/bundle.css': 'bundled_css', 'css/core.css': 'core_css'}
 SHARED_ASSET_PATHS = frozenset(ASSET_BASE + name for name in (*ASSETS, *STYLESHEET_BUNDLES))
@@ -314,7 +314,7 @@ def spell_module() -> bytes:
     """🔳 What 📜 loads at its first press: MAKIMONO's ``qr`` (built into tools/vendor by the pipeline: a code's modules, the reader, deflate),
     DRAgoWing's drawing of those modules, and the compressed dictionary. Its bytes are inflated only on the explicit first use."""
     packed = base64.b64encode((ROOT / 'assets/spell-dictionary.zlib').read_bytes()).decode('ascii')
-    return ("import {qrMatrix, unzlibSync} from './vendor/qr.mjs';\nexport {readQR, zlibSync, unzlibSync} from './vendor/qr.mjs';\n"
+    return ("import {qrMatrix, unzlibSync} from './vendor/qr.mjs';\nexport {readQR, locateQR, zlibSync, unzlibSync} from './vendor/qr.mjs';\n"
             + _rich()._dragowing().static_svg().QR_SVG_JS
             + 'export const drawQR = segments => {const rows = qrMatrix(segments);return rows && qrSvg(rows)};\n'
             + f'export const dictionary = new TextDecoder("utf-8",{{fatal:true}}).decode(unzlibSync(Uint8Array.from(atob("{packed}"), c => c.charCodeAt(0))));\n').encode()
@@ -622,7 +622,7 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
     from pswlib import chrome as psw_chrome, page as psw_page
     prefix = '../' * path.count('/') or './'
     # 🔊 the page read aloud by the scroll's voice (kome-tts, mame-tts for a pronunciation): nothing of it is fetched before the press
-    tools = {"🔊": {"label": "読み上げ", "label_en": "Read aloud", "read": prefix + "tools/vendor/voice.mjs"}, **(tools or {}), "🔔": progress_tool(path)}
+    tools = {"🔊": {"label": "読み上げ", "label_en": "Read aloud", "read": prefix + "tools/vendor/voice.mjs", "read_cache": prefix + "tools/vendor/pswb/js/sfx.js"}, **(tools or {}), "🔔": progress_tool(path)}
     if views is not None:
         tools["📚"] = {"label": "ライブラリから選択", "label_en": "Choose from library", "slot": "side",
                        "body": "この画面のライブラリ"}
@@ -3435,6 +3435,7 @@ def generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str,
     }
     result[ASSET_RECEIPT] = (json.dumps(receipt, indent=2) + '\n').encode()
     result['tools/spell.mjs'] = spell_module()
+    result['tools/handwriting-text.mjs'] = load_module('handwriting_text', 'scripts/handwriting_text.py').module_source().encode('utf-8')
     guides = guide_documents(root)
     return {**result, **pages, **{path: data for path, data in guides.items() if path.endswith(".toon")}, **knowledge_documents(root, guides)}
 
@@ -4098,8 +4099,9 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     music = load_module("publish_composition", "scripts/publish_composition.py")
     if "tools/#listen-compose" in panels:   # 🎵 the listen panel holds the composer: its player and its song model
         rooms = _rich().room_bundles(music.python_sources(root), 'tools/listen/python.json')
-        payload[music.PLAYER] = music.audition_js(_chat().RUNTIME['pyodide'], [posixpath.relpath(room, posixpath.dirname(music.PLAYER)) for room in rooms]).encode()
+        payload[music.PLAYER] = music.audition_js(_chat().RUNTIME['pyodide'], [posixpath.relpath(room, posixpath.dirname(music.PLAYER)) for room in [*rooms, 'tools/audio/python.json']]).encode()
         payload.update({name: text.encode() for name, text in _rich().room_files(rooms).items()})
+        payload['tools/audio/python.json'] = _rich().waveform_room_bundle().encode()
     site = _site_url().rstrip('/') + '/'                                  # 🗺️ what a crawler may read and where the pages are
     pages = [site + (posixpath.dirname(name) + '/' if posixpath.dirname(name) else '')
              for name in sorted({*payload, SHELL_PAGE}) if posixpath.basename(name) == 'index.html']

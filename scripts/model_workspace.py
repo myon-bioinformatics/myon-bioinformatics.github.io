@@ -17,7 +17,7 @@ import html
 WORKSPACE_CSS = """
 .ui-model-workspace-box{display:grid;gap:.5rem;margin-top:.75rem;padding:.65rem;border:1px solid var(--ui-border,#8888);border-radius:var(--ui-radius,8px);background:var(--ui-panel,transparent);min-width:0;box-sizing:border-box}
 .ui-model-voice{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.5rem;padding:.5rem;border:1px solid transparent;border-radius:var(--ui-radius,8px);min-width:0;box-sizing:border-box}
-.ui-model-voice[data-on]{position:sticky;top:8px;bottom:8px;z-index:3;border-color:var(--ui-accent,#c2410c);background:var(--ui-bg,Canvas)}
+.ui-model-voice[data-on]{position:sticky;top:8px;bottom:72px;z-index:3;border-color:var(--ui-accent,#c2410c);background:var(--ui-bg,Canvas)}
 .ui-model-voice .ui-button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .ui-model-voice output{flex:1 1 8rem;min-width:0;overflow-wrap:anywhere}
 .ui-model-voice output:empty{display:none}
@@ -33,6 +33,11 @@ WORKSPACE_CSS = """
 #model-stage[data-stow-armed="true"] .ui-model-stow-rim{stroke:var(--ui-accent,#c2410c);fill:color-mix(in srgb,var(--ui-accent,#c2410c) 14%,transparent)}
 .ui-model-stow-rim{fill:color-mix(in srgb,var(--ui-border,#888) 12%,transparent);stroke:var(--ui-border,#888);stroke-width:.12;stroke-dasharray:.4 .3}
 .ui-model-floor{fill:var(--ui-panel,transparent);stroke:var(--ui-border,#888);stroke-width:.14}
+.ui-model-marker-point{fill:var(--ui-accent,#c2410c);stroke:var(--ui-bg,Canvas);stroke-width:.18;pointer-events:none}
+.ui-model-marker-controls{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;min-width:0}
+.ui-model-marker-controls .ui-button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.ui-model-marker-controls output{flex:1 1 100%;overflow-wrap:anywhere}
+.ui-model-marker-note{display:block;margin-block:.35rem;color:var(--ui-muted,inherit)}
 .ui-model-grid{stroke:color-mix(in srgb,var(--ui-border,#888) 45%,transparent);stroke-width:.06}
 .ui-model-axis{stroke:color-mix(in srgb,var(--ui-muted,#888) 70%,transparent);stroke-width:.09}
 .ui-model-rim-label{font-size:.72px;fill:var(--ui-muted,#666);text-anchor:middle;pointer-events:none}
@@ -642,7 +647,7 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
     # ☎️ One dial for each set of symbols: the digits serve the phone and, for a plain solid, its angle.
     rotary = "".join(
         f'<div data-dial="{html.escape(symbols, quote=True)}"{" hidden" if symbols != DIGITS else ""}>'
-        + rotary_dial_html(element_id=f"model-rotary-{n}", symbols=symbols, words={**said, "label": words["rotary_summary"]}) + "</div>"
+        + rotary_dial_html(element_id=f"model-rotary-{n}", symbols=symbols, words={**said, "label": words["rotary_summary"]}, include_style=n == 0) + "</div>"
         for n, symbols in enumerate(dict.fromkeys([DIGITS, *(tool["dial"] for tool in tools)]))
     ) + f'<button type="button" class="ui-button" id="model-rotary-apply">{esc["rotary_apply"]}</button>'
     carriers = "".join(f'<button type="button" class="ui-button" data-tool="{n}">{html.escape(tool["name"])}</button>' for n, tool in enumerate(tools))
@@ -674,8 +679,17 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         '<line class="ui-model-axis" x1="-7" y1="0" x2="7" y2="0"></line>'
         '<line class="ui-model-axis" x1="0" y1="-7" x2="0" y2="7"></line>'
         '<g id="model-stage-objects"></g>'
+        '<circle class="ui-model-marker-point" id="model-marker-point" r=".45" visibility="hidden" aria-hidden="true"></circle>'
         '</svg>'
         '</div>'
+        f'<details id="model-marker" data-chrome-private><summary>{esc["marker_summary"]}</summary>'
+        f'<small class="ui-model-marker-note">{esc["marker_note"]}</small>'
+        '<div class="ui-model-marker-controls">'
+        f'<button type="button" id="model-marker-make" class="ui-button">{esc["marker_make"]}</button>'
+        f'<button type="button" id="model-marker-start" class="ui-button" disabled>{esc["marker_start"]}</button>'
+        f'<button type="button" id="model-marker-stop" class="ui-button" disabled>{esc["marker_stop"]}</button>'
+        f'<output id="model-marker-status" aria-live="polite">{esc["marker_idle"]}</output>'
+        '</div></details>'
         f'<div id="model-stowed" class="ui-model-stowed" role="region" aria-label="{esc["ws_stowed_label"]}" hidden></div>'
         '<div class="ui-model-dials">'
         f'<label class="ui-model-dial-item" for="model-yaw">{yaw_dial}'

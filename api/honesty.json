@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T11:40:24Z",
+  "generatedAt": "2026-12-31T21:06:51Z",
   "owner": "myon-bioinformatics",
   "day14": "2026-12-17",
   "day30": "2026-12-01",
@@ -9,7 +9,7 @@
       "name": "Aoi",
       "archived": false,
       "openIssues": 1,
-      "openPulls": 0,
+      "openPulls": 1,
       "labeled": [],
       "otherOpen": [
         {
@@ -17,6 +17,12 @@
           "number": 740,
           "title": "Wllama 4.0.0: Safari/WebKit の互換WASM起動とメモリガードを実環境で切り分ける",
           "url": "https://github.com/myon-bioinformatics/Aoi/issues/740"
+        },
+        {
+          "kind": "pr",
+          "number": 759,
+          "title": "🔁 Sync nagoyaction at 0bae1a4b（arbitre v3.2.0 追随）",
+          "url": "https://github.com/myon-bioinformatics/Aoi/pull/759"
         }
       ],
       "staleIssues14": 0,
@@ -26,19 +32,19 @@
       "ci": {
         "sampled": 20,
         "failed": 0,
-        "latest": "skipped",
+        "latest": "success",
         "observed": true,
         "byWorkflow": {
-          "CI failure label (add only)": {
-            "sampled": 11,
+          "Aoi question inbox": {
+            "sampled": 2,
             "failed": 0
           },
-          "Aoi question inbox": {
-            "sampled": 3,
+          "CI failure label (add only)": {
+            "sampled": 10,
             "failed": 0
           },
           "CI": {
-            "sampled": 1,
+            "sampled": 2,
             "failed": 0
           },
           "Shared tool lock": {
@@ -49,11 +55,11 @@
             "sampled": 1,
             "failed": 0
           },
-          "DRAgoWing reports": {
-            "sampled": 1,
+          "Links": {
+            "sampled": 2,
             "failed": 0
           },
-          "Links": {
+          "DRAgoWing reports": {
             "sampled": 1,
             "failed": 0
           }
@@ -100,13 +106,13 @@
             "sampled": 19,
             "failed": 0
           },
-          "Pages": {
+          "Graph Update: uv in /. #1842846397": {
             "sampled": 1,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 1,
+          "observedRuns": 0,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -116,8 +122,8 @@
             "skipped": 0
           },
           "deploy": {
-            "sampled": 1,
-            "succeeded": 1,
+            "sampled": 0,
+            "succeeded": 0,
             "failed": 0,
             "skipped": 0
           }
@@ -169,17 +175,10 @@
     {
       "name": "BlueProbe",
       "archived": false,
-      "openIssues": 1,
+      "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
-      "otherOpen": [
-        {
-          "kind": "issue",
-          "number": 208,
-          "title": "chore: 3D工房拡張（直接操作・退避・回転ダイヤル）の静的衛生監査対応",
-          "url": "https://github.com/myon-bioinformatics/BlueProbe/issues/208"
-        }
-      ],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -191,11 +190,11 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 18,
+            "sampled": 19,
             "failed": 0
           },
           "Pages": {
-            "sampled": 2,
+            "sampled": 1,
             "failed": 0
           }
         },
@@ -223,8 +222,8 @@
     {
       "name": "BrowserTestKit",
       "archived": false,
-      "openIssues": 2,
-      "openPulls": 2,
+      "openIssues": 1,
+      "openPulls": 3,
       "labeled": [],
       "otherOpen": [
         {
@@ -234,22 +233,22 @@
           "url": "https://github.com/myon-bioinformatics/BrowserTestKit/issues/522"
         },
         {
-          "kind": "issue",
-          "number": 519,
-          "title": "AR共通入力: カメラ寿命・無通信・代替操作の実ブラウザ回帰条件",
-          "url": "https://github.com/myon-bioinformatics/BrowserTestKit/issues/519"
+          "kind": "pr",
+          "number": 531,
+          "title": "Bump @playwright/test from 1.66.0 to 1.66.1",
+          "url": "https://github.com/myon-bioinformatics/BrowserTestKit/pull/531"
         },
         {
           "kind": "pr",
-          "number": 524,
-          "title": "feat(btklib): 合成MediaStream寿命の観測契約を追加 (#519)",
-          "url": "https://github.com/myon-bioinformatics/BrowserTestKit/pull/524"
+          "number": 530,
+          "title": "Bump marked from 18.3.0 to 18.4.4",
+          "url": "https://github.com/myon-bioinformatics/BrowserTestKit/pull/530"
         },
         {
           "kind": "pr",
-          "number": 523,
-          "title": "feat(btklib): 合成カメラ/追跡ライフサイクル観測契約 (#519)",
-          "url": "https://github.com/myon-bioinformatics/BrowserTestKit/pull/523"
+          "number": 529,
+          "title": "Bump markdown-it from 15.0.3 to 15.2.2",
+          "url": "https://github.com/myon-bioinformatics/BrowserTestKit/pull/529"
         }
       ],
       "staleIssues14": 0,
@@ -258,24 +257,36 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 2,
-        "latest": null,
+        "failed": 3,
+        "latest": "failure",
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 20,
-            "failed": 2
+            "sampled": 17,
+            "failed": 3
+          },
+          "npm_and_yarn in /. - Update #1843026108": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "github_actions in /. - Update #1843026083": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 2,
+          "observedRuns": 4,
           "unobservedRuns": 0,
           "failedJobs": {
-            "python": 2
+            "node": 3
           },
           "failureIdentity": {
-            "sampled": 2,
-            "succeeded": 2,
+            "sampled": 3,
+            "succeeded": 3,
             "failed": 0,
             "skipped": 0
           },
@@ -308,16 +319,20 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 18,
+            "sampled": 14,
             "failed": 0
           },
           "Pages": {
-            "sampled": 2,
+            "sampled": 5,
+            "failed": 0
+          },
+          "github_actions in /. - Update #1842620711": {
+            "sampled": 1,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 1,
+          "observedRuns": 3,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -355,16 +370,16 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 16,
+            "sampled": 19,
             "failed": 0
           },
           "Pages": {
-            "sampled": 4,
+            "sampled": 1,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 2,
+          "observedRuns": 1,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -447,24 +462,17 @@
     {
       "name": "DRAgoWing",
       "archived": false,
-      "openIssues": 1,
+      "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
-      "otherOpen": [
-        {
-          "kind": "issue",
-          "number": 362,
-          "title": "feat: 固有形状とTransform分離に基づく3D工房描画・退避/ダイヤル視覚フィードバック",
-          "url": "https://github.com/myon-bioinformatics/DRAgoWing/issues/362"
-        }
-      ],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 1,
+        "failed": 0,
         "latest": "success",
         "observed": true,
         "byWorkflow": {
@@ -473,20 +481,14 @@
             "failed": 0
           },
           "Pages": {
-            "sampled": 3,
-            "failed": 1
-          },
-          "Graph Update: uv in /. #1840853556": {
-            "sampled": 1,
+            "sampled": 4,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 2,
+          "observedRuns": 3,
           "unobservedRuns": 0,
-          "failedJobs": {
-            "build (graph)": 1
-          },
+          "failedJobs": {},
           "failureIdentity": {
             "sampled": 0,
             "succeeded": 0,
@@ -507,10 +509,17 @@
     {
       "name": "Err-o-RoadRunner",
       "archived": false,
-      "openIssues": 0,
+      "openIssues": 1,
       "openPulls": 0,
       "labeled": [],
-      "otherOpen": [],
+      "otherOpen": [
+        {
+          "kind": "issue",
+          "number": 310,
+          "title": "失敗コーパスの定期収集: PR を開いてください",
+          "url": "https://github.com/myon-bioinformatics/Err-o-RoadRunner/issues/310"
+        }
+      ],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -526,7 +535,11 @@
             "failed": 0
           },
           "Pages": {
-            "sampled": 2,
+            "sampled": 1,
+            "failed": 0
+          },
+          "Harvest failure corpus": {
+            "sampled": 1,
             "failed": 0
           }
         },
@@ -569,11 +582,11 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 18,
+            "sampled": 19,
             "failed": 1
           },
           "Pages": {
-            "sampled": 2,
+            "sampled": 1,
             "failed": 0
           }
         },
@@ -638,16 +651,20 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 16,
+            "sampled": 18,
             "failed": 0
           },
           "Pages": {
-            "sampled": 4,
+            "sampled": 1,
+            "failed": 0
+          },
+          "github_actions in /. - Update #1842163134": {
+            "sampled": 1,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 2,
+          "observedRuns": 1,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -740,23 +757,37 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 0,
+        "failed": 2,
         "latest": "success",
         "observed": true,
         "byWorkflow": {
           "Python tests and vendor verification": {
-            "sampled": 17,
+            "sampled": 15,
             "failed": 0
           },
-          "Audit parent vendor catalog enrollment": {
-            "sampled": 3,
+          "Pages": {
+            "sampled": 1,
             "failed": 0
+          },
+          "npm_and_yarn in /. for glob - Update #1842121682": {
+            "sampled": 1,
+            "failed": 1
+          },
+          "Audit parent vendor catalog enrollment": {
+            "sampled": 2,
+            "failed": 0
+          },
+          "npm_and_yarn in /. for glob - Update #1841962515": {
+            "sampled": 1,
+            "failed": 1
           }
         },
         "jobs": {
-          "observedRuns": 0,
+          "observedRuns": 3,
           "unobservedRuns": 0,
-          "failedJobs": {},
+          "failedJobs": {
+            "Dependabot": 2
+          },
           "failureIdentity": {
             "sampled": 0,
             "succeeded": 0,
@@ -797,10 +828,16 @@
     {
       "name": "MAKIMONO",
       "archived": false,
-      "openIssues": 1,
+      "openIssues": 2,
       "openPulls": 0,
       "labeled": [],
       "otherOpen": [
+        {
+          "kind": "issue",
+          "number": 506,
+          "title": "音声提供元の正規利用経路を整理：読み上げと歌唱を分離し動画・音楽へ接続",
+          "url": "https://github.com/myon-bioinformatics/MAKIMONO/issues/506"
+        },
         {
           "kind": "issue",
           "number": 499,
@@ -819,24 +856,32 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 13,
+            "sampled": 11,
             "failed": 0
           },
-          "LibreChat Docker smoke": {
-            "sampled": 3,
+          "github_actions in /. - Update #1842901459": {
+            "sampled": 1,
             "failed": 0
           },
           "Pages": {
-            "sampled": 3,
+            "sampled": 4,
             "failed": 0
           },
-          "Galleria optional UI": {
+          "LibreChat Docker smoke": {
+            "sampled": 2,
+            "failed": 0
+          },
+          "Component runtime": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "OpenWebUI Docker smoke": {
             "sampled": 1,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 2,
+          "observedRuns": 3,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -874,16 +919,20 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 16,
+            "sampled": 17,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
             "failed": 0
           },
           "Lean verification": {
-            "sampled": 4,
+            "sampled": 2,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 0,
+          "observedRuns": 1,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -953,32 +1002,24 @@
         "latest": "success",
         "observed": true,
         "byWorkflow": {
-          "Vendor fleet registration plan": {
-            "sampled": 2,
+          "Recommended vendor candidate": {
+            "sampled": 4,
             "failed": 0
           },
           "Python tests": {
             "sampled": 4,
             "failed": 0
           },
-          "Recommended vendor candidate": {
+          "Vendor fleet registration plan": {
             "sampled": 5,
             "failed": 0
           },
           "Vendor consumer lock reconciliation": {
-            "sampled": 2,
+            "sampled": 5,
             "failed": 0
           },
           "Parent child CI": {
             "sampled": 2,
-            "failed": 0
-          },
-          "Parent pin check": {
-            "sampled": 4,
-            "failed": 0
-          },
-          "Validate GitHub Actions": {
-            "sampled": 1,
             "failed": 0
           }
         },
@@ -1006,10 +1047,16 @@
     {
       "name": "myon-bioinformatics.github.io",
       "archived": false,
-      "openIssues": 10,
+      "openIssues": 11,
       "openPulls": 1,
       "labeled": [],
       "otherOpen": [
+        {
+          "kind": "issue",
+          "number": 1157,
+          "title": "🎙️ 動画・音楽工房：正規音声カタログと読み上げ／ボーカル音源の選択・出力",
+          "url": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/1157"
+        },
         {
           "kind": "issue",
           "number": 1145,
@@ -1072,9 +1119,9 @@
         },
         {
           "kind": "pr",
-          "number": 1148,
-          "title": "Private camera policy, direct PDF geometry editing, shared work/evidence convergence",
-          "url": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/pull/1148"
+          "number": 1154,
+          "title": "🌀🏛️ シミュレーション工房: 中心力・ブルネレスキに数値/閉形式 overlay と誤差表示（#1114/#1118）",
+          "url": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/pull/1154"
         }
       ],
       "staleIssues14": 0,
@@ -1083,44 +1130,51 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 0,
+        "failed": 2,
         "latest": null,
         "observed": true,
         "byWorkflow": {
-          "Vendor lock": {
-            "sampled": 5,
+          "Update repos API": {
+            "sampled": 1,
             "failed": 0
           },
+          "Vendor lock": {
+            "sampled": 6,
+            "failed": 1
+          },
           "CI": {
-            "sampled": 5,
-            "failed": 0
+            "sampled": 4,
+            "failed": 1
           },
           "Pages": {
             "sampled": 4,
             "failed": 0
           },
           "Stagehand v4 dual-SDK reference": {
-            "sampled": 5,
+            "sampled": 4,
             "failed": 0
           },
-          "Update repos API": {
+          "Graph Update: uv in /. #1842877152": {
             "sampled": 1,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 0,
+          "observedRuns": 4,
           "unobservedRuns": 0,
-          "failedJobs": {},
+          "failedJobs": {
+            "follow-main / follow-main": 1,
+            "static": 1
+          },
           "failureIdentity": {
-            "sampled": 0,
-            "succeeded": 0,
+            "sampled": 1,
+            "succeeded": 1,
             "failed": 0,
             "skipped": 0
           },
           "deploy": {
-            "sampled": 0,
-            "succeeded": 0,
+            "sampled": 2,
+            "succeeded": 2,
             "failed": 0,
             "skipped": 0
           }
@@ -1147,11 +1201,11 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 16,
+            "sampled": 17,
             "failed": 0
           },
           "Pages": {
-            "sampled": 4,
+            "sampled": 3,
             "failed": 0
           }
         },
@@ -1214,11 +1268,15 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 16,
+            "sampled": 17,
+            "failed": 0
+          },
+          "github_actions in /. - Update #1842736264": {
+            "sampled": 1,
             "failed": 0
           },
           "Pages": {
-            "sampled": 4,
+            "sampled": 2,
             "failed": 0
           }
         },
@@ -1281,16 +1339,16 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 15,
+            "sampled": 17,
             "failed": 0
           },
           "Pages": {
-            "sampled": 5,
+            "sampled": 3,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 3,
+          "observedRuns": 2,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -1328,7 +1386,7 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 12,
+            "sampled": 14,
             "failed": 0
           },
           "Pages": {
@@ -1336,7 +1394,7 @@
             "failed": 0
           },
           "OTL relation profiles": {
-            "sampled": 4,
+            "sampled": 2,
             "failed": 0
           }
         },
@@ -1379,12 +1437,16 @@
         "observed": true,
         "byWorkflow": {
           "Shared Python API": {
-            "sampled": 20,
+            "sampled": 14,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 6,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 0,
+          "observedRuns": 3,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -1407,27 +1469,15 @@
     {
       "name": "PySaiyanWeBoo",
       "archived": false,
-      "openIssues": 2,
-      "openPulls": 1,
+      "openIssues": 1,
+      "openPulls": 0,
       "labeled": [],
       "otherOpen": [
-        {
-          "kind": "issue",
-          "number": 891,
-          "title": "feat: 3D工房の単一状態管理・直接操作/文字コマンド統合・再利用回転ダイヤル部品",
-          "url": "https://github.com/myon-bioinformatics/PySaiyanWeBoo/issues/891"
-        },
         {
           "kind": "issue",
           "number": 885,
           "title": "AR入力: 共通hand操作に映像非表示・端末内追跡アダプタを接続",
           "url": "https://github.com/myon-bioinformatics/PySaiyanWeBoo/issues/885"
-        },
-        {
-          "kind": "pr",
-          "number": 892,
-          "title": "✍️ Share handwriting controls with selected text-field identity guards",
-          "url": "https://github.com/myon-bioinformatics/PySaiyanWeBoo/pull/892"
         }
       ],
       "staleIssues14": 0,
@@ -1436,36 +1486,34 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 1,
+        "failed": 0,
         "latest": "success",
         "observed": true,
         "byWorkflow": {
           "Platform matrix": {
-            "sampled": 5,
-            "failed": 0
-          },
-          "CI": {
-            "sampled": 7,
-            "failed": 1
-          },
-          "UI smoke": {
             "sampled": 6,
             "failed": 0
           },
           "Pages": {
-            "sampled": 2,
+            "sampled": 4,
+            "failed": 0
+          },
+          "UI smoke": {
+            "sampled": 5,
+            "failed": 0
+          },
+          "CI": {
+            "sampled": 5,
             "failed": 0
           }
         },
         "jobs": {
           "observedRuns": 3,
           "unobservedRuns": 0,
-          "failedJobs": {
-            "tooling": 1
-          },
+          "failedJobs": {},
           "failureIdentity": {
-            "sampled": 1,
-            "succeeded": 1,
+            "sampled": 0,
+            "succeeded": 0,
             "failed": 0,
             "skipped": 0
           },
@@ -1498,16 +1546,16 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 16,
+            "sampled": 19,
             "failed": 0
           },
           "Pages": {
-            "sampled": 4,
+            "sampled": 1,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 2,
+          "observedRuns": 1,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -1585,16 +1633,16 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 16,
+            "sampled": 19,
             "failed": 0
           },
           "Pages": {
-            "sampled": 4,
+            "sampled": 1,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 2,
+          "observedRuns": 1,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -1632,16 +1680,20 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 16,
+            "sampled": 18,
             "failed": 0
           },
           "Pages": {
-            "sampled": 4,
+            "sampled": 1,
+            "failed": 0
+          },
+          "github_actions in /. - Update #1842407861": {
+            "sampled": 1,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 2,
+          "observedRuns": 1,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -1741,30 +1793,32 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 0,
+        "failed": 1,
         "latest": "success",
         "observed": true,
         "byWorkflow": {
           "ai-readability": {
-            "sampled": 10,
-            "failed": 0
-          },
-          "CI": {
-            "sampled": 8,
+            "sampled": 7,
             "failed": 0
           },
           "Pages": {
-            "sampled": 2,
+            "sampled": 1,
             "failed": 0
+          },
+          "CI": {
+            "sampled": 12,
+            "failed": 1
           }
         },
         "jobs": {
-          "observedRuns": 1,
+          "observedRuns": 2,
           "unobservedRuns": 0,
-          "failedJobs": {},
+          "failedJobs": {
+            "pytest (Python 3.15, main)": 1
+          },
           "failureIdentity": {
-            "sampled": 0,
-            "succeeded": 0,
+            "sampled": 1,
+            "succeeded": 1,
             "failed": 0,
             "skipped": 0
           },
@@ -1792,26 +1846,32 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 0,
+        "failed": 1,
         "latest": "success",
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 17,
+            "sampled": 18,
+            "failed": 1
+          },
+          "github_actions in /. - Update #1842985547": {
+            "sampled": 1,
             "failed": 0
           },
           "Pages": {
-            "sampled": 3,
+            "sampled": 1,
             "failed": 0
           }
         },
         "jobs": {
           "observedRuns": 2,
           "unobservedRuns": 0,
-          "failedJobs": {},
+          "failedJobs": {
+            "test (3.x)": 1
+          },
           "failureIdentity": {
-            "sampled": 0,
-            "succeeded": 0,
+            "sampled": 1,
+            "succeeded": 1,
             "failed": 0,
             "skipped": 0
           },
@@ -1839,28 +1899,30 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 0,
+        "failed": 1,
         "latest": "success",
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 16,
-            "failed": 0
+            "sampled": 19,
+            "failed": 1
           },
           "Pages": {
-            "sampled": 4,
+            "sampled": 1,
             "failed": 0
           }
         },
         "jobs": {
           "observedRuns": 2,
           "unobservedRuns": 0,
-          "failedJobs": {},
+          "failedJobs": {
+            "test (3.x)": 1
+          },
           "failureIdentity": {
-            "sampled": 0,
-            "succeeded": 0,
+            "sampled": 2,
+            "succeeded": 1,
             "failed": 0,
-            "skipped": 0
+            "skipped": 1
           },
           "deploy": {
             "sampled": 0,
@@ -1937,9 +1999,16 @@
       "name": "xprobe",
       "archived": false,
       "openIssues": 0,
-      "openPulls": 0,
+      "openPulls": 1,
       "labeled": [],
-      "otherOpen": [],
+      "otherOpen": [
+        {
+          "kind": "pr",
+          "number": 222,
+          "title": "Reuse lexical argument-site observations across selected calls",
+          "url": "https://github.com/myon-bioinformatics/xprobe/pull/222"
+        }
+      ],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -1950,21 +2019,21 @@
         "latest": "success",
         "observed": true,
         "byWorkflow": {
-          "CI": {
-            "sampled": 14,
+          "Lean verification": {
+            "sampled": 4,
             "failed": 0
           },
-          "Lean verification": {
-            "sampled": 2,
+          "CI": {
+            "sampled": 15,
             "failed": 0
           },
           "Pages": {
-            "sampled": 4,
+            "sampled": 1,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 2,
+          "observedRuns": 1,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -2002,16 +2071,16 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 16,
+            "sampled": 19,
             "failed": 0
           },
           "Pages": {
-            "sampled": 4,
+            "sampled": 1,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 2,
+          "observedRuns": 1,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -2033,14 +2102,14 @@
     }
   ],
   "totals": {
-    "openIssues": 20,
-    "openPulls": 4,
+    "openIssues": 19,
+    "openPulls": 6,
     "staleIssues14": 0,
     "staleIssues30": 0,
     "stalePulls14": 0,
     "stalePulls30": 0,
     "labeled": 0,
-    "ciFailed": 5,
+    "ciFailed": 11,
     "ciSampled": 600,
     "missingTests": 0,
     "codeScanning": null

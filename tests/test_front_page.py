@@ -1600,6 +1600,30 @@ math:
     layer.select_option("paged")
     preview = live.locator("section.markdown-page")
     expect(preview).to_have_count(3)
+    nav = page.locator("#rich-markdown-page-nav")
+    tabs = nav.locator("[data-ui-artifact-tab]")
+    expect(tabs).to_have_count(3)
+    expect(tabs.first).to_have_attribute("aria-current","page")
+    tabs.nth(1).click()  # even a deliberate empty completed page is a real page
+    expect(tabs.nth(1)).to_have_attribute("aria-current","page")
+    pager = nav.locator("#rich-markdown-page-pager")
+    pin = nav.locator("[data-ui-operation-pin]")
+    pin.click()
+    pager.locator('[data-ui-pager-part="next"]').click()
+    expect(tabs.nth(2)).to_have_attribute("aria-current","page")
+    pager.locator('[data-ui-pager-part="prev"]').click()
+    expect(tabs.nth(1)).to_have_attribute("aria-current","page")
+    pin.click()
+    tabs.last.click()
+    live.locator('a[href="#page-1"]').click()
+    expect(tabs.first).to_have_attribute("aria-current", "page")
+    # Selecting a completed page does not alter the authored full-document export.
+    tabs.last.click()
+    if not page.locator(menu).evaluate("d => d.open"):
+        page.locator(menu + " > summary").click()
+    with page.expect_download(timeout=60000) as selected_export:
+        page.locator(menu + ' [data-chrome-action="paged-html"]:visible').click()
+    assert Path(selected_export.value.path()).read_bytes() == target.read_bytes()
     expect(preview.first.locator("pre code")).to_have_text("---")
     expect(preview.nth(1)).to_be_empty()
     expect(preview.last.locator(".dragowing-figure svg")).to_be_visible()
@@ -1607,8 +1631,10 @@ math:
     edited = manuscript + "\n---\n\n## 追記\n"
     source.fill(edited)
     expect(preview).to_have_count(4)
+    expect(tabs).to_have_count(4)
     expect(preview.last.locator("h2")).to_have_text("追記")
     layer.select_option("")
+    expect(nav).to_be_hidden()
     expect(live.locator("hr")).to_have_count(3)
     expect(preview).to_have_count(0)
     expect(source).to_have_value(edited)
@@ -2641,7 +2667,7 @@ def test_pdf_studio_geometry_remains_selectable_and_exports_same_coordinates(pag
     editor.locator("summary").click()
     expect(page.locator("#pdf-studio-text-value")).to_be_disabled()
     expect(page.locator("#pdf-studio-text-choice")).to_be_disabled()
-    toc = page.locator("#pdf-studio-page-toc button")
+    toc = page.locator("#pdf-studio-page-toc [data-ui-artifact-tab]")
     expect(toc).to_have_count(2)
     toc.nth(1).evaluate("el=>el.scrollIntoView({block:'center'})")   # clear of the fixed 🚪 footer: the click itself scrolls nothing
     held = page.evaluate("[scrollX, scrollY]"), toc.nth(1).evaluate("el=>el.getBoundingClientRect().top")
@@ -2947,23 +2973,23 @@ def test_pdf_studio_default_casebook_controls_are_reachable(page, width, theme, 
     frame = page.frame_locator("#pdf-studio-preview")
     expect(frame.locator(".markdown-page")).to_have_count(2)
     nav = page.locator("#pdf-studio-page-toc")
-    buttons = nav.locator("button")
+    buttons = nav.locator("[data-ui-artifact-tab]")
     expect(buttons).to_have_count(2)
     # Before any locator click/scrollIntoView can pan the list, measure its clipping.
     # Move vertically only to clear the fixed footer, keeping the original x positions.
     initial = nav.evaluate("""nav => {
-      const list=nav.querySelector('ol'), rect=e=>{const r=e.getBoundingClientRect();
+      const list=nav.querySelector('[data-ui-artifact-rail]'), rect=e=>{const r=e.getBoundingClientRect();
         return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}};
       return {hostX:scrollX, listX:list.scrollLeft, client:list.clientWidth, scroll:list.scrollWidth,
         viewport:innerWidth, list:rect(list), buttons:[...list.querySelectorAll('button')].map(b=>({
-          name:b.textContent, page:b.dataset.pdfPage, ...rect(b)}))};
+          name:b.textContent, page:b.dataset.uiArtifactTab, ...rect(b)}))};
     }""")
     assert initial["hostX"] == 0 and initial["listX"] == 0, initial
     assert [button["page"] for button in initial["buttons"]] == ["page-1", "page-2"]
     # Give the controls the same vertical space as a visitor scrolling down; do not pan.
     nav.evaluate("""nav => window.scrollTo({left:scrollX,
       top:scrollY+nav.getBoundingClientRect().top-(innerHeight-nav.clientHeight)/2,behavior:'instant'})""")
-    assert nav.evaluate("nav => nav.querySelector('ol').scrollLeft") == initial["listX"]
+    assert nav.evaluate("nav => nav.querySelector('[data-ui-artifact-rail]').scrollLeft") == initial["listX"]
     page.screenshot(path=tmp_path / f"pdf-controls-before-{width}-{theme}.png")
     assert initial["scroll"] <= initial["client"] + 1, initial
     for button in initial["buttons"]:
@@ -2975,7 +3001,7 @@ def test_pdf_studio_default_casebook_controls_are_reachable(page, width, theme, 
     )
     from btklib.interaction import press_point
 
-    selectors = [f'#pdf-studio-page-toc button[data-pdf-page="page-{n}"]' for n in (1, 2)]
+    selectors = [f'#pdf-studio-page-toc button[data-ui-artifact-tab="page-{n}"]' for n in (1, 2)]
     baseline = layout_checkpoint(page, selectors)
     assert evaluate_layout_checkpoint(baseline)["ok"], baseline
     # Negative control: the box remains visible but the second button cannot be hit.
@@ -2986,12 +3012,12 @@ def test_pdf_studio_default_casebook_controls_are_reachable(page, width, theme, 
     restored = layout_checkpoint(page, selectors, reference=baseline["final_boxes"])
     assert evaluate_layout_checkpoint(restored)["ok"], restored
     points = {box["selector"]: press_point(box, page.viewport_size) for box in restored["final_boxes"]}
-    before = page.evaluate("""[scrollX, scrollY, document.querySelector('#pdf-studio-page-toc ol').scrollLeft,
+    before = page.evaluate("""[scrollX, scrollY, document.querySelector('#pdf-studio-page-rail').scrollLeft,
       document.querySelector('#pdf-studio-preview').contentWindow.scrollY]""")
     page.mouse.click(points[selectors[1]]["x"], points[selectors[1]]["y"])
     page.wait_for_function("""target => document.getElementById('pdf-studio-preview').contentWindow.scrollY > target""",
                            arg=before[3])
-    after = page.evaluate("""[scrollX, scrollY, document.querySelector('#pdf-studio-page-toc ol').scrollLeft,
+    after = page.evaluate("""[scrollX, scrollY, document.querySelector('#pdf-studio-page-rail').scrollLeft,
       document.querySelector('#pdf-studio-preview').contentWindow.scrollY]""")
     assert after[:3] == before[:3], (before, after)
     assert frame.locator("#page-2").evaluate("el => el.getBoundingClientRect().top < innerHeight")
@@ -2999,7 +3025,24 @@ def test_pdf_studio_default_casebook_controls_are_reachable(page, width, theme, 
     page.mouse.click(points[selectors[0]]["x"], points[selectors[0]]["y"])
     page.wait_for_function("""target => document.getElementById('pdf-studio-preview').contentWindow.scrollY < target""",
                            arg=after[3])
-    assert page.evaluate("""[scrollX, scrollY, document.querySelector('#pdf-studio-page-toc ol').scrollLeft]""") == before[:3]
+    assert page.evaluate("""[scrollX, scrollY, document.querySelector('#pdf-studio-page-rail').scrollLeft]""") == before[:3]
+    expect(buttons.nth(0)).to_have_attribute("aria-current", "page")
+    pager = nav.locator("#pdf-studio-page-pager")
+    expect(pager.locator("output")).to_have_text("1/2")
+    pin = nav.locator("[data-ui-operation-pin]")
+    pin.click()
+    expect(nav.locator("[data-ui-operation-bar]")).to_have_attribute("popover", "manual")
+    pager.locator('[data-ui-pager-part="next"]').click()
+    expect(buttons.nth(1)).to_have_attribute("aria-current","page")
+    expect(pager.locator("output")).to_have_text("2/2")
+    pager.locator('[data-ui-pager-part="prev"]').click()
+    expect(buttons.nth(0)).to_have_attribute("aria-current","page")
+    expect(pager.locator("output")).to_have_text("1/2")
+    pin.click()
+    page.evaluate("""()=>{const doc=document.getElementById('pdf-studio-preview').contentDocument;
+      doc.defaultView.scrollTo(0,doc.scrollingElement.scrollHeight);}""")
+    expect(buttons.nth(1)).to_have_attribute("aria-current","page")
+    expect(pager.locator("output")).to_have_text("2/2")
 
 
 @pytest.mark.parametrize("width", (320, 1280))
@@ -4268,6 +4311,7 @@ def _open_project_example(page, tool, field, marker, approve):
 def test_motion_example_confirms_before_replacing_tracks(page):
     page.goto("/tools/#motion")
     page.wait_for_function("uiViews.current === 'motion'")
+    expect(page.locator("#motion")).to_have_attribute("data-ui-view-ran", "", timeout=WARM_PYODIDE_TIMEOUT_MS)
     plan = {"schema": "portfolio-video-plan/1",
             "speech": [{"text": "temporary speech", "duration_us": 1000000}],
             "text_tracks": [{"id": "display-1", "text": "temporary caption|1000"},
@@ -4286,6 +4330,46 @@ def test_motion_example_confirms_before_replacing_tracks(page):
     expect(speech).to_have_value("右へ曲がります|1600")
     expect(tracks).to_have_count(1)
     expect(tracks.first).to_have_value("→ 右|1600")
+
+
+def test_motion_plan_selected_before_deferred_module_is_consumed_once(page):
+    # Deliberately hold the actual module: the deferred view can expose its native
+    # file picker before its script binds. An already-selected File must not be lost.
+    held = []
+    page.expose_function("motionPlanModuleHeld", lambda: bool(held))
+    page.route("**/tools/motion/studio.mjs", lambda route: held.append(route))
+    page.goto("/tools/#motion", wait_until="domcontentloaded")
+    page.wait_for_function("uiViews.current === 'motion'")
+    # A route callback is delivered asynchronously even after the view is visible.
+    # Wait for the actual held request, not for an arbitrary delay or a ready view.
+    page.wait_for_function("() => window.motionPlanModuleHeld()")
+    plan = {"schema": "portfolio-video-plan/1",
+            "speech": [{"text": "early speech", "duration_us": 1000000}],
+            "text_tracks": [{"id": "display-1", "text": "early caption|1000"},
+                            {"id": "narration-2", "text": "early narration|1200"}]}
+    try:
+        assert held and not page.locator("#motion").evaluate("e=>e.hasAttribute('data-ui-view-ran')")
+        page.locator("#video-open-plan").set_input_files(
+            {"name": "early.json", "mimeType": "application/json", "buffer": json.dumps(plan).encode()})
+        assert page.locator("#video-open-plan").evaluate("e=>e.files.length") == 1
+    finally:
+        for route in held:
+            route.continue_()
+        page.unroute("**/tools/motion/studio.mjs")
+    expect(page.locator("#motion")).to_have_attribute("data-ui-view-ran", "", timeout=WARM_PYODIDE_TIMEOUT_MS)
+    expect(page.locator("#video-speech")).to_have_value("early speech|1000")
+    tracks = page.locator("[data-video-track^=display-] textarea,[data-video-track^=narration-] textarea")
+    expect(tracks).to_have_count(2)
+    restored = {"display-1": "early caption|1000", "narration-2": "early narration|1200"}
+    assert dict(tracks.evaluate_all("(entries)=>entries.map(e=>[e.closest('[data-video-track]').dataset.videoTrack,e.value])")) == restored
+    assert page.locator("#video-open-plan").evaluate("e=>e.files.length") == 0
+    page.evaluate("location.hash='home'")
+    page.wait_for_function("uiViews.current==='home'")
+    page.evaluate("location.hash='motion'")
+    page.wait_for_function("uiViews.current==='motion'")
+    expect(page.locator("#video-speech")).to_have_value("early speech|1000")
+    expect(tracks).to_have_count(2)
+    assert dict(tracks.evaluate_all("(entries)=>entries.map(e=>[e.closest('[data-video-track]').dataset.videoTrack,e.value])")) == restored
 
 
 @pytest.mark.parametrize(("field", "marker"), [
@@ -5420,8 +5504,15 @@ def test_music_one_key_routes_to_selected_tracks(page, width, theme):
         else:
             expect(field).to_have_value("")
         assert field.evaluate("el => el.value || el.dataset.trackVoice") == voice
+    tabs = page.locator("#song-track-tabs")
+    expect(tabs.locator("[data-ui-artifact-tab]")).to_have_count(3)
     a.locator("[data-track-input]").check()
     b.locator("[data-track-input]").check()
+    tabs.locator('[data-ui-artifact-tab="route-c"]').click()
+    expect(c).to_have_attribute("data-current","")
+    expect(tabs.locator('[data-ui-artifact-tab="route-c"]')).to_have_attribute("aria-current","page")
+    expect(a.locator("[data-track-input]")).to_be_checked()
+    expect(b.locator("[data-track-input]")).to_be_checked()
     c.locator("[data-track-name]").focus()
     page.locator("#song-key-stamp").check()
     key = page.locator('#song-keys [data-note="C"]')
@@ -5438,6 +5529,8 @@ def test_music_one_key_routes_to_selected_tracks(page, width, theme):
         assert pitches[index][1] == pytest.approx(440 * 2 ** ((midi-69)/12))
     a.locator("[data-track-input]").uncheck()
     b.locator("[data-track-input]").uncheck()
+    tabs.locator('[data-ui-artifact-tab="route-a"]').press("End")
+    expect(tabs.locator('[data-ui-artifact-tab="route-c"]')).to_have_attribute("aria-current","page")
     c.locator("[data-track-name]").focus()
     key.click()
     expect(c.locator("[data-note-index]")).to_have_count(1)
