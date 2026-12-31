@@ -73,101 +73,43 @@ profile:
     "2022",Security / Backend Focus,Shifted focus toward security tooling and backend service development.
     "2023",Multi-language Engineering,Expanding into Go and TypeScript for backend APIs and developer tooling.
     2026–,Single-file Tools & Verified Workflows,"Building standard-library Python tools shared across repositories, cross-browser verification in CI, LLM/MCP tool-call experiments, and question-driven baseball data analysis."
-  currentFocus[5]: "Single-file, standard-library Python tools shared across repositories (gh_identity, xprobe, yourself, cli_args, markdown)",Question-driven baseball data analysis (Aoi and its subprojects),Cross-browser verification with Playwright and CI evidence (BrowserTestKit),"Cross-runtime capability integration, summoning the tools you need (MAKIMONO), and document conversion (Ironmate)",DNA / protein sequence search and analysis (SciSeqInfSuites)
+  currentFocus[5]:
+    - "Single-file, standard-library Python tools shared across repositories (gh_identity, xprobe, yourself, cli_args, markdown)"
+    - Question-driven baseball data analysis (Aoi and its subprojects)
+    - Cross-browser verification with Playwright and CI evidence (BrowserTestKit)
+    - "Cross-runtime capability integration, summoning the tools you need (MAKIMONO), and document conversion (Ironmate)"
+    - DNA / protein sequence search and analysis (SciSeqInfSuites)
 ```
 
 ---
 
 ## 📦 Projects
 
-Curated descriptions, extra topics and the emoji on each 🚀 console's screen (`name`, `desc`, `topics`, `emoji`; a recorded GIF demo of the repository takes the screen when there is one). Membership and URLs come from the GitHub catalog (`api/repos.json`); `projects.json` is written from this table (`scripts/project_pages.py --refresh-content`). The optional `project_labels` table gives a console a short name (full names, descriptions and topics stay in Repository details, not on the shelf); canonical names and public JSON remain unchanged.
+Curated descriptions, extra topics and the emoji on each 🚀 console's screen (`name`, `emoji`, `desc`, `topics` with spaces between them; a recorded GIF demo of the repository takes the screen when there is one). Membership and URLs come from the GitHub catalog (`api/repos.json`); `projects.json` is written from this table (`scripts/project_pages.py --refresh-content`). The optional `project_labels` table gives a console a short name (full names, descriptions and topics stay in Repository details, not on the shelf); canonical names and public JSON remain unchanged.
 
 ```toon
-projects[21]:
-  - name: SciSeqInfSuites
-    emoji: 🧬
-    desc: "Standard-library Python CLI for DNA and protein sequences: finds patterns whose front and back are fixed while the spacer in between varies, and writes CSV/JSONL. Also reads FASTA/FASTQ/GenBank, compares and translates sequences, gives RNA-fold and protein hints, and fetches from NCBI/PDB. CI-tested on Python 3.12–3.14."
-    topics[4]: bioinformatics,dna,protein,cli
-  - name: Aoi
-    emoji: ⚾
-    desc: "Baseball (NPB) research framework that looks for better questions rather than answers: starting from unexplained long-term outcomes, it observes, measures and tests the limits of models, metrics and evaluation. Parent of the six research subprojects below (git subtree)."
-    topics[3]: baseball,research,statistics
-  - name: QueRyu
-    emoji: 📥
-    desc: "Reproducible, polite fetching of NPB pages with conditional-GET caching and provenance, used to build observation datasets for Aoi."
-    topics[3]: baseball,data-acquisition,reproducibility
-  - name: BlueProbe
-    emoji: 🔍
-    desc: "Observes and extracts the HTML/CSS/DOM structure of NPB pages before any interpretation (observe first, interpret later)."
-    topics[3]: baseball,html,data-extraction
-  - name: SakAnalytics
-    emoji: 📈
-    desc: "Team-season metrics, remaining-game and clinch magic-number simulation, and synthetic-league experiments from NPB game records."
-    topics[3]: baseball,simulation,statistics
-  - name: PythDRagoras
-    emoji: 📐
-    desc: "Treats explanations as propositions and tests them against counterexamples, with rule search and sensitivity analysis for NPB outcomes."
-    topics[3]: baseball,hypothesis-testing,rule-search
-  - name: DRAgoWing
-    emoji: 🐉
-    desc: "Turns numbers, nodes, edges and research records into Plotly figure JSON, Plotly.js HTML reports, proposition tables and rich Markdown from one standard-library file, with optional static SVG drawn by its own static_svg renderer (no browser) and GIF output, and no Python plotting libraries."
-    topics[3]: baseball,visualization,plotly
-  - name: NagoyAction
-    emoji: 🏭
-    desc: "Defines a research pipeline once in TOML and runs it with the same standard-library command locally and on GitHub Actions, with run receipts, Markdown link checks and publication gates."
-    topics[3]: pipeline,github-actions,reproducibility
-  - name: gh_identity
-    emoji: 🐙
-    desc: "Single-file, standard-library Python interface over the GitHub CLI for observing repositories, pull requests, checks and workflow runs, with explicit identity and bounded output."
-    topics[3]: github,cli,single-file
-  - name: xprobe
-    emoji: 🧪
-    desc: "Single-file, standard-library toolkit for text search, boundary-case probing and failure-oriented test support, including convention-driven discovery of files and production symbols."
-    topics[3]: testing,cli,single-file
-  - name: yourself
-    emoji: 🪪
-    desc: "Single-file, standard-library tool that reports host, OS and runtime facts read-only, as concise copyable text for troubleshooting and AI context."
-    topics[3]: diagnostics,cli,single-file
-  - name: cli_args
-    emoji: ⌨️
-    desc: "Single-file, standard-library toolkit for reusable CLI argument definitions, validation, command construction, execution and JSON/text output."
-    topics[3]: cli,validation,single-file
-  - name: markdown
-    emoji: 📝
-    desc: "Lightweight, function-focused Markdown utilities built with the Python standard library only."
-    topics[3]: markdown,library,single-file
-  - name: ascii_artist
-    emoji: 🎨
-    desc: "Python utilities for ASCII art generation, conversion, layout and text-based diagrams. CI-tested on Python 3.12–3.14."
-    topics[3]: ascii-art,diagram,single-file
-  - name: Err-o-RoadRunner
-    emoji: 🧯
-    desc: "Error-triggered triage for Python, Node and CI failures: does nothing until something fails, then prints FOUND / NOT FOUND / HINT reports. Python standard library only."
-    topics[3]: debugging,ci,cli
-  - name: nvd_nist_known_vulns
-    emoji: 🛡️
-    desc: "Single-file, standard-library client for the NVD CVE API 2.0: fetches known vulnerabilities for CPE 2.3 names and emits deterministic JSON Lines. CI-tested on Python 3.12–3.14."
-    topics[3]: security,cve,cli
-  - name: BrowserTestKit
-    emoji: 🌐
-    desc: "Cross-browser testing reference kit: Playwright Node and Python lanes on Chromium, Firefox and WebKit (desktop and mobile), screenshot evidence and OS/browser matrices on GitHub Actions, plus standard-library engineering utilities."
-    topics[3]: playwright,cross-browser,testing
-  - name: PySaiyanWeBoo
-    emoji: 🧩
-    desc: "One standard-library Python module that builds the shared CSS themes, UI components and small browser modules for the static pages of these projects (all kept as Python data, build-free), including layout presets that switch without reloading."
-    topics[3]: css,ui-components,static-site
-  - name: MAKIMONO
-    emoji: 📜
-    desc: Cross-runtime capability integration. Summon the tools you need.
-    topics[3]: llm,mcp,open-webui
-  - name: Ironmate
-    emoji: 🛠️
-    desc: "Python toolkit for converting documents and images: a Markdown-to-PPTX pipeline, text and color editing of existing PPTX, browser-based Image Studio and Slide Studio, and pixel-grid art prototypes."
-    topics[3]: pptx,markdown,image
-  - name: TalkCompress
-    emoji: 🗜️
-    desc: "Experiments in short expressions that keep their meaning for a given reader: which shared knowledge or rules make them understandable. Measures characters, UTF-8 bytes and LLM tokens across shared machine-to-machine rulebooks, human-readable shorthand and multilingual layers."
-    topics[4]: llm,compression,tokenizer,multilingual
+projects[21]{name,emoji,desc,topics}:
+  SciSeqInfSuites,🧬,"Standard-library Python CLI for DNA, RNA and protein sequences: finds patterns whose front and back are fixed while the spacer in between varies, and writes CSV/JSONL. Also reads FASTA/FASTQ/GenBank, aligns and compares sequences, builds phylogenies, gives RNA-fold and protein hints, handles FFT and WAV signals, and fetches from NCBI/PDB.",bioinformatics dna protein cli
+  Aoi,⚾,"Baseball (NPB) research framework that looks for better questions rather than answers: starting from unexplained long-term outcomes, it observes, measures and tests the limits of models, metrics and evaluation. Parent of the six research subprojects below (git subtree).",baseball research statistics
+  QueRyu,📥,"Reproducible, polite web fetching with conditional-GET caching and per-fetch provenance, writing JSONL observation datasets such as the NPB pages Aoi studies.",baseball data-acquisition reproducibility
+  BlueProbe,🔍,"Observes and extracts the HTML/CSS/DOM structure of saved pages before any interpretation (observe first, interpret later): accessible names, headings, references and structure differences, with optional NPB parsers.",baseball html data-extraction
+  SakAnalytics,📈,"Team-season metrics, remaining-game and clinch magic-number simulation, and synthetic-league experiments from NPB game records.",baseball simulation statistics
+  PythDRagoras,📐,"Treats explanations as propositions and tests them against counterexamples, with rule search and sensitivity analysis for NPB outcomes.",baseball hypothesis-testing rule-search
+  DRAgoWing,🐉,"Turns numbers, nodes, edges and research records into Plotly figure JSON, Plotly.js HTML reports, proposition tables and rich Markdown from one standard-library file, with optional static SVG drawn by its own static_svg renderer (no browser) and GIF output, and no Python plotting libraries.",baseball visualization plotly
+  NagoyAction,🏭,"Defines a research pipeline once in TOML and runs it with the same standard-library command locally and on GitHub Actions, with run receipts, Markdown link checks and publication gates.",pipeline github-actions reproducibility
+  gh_identity,🐙,"Single-file, standard-library Python interface for GitHub repositories, pull requests, issues and Actions, through the GitHub CLI or REST, with explicit identity, bounded output and dry-run guarded writes.",github cli single-file
+  xprobe,🧪,"Single-file, standard-library toolkit for text search, boundary-case probing and failure-oriented test support, including convention-driven discovery of files and production symbols.",testing cli single-file
+  yourself,🪪,"Single-file, standard-library tool that reports host, OS and runtime facts read-only, as concise copyable text for troubleshooting and AI context.",diagnostics cli single-file
+  cli_args,⌨️,"Single-file, standard-library toolkit for reusable CLI argument definitions, validation with typo hints, command construction, execution and JSON/text output.",cli validation single-file
+  markdown,📝,"Single-file, standard-library Markdown library: Markdown to HTML with opt-in rich notations (tables, colored spans, ruby, captions), HTML to Markdown, section extraction and conversions with TOON and TOML.",markdown library single-file
+  ascii_artist,🎨,"Single-file, standard-library toolkit for ASCII art, text diagrams and rich figures written in JSON or TOON, drawn as static HTML, Markdown, plain text or ANSI.",ascii-art diagram single-file
+  Err-o-RoadRunner,🧯,"Error-triggered triage for Python, Node, Go, TypeScript and CI failures: does nothing until something fails, then prints FOUND / NOT FOUND / HINT reports. Python standard library only.",debugging ci cli
+  nvd_nist_known_vulns,🛡️,"Single-file, standard-library client for the NVD CVE API 2.0: fetches known vulnerabilities for CPE 2.3 names and emits deterministic JSON Lines. CI-tested on Python 3.12–3.14.",security cve cli
+  BrowserTestKit,🌐,"Cross-browser testing reference kit: Playwright Node and Python lanes on Chromium, Firefox and WebKit (desktop and mobile), screenshot and GIF evidence, comparison of two builds, and copyable standard-library Python tools.",playwright cross-browser testing
+  PySaiyanWeBoo,🧩,"Shared CSS themes, UI components and small browser modules for the static pages of these projects, built by standard-library Python (build-free), including rich Markdown with TOON figures and layouts that switch without reloading.",css ui-components static-site
+  MAKIMONO,📜,"Cross-runtime capability integration. Summon the tools you need: reusable tools and data sources across browsers, Node.js, CPython and local services, by direct call, CLI, HTTP or MCP.",llm mcp open-webui
+  Ironmate,🛠️,"Python toolkit for documents and images: generates and edits PPTX, XLSX and DOCX, turns Markdown into PPTX, converts and checks HTML, XML, MathML and SVG, and powers the browser-based image and slide studio.",pptx markdown image
+  TalkCompress,🗜️,"Experiments in short expressions that keep their meaning for a given reader: which shared knowledge or rules make them understandable. Measures characters, UTF-8 bytes and LLM tokens across shared machine-to-machine rulebooks, human-readable shorthand and multilingual layers.",llm compression tokenizer multilingual
 project_labels[20]{name,label}:
   SciSeqInfSuites,SSIS
   PySaiyanWeBoo,PSWB
@@ -297,7 +239,7 @@ graph:
     tools,in,partOf,Tool,""
     tools,from,madeFrom,Repository," "
     projects,emoji,shownAs,Emoji,""
-    projects,topics,about,Keyword,""
+    projects,topics,about,Keyword," "
     repos,topics,about,Keyword,""
     repos,language,writtenIn,Language,""
 graphs:
@@ -395,8 +337,8 @@ design[3]{id,label,labels,document-gap,document-preview}:
 | 操作 | できること |
 | --- | --- |
 | 📚 ライブラリから選択 | 書き方の手引き・事例集・解説ノートを開く |
-| 📂 | Markdown・Word・HTML・CSV・JSON・TXT・データ・コード・Base64 を読み込む |
-| 💾 | 📂 と同じ形式のほか、PowerPoint・Excel・PDF（印刷）に書き出す |
+| 📂 | Markdown・Word・HTML・TXT・CSV・JSON・Base64・データ（XML・TOON など）・コードを読み込む |
+| 💾 | Markdown・Word・HTML・TXT・CSV・JSON・Base64・PowerPoint・Excel・PDF（印刷）に書き出す |
 | 📋 | 原稿や中間データをコピーする |
 | ⋯ 表示設定・中間データ | 文書の下にある。文書ブロックの色・書体・大きさを変え、🔍 で改ページプレビューや中間データ（ブロック・HTML・見出しとリンク・Base64）に切り替える |
 | HTML → Markdown | 文書の下にある。貼った HTML の見出し・本文・表・リンクを Markdown にする |
@@ -438,8 +380,9 @@ blocks[1]:
   - type: nav
     look: sticky sections
     label: 手引きの見出し
-    items[35]{icon,label,href}:
+    items[36]{icon,label,href}:
       🧩,はじめに,"#-図表数式の書き方"
+      ✏️,文章の中,"#文章の中で使う書き方早見"
       📜,TOON,"#toon-の書き方早見"
       ➗,式,"#式を1行で書く"
       ✅,確かめた式,"#確かめてから見せる式"
@@ -496,6 +439,35 @@ scene:
 
 先頭に `math`・`diagram`・`multi-series` など種類の名前を1つ書き、その下に中身を直接置きます。`[n]` は件数、`{ }` は列の名前です。
 
+### 文章の中で使う書き方（早見）
+
+本文・表・箇条書きのほか、図の説明文の中でも使えます。
+
+| 書く | 出る | 使いどころ |
+| --- | --- | --- |
+| `[大事]{赤 太字}` | [大事]{赤 太字} | 色と太さ。言葉は順番自由で、`{ }` の中に並べる |
+| `[要確認]{札 黄}` | [要確認]{札 黄} | 状態を1語で見せる |
+| `==強調==`・`++Ctrl++`・`~~取り消し~~` | ==強調==・++Ctrl++・~~取り消し~~ | 印・キー・取り消し |
+| `x^2^`・`H~2~O` | x^2^・H~2~O | 文の中の上付き・下付き |
+| `60 km/h` | 60 km/h | 単位は書くだけで目立ち、SI 基本単位の値も付く |
+| `身長 [m]{単位}` | 身長 [m]{単位} | 1文字の単位は記号と区別できないので、こう書く |
+| `$x_T / x_B$` | $x_T / x_B$ | 文の中の式 |
+| `{栄\|さかえ}` | {栄\|さかえ} | その場だけのふりがな。表の中では縦棒の前に逆スラッシュを置く |
+
+まとまりで使う書き方は、始まりと終わりの行で囲みます。
+
+| 書く | できること |
+| --- | --- |
+| `readings[1]{text,reading}:` の `toon` フェンス | 何度も出る語のふりがなを1回だけ書く。原稿の全部に付く |
+| `:::details 見出し` 〜 `:::` | 押すと開く。前提や注意はここへ |
+| `:::cards 見出し` 〜 `:::` | `---` で区切ったカードを横に送る |
+| `:::samples 見出し` 〜 `:::` | カードの並びで、図のとなりに書き方も出す |
+| `> [!NOTE]` | 注意書きの枠。`TIP`・`IMPORTANT`・`WARNING`・`CAUTION` も |
+| `本文[^a]` と `[^a]: 説明` | 脚注 |
+| 表や図のすぐ下に `Table: 題`・`Figure: 題` | 番号つきの題 |
+
+原稿つきの見本は、[🗃️ 例の工房](#examples-better-than-word) の「Markdown の記法」にあります。
+
 ### TOON の書き方（早見）
 
 `toon` フェンスの中は、この8つの書き方でできています。字下げは半角スペース2つです。
@@ -515,20 +487,24 @@ scene:
 
 ### 式を1行で書く
 
-キーのない `toon` フェンスには、式を1行で書けます。裸の文字は斜体、`" "` で囲んだ文字は立体です。`_` と `^` は添字、`/` は分数、`sqrt(...)` は根号です。`ln(2)/T` は ln(2) を T で割ります。単位も `" "` で囲みます。打ち消す単位は `~~ ~~` で取り消し線にします。これまでの `math:` の木も、そのまま表示されます。
+キーのない `toon` フェンスには、式を1行で書けます。裸の文字は斜体、`" "` で囲んだ文字は立体です。`_` と `^` は添字、`/` は分数、`sqrt(...)` は根号です。`ln(2)/T` は ln(2) を T で割ります。単位も `" "` で囲みます。打ち消す単位は `~~ ~~` で取り消し線にします。
+
+:::samples 見本（3）
+```toon
+x_1/2
+```
+---
+```toon
+"H"_2"O"
+```
+---
+行列や、添字の付き方を細かく決めたい式は、`math:` に木で書きます。
 
 ```toon
 math:
   frac[2]: x,2
 ```
-
-```toon
-x_1/2
-```
-
-```toon
-"H"_2"O"
-```
+:::
 
 #### 確かめてから見せる式
 
@@ -603,7 +579,7 @@ song:
 
 ### 手順と状態を並べる
 
-架空の申請フローを使った表示の見本です。以下の状態や数値はサンプル入力です。
+状態は `done`・`doing`・`todo`・`blocked`・`info` の5つです。下は架空の申請です。
 
 ```toon
 checklist:
@@ -618,8 +594,7 @@ checklist:
 
 ### 関係を図で読む
 
-長い日本語ラベルや、戻り・分岐を含む図です。
-小さい画面では図の中を横に動かして読めます。
+長い名前や、戻り・分岐も描けます。小さい画面では、図の中を横に動かして読みます。
 
 ```toon
 graph:
@@ -650,46 +625,24 @@ graph:
 
 #### 中心と周辺
 
-青い中心点がOLNM、周囲の30点がリポジトリです。既存機能を共通操作窓口から利用する考え方を表します。点と線は説明用の模式表現で、実際の依存関係を測定した図ではありません。
+`center` に節を1つ書くと、残りがそのまわりの円に並びます。点が多いときは `labels: none` で名前を消し、色で読ませます。
 
 ```toon
 graph:
-  nodes[31]: OLNM,r01,r02,r03,r04,r05,r06,r07,r08,r09,r10,r11,r12,r13,r14,r15,r16,r17,r18,r19,r20,r21,r22,r23,r24,r25,r26,r27,r28,r29,r30
-  edges[30]:
-    - [2]: OLNM,r01
-    - [2]: OLNM,r02
-    - [2]: OLNM,r03
-    - [2]: OLNM,r04
-    - [2]: OLNM,r05
-    - [2]: OLNM,r06
-    - [2]: OLNM,r07
-    - [2]: OLNM,r08
-    - [2]: OLNM,r09
-    - [2]: OLNM,r10
-    - [2]: OLNM,r11
-    - [2]: OLNM,r12
-    - [2]: OLNM,r13
-    - [2]: OLNM,r14
-    - [2]: OLNM,r15
-    - [2]: OLNM,r16
-    - [2]: OLNM,r17
-    - [2]: OLNM,r18
-    - [2]: OLNM,r19
-    - [2]: OLNM,r20
-    - [2]: OLNM,r21
-    - [2]: OLNM,r22
-    - [2]: OLNM,r23
-    - [2]: OLNM,r24
-    - [2]: OLNM,r25
-    - [2]: OLNM,r26
-    - [2]: OLNM,r27
-    - [2]: OLNM,r28
-    - [2]: OLNM,r29
-    - [2]: OLNM,r30
-  center: OLNM
+  nodes[9]: 窓口,検索,変換,描画,保存,計算,検査,公開,記録
+  edges[8]:
+    - [2]: 窓口,検索
+    - [2]: 窓口,変換
+    - [2]: 窓口,描画
+    - [2]: 窓口,保存
+    - [2]: 窓口,計算
+    - [2]: 窓口,検査
+    - [2]: 窓口,公開
+    - [2]: 窓口,記録
+  center: 窓口
   labels: none
-  title: OLNM：共通操作窓口
-  node_colors[31]: "#2563eb","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b"
+  title: 1つの窓口からそれぞれの道具へ（模式）
+  node_colors[9]: "#2563eb","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b","#64748b"
 ```
 
 #### 前後の対応
@@ -772,9 +725,21 @@ graph:
 
 #### 画像の四隅を保って本文や図を囲む
 
-TOON の `frame:` の下に、2文字ずつ字下げして `image: /assets/trim.png`、`slice: 8`、`markdown: "**確認** 本文"` を1行ずつ書きます。画像は自分のサイト内のファイルに差し替えるか、`"data:image/png;base64,…"` の形で埋め込めます。`markdown` の代わりに `math` や `bar` などの図を一つ置くこともできます。
+````markdown
+```toon
+frame:
+  image: /assets/trim.png
+  slice: 8
+  markdown: "**確認** 本文"
+```
+````
 
-四辺を8ピクセルずつ切り分け、角を保って辺の模様を並べます。模様の大きさを保つには `repeat: repeat`、引き伸ばすには `repeat: stretch`、中央にも模様を敷くには `fill: true` を加えます。端末では枠を省いて中身を表示します。
+- **`image`:** 自分のサイト内のファイルか、`"data:image/png;base64,…"`。
+- **`slice`:** 四辺を何ピクセルずつ切り分けるか。角はそのまま残り、辺の模様が並びます。
+- **`repeat`:** `repeat` は模様の大きさを保ち、`stretch` は引き伸ばします。書かないと、ちょうど収まる大きさに整えます。`fill: true` で中央にも敷きます。
+- **中身:** `markdown` の代わりに、`math` や `bar` などの図を1つ置けます。
+
+端末では枠を省いて中身を表示します。
 
 #### 🗂 何枚も1枚に並べる
 
@@ -1265,7 +1230,7 @@ terminal:
         - 受付 → 窓口  0.6人/分
 ```
 
-行は文字のままでも、`text` に `tone`（色）と `strong: true`（強調）を添えても書けます。同じ図を端末で読むと、色と太字は ANSI で出ます。同じ原稿は端末でも読めます。端末のコマンド `ascii_artist figure --to text`（色つきは `--to ansi`）に同じ図を渡すと、各コマを `── ⏱️ 5分 ──` の見出しの下に文字で並べます。
+行は文字のままでも、`text` に `tone`（色）と `strong: true`（強調）を添えても書けます。端末では、コマンド `ascii_artist figure --to text`（色つきは `--to ansi`）に同じ図を渡すと、各コマが `── ⏱️ 5分 ──` の見出しの下に並びます。
 
 ### 中心から枝分かれする地図
 
@@ -1345,7 +1310,7 @@ def 閉路数(辺: int, 節点: int, 成分: int = 1) -> int:
 
 ### 数式の表示例
 
-分数・上下添字・長い数式・行列を同じネイティブMathMLで表示します。原稿はタグを1行ずつ書く形です。幅の狭い画面では縦に並べます。以下は表示検査用の例であり、CIの実測結果ではありません。
+分数・上下添字・長い数式・行列の見本です。原稿はタグを1行ずつ書く形です（[書き方](#-タグを1行ずつ書くmathmlsvg-などの-xml)）。
 
 <div class="ui-grid rich-markdown-math-grid" markdown="1">
 
@@ -1359,7 +1324,7 @@ mfrac
   mrow [mi: c, mo: +, mi: d]
 ```
 
-分子と分母の位置関係、文字の重なりを確認する例です。
+`mfrac` の子は、分子・分母の順の2つです。
 
 </article>
 
@@ -1373,7 +1338,7 @@ mo: +
 msup [mi: y, mn: 2]
 ```
 
-添字の文字寸法と、基準文字に対する上下の配置を確認する例です。
+`msub` は下付き、`msup` は上付きです。
 
 </article>
 
@@ -1407,7 +1372,7 @@ mtable
 mo: )
 ```
 
-セルの順序・行列の配置・重なりを確認する例です。
+`mtr` が1行、`mtd` が1マスです。
 
 </article>
 
@@ -1442,11 +1407,11 @@ mfrac
 
 字下げは空白だけで、深さをそろえます。間違えると「何行目の何が変か」が出ます。手元の XML とこの形は、`python -S ironmate.py xml to-nested 式.xml`（XML → 1行ずつ）と `xml from-nested 式.txt`（その逆）で行き来できます。
 
-📂 既存の入力メニューから `.toon`・`.mathml` / `.mml` を読み込むと、そのまま対応するフェンスとして編集できます。GraphML・SBML・CellML・phyloXML・MusicXML・SSML・KML・GPX・SVGなどは、ルートの要素による形式候補と原文を表示します。候補はXSD・意味・実行の検証結果ではありません。MathMLは既存の安全な表示経路へ、それ以外のXMLはエスケープしたコードへ渡します。Mermaid等の別レンダラーをこの入口に追加したわけではありません。
+📂 から `.toon`・`.mathml` / `.mml` を読み込むと、そのまま対応するフェンスとして編集できます。GraphML・SBML・CellML・phyloXML・MusicXML・SSML・KML・GPX・SVGなどは、ルートの要素による形式候補と原文を表示します。候補は、中身が正しいかの検査ではありません。MathML は数式として、それ以外の XML はコードとして出ます。
 
 ## 🗃️ 図・グラフ・部品・記法の見本
 
-[🗃️ 例の工房](#examples-better-than-word) に、種類ごとの見本・原稿と、項目の一覧があります。
+[🗃️ 例の工房](#examples-better-than-word) に、種類ごとの見本・原稿と、項目の一覧があります。🔎 で見せたいことから選び、📋 で写すか、▶ で 📝 文書生成工房に入れて直せます。
 
 ## 🧰 道具のページを足す・作り直す
 
@@ -1460,6 +1425,15 @@ checklist:
         2. 原稿を書く,done,docs/site.md の最後に --- の行と「# 」とカードの名前の行を足し、あとは文章と toon フェンス。
         3. 動く道具なら,todo,道具を置きたい場所に app: <id> のフェンスを1つ。その上と下の文章が道具の上と下に出る。道具の言葉と画面デザインも同じフェンスの app: の下に書く（下の例）。
 ```
+
+ページのほかに足せるものは、どれも原稿の1か所です。
+
+| 足すもの | 書く所 |
+| --- | --- |
+| 🪄 推定・推移工房の題材 | `docs/site.md#simulation` に `## ` の節を1つ。説明と `estimate:` フェンス1つ（`id`・`x`・`params`・`lines`・`values`）で、つまみ・図・途中の計算がそろう |
+| 🗃️ 工房の例 | 例の工房の、その工房の `## ` の節。`examples:` の `into` が ▶ で入れる欄で、下に並べたフェンスがそのまま例になる |
+| 📚 文書 | `docs/*.md` と、`docs/better-than-word-presets.toon` の1行 |
+| 📦 使っている部品 | `tools` の `from` に名前を空白で区切って。`made_of` に、その役目を1行。ページの説明文には書かず、末尾の閉じた欄に出る |
 
 ### 動く道具の原稿
 
@@ -1495,6 +1469,7 @@ en:
 | `words` | 道具が言う言葉を `名前: 文` で。多いときは `_話題:` の下に字下げしてまとめられる（`_` で始まる見出しは名前に入らない）。同じ頭の名前は `song_pad:` の下に `family: 種類` と書けば `song_pad_family`、その中の `_: 文` は `song_pad` そのもの | 使う言葉がないとビルドが止まる |
 | `en` | `words` と同じ名前（同じまとめ方でよい）で、英語の文 | 日本語だけ |
 | `abbr` | 略語と、その意味 | |
+| `graph` | 道具の表のどの列が何か（`nodes`・`edges`）。知識グラフに入る | 表は知識グラフに入らない |
 
 ### 使い方とヒントの原稿
 
@@ -1549,8 +1524,9 @@ gather:
 | --- | --- |
 | 🗺️ どこを直すと何が変わるか | ページごとに、直す原稿の場所が分かる |
 | 🧰 道具のページを足す・作り直す | 道具を足す順番と、原稿の形 |
-| 🧩 図・表・数式 | どの書き方も、原稿と出来上がりを並べてある |
-| 📚 📗 → 💾 | この手引きを 📝 Better than Word で開いて書き換え、保存する |
+| 🧩 図・表・数式 | 書き方ごとの出来上がり。原稿は ✍️ を開くと読める |
+| ✏️ 文章の中 | 色・札・単位・ふりがな・文中の式と、折りたたみ・横送り |
+| ✍️ → 💾 | この手引きを書き換えて試し、保存する |
 | ❓ 💡 の書き方 | 原稿の `## ❓` と `## 💡` に書くと、サイドの ❓ 💡 から開ける。💡 は指す場所（CSS のセレクター）・題・説明を1行ずつ |
 | 🧮 数式・コード | 数式は、キーのない `toon` フェンスの1行か `math:` の TOON で書き、MathML や TeX も置けます。言語名を付けたコードはビルド時に色が付く |
 | 🌳 タグを1行ずつ | MathML・SVG などの XML を、字下げした1行1タグで書く |

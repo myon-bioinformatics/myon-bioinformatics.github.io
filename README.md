@@ -82,7 +82,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 
 ## 🧰 Tools
 
-普段のコンテンツ更新は、Portfolio全体で **Markdown＋TOONだけ** を編集できる形を目指します。文章・解説は Markdown、数式・図・カードの項目など構造が必要な箇所は TOON です。現状と移行順は [編集方針](docs/ssot.md#portfolioの編集方針) を参照してください。
+普段のコンテンツ更新は、Portfolio全体で **Markdown＋TOONだけ** を編集できる形を目指します。文章・解説は Markdown、数式・図・カードの項目など構造が必要な箇所は TOON です。直す原稿と、直したあとの手順は [編集方針](docs/ssot.md#portfolioの編集方針) を参照してください。
 
 HTML は管理する原稿ではなく、公開・検査時の出力です。文章・表・数式・図の原稿は Markdown＋TOON に置き、`markdown.py` で読み、PSWB / RenderMarket の既存部品で組み立てます。計算は提供元の Python、ブラウザ専用機能は MAKIMONO の ESM に置き、図は ascii_artist・DRAgoWing の正規部品を使います。Gradio と Portfolio で共用できるものは同じ原稿・計算を使い、HTML を別々に保守しません。
 

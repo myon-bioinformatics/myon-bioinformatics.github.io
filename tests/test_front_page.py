@@ -205,10 +205,10 @@ Object.defineProperty(navigator, 'clipboard', {value: {
         labels = ["".join(node.itertext()) for node in texts]
         circles = list(svg.iter("{http://www.w3.org/2000/svg}circle"))
         paths = list(svg.iter("{http://www.w3.org/2000/svg}path"))
-        if "OLNM：共通操作窓口" in labels:
+        if "1つの窓口からそれぞれの道具へ（模式）" in labels:
             name = "hub"
-            assert labels == ["OLNM：共通操作窓口"]  # no center label colliding with the spokes
-            assert len(circles) == 31 and len(paths) == 30
+            assert labels == ["1つの窓口からそれぞれの道具へ（模式）"]  # no center label colliding with the spokes
+            assert len(circles) == 9 and len(paths) == 8
         elif {"変更前", "変更後"}.issubset(labels):
             name = "correspondence"
             assert labels == ["A", "B", "B", "A", "変更前", "変更後"]
@@ -257,8 +257,8 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     # 🎨🧮 Code and TeX are drawn at build time by Shiki and Temml through MAKIMONO when this build has them
     # (.test-deps/makimono/modules, ``pipelines/pages-browser-modules.toml``); otherwise both stay code blocks.
     summoned = (ROOT / ".test-deps/makimono/modules/shiki.mjs").is_file()
-    assert article.locator("math").count() == 9 + summoned  # MathML fences, the TOON fraction, three formula lines, optional TeX
-    toon_math = article.locator("math").first.locator("mfrac")
+    assert article.locator("math").count() == 10 + summoned  # MathML fences, the TOON fraction, three formula lines, one in a sentence, optional TeX
+    toon_math = article.locator(".ui-math-scroll math").nth(2).locator("mfrac")   # the `math:` tree, the third card of 式を1行で書く
     expect(toon_math.locator("mi")).to_have_text("x")
     expect(toon_math.locator("mn")).to_have_text("2")
     # 🧮 #809: the italic identifier stays a drawn glyph, not a missing-font box.

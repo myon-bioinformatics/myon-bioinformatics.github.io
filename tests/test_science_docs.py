@@ -1677,7 +1677,7 @@ def test_the_catalogue_s_tables_meet_in_the_graph_only_on_a_declared_key():
     for repo in repos:   # 📦 three tables, one repository, and the columns that made it one
         node, own = nodes[f'Repository:{repo["name"]}'], curated.get(repo["name"], {})
         assert (node.get("description"), node.get("desc"), node.get("label")) == (repo["description"] or None, own.get("desc"), short.get(repo["name"]))
-        assert set(edges[node["id"], "about"]) == {f"Keyword:{topic}" for topic in {*(repo["topics"] or ()), *own.get("topics", ())}}
+        assert set(edges[node["id"], "about"]) == {f"Keyword:{topic}" for topic in {*(repo["topics"] or ()), *own.get("topics", "").split()}}
         assert node["key"] == [*["projects.name"] * bool(own), *["project_labels.name"] * (repo["name"] in short), "repos.name"]
     described = {"Tool", "Repository", "Document"}   # nothing points at a tool, repository or note that no table describes
     # Required documents are scoped rows of the procedure, not links to a named site manuscript.
