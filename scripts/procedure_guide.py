@@ -671,20 +671,35 @@ def plain(text: str) -> str:
     return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text))
 
 
+class SourceMaintenanceError(ValueError):
+    """The official site explicitly reports maintenance, not a rule change."""
+
+
+class SourceUnreadableTextError(ValueError):
+    """No readable text was available to compare with the source quotation."""
+
+
 def page_text(raw: bytes, content_type: str = "") -> str:
     if raw.startswith(b"%PDF"):
         import io
         from pypdf import PdfReader
-        text = plain("".join(page.extract_text() for page in PdfReader(io.BytesIO(raw)).pages))
+        text = plain("".join((page.extract_text() or "") for page in PdfReader(io.BytesIO(raw)).pages))
         if not re.search(r"[\u3041-\u309f\u30a1-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U000323af]", text):
-            raise ValueError("📄 文字を読み取れないPDF")                    # no readable Japanese script; a scan or a broken font map says nothing about the rule
+            raise SourceUnreadableTextError("📄 文字を読み取れないPDF")                    # no readable Japanese script; a scan or a broken font map says nothing about the rule
         return text
     named = re.search(r"charset=[\"']?([\w-]+)", content_type + raw[:2048].decode("ascii", "ignore"), re.I)
     try:
         text = raw.decode(named[1] if named else "utf-8", "replace" if named else "strict")
     except UnicodeDecodeError:                                              # no charset said, and not UTF-8
         text = raw.decode("cp932", "replace")
-    return plain(html.unescape(re.sub(r"<[^>]*>", "", re.sub(r"(?is)<(script|style)\b.*?</\1>|<!--.*?-->", "", text))))
+    text = re.sub(r"(?is)<(script|style)\b.*?</\1>|<!--.*?-->", "", text)
+    title = re.search(r"(?is)<title\b[^>]*>(.*?)</title\s*>", text)
+    if title and re.match(r"^(?:ただ今|ただいま|現在)?(?:システム)?メンテナンス中(?:です)?(?:[。|]|$)", plain(html.unescape(title[1]))):
+        raise SourceMaintenanceError("メンテナンス中")
+    visible = plain(html.unescape(re.sub(r"<[^>]*>", "", text)))
+    if not any(char.isalnum() for char in visible):
+        raise SourceUnreadableTextError("文字を読み取れないページ")
+    return visible
 
 
 def observe(data: dict, before: dict, fetch, today: str, limit: int = 150, days: int = 7) -> dict:

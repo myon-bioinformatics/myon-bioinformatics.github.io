@@ -8915,6 +8915,41 @@ def test_the_source_monitor_keeps_previous_evidence_when_pdf_crypto_is_unavailab
     assert tool.observe(data, previous, lambda _: tool.page_text(b"%PDF-readable table"), "2027-01-08")[source["url"]]["state"] == "same"
 
 
+
+def test_the_source_monitor_distinguishes_unreadable_from_a_missing_quote(monkeypatch):
+    from types import SimpleNamespace
+    from scripts import procedure_guide as tool
+    url = "https://example.test/official"
+    quote = "対象条件"
+    source = {"url": url, "title": "official", "checked": "2026-12-30", "as_of": "", "quotes": [quote]}
+    data = {"programs": [{"id": "example", "sources": [source]}]}
+    previous = {url: {"state": "same", "on": "2026-12-30", "found": [quote], "missing": []}}
+    def observe(raw, before=previous):
+        return tool.observe(data, before, lambda _: tool.page_text(raw), "2027-01-08")[url]
+    maintenance = "<title>ただ今メンテナンス中です｜参考機関</title><body>お待ちください</body>".encode()
+    for raw, kind in ((maintenance, "SourceMaintenanceError"), (b"<script>document.write('x')</script><!-- hidden -->", "SourceUnreadableTextError"),
+                      ("<p>&nbsp;�</p>".encode(), "SourceUnreadableTextError")):
+        unread = observe(raw)
+        assert unread == {"state": "unread", "on": "2027-01-08", "found": [quote], "missing": [], "error": kind}
+        public = tool.published(data, {url: unread})["programs"][0]
+        assert public["sources"][0]["seen"] == "" and not public["held"]
+        assert observe(raw, {})["state"] == "unread"
+    ordinary = "<title>制度の案内</title><p>メンテナンス中です。対象条件</p>".encode()
+    assert observe(ordinary)["state"] == "same"
+    absent = "<title>制度の案内</title><p>別の条件</p>".encode()
+    changed = observe(absent)
+    assert changed["state"] == "changed" and quote in changed["now"]
+    assert observe(absent, {})["state"] == "unmatched"
+    sticky = observe(maintenance, {url: {**changed, "on": "2027-01-07"}})
+    assert sticky["state"] == "changed" and "now" not in sticky
+    assert tool.published(data, {url: sticky})["programs"][0]["held"]
+    for unreadable in (None, "", "Ո଒ͷհޢΛ"):
+        monkeypatch.setitem(sys.modules, "pypdf", SimpleNamespace(PdfReader=lambda _: SimpleNamespace(pages=[SimpleNamespace(extract_text=lambda: unreadable)])))
+        assert observe(b"%PDF-fixture")["error"] == "SourceUnreadableTextError"
+    monkeypatch.setitem(sys.modules, "pypdf", SimpleNamespace(PdfReader=lambda _: SimpleNamespace(pages=[SimpleNamespace(extract_text=lambda: quote)])))
+    assert observe(b"%PDF-readable")["state"] == "same"
+
+
 def test_the_answers_are_kept_only_as_a_file_and_open_again(guide):
     """💾 📂 What was answered comes back as it was; what the tables no longer take is asked again; another file changes nothing."""
     tool, ready = guide
