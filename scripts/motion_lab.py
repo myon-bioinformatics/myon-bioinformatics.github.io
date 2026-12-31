@@ -419,6 +419,7 @@ const buildPlan = ({assets = false} = {}) => {
 };
 
 const keep = (name, blob) => downloadText(name, blob, blob.type);
+const exported = (name, blob) => { keep(name, blob); exportStatus("done"); say(words.saved.replace("{name}", name)); };
 
 const activeClip = (clips, position_us) => clips.find(c => c.start_us <= position_us && position_us < c.start_us + c.duration_us) || null;
 const heldClip = (clips, position_us) => activeClip(clips, position_us) || (clips.length && position_us >= clips.at(-1).start_us ? clips.at(-1) : null);
@@ -754,12 +755,12 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
             // MediaRecorder can advertise support without yielding a file. Never rename WebM to MP4.
             if (!/^video\/mp4(?:;|$)/i.test(blob.type) || header.length < 12 ||
                 String.fromCharCode(...header.slice(4,8)) !== "ftyp") { exportStatus("failed"); say(words.mp4_unavailable); }
-            else { keep("video-kobo.mp4", blob); exportStatus("done"); say(words.mp4_saved); }
+            else exported("video-kobo.mp4", blob);
           } else if (audioOnly) {
             if (!blob.size || !blob.type.startsWith("audio/webm")) { exportStatus("failed"); say(words.no_webm); }
-            else { keep("audio-kobo.webm", blob); exportStatus("done"); say(words.audio_saved); }
+            else exported("audio-kobo.webm", blob);
           } else if (!blob.size || !blob.type.startsWith("video/webm")) { exportStatus("failed"); say(words.no_webm); }
-          else { keep("video-kobo.webm", blob); exportStatus("done"); say(words.saved_webm); }
+          else exported("video-kobo.webm", blob);
         } else say(words.ended);
         stopPlayback(plan.duration_us);
         updateMp4Option(buildPlan());
@@ -1085,8 +1086,7 @@ $("video-export").onclick = async () => {
     const blob = await exportWebM(state.story, {signal:job.signal,
       onProgress:fraction=>{ if (state.job !== job || job.signal.aborted) return; const percent = Math.round(100*fraction) + "%"; exportStatus("doing", percent); say(words.exporting + " " + percent); }});
     job.signal.throwIfAborted();
-    keep("archify-story.webm", blob);
-    exportStatus("done"); say(words.saved_webm);
+    exported("archify-story.webm", blob);
   } catch (error) {
     exportStatus(job.signal.aborted ? "cancelled" : "failed"); say(job.signal.aborted ? words.studio_stopped : words.no_webm + " " + error.message);
   } finally { state.job = null; controls(); }
