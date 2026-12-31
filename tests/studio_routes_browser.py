@@ -122,6 +122,7 @@ def studio_origin(tmp_path_factory):
     repository = "myon-bioinformatics/Ironmate"
     receipt = pages.collect_tools(site, {repository: ironmate}, {repository: sha})   # 🧰 the tools first: the screen takes them in
     assert receipt["made"] == ["slide-studio"] and not receipt["failed"], receipt
+    pages.copy_source(site)  # public static assets (including the shared home favicon) are served just as in stage()
     pages.build(site)
     assert sorted(file.relative_to(site).as_posix() for file in site.rglob("*.html") if file.parent != site / "tools/views") == [
         "404.html", "index.html", "tools/index.html",
