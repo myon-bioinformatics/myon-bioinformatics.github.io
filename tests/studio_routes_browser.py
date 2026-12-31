@@ -2309,6 +2309,13 @@ def test_switching_tools_audits_all_workshops(molecule_chromium, request, width,
                 row["observation"] = observation
                 assert observation["ok"] and observation["observed"], observation
                 assert not observation["horizontal_overflow"], observation
+                if name == "round-face-studio":
+                    editor = view.locator(".ui-face-editor")
+                    toon = editor.locator("[data-face-toon]")
+                    expect(toon).to_be_visible()
+                    editor_box, toon_box = editor.bounding_box(), toon.bounding_box()
+                    assert editor_box and toon_box and contains_box(editor_box, toon_box), (editor_box, toon_box)
+                    row["round_face_toon_geometry"] = {"editor": editor_box, "toon": toon_box}
                 # The outer probe cannot traverse the hosted document. Check the
                 # actual slide SVG inside its already-ready frame, with the same
                 # provider and no separate navigation. HTML img and SVG image
