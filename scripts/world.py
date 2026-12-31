@@ -32,6 +32,7 @@ from pswlib.shared import contrast_ratio, emoji_key
 from pswlib.study_media import study_validate
 from pswlib.chrome import CHROME_LANGS, chrome_word, shell_js
 from pswlib.page import render_document
+from pswlib.coordinate_route import LABEL_ROWS_JS
 from pswlib.coordinates import EARTH_RADIUS_M, parse_coordinate, tolerance_area, try_parse_maps_url
 from pswlib.play import GARDEN_GLYPHS, counter_garden, play_random
 
@@ -3067,7 +3068,7 @@ export function bindIssueBulletin(panel){
 SHELL_JS = shell_js(WORLD_TEXT, page="") + r"""
 if(typeof document!=="undefined")for(const n of document.querySelectorAll('.ui-world-head[data-words]'))addWords(JSON.parse(n.dataset.words),true);
 """
-WORLD_JS = WORLD_MOTION_JS + ISSUE_BULLETIN_JS + SHELL_JS + DIAL_JS + r"""/* World: one page, a camera. Shots: scroll marks light up (data-lit). Map: drag, wheel and pinch move a camera; spots open a sheet. No page changes. */
+WORLD_JS = WORLD_MOTION_JS + ISSUE_BULLETIN_JS + SHELL_JS + DIAL_JS + LABEL_ROWS_JS + r"""/* World: one page, a camera. Shots: scroll marks light up (data-lit). Map: drag, wheel and pinch move a camera; spots open a sheet. No page changes. */
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 export function fitZoom(w,h,vw,vh){return Math.min(vw/w,vh/h)}
 export function travelSeconds(x0,y0,x1,y1,speed){return Math.hypot(x1-x0,y1-y0)/speed}
@@ -3091,8 +3092,9 @@ const sheetInset=()=>{const s=el.querySelector(".ui-sheet");return s&&el.querySe
 const zoomDial=el.querySelector('.ui-world-zoom input[type="range"]');
 // 🏷️ names mode: labels that share a row slide down until each name can be read (#809).
 const spreadNames=()=>{const f=floor();if(!f)return;const spots=[...f.querySelectorAll('.ui-spot')];for(const s of spots)s.style.removeProperty('--name-shift');
- if(el.dataset.names!=='names')return;const scale=z||1,items=spots.filter(s=>parseFloat(getComputedStyle(s).fontSize)>0).map(s=>{const r=s.getBoundingClientRect();return{s,l:r.left,r:r.right,t:r.top,b:r.bottom}}).filter(it=>it.r>it.l&&it.b>it.t).sort((a,b)=>a.t-b.t||a.l-b.l),placed=[];
- for(const it of items){let dy=0;for(let n=0;n<12;n++){const t=it.t+dy,b=it.b+dy,hit=placed.find(p=>it.l<p.r-1&&it.r>p.l+1&&t<p.b-1&&b>p.t+1);if(!hit)break;dy+=hit.b-t+2}if(dy)it.s.style.setProperty('--name-shift',(dy/scale)+'px');placed.push({l:it.l,r:it.r,t:it.t+dy,b:it.b+dy})}};
+ if(el.dataset.names!=='names')return;const scale=z||1,items=spots.filter(s=>parseFloat(getComputedStyle(s).fontSize)>0).map(s=>{const r=s.getBoundingClientRect();return{s,l:r.left,r:r.right,t:r.top,b:r.bottom}}).filter(it=>it.r>it.l&&it.b>it.t).sort((a,b)=>a.t-b.t||a.l-b.l);
+ // The camera still owns zoom and visible names; the shared helper owns only display rectangles.
+ spreadLabelRows(items,{downOnly:true}).forEach((dy,i)=>{if(dy)items[i].s.style.setProperty('--name-shift',(dy/scale)+'px')})};
 const apply=()=>{const[w,h,vw,vh]=size();if(!vw||!vh)return;z=clamp(z,fitZoom(w,h,vw,vh),zmax);[fx,fy]=clampFocus(fx,fy,z,w,h+sheetInset()/z,vw,vh);cam.style.setProperty("--fx",fx);cam.style.setProperty("--fy",fy);cam.style.setProperty("--z",z);
  if(zoomDial&&Math.abs(Number(zoomDial.value)-z)>.001){syncing=true;zoomDial.value=z.toFixed(2);zoomDial.dispatchEvent(new Event("input"));syncing=false}onFloor();spreadNames()};
 // 🔍 the zoom dial (dial.js) turns the camera; the camera turns the dial back (syncing keeps the two from chasing each other across the clamp).

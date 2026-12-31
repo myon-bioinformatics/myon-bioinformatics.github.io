@@ -1954,6 +1954,17 @@ Table: 今月の数字
 | 目印 | [札]{札}・[マーカー]{マーカー}・[単位]{単位} |
 
 英語でも書けます（`red`・`bold`・`badge` など）。お知らせ・表・カードなど、`toon` の部品の文の中でも同じ書き方です。端末で読むと、同じ所に ANSI の色と太字が付きます。
+数値と単位を含むセルも同じです。`[101325 Pa]{黄 マーカー}` や `==261.63 Hz==` では値・単位を変えずに目印を付けます。単位固有の色と太字も残ります。背景色はテーマに合わせた既定の色を使います。
+
+```toon
+blocks[1]:
+  - type: table
+    headers[2]: 量,値
+    rows[3]:
+      - [2]: "[圧力]{青 太字}","[101325 Pa]{黄 マーカー}"
+      - [2]: 周波数,"==261.63 Hz=="
+      - [2]: 時間,"[0.5 s]{緑 マーカー}"
+```
 ---
 **単位**
 
@@ -6540,7 +6551,7 @@ clock:
 
 `edge_widths` は辺と同じ順の線の太さ（px）です。確率などは書く側が太さに直して並べます。背景は透明です。色に意味があるときは `legend` に `{color, label}` を並べると、ふつうの凡例（節の色は点・辺の色は線）が付きます。
 
-:::samples 見本（18）
+:::samples 見本（19）
 ```toon
 graph:
   nodes[3]: a,b,c
@@ -6558,6 +6569,39 @@ graph:
     "#e17055",戻る状態
   legend_orientation: h
   title: 遷移の確率
+```
+---
+同じ色・線種・太さは、`styles` で名前を付けて一度だけ書けます。
+`node_styles` は節点順、`edge_styles` は辺の順です。
+節点は `color`（#RRGGBB）のみ、辺は `color` と任意の `dash`・`width`。
+一つでも辺の太さを書くなら全辺スタイルに書きます。未定義・未使用の名前や同じ属性の明示配列との併記は拒否します。
+
+```toon
+graph:
+  title: 原稿から公開へ（名前付きスタイル）
+  nodes[3]: 原稿,確認,公開
+  edges[3]:
+    - [2]: 原稿,確認
+    - [2]: 確認,公開
+    - [2]: 確認,原稿
+  directed: true
+  styles:
+    完了:
+      color: "#16a34a"
+    作業:
+      color: "#2563eb"
+    進む:
+      color: "#16a34a"
+      width: 3
+    戻す:
+      color: "#b87c2d"
+      dash: dash
+      width: 2
+  node_styles[3]: 作業,作業,完了
+  edge_styles[3]: 進む,進む,戻す
+  legend[2]{color,label}:
+    "#16a34a",進む・完了
+    "#b87c2d",再確認
 ```
 ---
 数字つきの辺は、うすい色の帯に細い縁が付きます。`edge_opacity`（0〜1）で帯の濃さ、`edge_outline`（`#RRGGBB` か `auto`）で縁の色、`text_halo`（`none`・`weak`・`medium`・`strong`）で文字のふちの強さを決められます。`node_size` は節の大きさ（px）です。`width`・`height`・`font_size` は図の元の大きさと文字の大きさ（px）で、数字の置き場所もその大きさで決まります。
@@ -11317,7 +11361,7 @@ panel:
 | `needle` | `value`・`lo`・`hi`（`lo` ＜ `hi`、`value` はその間） | `title`、`unit`、`ticks`（省くと両端を含めて等間隔に5つ。書くなら 2〜50 個を小さい順に）、`value_format`、`tick_format` |
 | `clock` | `local_time`（時差つきの ISO 時刻） | `timezone`、`title`（`アナログ時計`。`""` で題なし） |
 | `matrix` | `x`・`y`・`z` | `title`、`x_title`、`y_title`、`color_range`、`axes`、`matrix_order`（`yx`）、`colorbar_title`、`annotations` |
-| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `none`・`spine`（`spine` と一緒に）・`center`（`center` と一緒に））、`node_labels`、`edge_labels`（2D は節点・線・ほかの数字に重なるものだけ自動で自分の辺の近くへずらす）、`node_colors`、`edge_colors`（16色まで）、`edge_widths`（辺ごとの太さ px、0.5〜16）、`node_size`（節の大きさ px、2〜32、既定 16）、`margin`（余白 px）、`edge_dashes`（辺ごとの線の種類）、`annotations`（2D だけ）、`center`（2D だけ。`positions`・`spine`・`layout` とは一緒に書けない）、`steps`（2D だけ。1〜64、1件は `from`・`to`（1〜16 個）・`text`、省ける `color`）、`layout`（`brain`）、`shell`、`legend`（色の意味 `{color, label}` の列を 1〜16 件、色は `node_colors`・`edge_colors` のどれか）、`legend_orientation`（凡例の並び `h`・`v`、`legend` と一緒に）、`edge_opacity`（辺と矢じりの透明度 0〜1、上の数字を読みやすくする。省くと `edge_labels` があれば 0.45 で `edge_widths` のない辺は 3 px、なければ 1 と 2 px）、`edge_outline`（辺・矢じり・自己ループの枠線の色 `#RRGGBB`、片側 2 px。線は透明度のぶん白へ寄せた不透明な色になり枠が透けない。`auto` は 2D で 4 px 以上の帯を閉じた 1 つの形（矢じりも同じ輪）にし、輪郭は自分の色相を 2 割暗くした 1 px、中は色相の本物の透明度 0.25（`edge_opacity` で変更）で下のページが透ける（4 px 未満は色相のまま透明度 0.45、破線は色そのまま、暗いページ＝明るい `ink` では輪郭を明るく）。2D で `edge_labels` があり `edge_opacity`・`edge_outline` を置かなければ `auto`、ほかは省くと枠なし。このとき節点名・辺の数字は種類ごとに WCAG 4.5:1 に届くまで文字色 `#1a1a1a`→縁取り（文字の輪郭）の弱・中・強のうち届くいちばん弱いものを機械的に足し、届く種類は縁取りなし。縁取りの色は文字色から遠い白か黒）、`text_halo`（縁取りの強さ `auto`・`none`・`weak`・`medium`・`strong`、既定 `auto`。`auto` のほかは 2D で `edge_labels` と一緒に）、`width`・`height`（2D の描画前に指定する正の整数 px、省略時 700×500）、`font_size`（1〜128 px、省略時 12。寸法・文字サイズを配置計算にも反映する。別の描画寸法では作り直し、CSS 拡大や描画後の layout 変更では再配置されない） |
+| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `none`・`spine`（`spine` と一緒に）・`center`（`center` と一緒に））、`node_labels`、`edge_labels`（2D は節点・線・ほかの数字に重なるものだけ自動で自分の辺の近くへずらす）、`styles`（図内の名前付き `color`、辺は任意の `dash`・`width`）、`node_styles`、`edge_styles`（節点・辺順の参照）、`node_colors`、`edge_colors`（16色まで）、`edge_widths`（辺ごとの太さ px、0.5〜16）、`node_size`（節の大きさ px、2〜32、既定 16）、`margin`（余白 px）、`edge_dashes`（辺ごとの線の種類）、`annotations`（2D だけ）、`center`（2D だけ。`positions`・`spine`・`layout` とは一緒に書けない）、`steps`（2D だけ。1〜64、1件は `from`・`to`（1〜16 個）・`text`、省ける `color`）、`layout`（`brain`）、`shell`、`legend`（色の意味 `{color, label}` の列を 1〜16 件、色は `node_colors`・`edge_colors` のどれか）、`legend_orientation`（凡例の並び `h`・`v`、`legend` と一緒に）、`edge_opacity`（辺と矢じりの透明度 0〜1、上の数字を読みやすくする。省くと `edge_labels` があれば 0.45 で `edge_widths` のない辺は 3 px、なければ 1 と 2 px）、`edge_outline`（辺・矢じり・自己ループの枠線の色 `#RRGGBB`、片側 2 px。線は透明度のぶん白へ寄せた不透明な色になり枠が透けない。`auto` は 2D で 4 px 以上の帯を閉じた 1 つの形（矢じりも同じ輪）にし、輪郭は自分の色相を 2 割暗くした 1 px、中は色相の本物の透明度 0.25（`edge_opacity` で変更）で下のページが透ける（4 px 未満は色相のまま透明度 0.45、破線は色そのまま、暗いページ＝明るい `ink` では輪郭を明るく）。2D で `edge_labels` があり `edge_opacity`・`edge_outline` を置かなければ `auto`、ほかは省くと枠なし。このとき節点名・辺の数字は種類ごとに WCAG 4.5:1 に届くまで文字色 `#1a1a1a`→縁取り（文字の輪郭）の弱・中・強のうち届くいちばん弱いものを機械的に足し、届く種類は縁取りなし。縁取りの色は文字色から遠い白か黒）、`text_halo`（縁取りの強さ `auto`・`none`・`weak`・`medium`・`strong`、既定 `auto`。`auto` のほかは 2D で `edge_labels` と一緒に）、`width`・`height`（2D の描画前に指定する正の整数 px、省略時 700×500）、`font_size`（1〜128 px、省略時 12。寸法・文字サイズを配置計算にも反映する。別の描画寸法では作り直し、CSS 拡大や描画後の layout 変更では再配置されない） |
 | `grid-height` | `matrix`（64×64 まで） | `title`、`connect`（`false`） |
 | `sankey` | `flows`（1〜256、1件は `source`・`target`・`value`） | `title`、`colors`（箱の名前ごとの色）、`value_format`（`.1f`） |
 | `waterfall` | `labels`・`values`（1〜64。同じ名前は1回だけ） | `title`、`measures`（段ごとに `relative`・`absolute`・`total`）、`y_title`、`value_format` |
@@ -21060,7 +21104,7 @@ estimate:
     t_山,娘が最も多い時刻（式・全時間）,"log_ratio_over_diff(k_B, k_A)",h
     t_図,娘が最も多い時刻（図・観測範囲内）,when_peak(b),h
     B_図,娘の最大の量（図・観測範囲内）,peak(b),%
-    B_max,娘の最大の量（式・全時間）,100*exp(-k_B*t_山),%
+    B_max,娘の最大の量（式・全時間）,100*'%'*exp(-k_B*t_山),%
   check:
     label: 娘の厳密解との差の最大
     formula: "gap(b, 100*k_A*exp_diff_ratio(k_A, k_B, t))"
@@ -21320,7 +21364,7 @@ estimate:
 
 ## 🧪 酸と塩基の滴定
 
-弱い酸に強い塩基を少しずつ足します。酸と塩基の量がそろう当量点で pH が急に上がります。半分だけ足した所の pH は pKa に等しくなります。初期値は酢酸です。
+弱い酸に強い塩基を少しずつ足します。酸と塩基の量がそろう当量点で pH が急に上がります。半分だけ足した所の pH は pKa に等しくなります。初期値は酢酸です。当量点の近似式では、塩の濃度を 1 mol/L で割った無次元比の常用対数を使います。
 
 ```toon
 C_"酸"*V_"酸" = C_"塩基"*V_"当量"
@@ -21357,7 +21401,7 @@ estimate:
     V_当量,当量点までの量,C_酸*V_酸/C_塩基,mL
     C_塩,当量点の塩の濃度,C_酸*V_酸/(V_酸 + V_当量),mol/L
     pH_半,半当量点の pH（図）,"at(ph, V_当量/2)",""
-    pH_当量,当量点の pH（近似式）,7 + (pKa + log10(C_塩))/2,""
+    pH_当量,当量点の pH（近似式）,7 + (pKa + log10(C_塩/(1*'mol/L')))/2,""
     pH_図,当量点の pH（図）,"at(ph, V_当量)",""
   check:
     label: 電荷のつり合いのずれ
@@ -21448,9 +21492,9 @@ estimate:
   values[3]{name,label,formula,unit}:
     境目,振動が始まる B,1 + A**2,""
     余り,境目からの差（正なら振動）,B - 境目,""
-    振れ幅,X の振れ幅（後半）,result(amplitude_x),""
+    振れ幅,X の振れ幅（全観測時間）,result(amplitude_x),""
   counted:
-    amplitude_x: 後半の X の最大 − 最小
+    amplitude_x: 全計算ステップの X の最大 − 最小
 ```
 
 ## 🧴 緩衝液の pH
@@ -22010,7 +22054,7 @@ estimate:
 
 ## 📦 混雑とあふれ
 
-毎ステップ荷物が届き、決まった数だけ処理します。余りは置き場にたまり、上限を超えた分は捨てられます。通信のルーターや窓口の行列と同じ形です。
+毎ステップ荷物が届き、決まった数だけ処理します。余りは置き場にたまり、上限を超えた分は捨てられます。通信のルーターや窓口の行列と同じ形です。あふれ始めるステップの式は、毎回の余りが正の場合だけ答えを出します。余りが 0 以下のときは — とし、実際にあふれるかは図で確認します。
 
 ```toon
 "余り" = "届く数" - "処理できる数"
@@ -22043,7 +22087,7 @@ estimate:
   y: 数
   values[4]{name,label,formula,unit}:
     余り,1回の余り,届く - 処理,個
-    いつ,あふれ始めるステップ（余りが正のとき）,"max(1, floor((置き場 - 届く)/余り) + 2)",回目
+    いつ,あふれ始めるステップ（余りが正のとき）,"max(floor((置き場 - 届く)/max(余り, 0)) + 2, 1)",回目
     あふれ,最後までにあふれた数,last(dropped),個
     割合,届いたうち、あふれた割合,あふれ/last(total_in)*100*'%',%
   check:
@@ -22231,7 +22275,7 @@ estimate:
 
 ## ⚖️ BMI と標準体重
 
-BMI は体重を身長の2乗で割った値です。標準体重は BMI が 22 になる体重で計算します。体格の目安で、健康の判定ではありません。
+BMI は体重を身長の2乗で割った値です。ここでは [厚生労働省「肥満と健康」](https://kennet.mhlw.go.jp/information/food/e-02-001.html) に掲載された一般成人の標準体重（BMI 22 に相当する体重）を計算します。薬剤ごとの理想体重・補正体重や小児の評価とは別です。体格の目安で、健康の判定や個人の目標体重・投与量を決めるものではありません。
 
 ```toon
 "BMI" = "体重"/"身長"^2

@@ -426,7 +426,14 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     screen = re.sub(r'<template\b.*?</template>', '', (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'), flags=re.S)
     kept += ''.join(re.findall(r'<style>(.*?)</style>', screen, flags=re.S))
     assert screen.count(rich.MANUSCRIPT_CSS) == 1 and rich.MANUSCRIPT_CSS not in panel
+    # 🧾 Native tables are projected by the screen host, never by the portable
+    # renderer. Compare the entire projected fragment, including its exact
+    # table body and canonical scroll wrapper, not a wrapper-stripped article.
+    from pswlib import render_market as market
+    assert market.scroll_markdown_tables(article) == article
+    assert not re.search(r'(<div class="ui-shell-scroll" data-ui-scroll="table"[^>]*>\s*){2}', article)
     for value in initial.values():
+        value = market.scroll_markdown_tables(value)
         # PSWB's outer view removes nested title tags, including a grid's
         # hover-only SVG titles. All the remaining rendered markup must match.
         published = re.sub(r'<title>[^<]*</title>', '', value)
