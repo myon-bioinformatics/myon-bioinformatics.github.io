@@ -2112,7 +2112,9 @@ def test_model_studio_spatial_workspace_drag_stow_recall_and_rotary_dial(molecul
         original_source = source.input_value()
 
         # Drag object on the SVG floor pad and confirm local shape is untouched.
-        stage_box = page.locator("#model-stage").bounding_box()
+        stage = page.locator("#model-stage")
+        stage.scroll_into_view_if_needed()
+        stage_box = stage.bounding_box()
         assert stage_box and stage_box["width"] >= 200
         cx, cy = stage_box["x"] + stage_box["width"] / 2, stage_box["y"] + stage_box["height"] / 2
         page.mouse.move(cx, cy)
@@ -2125,6 +2127,9 @@ def test_model_studio_spatial_workspace_drag_stow_recall_and_rotary_dial(molecul
         assert "(0, 0, 0)" not in moved_pose
 
         # Drag beyond the floor border into the stow rim (preserves object & pre-drag pose).
+        stage.scroll_into_view_if_needed()
+        stage_box = stage.bounding_box()
+        cx, cy = stage_box["x"] + stage_box["width"] / 2, stage_box["y"] + stage_box["height"] / 2
         page.mouse.move(cx + stage_box["width"] * 0.15, cy - stage_box["height"] * 0.1)
         page.mouse.down()
         page.mouse.move(stage_box["x"] + stage_box["width"] * 0.94, cy, steps=8)
@@ -2152,6 +2157,7 @@ def test_model_studio_spatial_workspace_drag_stow_recall_and_rotary_dial(molecul
         # Open rotary dial, drag digit '4' clockwise past stopper, release to commit, then apply.
         page.locator("#model-rotary-panel > summary").click()
         dial_svg = page.locator(".ui-rotary-svg")
+        dial_svg.scroll_into_view_if_needed()
         dial_box = dial_svg.bounding_box()
         hole_box = page.locator('[data-rotary-digit="4"]').bounding_box()
         dcx = dial_box["x"] + dial_box["width"] / 2
@@ -2173,7 +2179,9 @@ def test_model_studio_spatial_workspace_drag_stow_recall_and_rotary_dial(molecul
 
         # Save workspace as TOON (or JSON fallback) and confirm zero overflow / errors.
         save = page.locator('#tools-chrome [data-menu="save"]')
-        save.locator("> summary").click()
+        save_summary = save.locator("> summary")
+        save_summary.scroll_into_view_if_needed()
+        save_summary.click()
         with page.expect_download() as download:
             save.locator('[data-chrome-io-row]').get_by_role("button", name="💾 作業空間 TOON").click()
         assert download.value.suggested_filename in ("model-workspace.toon", "model-workspace.json")

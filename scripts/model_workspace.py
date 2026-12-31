@@ -738,7 +738,7 @@ def workspace_stage_html(words: dict[str, str]) -> str:
         '<g id="model-stage-objects"></g>'
         '</svg>'
         '</div>'
-        f'<div id="model-stowed" class="ui-model-stowed" aria-label="{esc["ws_stowed_label"]}" hidden></div>'
+        f'<div id="model-stowed" class="ui-model-stowed" role="region" aria-label="{esc["ws_stowed_label"]}" hidden></div>'
         '<div class="ui-model-dials">'
         f'<label class="ui-model-dial-item" for="model-yaw">{yaw_dial}'
         f'<span>{esc["dial_yaw"]}</span><output id="model-yaw-out" class="ui-model-dial-val">0°</output></label>'
