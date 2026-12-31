@@ -1112,7 +1112,7 @@ def test_plans_open_or_are_refused_by_the_page_s_own_check() -> None:
     assert kinds == set(re.search(r"\^\(([a-z|]+)\)-", page)[1].split("|"))   # extraKind's own list
     assert {mark["mark"] for mark in marks} == set(out["marks"])
     assert all(set(mark) == {"mark", *out["fields"]} for mark in marks)
-    read = set(re.findall(r"\bplan\??\.(\w+)", between(page, '$("video-open-plan").addEventListener', "\nhydrateVideoAppearances(")))
+    read = set(re.findall(r"\bplan\??\.(\w+)", between(page, "const openVideoPlan=async input=>{", "\nplanInput.addEventListener")))
     assert read - {"diagram_type", "diagram"} | {"appearance", "tracks"} <= {key for _, plan in plans for key in plan}
 
 
