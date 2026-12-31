@@ -697,6 +697,95 @@ def test_studio_has_one_tools_destination(browser, studio_origin, mobile, route)
         page.context.close()
 
 
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["terminal", "github-like"])
+def test_workshop_draws_round_face_header_preference(staged_chromium, request, width, theme):
+    """The actual TOON host accepts the face; the provider owns header persistence, fallback and reset."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}) as context:
+        page = context.new_page()
+        base = origin + "/tools/"
+        assert page.goto(base + "#round-face-studio").ok
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        settings.locator(":scope > summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        settings.locator(":scope > summary").click()
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        home = page.locator(".ui-chrome a.ui-world-home")
+        icon = home.locator("img.ui-world-favicon")
+        face = home.locator("svg[data-header-face]")
+        editor = page.locator("#round-face-studio-panel [data-face-preference='myon-portfolio']")
+        color = editor.locator("[data-face-color=head]")
+        toon = editor.locator("[data-face-toon]")
+        assert home.get_attribute("aria-label")
+        expect(home).to_have_attribute("href", "../index.html#tools")
+        expect(icon).to_be_visible()
+        expect(face).to_be_hidden()
+        expect(color).to_be_visible()
+        color.fill("#1565c0")
+        expect(face).to_be_visible(timeout=180000)
+        expect(face.locator('[fill="#1565c0"]')).to_have_count(1)
+        expect(icon).to_be_hidden()
+        expect(toon).to_have_value(re.compile("#1565c0"), timeout=180000)
+        preview = editor.locator("[data-face-preview] svg")
+        style = editor.locator("[data-face-edit=style]")
+        assert face.inner_html() == preview.inner_html()
+        for picked in ("solid", "kaomoji", "flat"):
+            style.select_option(picked)
+            if picked == "solid":
+                expect(face.locator(".ui-face-shadow")).to_have_count(1, timeout=180000)
+                expect(face.locator(".ui-face-light")).to_have_count(1)
+                expect(face.locator(".ui-face-shine")).to_have_count(1)
+            elif picked == "kaomoji":
+                expect(face.locator("text.ui-face-kaomoji")).to_have_count(1, timeout=180000)
+            else:
+                expect(face.locator(".ui-face-shadow, text.ui-face-kaomoji")).to_have_count(0, timeout=180000)
+                expect(face.locator('[fill="#1565c0"]')).to_have_count(1, timeout=180000)
+            assert face.inner_html() == preview.inner_html()
+        # Verify Solid selected by a style-only edit survives route changes and reload.
+        style.select_option("solid")
+        expect(face.locator(".ui-face-shadow")).to_have_count(1, timeout=180000)
+        expect(face.locator(".ui-face-light")).to_have_count(1)
+        expect(face.locator(".ui-face-shine")).to_have_count(1)
+        assert face.inner_html() == preview.inner_html()
+        label = editor.locator("[data-face-edit=label]")
+        label.fill("local-example-label")
+        expect(toon).to_have_value(re.compile("local-example-label"), timeout=180000)
+        stored = page.evaluate("localStorage.getItem('pswb-header-face:myon-portfolio')")
+        assert stored and "#1565c0" in stored and "local-example-label" not in stored
+        assert "<svg" not in stored and "<script" not in stored
+        toon.fill("not_a_face: true")
+        expect(editor.locator("[data-face-error]")).to_contain_text("TOONを読めません", timeout=180000)
+        expect(face.locator('[fill="#1565c0"]')).to_have_count(1)
+        assert page.evaluate("localStorage.getItem('pswb-header-face:myon-portfolio')") == stored
+        page.evaluate("location.hash = '#home'")
+        page.wait_for_function("uiViews.current === 'home'")
+        page.reload()
+        expect(face).to_be_visible()
+        expect(face.locator('[fill="#1565c0"]')).to_have_count(1)
+        expect(face.locator(".ui-face-shadow")).to_have_count(1)
+        expect(face.locator(".ui-face-light")).to_have_count(1)
+        expect(face.locator(".ui-face-shine")).to_have_count(1)
+        expect(icon).to_be_hidden()
+        home.click()
+        page.wait_for_url(origin + "/index.html#tools")
+        assert page.goto(base + "#round-face-studio").ok
+        expect(face).to_be_visible()
+        expect(color).to_have_value("#1565c0", timeout=180000)
+        expect(style).to_have_value("solid", timeout=180000)
+        expect(face.locator(".ui-face-shadow")).to_have_count(1)
+        assert face.inner_html() == preview.inner_html()
+        expect(label).to_have_value("")
+        editor.locator("[data-face-preference-reset]").click()
+        expect(icon).to_be_visible()
+        expect(face).to_be_hidden()
+        assert page.evaluate("localStorage.getItem('pswb-header-face:myon-portfolio')") is None
+        page.reload()
+        expect(icon).to_be_visible()
+        expect(face).to_be_hidden()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+
 @pytest.mark.parametrize("mobile", [False, True], ids=["desktop", "touch-390"])
 def test_heatmap_scene_opens_in_unified_editor_and_no_browser_tools_panel_remains(browser, studio_origin, mobile):
     page = _page(browser, studio_origin, mobile=mobile)
