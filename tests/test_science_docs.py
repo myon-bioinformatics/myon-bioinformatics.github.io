@@ -349,9 +349,11 @@ def test_the_workshops_steps_have_the_units_and_values_aoi_calculates() -> None:
             assert got == pytest.approx(names[row["name"]], rel=1e-9, abs=1e-12), (topic, row["name"], expression)
             checked.setdefault(topic, []).append(row["name"])
     finished = {(topic, name) for topic, names in checked.items() for name in names}
-    # Keep the established cohort separate from the later three models.
+    # Keep the established cohort, the later three physical models, and
+    # the separate symbolic frame/queue example independently accounted for.
     new_topics = {"magsafe", "central-force", "brunelleschi-dome"}
-    original_topics = set(specs) - new_topics
+    frame_topics = {"frame-queue-overflow"}
+    original_topics = set(specs) - new_topics - frame_topics
     old_finished = {row for row in finished if row[0] in original_topics}
     old_required = {row for row in required if row[0] in original_topics}
     old_remaining = {row for row in remaining if row[0] in original_topics}
@@ -359,12 +361,17 @@ def test_the_workshops_steps_have_the_units_and_values_aoi_calculates() -> None:
     assert len(old_finished) == 118 and len(old_required) == 17 and old_required <= old_finished
     assert len({k for k, _ in old_finished}) == 33 and len(old_remaining) == 20
     assert new_topics <= set(specs) and sum(len(specs[k]["values"]) for k in new_topics) == 12
-    new_finished = finished - old_finished
+    new_finished = {row for row in finished if row[0] in new_topics}
     new_remaining = {row: reason for row, reason in remaining.items() if row[0] in new_topics}
     assert len(new_finished) == 9, (new_finished, new_remaining)
     assert new_remaining == {("magsafe", "θ_w"): "literal definition",
                              ("brunelleschi-dome", "反転角"): "literal definition",
                              ("brunelleschi-dome", "推力"): "abs"}
+    assert frame_topics <= set(specs) and len(specs["frame-queue-overflow"]["values"]) == 3
+    assert {row for row in finished if row[0] in frame_topics} == {
+        ("frame-queue-overflow", "margin"), ("frame-queue-overflow", "t")}
+    assert {row: reason for row, reason in remaining.items() if row[0] in frame_topics} == {
+        ("frame-queue-overflow", "spill"): "max"}
     # The new thrust combines sin and abs; its independent check below handles abs.
     assert required - finished == {("brunelleschi-dome", "推力")}
     assert len(finished) + len(remaining) == sum(len(spec["values"]) for spec in specs.values())
@@ -403,6 +410,34 @@ def test_new_angle_topics_assumptions_and_remaining_values() -> None:
         spec = specs[topic]
         names, run = lab.worked(spec)
         assert abs(lab.number(spec["check"]["formula"], names, run)) <= tolerance
+
+
+def test_frame_queue_arithmetic_keeps_every_authored_observation() -> None:
+    """The fourth added topic is symbolic arithmetic, not a hardware/video reproduction."""
+    from fractions import Fraction
+
+    lab, specs = _estimates()
+    spec = specs["frame-queue-overflow"]
+    names, run = lab.worked(spec)
+    assert (names["L"], names["C"], names["F"], names["fps"]) == (86, 63, 3416, 60.0988)
+    assert (names["spill"], names["margin"]) == (23, -23)
+    assert names["t"] == pytest.approx(float(Fraction(3416) / Fraction("60.0988")), rel=1e-12)
+    assert names["t"] == pytest.approx(_aoi("3416/(60.0988 Hz) -> s"), rel=1e-12)
+    assert len(run.rows) == 161
+    for row, load in zip(run.rows, range(161), strict=True):
+        difference = load - 63
+        assert (row["L"], row["spill"], row["margin"]) == (
+            load, difference if difference > 0 else 0, -difference)
+    for capacity in (1, 63, 160):
+        for load in {0, capacity - 1, capacity, min(160, capacity + 1), 160}:
+            values, sweep = lab.worked(spec, {"C": capacity, "L": load})
+            difference = load - capacity
+            assert values["spill"] == (difference if difference > 0 else 0)
+            assert values["margin"] == -difference
+            assert lab.number(spec["check"]["formula"], values, sweep) == 0
+    # Scope stays limited to the written toy model and its arithmetic.
+    topic = next(topic for topic in lab.topics() if topic["id"] == spec["id"])
+    assert "実機での再現も未照合" in topic["prose"]
 
 
 def test_remaining_estimate_rows_have_separate_numeric_evidence() -> None:

@@ -153,7 +153,7 @@ tools[25]{id,in,title,text,text_en,from}:
   worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.,PySaiyanWeBoo OnTautoLogy
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・🔌 MCP を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, error hints and MCP with Python and LLMs.",markdown ascii_artist cli_args xprobe TalkCompress MAKIMONO Err-o-RoadRunner PySaiyanWeBoo
   motion,"",🎬 動画・GIF工房,Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末内で。,"Turn a Markdown+TOON manuscript's headings and figures into frames, time them with speech, SFX and images, then make a GIF or WebM locally.",markdown DRAgoWing MAKIMONO PySaiyanWeBoo
-  simulation,"",🪄 推定・推移工房,物理・化学・生命から資格試験の計算まで59題材。条件を動かすと、図と計算（式・途中の値・結果）が一緒に変わる。,"59 topics from physics to exam arithmetic: move a condition and the figure and its worked calculation change together.",FluidFullSpeedSimulation DRAgoWing MAKIMONO PySaiyanWeBoo SciSeqInfSuites Aoi
+  simulation,"",🪄 推定・推移工房,物理・化学・生命から資格試験の計算まで60題材。条件を動かすと、図と計算（式・途中の値・結果）が一緒に変わる。,"60 topics from physics to exam arithmetic: move a condition and the figure and its worked calculation change together.",FluidFullSpeedSimulation DRAgoWing MAKIMONO PySaiyanWeBoo SciSeqInfSuites Aoi
   listen-compose,"",🎵 音楽工房,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF.",SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   molecule,"",⚛️ 分子ビューア,分子のファイルか PDB ID を開いて立体を回し、📏 原子の距離を図に。ファイルは端末内だけ。,"Open a molecule file or PDB ID, rotate it, and chart atomic distances. Files stay on your device.",MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   pyramid-sort-wave,"",🔺 アルゴリズム可視化工房,48本の棒を18種のソートで並べ替え、同じ表示で途中の状態と操作回数を確認する。,"Sort 48 bars using 18 algorithms and inspect states and operation counts in the same display.",PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing ONTO Aoi
@@ -20744,7 +20744,7 @@ graph:
     readings,unit,measuredIn,Unit
     values,uses,uses,Quantity
     values,reads,uses,Reading
-library[59]{case,category,note}:
+library[60]{case,category,note}:
   heat,physics,熱が広がって縁から逃げる様子を色で見て、冷める速さを式で見積もる
   orbit,physics,三体の軌道の乱れとエネルギー保存を3Dで見る
   beat,physics,2つの音の差で音量がふくらむうなりを、聞いて数えて確かめる
@@ -20787,6 +20787,7 @@ library[59]{case,category,note}:
   fluidized-filter,earth,流動性ろ材とロールろ材のろ過を比べる
   queue,systems,入る量が処理を超えたとき、いつ満杯になってあふれるかを見る
   bottleneck-queue,systems,上限を超えた分が滞留し、総量が保存されるのを見る
+  frame-queue-overflow,systems,容量を超えた積載が隣へあふれる境目と、フレームの秒換算を見る
   first-order-relaxation,systems,時定数 τ で、放電などの減り方の速さを比べる
   brown,probability,粒の散らばりから拡散係数を推定し、本当の値と比べる
   selection,probability,わずかな有利さが、何世代で集団に広まるかを見る
@@ -21322,6 +21323,43 @@ estimate:
     label: 反転角でのフープ力の大きさ
     formula: abs(at(Nθ, 51.83))
     unit: kN/m
+```
+
+## 🎮 フレームとキューの溢れ
+
+画面更新のキューに容量を超えて積むと、超えた分は隣の領域へあふれます。ここでは ROM・素材・実アドレスを使わない玩具モデルで、積載量に対する溢れ量と、フレーム数を秒へ換算する算術を見ます。既定値は、報道で伝えられた容量 63 個へ 86 個を積む例と、公開ムービーの 3,416 フレームです。3,416 フレームを 60.0988 Hz で割ると約 56.84 秒になります。これは一次出典の数値の算術確認であり、動画本編の映像・音声は未確認、実機での再現も未照合です。下限証明の値も時点差があるため、ここでは扱いません。
+
+```toon
+spill = max(0, L - C)
+```
+
+```toon
+t = F/fps
+```
+
+```toon
+estimate:
+  id: frame-queue-overflow
+  x:
+    key: L
+    label: 積載量
+    unit: 個
+  params[4]{name,label,unit,value,min,max,step}:
+    L,📥 積載量,個,86,0,160,1
+    C,📦 キュー容量,個,63,1,160,1
+    F,🎞️ フレーム数,"",3416,0,20000,1
+    fps,⏱️ フレームレート,Hz,60.0988,30,120,0.01
+  lines[2]{key,label,unit}:
+    spill,隣へあふれる量,個
+    margin,容量までの余裕,個
+  values[3]{name,label,formula,unit}:
+    spill,隣へあふれる量,"max(0, L - C)",個
+    margin,容量までの余裕,C - L,個
+    t,フレーム数の秒換算,F/fps,s
+  check:
+    label: 容量ちょうどでの溢れ量
+    formula: abs(at(spill, C))
+    unit: 個
 ```
 
 ## 🧪 酸と塩基の滴定
@@ -22404,7 +22442,7 @@ estimate:
 
 計算はこのページの中で行い、入れた数はどこにも送りません。数値はモデルの計算結果で、実測ではありません。
 
-59題材の条件・式・値は、知識グラフ（[TOON](https://myon-bioinformatics.github.io/docs/knowledge-graph.toon)・[Turtle](https://myon-bioinformatics.github.io/docs/knowledge-graph.ttl)）でも読めます。
+60題材の条件・式・値は、知識グラフ（[TOON](https://myon-bioinformatics.github.io/docs/knowledge-graph.toon)・[Turtle](https://myon-bioinformatics.github.io/docs/knowledge-graph.ttl)）でも読めます。
 
 ## 💡 ヒント
 
