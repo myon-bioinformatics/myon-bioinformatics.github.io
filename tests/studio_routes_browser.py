@@ -64,10 +64,12 @@ def turn_dial(page, panel, symbol, part=None, cdp=None, cam=None, observe_stoppe
     page.wait_for_timeout(400)                                                     # the plate has sprung back
     if observe_stopper:
         panel.locator(".ui-rotary-dial-plate").evaluate("""el => {
-            const ready = () => el.getAttribute('data-rotary-ready') === 'true';
-            el._testReachedStopper = ready();
+            // The canonical rotary control toggles a boolean HTML attribute: presence, not 'true'.
+            const ready = () => el.hasAttribute('data-rotary-ready');
+            if (ready()) throw new Error('rotary stopper still set before gesture');
+            el._testReachedStopper = false;
             el._testStopperObserver = new MutationObserver(records => {
-                if (ready() || records.some(r => r.oldValue === 'true')) el._testReachedStopper = true;
+                if (ready() || records.some(r => r.oldValue !== null)) el._testReachedStopper = true;
             });
             el._testStopperObserver.observe(el, {attributes: true, attributeOldValue: true,
                 attributeFilter: ['data-rotary-ready']});
