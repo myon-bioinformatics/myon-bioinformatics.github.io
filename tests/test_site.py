@@ -8482,6 +8482,7 @@ def test_a_source_that_loses_its_sentence_holds_the_estimate(guide):
     assert tool.results(tool.Guide(published), state)["likely"][0]["amounts"] == []
     cards = tool.view(tool.Guide(published), state, tool.guide_words())["cards"]
     assert "data-guide-detail" in cards and "data-guide-source-state=\"unmatched\"" in cards
+    assert "ページの基準日: 基準日未確認（最新とは限りません）" in cards   # 🧭 an empty as_of is shown unverified, never silently current (#1100)
     assert "200,000" not in cards and "20万円" not in cards
     unknown = tool.published(data, {})["programs"][0]
     unread = tool.published(data, away)["programs"][0]
