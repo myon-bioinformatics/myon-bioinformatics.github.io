@@ -1,13 +1,16 @@
-"""Portfolio mesh editor and its desk: native Plotly mesh3d data, not a second 3D engine.
-
-Four parts that do not know each other's insides, so a tracked hand or a voice can join later without a second state:
-shape (``shapes``: meshes in their own coordinates, never rewritten), state (``DESK``: where each object stands, pure functions
-over plain data), input (PySaiyanWeBoo's ``hand.js`` gives points, a point becomes a ray, buttons and words become the same
-operations) and drawing (Plotly, handed the shape with its place applied just before each frame)."""
+"""Portfolio mesh editor: native Plotly mesh3d data, not a second 3D engine."""
 import html
 import json
 from pathlib import Path
 import runpy
+
+from scripts.model_workspace import (
+    ROTARY_DIAL_CSS,
+    ROTARY_DIAL_JS,
+    WORKSPACE_CSS,
+    WORKSPACE_JS,
+    workspace_stage_html,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "docs/site.md#model-studio"
@@ -20,18 +23,10 @@ CSS = """
 [data-model-workspace]>*{min-width:0}
 #model-view{width:100%;height:clamp(240px,48vh,480px);min-height:240px;min-width:0;overflow:hidden}
 #model-view[data-state]{display:grid;place-items:center;box-sizing:border-box;padding:16px;text-align:center;border:1px dashed var(--ui-border,#8888);border-radius:8px}
-#model-status,#model-said{text-wrap:balance}
-#model-view:not([data-state]){touch-action:none}
-#model-tools,#model-objects,#model-words{display:flex;gap:.5rem;min-width:0;margin-top:.5rem}
-#model-tools,#model-objects{overflow-x:auto;padding:2px}
-#model-tools .ui-button,#model-objects .ui-button{flex:none;min-width:44px;min-height:44px;white-space:nowrap}
-#model-objects .ui-button[aria-pressed=true]{outline:2px solid var(--ui-accent);outline-offset:-2px}
-#model-objects .ui-button[data-away]{border-style:dashed}
-#model-words .ui-input{flex:1;min-width:0;min-height:44px;box-sizing:border-box}
-#model-words .ui-button{min-width:44px;min-height:44px}
-#model-view[data-leaving]{opacity:.6}
-#model-said{margin:.5rem 0 0;min-height:1.5em}
+#model-status{text-wrap:balance}
 #model-format:empty{display:none}
+#model-view:not([data-state]){touch-action:none}
+#model-view[data-leaving]{opacity:.6}
 #model-source{width:100%;box-sizing:border-box;resize:vertical;font-family:var(--ui-font-mono)}
 /* Observation desk: the existing input, toolbar and status form one card.
    Both live regions retain their native nodes and DOM order. */
@@ -62,14 +57,16 @@ CSS = """
 # (including orbit controls, lighting, projection, export) belongs to Plotly.
 VALIDATE = r"""
 const format = text => /^[{[]/.test(text.trimStart()) ? "json" : "toon";
-async function readText(text) {
+async function mesh(text) {
   if (new TextEncoder().encode(text).length > limit) throw Error(words.too_large);
-  if (format(text) === "json") { try { return JSON.parse(text); } catch { throw Error(words.invalid); } }
-  const decoded = await decodeToon(text);
-  if (decoded === null) throw Error(words.invalid);
-  return decoded;
-}
-function checkMesh(data) {
+  let data;
+  if (format(text) === "json") {
+    try { data = JSON.parse(text); } catch { throw Error(words.invalid); }
+  } else {
+    const decoded = await decodeToon(text);
+    if (decoded === null) throw Error(words.invalid);
+    data = decoded;
+  }
   if (!data || typeof data !== "object" || Object.keys(data).length !== keys.length ||
       !keys.every(key => Object.hasOwn(data, key)) || data.type !== "mesh3d") throw Error(words.invalid);
   const axes = ["x", "y", "z"], faces = ["i", "j", "k"];
@@ -81,173 +78,10 @@ function checkMesh(data) {
         new Set([n, data.j[p], data.k[p]]).size !== 3)) throw Error(words.invalid);
   return data;
 }
-const mesh = async text => checkMesh(await readText(text));
-"""
-# 🧰 The desk's state and rules, with no DOM, Plotly or clock: a desk is {objects, shapes, picked}; every operation gives a new desk and leaves the old
-# one as it was, so undo is the list of desks. An object is {id, name, shape, at, turn, scale, away}: its mesh stays in ``shapes`` untouched.
-DESK = r"""
-const tidy = n => +n.toFixed(4) || 0;
-const NEW = {at: [0, 0, 0], turn: [0, 0, 0], scale: 1, away: false};
-const MOST = 24;
-/** The extent of a mesh and its foot: the middle of its base, which it turns and grows about, so it stays standing. */
-const extents = new WeakMap();
-function extent(mesh) {
-  if (!extents.has(mesh)) {
-    const low = [mesh.x, mesh.y, mesh.z].map(list => Math.min(...list)), high = [mesh.x, mesh.y, mesh.z].map(list => Math.max(...list));
-    extents.set(mesh, {size: high.map((n, a) => n - low[a]), foot: [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, low[2]]});
-  }
-  return extents.get(mesh);
-}
-function spin([x, y, z], turn) {   // degrees about x, then y, then z
-  const [[ca, sa], [cb, sb], [cc, sc]] = turn.map(d => [Math.cos(d * Math.PI / 180), Math.sin(d * Math.PI / 180)]);
-  [y, z] = [y * ca - z * sa, y * sa + z * ca]; [x, z] = [x * cb + z * sb, z * cb - x * sb];
-  return [x * cc - y * sc, x * sc + y * cc, z];
-}
-/** The mesh where the object stands: new x, y, z; the shape's own arrays when it was never moved. */
-const stood = new WeakMap();   // an object's record never changes, so its corners are worked out once
-function placed(mesh, one) {
-  if (one.scale === 1 && ![...one.at, ...one.turn].some(Boolean)) return mesh;
-  if (stood.has(one)) return stood.get(one);
-  const {foot} = extent(mesh), out = {x: [], y: [], z: []};
-  mesh.x.forEach((_, n) => { const p = spin([mesh.x[n] - foot[0], mesh.y[n] - foot[1], mesh.z[n] - foot[2]].map(v => v * one.scale), one.turn);
-    out.x.push(p[0] + foot[0] + one.at[0]); out.y.push(p[1] + foot[1] + one.at[1]); out.z.push(p[2] + foot[2] + one.at[2]); });
-  stood.set(one, out);
-  return out;
-}
-const stand = (desk, one) => extent(desk.shapes[one.shape]).foot.map((n, a) => n + one.at[a]);   // where its foot is now
-const here = desk => desk.objects.filter(one => !one.away);
-const change = (desk, ids, how) => ({...desk, objects: desk.objects.map(one => ids.includes(one.id) ? {...one, ...how(one)} : one)});
-/** The part of space the desk shows: a square around the first object's foot, three of the widest shape across, larger only when something stands further out. */
-function room(desk) {
-  const all = desk.objects.map(one => ({one, ...extent(desk.shapes[one.shape])}));
-  const mid = all[0]?.foot ?? [0, 0, 0], wide = Math.max(...all.map(({size}) => Math.max(...size)), 1e-6);
-  const far = Math.max(...here(desk).flatMap(one => { const at = stand(desk, one); return [Math.abs(at[0] - mid[0]), Math.abs(at[1] - mid[1])]; }), 0);
-  const side = Math.max(3 * wide, 2.2 * far), feet = here(desk).map(one => stand(desk, one)[2]);
-  const top = Math.max(...here(desk).map(one => stand(desk, one)[2] + Math.max(...extent(desk.shapes[one.shape]).size) * one.scale), mid[2]);
-  return {mid, side, low: Math.min(mid[2], ...feet), high: Math.max(mid[2] + .6 * side, top)};
-}
-const inside = ({mid, side}, at) => Math.max(Math.abs(at[0] - mid[0]), Math.abs(at[1] - mid[1])) <= side * .45;
-/** 📐 A ray through a point of the view, from the drawn view's own matrix (column-major 4×4); nx and ny run -1..1, ny up. An XR hand's ray has the same form. */
-function ray(matrix, nx, ny) {
-  const rows = [0, 1, 2, 3].map(r => [0, 1, 2, 3].map(c => matrix[c * 4 + r])), solve = goal => {
-    const m = rows.map((row, n) => [...row, goal[n]]);
-    for (let c = 0; c < 4; c++) {
-      const best = [0, 1, 2, 3].slice(c).reduce((a, b) => Math.abs(m[b][c]) > Math.abs(m[a][c]) ? b : a, c); [m[c], m[best]] = [m[best], m[c]];
-      for (let n = 0; n < 4; n++) if (n !== c) { const by = m[n][c] / m[c][c]; for (let k = c; k < 5; k++) m[n][k] -= by * m[c][k]; }
-    }
-    const [x, y, z, w] = m.map((row, n) => row[4] / row[n]); return [x / w, y / w, z / w];
-  };
-  const from = solve([nx, ny, -1, 1]), to = solve([nx, ny, 1, 1]), way = to.map((n, a) => n - from[a]), long = Math.hypot(...way);
-  return {from, way: way.map(n => n / long)};
-}
-/** ✋ The nearest object that a ray meets: {id, at}, or null. The first of ``rays`` that meets one decides, so a ring of rays around a finger forgives a near miss. */
-function pick(desk, rays) {
-  for (const {from, way} of rays) {
-    let best = null;
-    for (const one of here(desk)) {
-      const mesh = desk.shapes[one.shape], {x, y, z} = placed(mesh, one);
-      mesh.i.forEach((a, n) => {   // Möller–Trumbore
-        const b = mesh.j[n], c = mesh.k[n], u = [x[b] - x[a], y[b] - y[a], z[b] - z[a]], v = [x[c] - x[a], y[c] - y[a], z[c] - z[a]];
-        const h = [way[1] * v[2] - way[2] * v[1], way[2] * v[0] - way[0] * v[2], way[0] * v[1] - way[1] * v[0]], det = u[0] * h[0] + u[1] * h[1] + u[2] * h[2];
-        if (Math.abs(det) < 1e-12) return;
-        const s = [from[0] - x[a], from[1] - y[a], from[2] - z[a]], p = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / det;
-        const q = [s[1] * u[2] - s[2] * u[1], s[2] * u[0] - s[0] * u[2], s[0] * u[1] - s[1] * u[0]];
-        const w = (way[0] * q[0] + way[1] * q[1] + way[2] * q[2]) / det, t = (v[0] * q[0] + v[1] * q[1] + v[2] * q[2]) / det;
-        if (p >= 0 && w >= 0 && p + w <= 1 && t > 0 && t < (best?.t ?? Infinity)) best = {id: one.id, t, at: from.map((o, axis) => o + way[axis] * t)};
-      });
-    }
-    if (best) return {id: best.id, at: best.at};
-  }
-  return null;
-}
-/** ✋ Holding: from the desk and the point it was taken at, follow a ray. Seen from above it slides at the height it was taken; seen from the side, in the
- * upright plane that faces the viewer. ``leaving`` says that letting go here puts it away. */
-function follow(desk, {id, at}, {from, way}, first) {
-  const one = desk.objects.find(o => o.id === id), space = room(desk), flat = Math.abs(first.way[2]) > .2;
-  const normal = flat ? [0, 0, 1] : [first.way[0], first.way[1], 0], toward = normal.reduce((sum, n, a) => sum + n * way[a], 0);
-  const t = normal.reduce((sum, n, a) => sum + n * (at[a] - from[a]), 0) / toward;
-  if (!(t > 0) || !Number.isFinite(t)) return {desk: null, leaving: true};
-  const go = at.map((n, a) => one.at[a] + from[a] + way[a] * t - n);
-  if (!flat) go[2] = Math.max(go[2], space.low - extent(desk.shapes[one.shape]).foot[2]);
-  const next = change(desk, [id], () => ({at: go.map(tidy)}));
-  return {desk: next, leaving: !inside(space, stand(next, next.objects.find(o => o.id === id)))};
-}
-const stow = (desk, ids) => change(desk, ids, () => ({away: true}));
-const recall = (desk, ids) => ({...change(desk, ids, () => ({away: false})), picked: ids.at(-1) ?? desk.picked});
-const grow = (desk, id, by, from = 1) => change(desk, [id], () => ({scale: Math.min(1000, Math.max(.001, +(from * by).toPrecision(4)))}));
-const face = (desk, id, axis, degrees) => change(desk, [id], one => ({turn: one.turn.map((n, a) => a === axis ? tidy(((degrees + 180) % 360 + 360) % 360 - 180) : n)}));
-function unique(names, name) { let said = name; for (let n = 2; names.includes(said); n++) said = `${name} ${n}`; return said; }
-function add(desk, name, mesh, more = {}) {
-  const id = Math.max(0, ...desk.objects.map(one => one.id)) + 1, had = Object.keys(desk.shapes).find(key => desk.shapes[key] === mesh);
-  const shape = had ?? "s" + (Math.max(0, ...Object.keys(desk.shapes).map(key => +key.slice(1))) + 1);
-  return {objects: [...desk.objects, {...NEW, ...more, id, name: unique(desk.objects.map(one => one.name), name), shape}], shapes: {...desk.shapes, [shape]: mesh}, picked: id};
-}
-/** A new shape for one object: its place, turn and size stay, and an object that shared the old shape keeps it. */
-function reshape(desk, id, mesh, name) {
-  const shape = "s" + (Math.max(0, ...Object.keys(desk.shapes).map(key => +key.slice(1))) + 1);
-  const objects = desk.objects.map(one => one.id === id ? {...one, shape, name: name ? unique(desk.objects.filter(o => o !== one).map(o => o.name), name) : one.name} : one);
-  return {...desk, objects, shapes: Object.fromEntries(Object.entries({...desk.shapes, [shape]: mesh}).filter(([key]) => objects.some(one => one.shape === key)))};
-}
-function double(desk, id) {
-  const one = desk.objects.find(o => o.id === id), mesh = desk.shapes[one.shape], step = Math.max(...extent(mesh).size) * one.scale * 1.25;
-  return add(desk, one.name.replace(/ \d+$/, ""), mesh, {turn: one.turn, scale: one.scale, at: [tidy(one.at[0] + step), one.at[1], one.at[2]]});
-}
-/** Side by side at one even gap, in the order they stand, about their middle. */
-function line(desk, ids, axis, gap) {
-  const row = desk.objects.filter(one => ids.includes(one.id)).map(one => ({id: one.id, at: stand(desk, one), wide: Math.max(...extent(desk.shapes[one.shape]).size) * one.scale}))
-    .sort((a, b) => a.at[axis] - b.at[axis]), step = gap ?? Math.max(...row.map(one => one.wide)) * 1.25, across = 1 - axis;
-  const mean = a => row.reduce((sum, one) => sum + one.at[a], 0) / row.length, mid = [mean(0), mean(1)];
-  return change(desk, ids, one => { const n = row.findIndex(o => o.id === one.id), at = [...one.at];
-    at[axis] = tidy(at[axis] + mid[axis] + (n - (row.length - 1) / 2) * step - row[n].at[axis]); at[across] = tidy(at[across] + mid[across] - row[n].at[across]); return {at}; });
-}
-/** 💬 Words into the same operations: {op, desk} (undo and redo are the caller's), or {op: null} when they are not understood. ``say`` is the manuscript's table of
- * words, read from the top; ``right`` is the desk's axis and sign that points right on the screen. A name takes the objects it names, else the picked one. */
-function told(desk, text, say, right = [0, 1]) {
-  let rest = text.normalize("NFKC").toLowerCase().trim();
-  const named = [], plain = one => one.name.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N} ]/gu, "").trim();
-  for (const one of [...desk.objects].sort((a, b) => plain(b).length - plain(a).length)) if (plain(one) && rest.includes(plain(one))) { named.push(one.id); rest = rest.replaceAll(plain(one), " "); }
-  const all = /全部|全て|すべて|みんな/.test(rest), numbers = (rest.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number), [n] = numbers;
-  const spots = [...rest.matchAll(/([xyz])\s*(?:=|:|は|を)?\s*(-?\d+(?:\.\d+)?)/g)].map(m => ["xyz".indexOf(m[1]), +m[2]]);
-  const op = spots.length && !/度|軸/.test(rest) ? "place" : say.find(row => row.words.split(" ").some(word => rest.includes(word)))?.op ?? null;
-  const present = here(desk).map(one => one.id), away = desk.objects.filter(one => one.away).map(one => one.id), picked = present.includes(desk.picked) ? [desk.picked] : present.slice(-1);
-  const ids = named.length ? named.filter(id => present.includes(id)) : all ? present : picked, done = next => ({op, desk: next, count: ids.length});
-  if (op === "undo" || op === "redo" || op === null) return {op};
-  if (op === "recall") { const back = named.length ? named.filter(id => away.includes(id)) : away; return {op, desk: recall(desk, back), count: back.length}; }
-  if (op === "line") { const row = named.length > 1 ? ids : present, axis = /縦|奥/.test(rest) ? 1 - right[0] : right[0]; return row.length > 1 && !(n <= 0) ? {op, desk: line(desk, row, axis, n), count: row.length} : {op, desk, count: 0}; }
-  if (!ids.length) return {op, desk, count: 0};
-  if (op === "stow") return done(stow(desk, ids));
-  if (op === "reset") return done(change(desk, ids, () => ({at: [0, 0, 0], turn: [0, 0, 0], scale: 1})));
-  if (op === "copy") return desk.objects.length < MOST ? {op, desk: double(desk, ids[0]), count: 1} : {op, desk, count: 0};
-  if (op === "floor") return done(change(desk, ids, one => ({at: [one.at[0], one.at[1], tidy(room(desk).mid[2] - extent(desk.shapes[one.shape]).foot[2])]})));
-  if (op === "place") return done(change(desk, ids, one => { const at = [...one.at], {foot} = extent(desk.shapes[one.shape]); for (const [axis, to] of spots) at[axis] = tidy(to - foot[axis]); return {at}; }));
-  if (op === "turn") {
-    const axis = Math.max("xyz".indexOf(/([xyz])\s*軸/.exec(rest)?.[1] ?? "z"), 0), by = (n ?? 45) * (/左|反時計/.test(rest) || axis < 2 ? 1 : -1);   // from above, clockwise unless told
-    return done(ids.reduce((next, id) => face(next, id, axis, /向き|角度/.test(rest) && n !== undefined ? n : desk.objects.find(one => one.id === id).turn[axis] + by), desk));
-  }
-  if (op === "scale") {
-    const by = n ?? (/半分/.test(rest) ? .5 : /小さ/.test(rest) ? .8 : 1.25);
-    return by > 0 ? done(ids.reduce((next, id) => grow(next, id, by, /倍率/.test(rest) ? 1 : desk.objects.find(one => one.id === id).scale), desk)) : {op, desk, count: 0};
-  }
-  const step = n ?? room(desk).side / 10, [axis, sign] = right, back = axis === 0 ? [1, sign] : [0, -sign];   // back: a quarter turn left of right, seen from above
-  const [on, way] = /上/.test(rest) ? [2, 1] : /下/.test(rest) ? [2, -1] : /右/.test(rest) ? [axis, sign] : /左/.test(rest) ? [axis, -sign] : /奥/.test(rest) ? back : [back[0], -back[1]];
-  return done(change(desk, ids, one => ({at: one.at.map((v, a) => a === on ? tidy(v + way * step) : v)})));
-}
-/** 📜 The desk as a file: shapes as they are, one row an object; and back, checked. */
-const filed = desk => ({type: "desk", objects: desk.objects.map(({name, shape, at, turn, scale, away}) => ({name, shape, x: at[0], y: at[1], z: at[2],
-  turn_x: turn[0], turn_y: turn[1], turn_z: turn[2], scale, away})), shapes: desk.shapes});
-function opened(data, checkMesh) {
-  const fields = ["name", "shape", "x", "y", "z", "turn_x", "turn_y", "turn_z", "scale", "away"], {objects, shapes} = data;
-  if (Object.keys(data).length !== 3 || !Array.isArray(objects) || !objects.length || objects.length > MOST || !shapes || typeof shapes !== "object" || Array.isArray(shapes)) return null;
-  for (const [key, mesh] of Object.entries(shapes)) { if (!/^s\d{1,6}$/.test(key) || !objects.some(one => one?.shape === key)) return null; checkMesh(mesh); }
-  for (const one of objects) if (!one || typeof one !== "object" || Object.keys(one).length !== fields.length || !fields.every(key => Object.hasOwn(one, key)) || !Object.hasOwn(shapes, one.shape) ||
-      typeof one.name !== "string" || !one.name.trim() || one.name.length > 40 || typeof one.away !== "boolean" || !fields.slice(2, 9).every(key => Number.isFinite(one[key])) || !(one.scale > 0)) return null;
-  if (new Set(objects.map(one => one.name)).size !== objects.length) return null;
-  return {objects: objects.map((one, n) => ({id: n + 1, name: one.name, shape: one.shape, at: [one.x, one.y, one.z], turn: [one.turn_x, one.turn_y, one.turn_z], scale: one.scale, away: one.away})),
-          shapes, picked: objects.findIndex(one => !one.away) + 1 || 1};
-}
 """
 SCRIPT = r"""
 import {downloadText} from "./vendor/pswb/js/records.js";
+import {bindDial, dialAngle} from "./vendor/pswb/js/dial.js";
 import {bindHand} from "./vendor/pswb/js/hand.js";
 import {keeper} from "./vendor/pswb/js/ui.js";
 const home = document.getElementById("model-source").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
@@ -271,10 +105,18 @@ async function decodeToon(text) {
   }
 }
 const keys = ["type", "x", "y", "z", "i", "j", "k"];
-""" + VALIDATE + DESK + r"""
-let saved, plotly, webgl, revision = 0;
+""" + VALIDATE + r"""
+""" + WORKSPACE_JS + ROTARY_DIAL_JS + r"""
+let saved, workspace, plotly, webgl, revision = 0, syncingDials = false, resetWorkspaceOnRender = false, drawn, held = null, drag = null;
+const [keptWorkspace, keepWorkspace] = keeper("pswb-drafts:myon-portable-model-desk");   // ♻️ the workspace as this browser last had it
 const unit = $("unit"), ground = $("ground"), inspectBtn = $("inspect");
-const saveGlb = $("save-glb"), saveStl = $("save-stl"), metrics = $("metrics");
+const saveGlb = $("save-glb"), saveStl = $("save-stl"), saveWs = $("save-workspace"), metrics = $("metrics");
+const stage = $("stage"), stageObjects = $("stage-objects"), stowedTray = $("stowed");
+const poseOut = $("pose-summary"), addObjBtn = $("add-obj"), stowBtn = $("stow");
+const recallBtn = $("recall"), undoBtn = $("undo"), redoBtn = $("redo"), resetBtn = $("reset-pose");
+const yawInput = $("yaw"), yawOut = $("yaw-out"), scaleInput = $("scale"), scaleOut = $("scale-out");
+const cmdForm = $("cmd-form"), cmdInput = $("cmd"), rotaryPanel = $("rotary-panel");
+const rotaryOut = $("rotary-out"), rotaryApply = $("rotary-apply");
 const askMesh = (op, input) => new Promise((resolve, reject) => {
   if (home.dispatchEvent(new CustomEvent("ui-toon", {bubbles: true, cancelable: true, detail: {op, input, resolve, reject}}))) reject(Error("no mesh host"));
 });
@@ -312,45 +154,234 @@ function showMetrics(info) {
 // 🧊 Plotly's mesh3d needs WebGL; without it Plotly writes its own notice in the frame and does not throw, so ask the browser once.
 const hasWebgl = () => webgl ??= (() => { const gl = document.createElement("canvas").getContext("webgl");
   gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); })();
+const isValidMeshObj = data => Boolean(
+  data && typeof data === "object" && Object.keys(data).length === keys.length &&
+  keys.every(key => Object.hasOwn(data, key)) && data.type === "mesh3d" &&
+  ["x", "y", "z"].every(key => Array.isArray(data[key]) && data[key].length === data.x.length && data[key].every(Number.isFinite)) &&
+  data.x.length >= 3 && data.x.length <= 1000 &&
+  ["i", "j", "k"].every(key => Array.isArray(data[key]) && data[key].length === data.i.length &&
+    data[key].every(n => Number.isInteger(n) && n >= 0 && n < data.x.length)) &&
+  data.i.length > 0 && data.i.length <= 2000 &&
+  data.i.every((n, p) => new Set([n, data.j[p], data.k[p]]).size === 3)
+);
+const selectedObj = () => workspace ? workspace.objects.find(o => o.id === workspace.selected) ?? workspace.objects[0] : undefined;
+const currentExportMesh = () => {
+  const obj = selectedObj();
+  return obj ? applyPoseToMesh(obj.shape, obj.pose) : saved;
+};
+const sayWsMessage = key => {
+  const map = {
+    copied: "ws_copied", moved: "ws_moved", rotated: "ws_rotated", scaled: "ws_scaled",
+    stowed: "ws_stowed", recalled: "ws_recalled", recalled_all: "ws_recalled_all",
+    aligned: "ws_aligned", reset: "ws_reset_done", undone: "ws_undone",
+    redone: "ws_redone", selected: "ws_selected", shape_updated: "ws_shape_updated",
+    no_undo: "ws_err_no_undo", no_redo: "ws_err_no_redo", none_stowed: "ws_err_none_stowed",
+    already_stowed: "ws_err_already_stowed", too_many_objects: "ws_err_too_many",
+    none_active: "ws_err_none_active",
+  };
+  if (map[key]) say(map[key]);
+};
 function clearSave() {
   saved = undefined;
-  save.hidden = inspectBtn.hidden = saveGlb.hidden = saveStl.hidden = true;
+  save.hidden = inspectBtn.hidden = saveGlb.hidden = saveStl.hidden = saveWs.hidden = true;
   clearMetrics();
 }
 function prepareSave(data) {
   saved = data;
-  save.hidden = inspectBtn.hidden = saveGlb.hidden = saveStl.hidden = false;
+  save.hidden = inspectBtn.hidden = saveGlb.hidden = saveStl.hidden = saveWs.hidden = false;
+}
+function syncSourceFromSelected() {
+  const obj = selectedObj();
+  if (!obj) return;
+  const text = JSON.stringify(obj.shape, null, 2);
+  prepareSave(obj.shape);
+  drawn = source.value = text;
+  source.dispatchEvent(new Event("input", {bubbles: true}));   // the kept draft follows what is shown
+  formatLabel.textContent = "JSON";
+}
+const SVG_NS = "http://www.w3.org/2000/svg";
+function paintStage() {
+  if (!workspace || !stageObjects) return;
+  const active = workspace.objects.filter(o => !o.stowed);
+  const stowed = workspace.objects.filter(o => o.stowed);
+  const groups = [];
+  for (const obj of active) {
+    const fp = meshFootprint2d(obj.shape, obj.pose);
+    const g = document.createElementNS(SVG_NS, "g");
+    g.setAttribute("class", "ui-model-obj");
+    g.setAttribute("data-model-obj", obj.id);
+    g.setAttribute("data-selected", obj.id === workspace.selected ? "true" : "false");
+    g.setAttribute("role", "button");
+    g.setAttribute("tabindex", "0");
+    g.setAttribute("aria-label", obj.label);
+    if (fp.hull.length >= 3) {
+      const poly = document.createElementNS(SVG_NS, "polygon");
+      poly.setAttribute("points", fp.hull.map(([x, y]) => `${roundNum(x, 3)},${roundNum(-y, 3)}`).join(" "));
+      g.appendChild(poly);
+    } else if (fp.hull.length >= 1) {
+      const line = document.createElementNS(SVG_NS, "polyline");
+      line.setAttribute("points", fp.hull.map(([x, y]) => `${roundNum(x, 3)},${roundNum(-y, 3)}`).join(" "));
+      g.appendChild(line);
+    }
+    const label = document.createElementNS(SVG_NS, "text");
+    label.setAttribute("x", String(roundNum(fp.center[0], 3)));
+    label.setAttribute("y", String(roundNum(-fp.center[1], 3)));
+    label.textContent = obj.id.replace("obj-", "#");
+    g.appendChild(label);
+    groups.push(g);
+  }
+  stageObjects.replaceChildren(...groups);
+  stowedTray.hidden = stowed.length === 0;
+  if (stowed.length) {
+    const title = document.createElement("span");
+    title.textContent = words.ws_stowed_label + ":";
+    const pills = stowed.map(obj => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ui-button";
+      btn.textContent = `🧲 ${obj.label}`;
+      btn.addEventListener("click", () => runOp({type: "recall", id: obj.id}));
+      return btn;
+    });
+    stowedTray.replaceChildren(title, ...pills);
+  } else {
+    stowedTray.replaceChildren();
+  }
+  recallBtn.disabled = stowed.length === 0;
+  undoBtn.disabled = workspace.history.length === 0;
+  redoBtn.disabled = !workspace.future?.length;
+  if (!held && !drag) keepWorkspace(JSON.stringify(serializeWorkspace(workspace)));
+  const sel = selectedObj();
+  if (sel) {
+    const [px, py, pz] = sel.pose.position;
+    const [, , rz] = sel.pose.rotation;
+    stowBtn.disabled = sel.stowed;
+    poseOut.textContent = `${sel.label} · (${roundNum(px, 2)}, ${roundNum(py, 2)}, ${roundNum(pz, 2)}) · ${roundNum(rz, 1)}° · ${roundNum(sel.pose.scale, 2)}×${sel.stowed ? " [退避中]" : ""}`;
+    syncingDials = true;
+    yawInput.value = String(rz);
+    yawInput.closest("[data-ui-dial]")?.style.setProperty("--ui-dial-angle", dialAngle(rz, -180, 180) + "deg");
+    yawOut.textContent = `${roundNum(rz, 1)}°`;
+    scaleInput.value = String(sel.pose.scale);
+    scaleInput.closest("[data-ui-dial]")?.style.setProperty("--ui-dial-angle", dialAngle(sel.pose.scale, 0.25, 3) + "deg");
+    scaleOut.textContent = `${roundNum(sel.pose.scale, 2)}×`;
+    syncingDials = false;
+  }
+}
+// 🎨 One drawing at a time, always of the newest state; ``space`` stays the same while an object is held.
+let painting = null, wanted = null;
+function drawWorkspace3d(startedAt = revision, space) {
+  wanted = [startedAt, space];
+  return painting ??= (async () => {
+    try {
+      let outcome;
+      while (wanted) { const next = wanted; wanted = null; outcome = await drawOnce(...next); }
+      return outcome;
+    } finally { painting = wanted = null; }
+  })();
+}
+const lens = () => view._fullLayout?.scene?._scene;
+let eye;
+async function drawOnce(startedAt, space) {
+  if (!workspace) return "unavailable";
+  const active = workspace.objects.filter(o => !o.stowed);
+  eye = lens()?.getCamera() ?? eye;   // a finger's turn of the view is not in Plotly's layout: hand it over as it is
+  if (!active.length) {
+    try { plotly?.purge(view); } catch {}
+    view.dataset.state = "stowed";
+    view.textContent = words.ws_all_stowed;
+    view.setAttribute("aria-label", words.ws_all_stowed);
+    return "stowed";
+  }
+  if (!hasWebgl()) {
+    view.dataset.state = "unavailable";
+    view.textContent = words.webgl_unavailable;
+    view.setAttribute("aria-label", words.webgl_unavailable);
+    throw Error("webgl_unavailable");
+  }
+  try {
+    plotly ??= await load();
+  } catch {
+    view.dataset.state = "unavailable";
+    view.textContent = words.plotly_unavailable;
+    view.setAttribute("aria-label", words.plotly_unavailable);
+    throw Error("plotly_unavailable");
+  }
+  if (revision !== startedAt) return "stale";
+  if (view.dataset.state) {
+    view.replaceChildren();
+    delete view.dataset.state;
+    view.setAttribute("aria-label", words.preview);
+  }
+  const traces = active.map(obj => ({
+    ...applyPoseToMesh(obj.shape, obj.pose),
+    name: obj.label,
+    color: obj.id === workspace.selected ? "#3b82a0" : "#6b7280",
+    flatshading: true,
+  }));
+  const {mid, side, low, high} = space ?? viewRoom(workspace), half = side * .45, axis = range => ({range, showspikes: false});
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]];   // 🟩 the edge of the floor: beyond it a held object is put away
+  traces.push({type: "scatter3d", mode: "lines", x: corners.map(([a]) => mid[0] + a * half), y: corners.map(([, b]) => mid[1] + b * half), z: corners.map(() => low),
+    line: {color: "#888888", width: 4}, hoverinfo: "skip", showlegend: false});
+  await plotly.renderFigure(view, {
+    data: traces,
+    layout: {autosize: true, margin: {l: 0, r: 0, b: 0, t: 0}, showlegend: false, uirevision: "model-studio", scene: {aspectmode: "data",
+      xaxis: axis([mid[0] - side / 2, mid[0] + side / 2]), yaxis: axis([mid[1] - side / 2, mid[1] + side / 2]), zaxis: axis([low, high]), camera: eye ?? {eye: {x: .3, y: -1.5, z: .9}}}},
+    config: {responsive: true, displaylogo: false},
+  }, {inheritTheme: true});
+  for (const tagged of view.querySelectorAll(".gl-container > [id]")) tagged.removeAttribute("id");   // 🆔 Plotly's id="scene", as 🪄 does
+  return "rendered";
+}
+function runOp(op, {syncSource = false, recordHistory = true} = {}) {
+  if (!workspace) return;
+  settle();
+  const result = applyWorkspaceOp(workspace, op, {recordHistory});
+  if (!result.ok) {
+    sayWsMessage(result.errorKey);
+    return result;
+  }
+  workspace = result.state;
+  clearMetrics();
+  if (syncSource || op.type === "select" || op.type === "undo" || op.type === "redo" || op.type === "add_copy" || op.type === "recall" || op.type === "recall_all") {
+    syncSourceFromSelected();
+  }
+  paintStage();
+  const startedAt = revision;
+  drawWorkspace3d(startedAt).catch(() => {});
+  sayWsMessage(result.messageKey);
+  return result;
 }
 unit.addEventListener("change", clearMetrics);
 inspectBtn.addEventListener("click", async () => {
-  const data = saved;
+  const data = currentExportMesh();
   if (!data || inspectBtn.disabled) return;
+  const token = saved;
   inspectBtn.disabled = true;
   say("inspecting");
   try {
     const info = await askMesh("mesh-inspect", {mesh: data, unit: unit.value});
-    if (saved !== data) return;
+    if (saved !== token) return;
     showMetrics(info);
     say("inspected");
   } catch (error) {
-    if (saved === data) sayMeshError(error);
+    if (saved === token) sayMeshError(error);
   } finally {
     inspectBtn.disabled = false;
   }
 });
 async function exportMesh(fmt, button, doneKey) {
-  const data = saved;
+  const data = currentExportMesh();
   if (!data || button.disabled) return;
+  const token = saved;
   button.disabled = true;
   try {
     const made = await askMesh("mesh-export", {mesh: data, format: fmt, unit: unit.value, ground: ground.checked});
-    if (saved !== data) return;
+    if (saved !== token) return;
     const raw = Uint8Array.from(atob(made.base64), ch => ch.charCodeAt(0));
     downloadText(made.filename, raw, made.type);
     if (made.inspection) showMetrics(made.inspection);
     say(doneKey);
   } catch (error) {
-    if (saved === data) sayMeshError(error);
+    if (saved === token) sayMeshError(error);
   } finally {
     button.disabled = false;
   }
@@ -363,6 +394,14 @@ saveStl.addEventListener("click", event => {
   event.preventDefault();
   exportMesh("stl", saveStl, "exported_stl");
 });
+saveWs.addEventListener("click", async event => {
+  event.preventDefault();
+  if (!workspace) return;
+  const payload = serializeWorkspace(workspace);
+  const text = await askToon("dump", payload).catch(() => null);
+  if (text === null) say("toon_unavailable");
+  downloadText(...text === null ? ["model-workspace.json", JSON.stringify(payload, null, 2) + "\n"] : ["model-workspace.toon", text, "text/plain"]);
+});
 // 💾 The mesh is kept as a TOON original; if the room cannot start, the same mesh is kept as JSON instead.
 save.addEventListener("click", async event => {
   event.preventDefault();
@@ -373,229 +412,318 @@ save.addEventListener("click", async event => {
   if (text === null) say("toon_unavailable");
   downloadText(...text === null ? ["mesh3d.json", JSON.stringify(data, null, 2) + "\n"] : ["mesh3d.toon", text, "text/plain"]);
 });
-// 🧰 One state for the finger, the buttons and the words: ``past[now]`` is the desk, and every operation adds the next one.
-let past = [], now = -1, editing = 0, drawn, held = null, loose = null, settling;
-const [keptDesk, keepDesk] = keeper("pswb-drafts:myon-portable-model-desk"), said = $("said"), list = $("objects"), ask = $("say");
-const desk = () => past[now], find = id => desk().objects.find(one => one.id === id), shapeOf = id => desk().shapes[find(id).shape];
-const tell = (key, count = "") => { said.textContent = words[key].replace("{0}", count); };
-const texts = new WeakMap();   // the text each mesh was written in (TOON or JSON)
-function setSource(text) {     // the editor shows what is drawn: not an edit, but the draft and the 📚 mark follow
-  drawn = source.value = text;
-  source.dispatchEvent(new Event("input", {bubbles: true}));
-}
-function edit(id) {
-  editing = id;
-  const mesh = shapeOf(id), text = texts.get(mesh) ?? JSON.stringify(mesh, null, 2);
-  if (text === source.value) drawn = text;
-  else setSource(text);
-  formatLabel.textContent = format(text).toUpperCase();
-  if (saved !== mesh) { clearSave(); prepareSave(mesh); }
-}
-function refresh() {
-  keepDesk(JSON.stringify({desk: filed(desk()), picked: desk().objects.findIndex(one => one.id === desk().picked), text: drawn}));
-  $("save-desk").hidden = false;
-  list.replaceChildren(...desk().objects.map(one => {
-    const chip = document.createElement("button");
-    chip.type = "button"; chip.className = "ui-button"; chip.dataset.object = one.id;
-    chip.textContent = (one.away ? "🎒 " : "") + one.name;
-    chip.toggleAttribute("data-away", one.away);
-    chip.title = one.away ? words.call_back : words.choose;
-    chip.setAttribute("aria-label", `${one.name} ${chip.title}`);
-    if (!one.away) chip.setAttribute("aria-pressed", String(one.id === desk().picked));
-    return chip;
-  }));
-  for (const [step, off] of [[-1, now <= 0], [1, now >= past.length - 1]]) for (const button of home.querySelectorAll(`#model-tools [data-step="${step}"]`)) button.disabled = off;
-}
-function commit(next, show = true) {
-  if (now < 0 || next !== desk()) { past = [...past.slice(Math.max(0, now - 38), now + 1), next]; now = past.length - 1; }
-  refresh();
-  if (show) return paint(desk());
-}
-function select(id) {
-  past[now] = {...desk(), picked: id};
-  if (source.value === drawn) edit(id);   // unapplied text stays, and stays its own object's
-  refresh();
-  return paint(desk());
-}
-function step(by) {
-  if (!past[now + by]) return tell("nothing");
-  now += by;
-  if (source.value === drawn && desk().objects.length) edit(find(desk().picked) ? desk().picked : desk().objects[0].id);
-  refresh(); paint(desk()); tell(by < 0 ? "did_undo" : "did_redo");
-}
-// 🎨 Plotly draws the shapes where they stand; one frame at a time, always the newest desk.
-const lens = () => view._fullLayout?.scene?._scene;
-let wanted = null, painting = null;
-const paint = (state, space = room(state)) => { wanted = [state, space]; return painting ??= (async () => {
-  try { while (wanted) { const next = wanted; wanted = null; await draw(...next); } return null; }
-  catch (error) { wanted = null; return error?.message || "unavailable"; }
-  finally { painting = null; }
-})(); };
-async function draw(state, {mid, side, low, high}) {
-  let failure = "webgl_unavailable";
-  try {
-    if (!hasWebgl()) throw Error();
-    failure = "plotly_unavailable";
-    plotly ??= await load();
-    failure = "unavailable";
-    if (view.dataset.state) { view.replaceChildren(); delete view.dataset.state; view.setAttribute("aria-label", words.preview); }
-    const meshes = here(state).map(one => { const {i, j, k} = state.shapes[one.shape], {x, y, z} = placed(state.shapes[one.shape], one);
-      return {type: "mesh3d", x, y, z, i, j, k, name: one.name, color: input.colors[(one.id - 1) % input.colors.length], flatshading: true}; });
-    // 🟩 the edge of the desk, and under the picked object the square it stands on
-    const square = ([x, y], half) => [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([a, b]) => [x + a * half, y + b * half, low]);
-    const one = here(state).find(o => o.id === state.picked), edge = square(mid, side * .45);
-    if (one) edge.push([null, null, null], ...square(stand(state, one), Math.max(...extent(state.shapes[one.shape]).size.slice(0, 2)) * one.scale * .6));
-    const axis = range => ({range, showspikes: false});
-    await plotly.renderFigure(view, {data: [...meshes, {type: "scatter3d", mode: "lines", x: edge.map(p => p[0]), y: edge.map(p => p[1]), z: edge.map(p => p[2]),
-        line: {color: "#888888", width: 4}, hoverinfo: "skip", showlegend: false}],
-      layout: {autosize: true, margin: {l: 0, r: 0, b: 0, t: 0}, showlegend: false, uirevision: "model-studio",
-        scene: {aspectmode: "data", xaxis: axis([mid[0] - side / 2, mid[0] + side / 2]), yaxis: axis([mid[1] - side / 2, mid[1] + side / 2]), zaxis: axis([low, high]),
-          camera: lens()?.getCamera() ?? {eye: {x: .3, y: -1.5, z: .9}}}},   // a finger's turn of the view is not in Plotly's layout yet: hand it over as it is
-      config: {responsive: true, displaylogo: false}}, {inheritTheme: true});
-    for (const tagged of view.querySelectorAll(".gl-container > [id]")) tagged.removeAttribute("id");   // 🆔 Plotly's id="scene", as 🪄 does
-  } catch {
-    // The failed current preview is not the old mesh; keep the validated source and export.
-    try { plotly?.purge(view); } catch {}
-    view.dataset.state = "unavailable"; view.textContent = words[failure]; view.setAttribute("aria-label", words[failure]);
-    throw Error(failure);
+addObjBtn.addEventListener("click", () => runOp({type: "add_copy"}));
+stowBtn.addEventListener("click", () => runOp({type: "stow"}));
+recallBtn.addEventListener("click", () => runOp({type: "recall_all"}));
+undoBtn.addEventListener("click", () => runOp({type: "undo"}));
+redoBtn.addEventListener("click", () => runOp({type: "redo"}));
+resetBtn.addEventListener("click", () => runOp({type: "reset_pose"}));
+let knob = 0;
+const firstTurn = () => { const now = Date.now(), first = now - knob > 500; knob = now; return {recordHistory: first}; };   // one turn of a knob is one step back
+yawInput.addEventListener("input", () => {
+  if (syncingDials || !workspace) return;
+  const sel = selectedObj();
+  if (!sel) return;
+  const val = Number(yawInput.value);
+  if (!Number.isFinite(val)) return;
+  runOp({type: "rotate", rotation: [sel.pose.rotation[0], sel.pose.rotation[1], val]}, firstTurn());
+});
+scaleInput.addEventListener("input", () => {
+  if (syncingDials || !workspace) return;
+  const val = Number(scaleInput.value);
+  if (!Number.isFinite(val)) return;
+  runOp({type: "scale", scale: val}, firstTurn());
+});
+cmdForm.addEventListener("submit", event => {
+  event.preventDefault();
+  if (!workspace) return;
+  const parsed = parseWorkspaceCommand(cmdInput.value, workspace, input.say, rightward());
+  if (!parsed.ok) {
+    say("cmd_hint");
+    return;
   }
+  const result = runOp(parsed.op);
+  if (result?.ok) cmdInput.value = "";
+});
+rotaryPanel.addEventListener("ui-rotary-commit", event => {
+  status.textContent = `${words.rotary_committed} ${event.detail.sequence}`;
+});
+rotaryApply.addEventListener("click", () => {
+  if (!workspace) return;
+  const raw = rotaryOut.textContent.trim();
+  if (!/^\d+$/.test(raw)) {
+    say("rotary_empty");
+    return;
+  }
+  const sel = selectedObj();
+  if (!sel) return;
+  runOp({type: "rotate", rotation: [sel.pose.rotation[0], sel.pose.rotation[1], Number(raw)]});
+});
+// Direct pointer drag on the SVG floor pad (single-state live pose update + outer-rim stow).
+const clientToWorldXY = event => {
+  const r = stage.getBoundingClientRect();
+  return [
+    ((event.clientX - r.left) / r.width) * 20 - 10,
+    10 - ((event.clientY - r.top) / r.height) * 20,
+  ];
+};
+stage.addEventListener("pointerdown", event => {
+  if (event.button || !workspace) return;
+  const node = event.target.closest?.("[data-model-obj]");
+  let id = node?.dataset.modelObj;
+  const [wx, wy] = clientToWorldXY(event);
+  if (!id) {
+    // Forgiving proximity pick so casual finger taps still grab an object.
+    let best = 2.6;
+    for (const obj of workspace.objects) {
+      if (obj.stowed) continue;
+      const [cx, cy] = meshFootprint2d(obj.shape, obj.pose).center;
+      const dist = Math.hypot(wx - cx, wy - cy);
+      if (dist <= best) { best = dist; id = obj.id; }
+    }
+  }
+  if (!id) return;
+  const obj = workspace.objects.find(o => o.id === id);
+  if (!obj || obj.stowed) return;
+  event.preventDefault();
+  drag = {
+    pointerId: event.pointerId,
+    id,
+    startWorld: [wx, wy],
+    startPose: clonePose(obj.pose),
+    history: pushHistory(workspace),
+    moved: false,
+    stowArmed: false,
+  };
+  if (workspace.selected !== id) {
+    workspace = {...workspace, selected: id};
+    syncSourceFromSelected();
+  }
+  stage.dataset.dragging = "true";
+  stage.setPointerCapture?.(event.pointerId);
+  paintStage();
+});
+stage.addEventListener("pointermove", event => {
+  if (!drag || event.pointerId !== drag.pointerId || !workspace) return;
+  const [wx, wy] = clientToWorldXY(event);
+  const dx = wx - drag.startWorld[0], dy = wy - drag.startWorld[1];
+  if (Math.hypot(dx, dy) > 0.08) drag.moved = true;
+  const nx = drag.startPose.position[0] + dx;
+  const ny = drag.startPose.position[1] + dy;
+  const obj = workspace.objects.find(o => o.id === drag.id);
+  if (!obj) return;
+  drag.stowArmed = Math.abs(wx) > WORKSPACE_FLOOR_HALF || Math.abs(wy) > WORKSPACE_FLOOR_HALF ||
+    Math.abs(nx) > WORKSPACE_FLOOR_HALF || Math.abs(ny) > WORKSPACE_FLOOR_HALF;
+  stage.dataset.stowArmed = drag.stowArmed ? "true" : "false";
+  obj.pose.position = [
+    clampNum(roundNum(nx, 2), -9.2, 9.2),
+    clampNum(roundNum(ny, 2), -9.2, 9.2),
+    drag.startPose.position[2],
+  ];
+  clearMetrics();
+  paintStage();
+});
+const finishDrag = event => {
+  if (!drag || event.pointerId !== drag.pointerId || !workspace) return;
+  const done = drag;
+  drag = null;
+  delete stage.dataset.dragging;
+  delete stage.dataset.stowArmed;
+  const obj = workspace.objects.find(o => o.id === done.id);
+  if (!obj) return;
+  if (!done.moved) {
+    drawWorkspace3d(revision).catch(() => {});
+    say("ws_selected");
+    return;
+  }
+  if (done.stowArmed) {
+    // Preserve pre-drag floor position so "戻ってきて" returns the object onto the floor.
+    obj.pose = done.startPose;
+    workspace = {...workspace, history: done.history};
+    const result = applyWorkspaceOp(workspace, {type: "stow", id: done.id}, {recordHistory: false});
+    if (result.ok) {
+      workspace = result.state;
+      syncSourceFromSelected();
+      paintStage();
+      drawWorkspace3d(revision).catch(() => {});
+      sayWsMessage(result.messageKey);
+    }
+    return;
+  }
+  obj.pose.position = [
+    clampNum(obj.pose.position[0], -WORKSPACE_FLOOR_HALF, WORKSPACE_FLOOR_HALF),
+    clampNum(obj.pose.position[1], -WORKSPACE_FLOOR_HALF, WORKSPACE_FLOOR_HALF),
+    done.startPose.position[2],
+  ];
+  workspace = {...workspace, history: done.history};
+  paintStage();
+  drawWorkspace3d(revision).catch(() => {});
+  say("ws_moved");
+};
+for (const kind of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  stage.addEventListener(kind, finishDrag);
 }
-// ✋ A point of the view becomes rays into the desk: the point itself, then a ring around it, so a rough touch still takes what is beside it.
+stage.addEventListener("keydown", event => {
+  const node = event.target.closest?.("[data-model-obj]");
+  if (!node || !workspace) return;
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    runOp({type: "select", id: node.dataset.modelObj});
+  }
+});
+// ✋ A point of the 3D view becomes rays into the workspace: the point itself, then a ring around it, so a rough touch still takes what is beside it.
 function sight() {
   const scene = lens(), camera = scene?.glplot?.cameraParams;
   if (!camera?.view || view.dataset.state) return null;
   const times = (a, b) => Array.from({length: 16}, (_, n) => [0, 1, 2, 3].reduce((sum, k) => sum + a[k * 4 + n % 4] * b[(n >> 2) * 4 + k], 0));
   const scaled = Array.from(camera.model, (n, at) => at < 12 ? n * scene.dataScale[at >> 2] : n), matrix = times(camera.projection, times(camera.view, scaled));
   const box = scene.container.getBoundingClientRect(), own = view.getBoundingClientRect();
-  return ({x, y}, dx = 0, dy = 0) => ray(matrix, (x + dx + own.left - box.left) / box.width * 2 - 1, 1 - (y + dy + own.top - box.top) / box.height * 2);
+  return ({x, y}, dx = 0, dy = 0) => viewRay(matrix, (x + dx + own.left - box.left) / box.width * 2 - 1, 1 - (y + dy + own.top - box.top) / box.height * 2);
 }
 const ring = [[0, 0], ...[0, 1, 2, 3, 4, 5, 6, 7].map(n => [16 * Math.cos(n * Math.PI / 4), 16 * Math.sin(n * Math.PI / 4)])];
-const under = (state, look, point) => look && pick(state, ring.map(([dx, dy]) => look(point, dx, dy)));
-const settle = () => { clearTimeout(settling); if (loose) { const next = loose; loose = null; commit(next, false); } };
+const under = (look, point) => workspace && look && pickObject(workspace, ring.map(([dx, dy]) => look(point, dx, dy)));
 const above = () => (lens()?.getCamera().eye.z ?? 1) >= 0 ? -1 : 1;   // clockwise on the screen, seen from above, is a turn below zero
+const rightward = () => {   // the axis and sign that points right on the screen
+  const camera = lens()?.getCamera(); if (!camera) return [0, 1];
+  const [fx, fy] = [camera.center.x - camera.eye.x, camera.center.y - camera.eye.y];
+  return Math.abs(fy) >= Math.abs(fx) ? [0, Math.sign(fy) || 1] : [1, -Math.sign(fx)];
+};
+const live = (next, space) => { workspace = next; clearMetrics(); paintStage(); drawWorkspace3d(revision, space).catch(() => {}); };
+const resized = (base, id, scale, turn) => {   // one step back for both
+  const grown = applyWorkspaceOp(base, {type: "scale", id, scale, relative: true}).state;
+  return applyWorkspaceOp(grown, {type: "rotate", id, rotation: [0, 0, turn * above()], relative: true}, {recordHistory: false}).state;
+};
+function choose(id) {   // the held object becomes the selected one, and its shape the one in the editor
+  if (workspace.selected === id) return;
+  workspace = {...workspace, selected: id};
+  syncSourceFromSelected();
+}
+let over = null, loose = null, settling;
+const settle = () => { clearTimeout(settling); if (!loose) return; const {id, scale} = loose; loose = held = null; choose(id); paintStage(); say(scale ? "ws_scaled" : "ws_rotated"); };
 bindHand(view, {
   grab(point) {
     settle();
-    const look = now >= 0 ? sight() : null, got = under(desk(), look, point);
+    const look = sight(), got = under(look, point);
     if (!got) return false;
-    const base = {...desk(), picked: got.id};
-    held = {...got, look, base, first: look(point), space: room(base), next: base, leaving: false};
+    held = {...got, look, base: workspace, first: look(point), space: viewRoom(workspace), leaving: false};
     return true;
   },
   move(point) {
-    const {desk: next, leaving} = follow(held.base, held, held.look(point), held.first), {width, height} = view.getBoundingClientRect();
-    held.next = next ?? held.next;
+    const {position, leaving} = followRay(held.base, held, held.look(point), held.first), {width, height} = view.getBoundingClientRect();
     held.leaving = leaving || point.x < 0 || point.y < 0 || point.x > width || point.y > height;
-    if (view.hasAttribute("data-leaving") !== held.leaving) {
-      view.toggleAttribute("data-leaving", held.leaving);
-      if (held.leaving) tell("let_go"); else said.textContent = "";
-    }
-    paint(held.next, held.space);
+    if (view.hasAttribute("data-leaving") !== held.leaving) { view.toggleAttribute("data-leaving", held.leaving); say(held.leaving ? "ws_let_go" : "ws_held"); }
+    if (position) live(applyWorkspaceOp(held.base, {type: "move", id: held.id, position}).state, held.space);
   },
-  spread({scale, turn}) {
-    const one = held.base.objects.find(o => o.id === held.id);
-    held.next = face(grow(held.base, held.id, scale, one.scale), held.id, 2, one.turn[2] + turn * above());
-    paint(held.next, held.space);
-  },
+  spread({scale, turn}) { live(resized(held.base, held.id, scale, turn), held.space); },
   drop({vx, vy, tap}) {
-    const {id, base, next, leaving} = held; held = null;
+    const {id, base, leaving} = held; held = null;
     view.removeAttribute("data-leaving");
-    if (tap) return select(id);
-    const thrown = leaving || Math.hypot(vx, vy) > Math.max(1000, 2.5 * view.clientWidth);
-    past[now] = {...desk(), picked: id};
-    if (source.value === drawn) edit(id);
-    commit(thrown ? stow(base, [id]) : next);
-    tell(thrown ? "did_stow" : "did_hand", 1);
+    if (tap) { workspace = base; runOp({type: "select", id}); return; }
+    if (leaving || Math.hypot(vx, vy) > Math.max(1000, 2.5 * view.clientWidth)) { workspace = base; choose(id); runOp({type: "stow", id}, {syncSource: true}); return; }   // it is kept where it stood
+    choose(id); live(workspace); say("ws_moved");
   },
-  cancel() { held = null; view.removeAttribute("data-leaving"); paint(desk()); },
-  over(point) { const got = now >= 0 && under(loose ?? desk(), sight(), point); if (got && got.id !== over) { settle(); over = got.id; } return Boolean(got); },
-  nudge({scale, turn}) {
-    const one = (loose ?? desk()).objects.find(o => o.id === over);
-    loose = {...face(grow(loose ?? desk(), over, scale, one.scale), over, 2, one.turn[2] + turn * above()), picked: over};
-    paint(loose);
-    clearTimeout(settling); settling = setTimeout(settle, 300);   // one turn of the wheel is one step back
+  cancel() { const {base} = held; held = null; view.removeAttribute("data-leaving"); live(base); },
+  over(point) { const got = !held?.look && under(sight(), point); if (got && got.id !== over) { settle(); over = got.id; } return Boolean(got); },
+  nudge({scale, turn}) {   // one turn of the wheel is one step back
+    loose ??= {id: over, base: workspace, scale: 1, turn: 0}; held = {}; loose.scale *= scale; loose.turn += turn;
+    live(resized(loose.base, loose.id, loose.scale, loose.turn));
+    clearTimeout(settling); settling = setTimeout(settle, 300);
   },
-});
-let over = 0;
-// 💬 Words: the box, and the buttons, which only say the same words for you. (🎙️ A voice could call run() with what it heard.)
-const right = () => { const camera = lens()?.getCamera(); if (!camera) return [0, 1];
-  const [fx, fy] = [camera.center.x - camera.eye.x, camera.center.y - camera.eye.y]; return Math.abs(fy) >= Math.abs(fx) ? [0, Math.sign(fy) || 1] : [1, -Math.sign(fx)]; };
-function run(text) {
-  if (now < 0) return false;
-  settle();
-  const got = told(desk(), text, input.say, right());
-  if (got.op === null) { tell("unheard"); return false; }
-  if (got.op === "undo" || got.op === "redo") { step(got.op === "undo" ? -1 : 1); return true; }
-  if (!got.count) { tell("nothing"); return true; }
-  commit(got.desk);
-  if (got.op === "copy") select(desk().picked);
-  tell("did_" + got.op, got.count);
-  return true;
-}
-$("tools").addEventListener("click", event => { const button = event.target.closest("[data-say]"); if (button) run(button.dataset.say); });
-$("words").addEventListener("submit", event => { event.preventDefault(); if (ask.value.trim() && run(ask.value)) ask.value = ""; });
-list.addEventListener("click", event => {
-  const chip = event.target.closest("[data-object]"), id = Number(chip?.dataset.object);
-  if (!chip) return;
-  settle();
-  if (!find(id).away) return select(id);
-  commit(recall(desk(), [id])); tell("did_recall", 1);
-});
-$("save-desk").addEventListener("click", async event => {
-  event.preventDefault(); settle();
-  const data = filed(desk()), text = await askToon("dump", data).catch(() => null);
-  downloadText(...text === null ? ["desk.json", JSON.stringify(data, null, 2) + "\n"] : ["desk.toon", text, "text/plain"]);
 });
 source.addEventListener("input", () => {
-  syncSample();
-  if (source.value === drawn) { if (now >= 0 && !saved && !$("apply").disabled) { prepareSave(shapeOf(editing)); formatLabel.textContent = format(drawn).toUpperCase(); say("rendered"); } return; }
-  revision++; clearSave(); formatLabel.textContent = ""; say("changed");
+  if (source.value === drawn && saved) return syncSample();   // what is shown is what is drawn
+  revision++; clearSave(); formatLabel.textContent = ""; syncSample(); say("changed");
 });
-const finish = async startedAt => { const failure = await paint(desk()); if (revision === startedAt) say(failure ? "editable" : "rendered"); };
-/** 📐 The text becomes the shape of the object it is shown for (its place stays), or, when it is a desk, the whole desk; ↩️ goes back either way. */
-async function render(imported, name) {
+async function parseWorkspaceOrMesh(text) {
+  if (new TextEncoder().encode(text).length > limit) throw Error(words.too_large);
+  let raw;
+  if (format(text) === "json") {
+    try { raw = JSON.parse(text); } catch { throw Error(words.invalid); }
+  } else {
+    const decoded = await decodeToon(text);
+    if (decoded === null) throw Error(words.invalid);
+    raw = decoded;
+  }
+  if (raw && typeof raw === "object" && raw.schema === WORKSPACE_SCHEMA) {
+    if (!validateWorkspaceData(raw, isValidMeshObj)) throw Error(words.invalid);
+    return {kind: "workspace", data: raw};
+  }
+  return {kind: "mesh", data: await mesh(text)};
+}
+const startOver = next => workspace ? {...next, history: pushHistory(workspace)} : next;   // ↩️ brings back what was there
+async function render(imported) {
   if ($("apply").disabled) return;
-  clearSave(); settle();
+  clearSave();
+  let data, failure = "webgl_unavailable", loadedWorkspace = false;
   const startedAt = revision, text = imported ?? source.value;
+  const resetWs = resetWorkspaceOnRender;
+  resetWorkspaceOnRender = false;
   $("apply").disabled = $("case").disabled = $("file").disabled = true;
   formatLabel.textContent = "";
   say("ready");
   try {
-    let next, id;
     try {
-      const data = await readText(text);
-      if (data?.type === "desk") {
-        next = opened(data, checkMesh); id = next?.picked;
-        if (!next) throw Error(words.invalid_desk);
+      const parsed = imported !== undefined ? await parseWorkspaceOrMesh(text) : {kind: "mesh", data: await mesh(text)};
+      if (parsed.kind === "workspace") {
+        workspace = startOver(hydrateWorkspace(parsed.data));
+        data = selectedObj().shape;
+        loadedWorkspace = true;
       } else {
-        checkMesh(data);
-        if (now >= 0) id = find(editing) ? editing : desk().objects[0].id;
-        next = now < 0 ? add({objects: [], shapes: {}, picked: 0}, name ?? words.solid, data)
-          : JSON.stringify(shapeOf(id)) === JSON.stringify(data) ? desk() : reshape(desk(), id, data, name);
-        id ??= next.picked;
-        texts.set(next.shapes[next.objects.find(one => one.id === id).shape], text);
+        data = parsed.data;
       }
     } catch (error) {
       if (revision === startedAt) status.textContent = error.message;
       return;
     }
     if (revision !== startedAt) return;
-    commit(next, false); edit(id); refresh();
-    await finish(startedAt);
+    drawn = text;
+    if (loadedWorkspace) {
+      syncSourceFromSelected();
+      formatLabel.textContent = format(text).toUpperCase();
+    } else {
+      if (imported !== undefined) { source.value = text; syncSample(); }
+      formatLabel.textContent = format(text).toUpperCase();
+      if (!workspace || resetWs || imported !== undefined) {
+        workspace = startOver(createWorkspace(data));
+      } else if (JSON.stringify(selectedObj().shape) !== JSON.stringify(data)) {
+        const res = applyWorkspaceOp(workspace, {type: "update_shape", shape: data});
+        if (res.ok) workspace = res.state;
+      }
+      prepareSave(data);
+    }
+    paintStage();
+    failure = "webgl_unavailable";
+    if (!hasWebgl()) throw Error();
+    failure = "plotly_unavailable";
+    plotly ??= await load();
+    if (revision !== startedAt) return;
+    failure = "unavailable";
+    const outcome = await drawWorkspace3d(startedAt);
+    if (revision === startedAt && outcome === "rendered") {
+      say(loadedWorkspace ? "ws_workspace_loaded" : "rendered");
+    }
+  } catch {
+    if (revision === startedAt) {
+      say("editable");
+      // The failed current preview is not the old mesh; keep the validated source and export.
+      try { plotly?.purge(view); } catch {}
+      view.dataset.state = "unavailable"; view.textContent = words[failure]; view.setAttribute("aria-label", words[failure]);
+    }
   } finally {
     $("apply").disabled = $("case").disabled = $("file").disabled = false;
   }
 }
 $("apply").addEventListener("click", () => render());
 picker.addEventListener("change", () => {   // 📚 the pull-down at the top: the existing pyramid and generated hair specimens.
-  const next = input.samples[picker.value], name = picker.selectedOptions[0]?.text.replace(/（.*$/, "");
+  const next = input.samples[picker.value];
   if (next === undefined || (!currentSample() && !window.confirm(words.replace_sample))) {
     syncSample();
     return;
   }
+  resetWorkspaceOnRender = true;
   source.value = next;
   source.dispatchEvent(new Event("input", {bubbles:true}));
-  render(undefined, name);
+  render();
 });
 syncSample();
 $("file").addEventListener("change", async event => {
@@ -610,32 +738,14 @@ $("file").addEventListener("change", async event => {
     render(text);
   } catch (error) { if (revision === startedAt) status.textContent = error.message; }
 });
-// 💾 The desk as this browser last had it; a first visit, or a record that no longer reads, starts from the text.
-const kept = (() => { try { const {desk: data, picked, text} = JSON.parse(keptDesk()), next = opened(data, checkMesh);
-  return next && typeof text === "string" ? {next: {...next, picked: next.objects[picked]?.id ?? next.picked}, text} : null; } catch { return null; } })();
-if (kept) {
-  past = [kept.next]; now = 0; editing = kept.next.picked;
-  if (kept.text) texts.set(shapeOf(editing), kept.text);
-  edit(editing); refresh(); say("ready"); finish(revision);
-} else render(undefined, picker.selectedOptions[0]?.text.replace(/（.*$/, ""));
+bindDial(home);
+bindRotaryDial(home);
+try {
+  const data = JSON.parse(keptWorkspace());
+  if (validateWorkspaceData(data, isValidMeshObj)) workspace = hydrateWorkspace(data);   // the text beside it is the selected object's, kept as its draft
+} catch {}
+render();
 """
-
-
-def desk_panel(data, words):
-    """✋ Under the preview: the buttons (each says its ``say`` for the reader), the desk's objects and the box for words, all from the manuscript."""
-    attr = lambda value: html.escape(str(value), quote=True)   # noqa: E731
-    steps = {"undo": ' data-step="-1" disabled', "redo": ' data-step="1" disabled'}
-    known = {row["op"]: row["words"].split(" ") for row in data["say"]}
-    op_of = lambda said: next((op for op, words in known.items() if any(word in said for word in words)), None)   # noqa: E731
-    buttons = "".join(f'<button type="button" class="ui-button" data-say="{attr(row["say"])}" title="{attr(row["title"])}" '
-                      f'aria-label="{attr(row["title"])}"{steps.get(op_of(row["say"]), "")}>{attr(row["icon"])}</button>' for row in data["buttons"])
-    phrases = "".join(f'<option value="{attr(phrase)}">' for phrase in data["phrases"])
-    return (f'<div id="model-tools" role="toolbar" aria-label="{attr(words["tools"])}">{buttons}</div>'
-            f'<div id="model-objects" role="group" aria-label="{attr(words["objects"])}"></div>'
-            f'<form id="model-words"><input class="ui-input" type="text" id="model-say" list="model-phrases" autocomplete="off" enterkeyhint="send" '
-            f'aria-label="{attr(words["say_label"])}" placeholder="{attr(words["say_label"])}"><datalist id="model-phrases">{phrases}</datalist>'
-            f'<button type="submit" class="ui-button" id="model-send" title="{attr(words["send"])}" aria-label="{attr(words["send"])}">📨</button></form>'
-            f'<p id="model-said" role="status" aria-live="polite">{attr(words["hand_ready"])}</p>')
 
 
 def model_panel(ui):
@@ -663,7 +773,10 @@ def model_panel(ui):
     values["picker"] = rich.library_picker(ui, [("json", words["sample"] + "（JSON）"), ("toon", words["sample"] + "（TOON）"),
                                                ("hair-original", words["hair_original"]), ("hair-cut", words["hair_cut"])],
                                               id="model-case", library=data.get("library"))   # 📚 as 📄 PDF工房's, at the top of the page
-    preview = '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}"><div id="model-view" data-state="pending" role="img" aria-label="{preview}">{ready}</div>'.format_map(values) + desk_panel(data, words) + '</section>'
+    preview = (
+        '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}">'
+        '<div id="model-view" data-state="pending" role="img" aria-label="{preview}">{ready}</div>'
+    ).format_map(values) + workspace_stage_html(words, data["phrases"]) + '</section>'
     editor = """<section data-ui-design-region="source" data-ui-design-live aria-label="{source}">
 <label for="model-source">{source} <output id="model-format" class="ui-tag" for="model-source"></output>
 <textarea class="ui-input" id="model-source" data-ui-draft="myon-portable-model" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>
@@ -671,7 +784,6 @@ def model_panel(ui):
 <button type="button" class="ui-button" id="model-apply"{apply_attrs}>{apply}</button>
 <label class="ui-button">{open}<input type="file" id="model-file" accept=".json,.toon,application/json" data-chrome-io="{open}" hidden></label>
 <button type="button" class="ui-button" id="model-save" data-chrome-io="{save}" hidden>{save}</button>
-<button type="button" class="ui-button" id="model-save-desk" data-chrome-io="{save_desk}" hidden>{save_desk}</button>
 </div>
 <div class="ui-model-ar-bar">
 <label for="model-unit">{unit_label} <select id="model-unit" class="ui-input"><option value="mm" selected>mm</option><option value="cm">cm</option><option value="m">m</option></select></label>
@@ -679,6 +791,7 @@ def model_panel(ui):
 <button type="button" class="ui-button" id="model-inspect" hidden>{inspect}</button>
 <button type="button" class="ui-button" id="model-save-glb" data-chrome-io="{save_glb}" hidden>{save_glb}</button>
 <button type="button" class="ui-button" id="model-save-stl" data-chrome-io="{save_stl}" hidden>{save_stl}</button>
+<button type="button" class="ui-button" id="model-save-workspace" data-chrome-io="{save_workspace}" hidden>{save_workspace}</button>
 </div>
 <p id="model-status" role="status" aria-live="polite">{ready}</p>
 <dl id="model-metrics" class="ui-model-metrics" hidden></dl>
@@ -690,8 +803,11 @@ def model_panel(ui):
         "library": values["picker"] + design["chooser"], "workspace": workspace,
     }) + '<noscript><p>{noscript}</p></noscript></main>'.format_map(values)
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
-        "./vendor/plotly.js", SCRIPT, data={"words": words, "samples": samples, "say": data["say"], "colors": data["colors"]})
+        "./vendor/plotly.js", SCRIPT, data={"words": words, "samples": samples, "say": data["say"]})
     chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
-    page = psw_page.render_document(title=title, trusted_html=body + chrome + _psw_shared.module_script(entry),
-                              css=psw_sources.bundled_css() + CSS + design["css"] + rich.LIBRARY_PICKER_CSS)
+    page = psw_page.render_document(
+        title=title,
+        trusted_html=body + chrome + _psw_shared.module_script(entry),
+        css=psw_sources.bundled_css() + psw_sources.DIAL_CSS + CSS + WORKSPACE_CSS + ROTARY_DIAL_CSS + design["css"] + rich.LIBRARY_PICKER_CSS,
+    )
     return {"tools/#model-studio": psw_page.add_part(page, {"js": rich.document_design_js(design, "model-design-panel")})}   # ⚙️ the shared preference binder

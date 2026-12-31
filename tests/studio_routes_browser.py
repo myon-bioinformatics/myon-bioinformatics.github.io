@@ -2145,25 +2145,118 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_model_studio_spatial_workspace_drag_stow_recall_and_rotary_dial(molecule_chromium, width):
+    """Spatial workspace: drag keeps local shape intact, stow preserves object, '戻ってきて' restores it, rotary dial commits on stopper release."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 848}, accept_downloads=True) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#model-studio")
+        status = page.locator("#model-status")
+        source = page.locator("#model-source")
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        original_source = source.input_value()
+
+        # Drag object on the SVG floor pad and confirm local shape is untouched.
+        stage = page.locator("#model-stage")
+        stage.scroll_into_view_if_needed()
+        stage_box = stage.bounding_box()
+        assert stage_box and stage_box["width"] >= 200
+        cx, cy = stage_box["x"] + stage_box["width"] / 2, stage_box["y"] + stage_box["height"] / 2
+        page.mouse.move(cx, cy)
+        page.mouse.down()
+        page.mouse.move(cx + stage_box["width"] * 0.15, cy - stage_box["height"] * 0.1, steps=6)
+        page.mouse.up()
+        expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
+        assert source.input_value() == original_source
+        moved_pose = page.locator("#model-pose-summary").inner_text()
+        assert "(0, 0, 0)" not in moved_pose
+
+        # Drag beyond the floor border into the stow rim (preserves object & pre-drag pose).
+        stage.scroll_into_view_if_needed()
+        stage_box = stage.bounding_box()
+        cx, cy = stage_box["x"] + stage_box["width"] / 2, stage_box["y"] + stage_box["height"] / 2
+        page.mouse.move(cx + stage_box["width"] * 0.15, cy - stage_box["height"] * 0.1)
+        page.mouse.down()
+        page.mouse.move(stage_box["x"] + stage_box["width"] * 0.94, cy, steps=8)
+        page.mouse.up()
+        expect(status).to_contain_text("退避しました")
+        expect(page.locator("#model-stowed")).to_be_visible()
+        expect(page.locator("#model-view")).to_have_attribute("data-state", "stowed")
+
+        # Voice-precursor text command recalls the preserved object back onto the floor.
+        page.locator("#model-cmd").fill("戻ってきて")
+        page.locator("#model-cmd-run").click()
+        expect(status).to_have_text("✅ 退避した物体をすべて呼び戻しました。")
+        expect(page.locator("#model-stowed")).to_be_hidden()
+        assert page.locator("#model-pose-summary").inner_text() == moved_pose
+
+        # Duplicate and align evenly via command, then undo.
+        page.locator("#model-add-obj").click()
+        expect(page.locator("[data-model-obj]")).to_have_count(2)
+        page.locator("#model-cmd").fill("並べて 4")
+        page.locator("#model-cmd-run").click()
+        expect(status).to_have_text("✅ 有効な物体を等間隔に並べました。")
+        page.locator("#model-undo").click()
+        expect(status).to_have_text("↩️ 1つ前の操作に戻しました。")
+
+        # Open rotary dial, drag digit '4' clockwise past stopper, release to commit, then apply.
+        page.locator("#model-rotary-panel > summary").click()
+        dial_svg = page.locator(".ui-rotary-svg")
+        dial_svg.scroll_into_view_if_needed()
+        dial_box = dial_svg.bounding_box()
+        hole_box = page.locator('[data-rotary-digit="4"]').bounding_box()
+        dcx = dial_box["x"] + dial_box["width"] / 2
+        dcy = dial_box["y"] + dial_box["height"] / 2
+        hx = hole_box["x"] + hole_box["width"] / 2
+        hy = hole_box["y"] + hole_box["height"] / 2
+        start_rad = math.atan2(hy - dcy, hx - dcx)
+        r = math.hypot(hx - dcx, hy - dcy)
+        page.mouse.move(hx, hy)
+        page.mouse.down()
+        for step in range(1, 13):
+            a = start_rad + math.radians(130 * step / 12)
+            page.mouse.move(dcx + r * math.cos(a), dcy + r * math.sin(a))
+        page.mouse.up()
+        expect(page.locator("#model-rotary-out")).to_have_text("4")
+        page.locator("#model-rotary-apply").click()
+        expect(page.locator("#model-yaw-out")).to_have_text("4°")
+
+        # Save workspace as TOON (or JSON fallback) and confirm zero overflow / errors.
+        save = page.locator('#tools-chrome [data-menu="save"]')
+        save_summary = save.locator("> summary")
+        save_summary.scroll_into_view_if_needed()
+        save_summary.click()
+        with page.expect_download() as download:
+            save.locator('[data-chrome-io-row]').get_by_role("button", name="💾 作業空間 TOON").click()
+        assert download.value.suggested_filename in ("model-workspace.toon", "model-workspace.json")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert not errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
 @pytest.mark.parametrize("width", [390, 1280])
-def test_model_studio_desk_is_held_thrown_called_back_and_kept(molecule_chromium, width):
-    """✋ The same desk under a finger (390, real touch events) and a mouse (1280): held, turned and resized in the 3D view, thrown to 🎒, called back
+def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chromium, width):
+    """✋ The same workspace under a finger (390, real touch events) and a mouse (1280): held, turned and resized in the 3D view, thrown away, called back
     with words, undone, reloaded and carried in a file, while the shape in the editor never changes. Empty space still turns the view.
     Where a solid is on the screen is worked out here from Plotly's camera, the other way round from the page's own ray.
-    Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-desk-<width>-<UTC>.gif."""
+    Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-hand-<width>-<UTC>.gif."""
     origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
     with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch, accept_downloads=True) as context:
         page = context.new_page()
         errors = []
-        page.route("**/pyodide*", lambda route: route.abort())   # 🐍 nothing on the desk needs Python: its file is JSON then
+        page.route("**/pyodide*", lambda route: route.abort())   # 🐍 nothing here needs Python: its file is JSON then
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(f"{origin}/tools/#model-studio")
-        status, said, view, source = (page.locator("#model-" + name) for name in ("status", "said", "view", "source"))
+        status, view, source, away = (page.locator("#model-" + name) for name in ("status", "view", "source", "stowed"))
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
-        shape, chips = source.input_value(), page.locator("#model-objects [data-object]")
+        shape = source.input_value()
         cdp = context.new_cdp_session(page) if touch else None
 
         def solids():
+            page.wait_for_timeout(120)   # the drawing follows the words by a moment
             return view.evaluate("el => el.data.filter(d => d.type === 'mesh3d').map(d => [Array.from(d.x), Array.from(d.y), Array.from(d.z)])")
 
         def middle(at):
@@ -2202,8 +2295,8 @@ def test_model_studio_desk_is_held_thrown_called_back_and_kept(molecule_chromium
             return held
 
         def tell(text):
-            page.locator("#model-say").fill(text)
-            page.locator("#model-send").click()
+            page.locator("#model-cmd").fill(text)
+            page.locator("#model-cmd-run").click()
 
         cam = gif_recorder.GifCamera(page)
         first, start = middle(0), seen()
@@ -2211,14 +2304,14 @@ def test_model_studio_desk_is_held_thrown_called_back_and_kept(molecule_chromium
         # ✋ carried: while it is held its middle stays by the finger, and only its place changes
         near = drag(start, (56, 32), look=seen)
         assert math.dist(near, (start[0] + 56, start[1] + 32)) < 24, (start, near)
-        expect(said).to_have_text("✋ 動かしました。")
+        expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
         placed = middle(0)
         assert placed != first and placed[2] == first[2] and source.input_value() == shape
-        page.locator("#model-tools [data-step='-1']").click()
-        expect(said).to_have_text("↩️ 1つ前に戻しました。")
+        page.locator("#model-undo").click()
+        expect(status).to_have_text("↩️ 1つ前の操作に戻しました。")
         assert middle(0) == first
-        page.locator("#model-tools [data-step='1']").click()
-        expect(said).to_have_text("↪️ やり直しました。")
+        page.locator("#model-redo").click()
+        expect(status).to_have_text("↪️ やり直しました。")
         assert middle(0) == placed
         # 👀 empty space is still the view's: the camera turns, the solid stays
         box = view.bounding_box()
@@ -2246,60 +2339,66 @@ def test_model_studio_desk_is_held_thrown_called_back_and_kept(molecule_chromium
         cam.hold(200)
         # 💬 words and hands move the one state
         was = middle(0)
-        tell("ｘ＝１ ｙ＝０ 向き0")
-        expect(said).to_contain_text("📍")
+        tell("ｘ＝１ ｙ＝０")
+        expect(status).to_contain_text("移動しました")
+        assert middle(0)[:2] == [1, 0]
         tell("右に1")
-        expect(said).to_contain_text("➡️")
+        page.wait_for_timeout(200)
         assert middle(0) != was
         tell("ほげ")
-        expect(said).to_contain_text("🤔")
+        expect(status).to_contain_text("🤔")
         here = middle(0)
-        # 🎒 thrown over the edge it is kept, not deleted; 📣 the words bring back the same solid
+        # 📤 thrown over the edge it is kept, not deleted; 📣 the words bring back the same solid
         x, y = seen()
         drag((x, y), (box["x"] - 8 - x, 0), still=False)
-        expect(said).to_have_text("🎒 1 個を退避しました。")
-        expect(chips).to_have_text(["🎒 🔺 四角錐"])
-        assert solids() == [] and source.input_value() == shape
+        expect(status).to_contain_text("退避しました（削除せず保持）")
+        expect(away.locator("button")).to_have_text(["🧲 物体 1"])
+        expect(view).to_have_attribute("data-state", "stowed")
+        assert source.input_value() == shape
         cam.hold(300)
         tell("戻ってきて")
-        expect(said).to_have_text("📣 1 個が戻りました。")
-        expect(chips).to_have_text(["🔺 四角錐"])
+        expect(status).to_have_text("✅ 退避した物体をすべて呼び戻しました。")
+        expect(away).to_be_hidden()
+        view.locator("canvas").first.wait_for(state="attached")
         assert middle(0) == here
         cam.hold(300)
         # ♻️ a second one, put away; the page opened again has the same desk
-        page.locator("#model-tools [data-say='もう1つ']").click()
-        expect(chips).to_have_count(2)
+        page.locator("#model-add-obj").click()
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 2")
         tell("間隔3で並べて")
-        expect(said).to_contain_text("📏")
+        expect(status).to_have_text("✅ 有効な物体を等間隔に並べました。")
         cam.hold(300)
-        tell("四角錐 2をしまって")
-        expect(chips).to_have_text(["🔺 四角錐", "🎒 🔺 四角錐 2"])
+        tell("物体 2をしまって")
+        expect(away.locator("button")).to_have_text(["🧲 物体 2"])
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 1")
         desk = solids()
         page.reload()
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
-        expect(chips).to_have_text(["🔺 四角錐", "🎒 🔺 四角錐 2"])
+        expect(away.locator("button")).to_have_text(["🧲 物体 2"])
         assert solids() == desk and source.input_value() == shape
         # 💾 the whole desk in one file, and back
         save = page.locator('#tools-chrome [data-menu="save"]')
         save.locator("> summary").click()
         with page.expect_download() as download:
-            save.locator("[data-chrome-io-row]").get_by_role("button", name="💾 机 TOON").click()
+            save.locator("[data-chrome-io-row]").get_by_role("button", name="💾 作業空間 TOON").click()
         kept = Path(download.value.path()).read_bytes()
-        assert download.value.suggested_filename == "desk.json" and [row["away"] for row in json.loads(kept)["objects"]] == [False, True]
+        assert download.value.suggested_filename == "model-workspace.json" and [row["stowed"] for row in json.loads(kept)["objects"]] == [False, True]
         if save.evaluate("el => el.open"):
             save.locator("> summary").click()
-        tell("全部元の形に戻して")
+        tell("物体 1を元の形に戻して")
+        expect(status).to_contain_text("原点・初期倍率")
+        page.wait_for_timeout(200)
         assert solids() != desk
-        page.locator("#model-file").set_input_files(files=[{"name": "desk.json", "mimeType": "application/json", "buffer": kept}])
-        expect(chips).to_have_text(["🔺 四角錐", "🎒 🔺 四角錐 2"])
-        expect(status).to_have_text("✅ 描画しました。")
+        page.locator("#model-file").set_input_files(files=[{"name": "model-workspace.json", "mimeType": "application/json", "buffer": kept}])
+        expect(status).to_have_text("✅ 作業空間を読み込みました。")
         assert solids() == desk
-        page.locator("#model-objects [data-away]").click()
-        expect(said).to_have_text("📣 1 個が戻りました。")
-        assert len(solids()) == 2 and page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        away.locator("button").click()
+        expect(status).to_have_text("✅ 退避した物体を元の位置・形状で呼び戻しました。")
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 2")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         cam.hold(300)
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
-        name = f"model-desk-{width}"
+        name = f"model-hand-{width}"
         gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
         assert not errors, errors
 
