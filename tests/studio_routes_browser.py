@@ -786,6 +786,46 @@ def test_workshop_draws_round_face_header_preference(staged_chromium, request, w
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["terminal", "github-like"])
+def test_common_gear_font_and_face_workshop_link(staged_chromium, request, width, theme):
+    """Actual front and tool screens share the reader's gear font; the face editor link is the existing route."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}) as context:
+        page = context.new_page()
+        assert page.goto(origin + "/").ok
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        settings.locator(":scope > summary").click()
+        chooser = settings.locator("[data-ui-font-switch]")
+        expect(chooser).to_have_value("")
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        body = page.locator("body")
+        original = body.evaluate("e=>getComputedStyle(e).fontFamily")
+        assert "Meiryo" in original
+        chooser.select_option("mincho")
+        assert "Noto Serif" in body.evaluate("e=>getComputedStyle(e).fontFamily")
+        expect(settings.locator("[data-ui-font-sample]")).to_be_visible()
+        face_link = settings.locator('a[href$="tools/#round-face-studio"]')
+        expect(face_link).to_be_visible()
+        face_link.click()
+        expect(page).to_have_url(origin + "/tools/#round-face-studio")
+        expect(page.locator("html")).to_have_attribute("data-ui-font", "mincho")
+        expect(body).to_have_attribute("data-ui-theme", theme)
+        assert "Noto Serif" in body.evaluate("e=>getComputedStyle(e).fontFamily")
+        settings.locator(":scope > summary").click()
+        expect(chooser).to_have_value("mincho")
+        chooser.select_option("gothic")
+        assert "Noto Sans" in body.evaluate("e=>getComputedStyle(e).fontFamily")
+        page.reload()
+        expect(page.locator("html")).to_have_attribute("data-ui-font", "gothic")
+        settings.locator(":scope > summary").click()
+        expect(chooser).to_have_value("gothic")
+        chooser.select_option("")
+        assert "Meiryo" in body.evaluate("e=>getComputedStyle(e).fontFamily")
+        assert page.evaluate("localStorage.getItem('pswb-ui-font')") is None
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+
 @pytest.mark.parametrize("mobile", [False, True], ids=["desktop", "touch-390"])
 def test_heatmap_scene_opens_in_unified_editor_and_no_browser_tools_panel_remains(browser, studio_origin, mobile):
     page = _page(browser, studio_origin, mobile=mobile)
