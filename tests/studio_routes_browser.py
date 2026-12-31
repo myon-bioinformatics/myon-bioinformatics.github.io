@@ -1,6 +1,7 @@
 """Chromium smoke for the PSWB editor and Ironmate Office model as the one screen's framed panel (tools/#slide-studio), the 🎵 music
 studio's composer beside it (tools/#listen-compose) and the ⚛️ molecule viewer (tools/#molecule)."""
 import base64
+import hashlib
 import importlib.metadata
 import importlib.util
 import json
@@ -20,6 +21,7 @@ from playwright.sync_api import TimeoutError as sync_api_timeout
 from playwright.sync_api import expect, sync_playwright
 from btk import serve_static
 from btklib import gif_recorder
+from btklib.workspace_ops import check_workspace_ops
 
 SITE_READ = __import__("runpy").run_path(str(Path(__file__).resolve().parents[1] / "tools/rich_markdown.py"))["read"]   # 📄 a page of docs/site.md
 PNG = __import__("runpy").run_path(str(Path(__file__).resolve().parents[1] / "vendor/png.py"))   # 🖼 DRAgoWing's stdlib PNG module (encode)
@@ -27,13 +29,49 @@ PYODIDE_BOOT_TIMEOUT_MS = 180_000   # 🐍 Cold Pyodide / worker boot only
 WARM_PYODIDE_TIMEOUT_MS = 30_000    # ⚡ Already-warm worker, local asset, or non-Pyodide async render
 
 
-def turn_dial(page, panel, symbol, part=None, cdp=None, cam=None):
+def workspace_record(page):
+    """Read the actual persisted workshop state, not a parallel model."""
+    return json.loads(page.evaluate("localStorage.getItem('pswb-drafts:myon-portable-model-desk')"))
+
+
+def workspace_shape(row):
+    return hashlib.sha256(json.dumps(row["shape"], sort_keys=True, ensure_ascii=False,
+                                     separators=(",", ":")).encode()).hexdigest()
+
+
+def workspace_object(events, row):
+    events.append(dict(type="object", id=row["id"], shape=workspace_shape(row)))
+
+
+def workspace_op(events, row, via, action):
+    if action in ("stash", "recall"):
+        assert row["stowed"] == (action == "stash")
+    events.append(dict(type="op", id=row["id"], via=via, action=action, shape=workspace_shape(row)))
+
+
+def workspace_checkpoint(events, record, kind):
+    rows = record["objects"]
+    events.append(dict(type=kind, objects={row["id"]: workspace_shape(row) for row in rows},
+                       stashed=[row["id"] for row in rows if row["stowed"]]))
+
+
+def turn_dial(page, panel, symbol, part=None, cdp=None, cam=None, observe_stopper=False):
     """☎️ A hole of the shared rotary dial turned about the middle, to just past its stopper (or ``part`` of the way), and let go: the mouse, or a finger through ``cdp``."""
     from pswlib.rotary_dial import rotary_travel
     travel = rotary_travel(symbol, panel.get_attribute("data-dial"))
     degrees = travel + 8 if part is None else travel * part
     panel.locator(".ui-rotary-dial-plate").scroll_into_view_if_needed()
     page.wait_for_timeout(400)                                                     # the plate has sprung back
+    if observe_stopper:
+        panel.locator(".ui-rotary-dial-plate").evaluate("""el => {
+            const ready = () => el.getAttribute('data-rotary-ready') === 'true';
+            el._testReachedStopper = ready();
+            el._testStopperObserver = new MutationObserver(records => {
+                if (ready() || records.some(r => r.oldValue === 'true')) el._testReachedStopper = true;
+            });
+            el._testStopperObserver.observe(el, {attributes: true, attributeOldValue: true,
+                attributeFilter: ['data-rotary-ready']});
+        }""")
     plate, hole = panel.locator(".ui-rotary-dial-plate").bounding_box(), panel.locator(f'[data-rotary-hole="{symbol}"]').bounding_box()
     cx, cy = plate["x"] + plate["width"] / 2, plate["y"] + plate["height"] / 2
     dx, dy = hole["x"] + hole["width"] / 2 - cx, hole["y"] + hole["height"] / 2 - cy
@@ -54,6 +92,14 @@ def turn_dial(page, panel, symbol, part=None, cdp=None, cam=None):
         page.mouse.up()
     if cam:
         cam.hold(300)
+    if observe_stopper:
+        return panel.locator(".ui-rotary-dial-plate").evaluate("""el => {
+            const answer = el._testReachedStopper;
+            el._testStopperObserver.disconnect();
+            delete el._testStopperObserver;
+            delete el._testReachedStopper;
+            return answer;
+        }""")
 
 
 def choose_library(page, source_id, value):
@@ -2743,6 +2789,8 @@ def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chrom
         status, view, source, away = (page.locator("#model-" + name) for name in ("status", "view", "source", "stowed"))
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         shape = source.input_value()
+        events = [dict(type="viewport", width=page.viewport_size["width"])]
+        workspace_object(events, workspace_record(page)["objects"][0])
         cdp = context.new_cdp_session(page) if touch else None
 
         def solids():
@@ -2797,12 +2845,15 @@ def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chrom
         expect(page.locator("#model-view + #model-status")).to_have_text("✅ 移動しました（原形の座標はそのまま）。")   # said beside the solid
         placed = middle(0)
         assert placed != first and placed[2] == first[2] and source.input_value() == shape
+        workspace_op(events, workspace_record(page)["objects"][0], "hand", "move")
         page.locator("#model-undo").click()
         expect(status).to_have_text("↩️ 1つ前の操作に戻しました。")
         assert middle(0) == first
+        events.append(dict(type="undo", via="tap"))
         page.locator("#model-redo").click()
         expect(status).to_have_text("↪️ やり直しました。")
         assert middle(0) == placed
+        events.append(dict(type="redo", via="tap"))
         # 👀 empty space is still the view's: the camera turns, the solid stays
         view.scroll_into_view_if_needed()   # the buttons just pressed stand well below it
         box = view.bounding_box()
@@ -2827,15 +2878,48 @@ def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chrom
                 page.mouse.wheel(0, -100)
             page.wait_for_timeout(600)
         assert size() > tall * 1.3 and source.input_value() == shape
+        scaled=workspace_record(page)["objects"][0]
+        workspace_op(events, scaled, "hand", "scale")
         cam.hold(200)
+        # Rotate directly without changing the local shape (two fingers / Shift-wheel).
+        x, y = seen()
+        if touch:
+            fingers("touchStart", (x - 20, y))
+            fingers("touchStart", (x - 20, y), (x + 20, y))
+            for n in range(1, 9):
+                angle = math.radians(40*n/8)
+                dx, dy = 20*math.cos(angle), 20*math.sin(angle)
+                fingers("touchMove", (x-dx, y-dy), (x+dx, y+dy))
+            page.wait_for_timeout(200)
+            fingers("touchEnd")
+        else:
+            page.mouse.move(x, y)
+            page.keyboard.down("Shift")
+            try:
+                for _ in range(4):
+                    page.mouse.wheel(0, -100)
+                page.wait_for_timeout(600)
+            finally:
+                page.keyboard.up("Shift")
+        turned=workspace_record(page)["objects"][0]
+        assert turned["pose"]["rotation"] != scaled["pose"]["rotation"]
+        assert source.input_value() == shape
+        workspace_op(events, turned, "hand", "rotate")
         # 💬 words and hands move the one state
         was = middle(0)
         tell("ｘ＝１ ｙ＝０")
         expect(status).to_contain_text("移動しました")
         assert middle(0)[:2] == [1, 0]
+        workspace_op(events, workspace_record(page)["objects"][0], "text", "move")
         tell("右に1")
         page.wait_for_timeout(200)
         assert middle(0) != was
+        workspace_op(events, workspace_record(page)["objects"][0], "text", "move")
+        tell("回転 0 0 15")
+        expect(status).to_have_text("✅ 回転しました（原形の座標はそのまま）。")
+        rotated=workspace_record(page)["objects"][0]
+        assert rotated["pose"]["rotation"] == [0, 0, 15]
+        workspace_op(events, rotated, "text", "rotate")
         tell("ほげ")
         expect(status).to_contain_text("🤔")
         here = middle(0)
@@ -2845,6 +2929,7 @@ def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chrom
         expect(status).to_contain_text("退避しました（削除せず保持）")
         expect(away.locator("button")).to_have_text(["🧲 物体 1"])
         expect(view).to_have_attribute("data-state", "stowed")
+        workspace_op(events, workspace_record(page)["objects"][0], "hand", "stash")
         assert source.input_value() == shape
         cam.hold(300)
         tell("戻ってきて")
@@ -2852,21 +2937,27 @@ def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chrom
         expect(away).to_be_hidden()
         view.locator("canvas").first.wait_for(state="attached")
         assert middle(0) == here
+        workspace_op(events, workspace_record(page)["objects"][0], "text", "recall")
         cam.hold(300)
         # ♻️ a second one, put away; the page opened again has the same desk
         page.locator("#model-add-obj").click()
         page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 2")
+        workspace_object(events, workspace_record(page)["objects"][1])
         tell("間隔3で並べて")
         expect(status).to_have_text("✅ 有効な物体を等間隔に並べました。")
+        for row in workspace_record(page)["objects"]:
+            workspace_op(events, row, "text", "align")
         cam.hold(300)
         tell("物体 2をしまって")
         expect(away.locator("button")).to_have_text(["🧲 物体 2"])
         page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 1")
         desk = solids()
+        workspace_op(events, workspace_record(page)["objects"][1], "text", "stash")
         page.reload()
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         expect(away.locator("button")).to_have_text(["🧲 物体 2"])
         assert solids() == desk and source.input_value() == shape
+        workspace_checkpoint(events, workspace_record(page), "reload")
         # 💾 the whole desk in one file, and back
         save = page.locator('#tools-chrome [data-menu="save"]')
         save.locator("> summary").click()
@@ -2874,17 +2965,40 @@ def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chrom
             save.locator("[data-chrome-io-row]").get_by_role("button", name="💾 作業空間 TOON").click()
         kept = Path(download.value.path()).read_bytes()
         assert download.value.suggested_filename == "model-workspace.json" and [row["stowed"] for row in json.loads(kept)["objects"]] == [False, True]
+        workspace_checkpoint(events, json.loads(kept), "save")
         if save.evaluate("el => el.open"):
             save.locator("> summary").click()
         tell("物体 1を元の形に戻して")
         expect(status).to_contain_text("原点・初期倍率")
         page.wait_for_timeout(200)
         assert solids() != desk
+        reset=workspace_record(page)["objects"][0]
+        assert reset["pose"] == {"position":[0,0,0],"rotation":[0,0,0],"scale":1}
+        workspace_op(events, reset, "text", "reset")
         page.locator("#model-file").set_input_files(files=[{"name": "model-workspace.json", "mimeType": "application/json", "buffer": kept}])
         expect(status).to_have_text("✅ 作業空間を読み込みました。")
         assert solids() == desk
+        reopened=workspace_record(page)
+        assert reopened["objects"] == json.loads(kept)["objects"]
+        workspace_checkpoint(events, reopened, "reload")
+        # Both recall paths work on the exact saved/stowed object after reopening.
+        tell("戻ってきて")
+        expect(status).to_have_text("✅ 退避した物体をすべて呼び戻しました。")
+        recalled=workspace_record(page)["objects"][1]
+        assert recalled["pose"] == reopened["objects"][1]["pose"]
+        workspace_op(events, recalled, "text", "recall")
+        tell("物体 2をしまって")
+        expect(away.locator("button")).to_have_text(["🧲 物体 2"])
+        workspace_op(events, workspace_record(page)["objects"][1], "text", "stash")
+        page.locator("#model-file").set_input_files(files=[{"name":"model-workspace.json","mimeType":"application/json","buffer":kept}])
+        expect(status).to_have_text("✅ 作業空間を読み込みました。")
+        workspace_checkpoint(events, workspace_record(page), "reload")
         away.locator("button").click()
         expect(status).to_have_text("✅ 退避した物体を元の位置・形状で呼び戻しました。")
+        recalled=workspace_record(page)["objects"][1]
+        assert recalled["pose"] == reopened["objects"][1]["pose"]
+        workspace_op(events, recalled, "tap", "recall")
+        assert not check_workspace_ops(events, require=("viewport", "object", "move", "rotate", "scale", "reset", "undo", "redo", "stash", "recall", "save", "reload")), events
         page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 2")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         cam.hold(300)
@@ -2904,6 +3018,7 @@ def test_model_studio_tools_are_dialled_and_remember(molecule_chromium, width):
     with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch) as context:
         page = context.new_page()
         errors, asked = [], []
+        events = [dict(type="viewport", width=page.viewport_size["width"])]
         page.route("**/pyodide*", lambda route: route.abort())
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(f"{origin}/tools/#model-studio")
@@ -2916,10 +3031,18 @@ def test_model_studio_tools_are_dialled_and_remember(molecule_chromium, width):
         expect(phone).to_be_visible()
         expect(safe).to_be_hidden()
         for symbol, shown in (("1", "1"), ("0", "10")):
-            turn_dial(page, phone, symbol, cdp=cdp, cam=cam)
+            before = phone.locator("[data-rotary-value]").input_value()
+            reached = turn_dial(page, phone, symbol, cdp=cdp, cam=cam, observe_stopper=True)
             expect(pose).to_contain_text(f"☎️ 黒電話「{shown}」")
-        turn_dial(page, phone, "5", part=.5, cdp=cdp, cam=cam)
+            value = phone.locator("[data-rotary-value]").input_value()
+            assert value == shown and reached
+            events.append(dict(type="dial", symbol=symbol, at_stopper=reached, committed=value != before))
+        before = phone.locator("[data-rotary-value]").input_value()
+        reached = turn_dial(page, phone, "5", part=.5, cdp=cdp, cam=cam, observe_stopper=True)
         expect(pose).to_contain_text("☎️ 黒電話「10」")
+        value = phone.locator("[data-rotary-value]").input_value()
+        assert value == before and not reached
+        events.append(dict(type="dial", symbol="5", at_stopper=reached, committed=value != before))
         page.locator("#model-undo").click()
         expect(pose).to_contain_text("☎️ 黒電話「1」")
         expect(phone.locator("[data-rotary-value]")).to_have_value("1")
@@ -2931,8 +3054,13 @@ def test_model_studio_tools_are_dialled_and_remember(molecule_chromium, width):
         page.locator("#model-cmd-run").click()
         expect(safe).to_be_visible()
         expect(phone).to_be_hidden()
-        turn_dial(page, safe, "C", cdp=cdp, cam=cam)
+        before = safe.locator("[data-rotary-value]").input_value()
+        reached = turn_dial(page, safe, "C", cdp=cdp, cam=cam, observe_stopper=True)
         expect(pose).to_contain_text("🔐 金庫「C」")
+        value = safe.locator("[data-rotary-value]").input_value()
+        assert value == "C" and reached
+        events.append(dict(type="dial", symbol="C", at_stopper=reached, committed=value != before))
+        assert not check_workspace_ops(events, require=("viewport", "dial")), events
         page.reload()
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         expect(pose).to_contain_text("🔐 金庫「C」")
@@ -3101,19 +3229,50 @@ def test_model_studio_voice_is_pressed_on_heard_at_once_and_stopped(molecule_chr
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
-def test_model_studio_without_speech_recognition_keeps_hands_and_words(molecule_chromium):
+@pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_without_speech_recognition_keeps_hands_and_words(molecule_chromium, width):
     """🙅 A browser with no recogniser gets one line instead of the buttons; the pad and the text box are as before."""
-    with molecule_chromium.new_context(viewport={"width": 390, "height": 844}) as context:
+    touch = width == 390
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch) as context:
         page = context.new_page()
         page.route("**/pyodide*", lambda route: route.abort())
         page.add_init_script(f"({HEARD_JS})({{device: null}})")
+        page.add_init_script("Object.defineProperty(navigator, 'xr', {value: undefined, configurable: true})")
         page.goto(f"{os.environ['STUDIO_ORIGIN']}/tools/#model-studio")
         expect(page.locator("#model-status")).to_have_text("✅ 描画しました。", timeout=30000)
         expect(page.locator("#model-voice-note")).to_have_text("🎙️ このブラウザは声に対応していません。手と文字で動かせます。")
         expect(page.locator("[data-voice]:visible")).to_have_count(0)
+        available = page.evaluate("({webxr: !!navigator.xr, speech: !!(window.SpeechRecognition || window.webkitSpeechRecognition)})")
+        assert available == {"webxr": False, "speech": False}
+        events = [dict(type="viewport", width=page.viewport_size["width"]), dict(type="capability", **available)]
+        original = workspace_record(page)["objects"][0]
+        workspace_object(events, original)
+        stage = page.locator("#model-stage")
+        stage.scroll_into_view_if_needed()
+        box = stage.bounding_box()
+        x, y = box["x"] + box["width"]/2, box["y"] + box["height"]/2
+        if touch:
+            cdp = context.new_cdp_session(page)
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+            for n in range(1, 7):
+                cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + box["width"]*.15*n/6, "y": y}]})
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        else:
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x + box["width"]*.15, y, steps=6)
+            page.mouse.up()
+        expect(page.locator("#model-status")).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
+        moved = workspace_record(page)["objects"][0]
+        assert moved["pose"] != original["pose"]
+        workspace_op(events, moved, "hand", "move")
         page.locator("#model-cmd").fill("右に1")
         page.locator("#model-cmd-run").click()
         expect(page.locator("#model-status")).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
+        changed = workspace_record(page)["objects"][0]
+        assert changed["pose"] != moved["pose"]
+        workspace_op(events, changed, "text", "move")
+        assert not check_workspace_ops(events, require=("viewport", "capability", "object", "move")), events
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
