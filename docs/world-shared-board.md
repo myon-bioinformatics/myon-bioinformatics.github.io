@@ -1,10 +1,11 @@
-# Shared world board prototype
+# 📢 Shared world board (prototype)
 
 Opt in with `board.shared_issue = "OWNER/REPOSITORY/NUMBER"` in an existing
 `world/1` spec. Omit it to keep the old board. Runtime stays in
 `scripts/world.py`, using Python stdlib and generated browser JavaScript. No server,
 secret token, OAuth handler, network POST, or new runtime dependency is added.
-The default world example connects to [public board #110](https://github.com/myon-bioinformatics/PySaiyanWeBoo/issues/110). It still sends no API request until the visitor clicks refresh.
+The demo world (`python scripts/world.py example world`) connects to [public board #110](https://github.com/myon-bioinformatics/PySaiyanWeBoo/issues/110); it sends no API request until the visitor clicks refresh.
+None of the areas of the 🧰 page has a shared board.
 
 The bulletin is not a World requirement. A page can append
 `issue_bulletin_html("OWNER/REPOSITORY/NUMBER")` from `scripts/world.py` and call
@@ -29,7 +30,7 @@ on GitHub itself; local Post is never silently copied or submitted to GitHub.
 | Shared display | Public GitHub comment body (60 code points, whitespace normalized), login and creation timestamp; kept in DOM until refresh/reload |
 | GitHub posting | Login required, subject to issue lock, account and repository interaction restrictions; final submission happens on GitHub |
 | Published comment | Full original text, username and timestamp publicly accessible on GitHub, potentially indexed/copied; persists until deleted on GitHub |
-| Browser storage | No app localStorage, IndexedDB, service worker, token or persistent draft; fetch uses no-store and credentials omitted |
+| Browser storage | Nothing of the board: no localStorage, IndexedDB, service worker, token or persistent draft; fetch uses no-store and credentials omitted |
 
 Do not post private rendezvous details, contact information or secrets. This is
 public asynchronous messaging, not private chat, instant delivery or a presence
@@ -71,28 +72,11 @@ Primary references (checked 2026-11-03):
 
 ## Verification and activation
 
-`PYTHONPATH=. python -m pytest -q tests/test_worlds.py`
-checks validation, opt-in compatibility, Node 26 projection and interaction,
-text-only comments, malformed API payloads, cooldown and failure retention.
-The Chromium check of the board (mocked API at 320, 390 and 1280 px) was dropped
-from `tests/world_browser.py` until the world is rebuilt; the Node 26 projection above
-still covers the fetch, text-only comments, cooldown and failure retention.
+`python -m pytest -q tests/test_world.py` checks validation, opt-in, the Node 26 projection and interaction,
+text-only comments, malformed API payloads, cooldown and failure retention. The board has no Chromium test.
 
-Local verification: 72 tests passed (plus one subtest) on Node 26.13.0,
-including the existing copied single-file Node launcher tests, motion numerical
-parity and both DOM harnesses. The official Node archive SHA-256 was checked.
-Chromium download returned invalid/truncated archives locally; real-browser QA
-must be checked in CI. No real comment was posted.
-
-Activation was approved by the owner on 2026-11-03 (Japan time). Public issue
-[World 共有電光掲示板（公開） #110](https://github.com/myon-bioinformatics/PySaiyanWeBoo/issues/110)
-was created with public visibility, login, privacy, deletion/moderation and
-non-realtime notices. The default world example now sets
-`board.shared_issue = "myon-bioinformatics/PySaiyanWeBoo/110"`; generated front-page HTML
-uses the same destination. Other worlds opt in individually; remove this field
-to disable the shared section. Repository visibility is unchanged. Test `/123`
-remains intercepted fixture data only.
-
-The pre-activation head `5823530f` passed all five CI workflows, including desktop
-and mobile Chromium shared-board tests. Activation changes only the example
-configuration, generated page and documentation; the workflow rechecks them.
+The owner approved the public issue
+[World 共有電光掲示板（公開） #110](https://github.com/myon-bioinformatics/PySaiyanWeBoo/issues/110) on 2026-11-03 (Japan time);
+it carries the login, privacy, deletion/moderation and non-realtime notices. Only the demo world (`docs/world-demo.md`,
+`board.shared_issue: myon-bioinformatics/PySaiyanWeBoo/110`) uses it. Other worlds opt in one by one; remove the field to
+disable the shared section. The issue `/123` in the tests is intercepted fixture data only.
