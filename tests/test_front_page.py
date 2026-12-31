@@ -5023,8 +5023,15 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
     pages = load_module("project_pages", "scripts/project_pages.py")
     front = pages._front_module()
     rank = rich.GRADATION.index(level)
+    from time import monotonic
+    started = monotonic()
+    def progress(phase):
+        if level == "everything":
+            print(f"gradation {level}: {phase} ({monotonic() - started:.1f}s)", flush=True)
     directory = tmp_path_factory.mktemp(f"gradation-{level}")
+    progress("staging")
     pages.stage_gradation(directory, level)
+    progress("stage ready")
     receipt = directory / "media/tools/receipt.json"
     made = json.loads(receipt.read_text(encoding="utf-8"))["made"] if receipt.is_file() else []
     cards = {card["id"]: card for card in front.portal_tools()}
@@ -5036,6 +5043,7 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         for tool in tools:
+            progress(f"tool {tool}")
             card = cards[tool]
             standby = "build" in card and tool not in made          # 🧰 a tool this build did not make shows ⏸, no manuscript
             page.set_viewport_size({"width": 1280, "height": 800})
@@ -5080,10 +5088,12 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
                                  "standby": standby, "passed": not found, "found": found})
                 frames.append((page.screenshot(), f"{view} · {'✅' if not found else '💥 ' + str(len(found))}", not found))
         context.close()
+    progress(f"views ready: {len(verdicts)}")
     said += [f"{level} page error: {error}" for error in errors]
     evidence = ROOT / "test-results" / "gradation"
     evidence.mkdir(parents=True, exist_ok=True)
     (evidence / f"{level}.json").write_text(json.dumps(verdicts, ensure_ascii=False, indent=1), encoding="utf-8")
+    progress(f"encoding {len(frames)} frames")
     encoder = browser.new_page()
     encoder.set_content(psw_gif.gif_recorder_document())
     encoder.evaluate("o => { window.rec = new UiGif.Recorder(o); }", {"width": 480, "height": 600, "caption": 32})
@@ -5091,6 +5101,7 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
                                                  for png, caption, ok in frames])
     gif = base64.b64decode(encoder.evaluate("() => rec.encodeBase64({})")["gif"])
     encoder.close()
+    progress("GIF encoded")
     target = gif_recorder.gif_targets(evidence, [f"manuscript-{level}"], run_details=["timestamp"])
     target[f"manuscript-{level}"].write_bytes(gif)
     assert said == [], "\n".join(said)
