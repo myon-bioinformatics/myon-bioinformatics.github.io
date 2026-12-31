@@ -6116,52 +6116,40 @@ def test_reduced_motion_stops_card_movement(page, site):
 
 # ═══ 🖼️ brand and reachability ═════════════════════════════════════════════════════════════════════════════════
 
-def test_round_face_parts_take_colors_from_settings_and_go_back(page):
-    """🫧 ⚙️'s round-face row (PySaiyanWeBoo's part picker): 🫧 is the sensory face's drawing (頭・頬・目・口), 🎨 recolors 目, the 🧰
-    page opens with it, 🧽🧽 puts every part back and nothing is kept. Writes test-results/round-face/round-face-parts-<UTC>.gif."""
-    from pswlib import round_face
+def test_left_home_identity_follows_context_and_returns_to_saved_face(page):
+    """The one left link changes representative glyph with the active workshop; the saved face is not overwritten."""
     page.set_viewport_size({"width": 392, "height": 848})
     page.goto("/")
-    eyes = "getComputedStyle(document.querySelector('.ui-chrome .ui-gaze .ui-face-eye')).fill"
-    drawn = page.evaluate(eyes)
-    assert drawn == "rgb(255, 255, 255)" and page.locator(".ui-chrome .ui-gaze svg > .ui-face-head").count() == 1   # one drawing, no CSS face
-    expect(page.locator(".ui-chrome .ui-gaze .ui-gaze-solid")).to_be_hidden()          # 🫧 the Solid head waits for its own choice
-    cam = gif_recorder.GifCamera(page)
-    menu = page.locator('.ui-chrome [data-menu="settings"]')
-    menu.locator("> summary").click()
-    row = menu.locator("[data-chrome-face]")                                          # 🌐 the top may speak English: by role, not words
-    part = row.locator("select:not([data-chrome-face-style])")
-    assert part.locator("option").evaluate_all("o => o.map(n => n.value)") == [p["id"] for p in round_face.round_face_parts()]
-    style = row.locator("[data-chrome-face-style]")
-    expect(style).to_have_value("flat")
-    style.select_option("solid")
-    expect(page.locator(".ui-chrome .ui-gaze .ui-gaze-solid")).to_be_visible()
-    expect(page.locator(".ui-chrome .ui-gaze .ui-face-eyes")).to_have_count(1)
-    cam.hold(400)
-    part.select_option("eyes")
-    row.locator("input[type=color]").fill("#ff0000")
-    cam.hold(600)
-    assert page.evaluate(eyes) == "rgb(255, 0, 0)"
-    assert json.loads(page.evaluate('localStorage.getItem("pswb-face")')) == {"eyes": "#ff0000"}
-    page.goto("/tools/")
-    page.wait_for_selector(".ui-chrome[data-js]")
-    assert page.evaluate(eyes) == "rgb(255, 0, 0)"                                  # every page of the site follows
-    cam.hold(600)
-    menu = page.locator('.ui-chrome [data-menu="settings"]')
-    menu.locator("> summary").click()
-    expect(page.locator(".ui-chrome .ui-gaze .ui-gaze-solid")).to_be_visible()
-    style = menu.locator("[data-chrome-face-style]")
-    expect(style).to_have_value("solid")
-    style.select_option("flat")
-    expect(page.locator(".ui-chrome .ui-gaze .ui-gaze-solid")).to_be_hidden()
-    assert page.evaluate(eyes) == "rgb(255, 0, 0)"
-    assert page.evaluate('localStorage.getItem("pswb-face-style")') is None
-    menu.locator('[data-chrome-face] [id$="-reset-parts"]').click()                   # 🧽🧽
-    assert page.evaluate(eyes) == drawn
-    assert page.evaluate('localStorage.getItem("pswb-face")') is None
-    cam.hold(600)
-    target = gif_recorder.gif_targets(ROOT / "test-results/round-face", ["round-face-parts"], run_details=["timestamp"])["round-face-parts"]
-    target.write_bytes(gif_recorder.encode_gif(cam.shots))
+    home = page.locator(".ui-chrome>a.ui-world-home")
+    expect(home).to_have_count(1)
+    expect(home).to_have_attribute("href", "./index.html#tools")
+    expect(page.locator(".ui-chrome .ui-gaze, .ui-chrome [data-chrome-face-style]")).to_have_count(0)
+    face = home.locator("[data-header-face]")
+    glyph = home.locator("[data-header-glyph]")
+    icon = home.locator("img.ui-world-favicon")
+    expect(icon).to_be_visible()
+    key = "pswb-header-face:myon-portfolio"
+    saved = {"blocks": [{"type": "face", "expression": "wink", "mouth": "wavy", "style": "solid", "wear": ["hat", "headphones", "tear"], "colors": {"head": "#fde68a"}}]}
+    page.evaluate("([key,saved])=>localStorage.setItem(key,JSON.stringify(saved))", [key, saved])
+    page.reload()
+    expect(face.locator(".ui-face-shadow")).to_be_visible()
+    canonical = face.inner_html()
+    page.goto("/tools/#maps")
+    expect(glyph).to_have_text("📍")
+    expect(face).to_be_hidden()
+    expect(icon).to_be_hidden()
+    for name, symbol in (("model-studio", "🧊"), ("listen-compose", "🎵")):
+        page.evaluate("name=>location.hash=name", name)
+        expect(glyph).to_have_text(symbol)
+        assert page.evaluate("key=>JSON.parse(localStorage.getItem(key))", key) == saved
+    page.evaluate("location.hash='round-face-studio'")
+    expect(face).to_be_visible()
+    assert face.inner_html() == canonical
+    home.click()
+    page.wait_for_url("**/index.html#tools")
+    expect(face).to_be_visible()
+    assert face.inner_html() == canonical
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
 
 
 @pytest.mark.parametrize("width", [390, 1280])
@@ -6170,10 +6158,11 @@ def test_brand_icon_and_favicons_stay_intact_across_modes(page, width):
     page.goto("/")
     for mode in MODES:
         select_mode(page, mode)
-        avatar = page.get_by_role("button", name=re.compile(r"^(まばたき|Blink)$"))                    # 🌐 the face's word follows the language
-        expect(avatar).to_be_visible()
-        expect(avatar).to_have_attribute("data-gaze-bound", "")
-        expect(page.locator(".ui-chrome .ui-gaze")).to_have_count(1)                     # 🫧 the shared header's, not the page's own
+        identity = page.locator(".ui-chrome>a.ui-world-home")
+        expect(identity).to_be_visible()
+        expect(identity).to_have_count(1)
+        expect(identity).to_have_attribute("href", "./index.html#tools")
+        expect(page.locator(".ui-chrome .ui-gaze")).to_have_count(0)
         expect(page.locator(".site-header .ui-gaze")).to_have_count(0)
         brand = page.locator(".site-header .brand-icon")
         expect(brand).to_be_visible()
@@ -6567,12 +6556,8 @@ def test_front_table_labels_return_to_japanese_when_language_is_ja(page):
     expected = {
         '[data-chrome-switch="si"]': ("Value in SI base units", "SI 基本単位での値"),
         '[data-chrome-switch="warm"]': ("Warm up ahead", "先に温める"),
-        '.object-part-colors[data-object-part-scope="tools-face"]': ("🫧 Blinking face parts", "🫧 まばたき顔の部位"),
-        '#tools-face-part': ("Part", "部位"),
-        '#tools-face-part-color': ("Part color", "部位の色"),
-        '#tools-face-reset-part': ("Back to default", "既定に戻す"),
-        '#tools-face-reset-parts': ("All to default", "すべて既定に"),
     }
+    expect(page.locator('.object-part-colors[data-object-part-scope="tools-face"]')).to_have_count(0)
     for selector, (english, _japanese) in expected.items():
         expect(page.locator(selector).first).to_have_attribute("aria-label", english)
     page.locator('#tools-chrome [data-menu="settings"] > summary').click()

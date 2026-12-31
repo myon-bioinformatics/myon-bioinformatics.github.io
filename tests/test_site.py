@@ -70,17 +70,14 @@ def test_stage_serves_published_static_files_verbatim():
 
 
 def test_shared_site_controls_preserve_the_exact_inline_script():
-    from pswlib.round_face import GAZE_AVATAR_JS
     from pswlib.shared import module_script
     from pswlib import sources as psw_sources
 
-    controls_source = PAGES._SKIP_JS + PAGES._NOTIFICATION_JS + PAGES.LIBRARY_CHROME_JS
+    controls_source = PAGES._SKIP_JS + PAGES._NOTIFICATION_JS + PAGES.LIBRARY_CHROME_JS + PAGES.HOME_IDENTITY_JS
     door_source = psw_sources.js_source('door.js')
-    face_source = GAZE_AVATAR_JS
     shared = (
         (PAGES.SITE_CONTROLS_FILE, controls_source, module_script(controls_source), 'const skipContent=', 'one identical site controls script'),
         (PAGES.SITE_DOOR_FILE, door_source, module_script(door_source), 'addEventListener("pageshow",fill)', 'one identical door script'),
-        (PAGES.SITE_FACE_FILE, face_source, module_script(face_source), "document.querySelectorAll('.ui-gaze')", 'one identical face script'),
     )
     for target, source, tag, marker, _ in shared:
         assert (SITE / target).read_bytes() == source.encode('utf-8')
@@ -91,6 +88,7 @@ def test_shared_site_controls_preserve_the_exact_inline_script():
             if target in (PAGES.SITE_CONTROLS_FILE, PAGES.SITE_DOOR_FILE):
                 assert page.index(external) < page.index('id="chat-config"')
 
+    assert not (SITE / "assets/site-face.js").exists()
     # Neither page may omit, alter or repeat any shared module.
     chrome = module_script('/* 💬 PSWB chat */')
     chat = lambda prefix: module_script(f"const config='#chat-config';import '{prefix}vendor/pswb/js/ui.js';")
@@ -114,7 +112,7 @@ def test_share_site_styles_extracts_identical_head_blocks_and_fails_closed():
     tools_html = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
     shared_css = (SITE / PAGES.SITE_CHROME_CSS_FILE).read_bytes()
     assert len(shared_css) > 25_000
-    for marker in ('.ui-visually-hidden', '.ui-pager', 'button.ui-gaze', '.ui-world[data-motion-paused]', '.ui-door', '.ui-skip-content', '[data-menu=chat]'):
+    for marker in ('.ui-visually-hidden', '.ui-pager', '.ui-world-home-glyph', '.ui-world[data-motion-paused]', '.ui-door', '.ui-skip-content', '[data-menu=chat]'):
         assert marker.encode('utf-8') in shared_css
     for page, prefix in ((front_html, './'), (tools_html, '../')):
         link = f'<link rel="stylesheet" href="{prefix}{PAGES.SITE_CHROME_CSS_FILE}">'
@@ -3307,7 +3305,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         assert chrome.count('<img') == 1 and 'lab-execution-link' not in chrome, name  # only the common home favicon; lab logos stay in their own header
         assert f'<img class="ui-world-favicon" src="{prefix}assets/brand/favicon-32x32.png" width="24" height="24" alt="">' in chrome, name
         assert 'data-face-preference="myon-portfolio"' in chrome and 'data-header-face' in chrome, name
-        assert page.count('<button type="button" class="ui-gaze"') == 1 and '</div><button type="button" class="ui-gaze"' in chrome, name   # 🫧 after the board
+        assert '<button type="button" class="ui-gaze"' not in page and chrome.index('<a class="ui-world-home"') < chrome.index('<nav class="ui-world-tools">'), name
         items = re.findall(r'<span class="ui-board-item"[^>]*>(.*?)</span>', chrome)
         half = len(items) // 2
         assert 1 <= half <= 12 and items[:half] == items[half:], name         # the board says its items (up to 12) twice (the loop)
@@ -6958,7 +6956,7 @@ def test_the_front_page_carries_the_shared_header_side_and_foot():
     page = (SITE / 'index.html').read_text(encoding='utf-8')
     body = re.search(r'<body[^>]*>', page)
     assert page[body.end():].startswith('<div class="ui-chrome ui-world-head" id="tools-chrome" data-ui-chrome lang="en" data-words="')   # 🌐 an English page: its chrome starts in English
-    assert page.count('<div class="ui-chrome ') == 1 and page.count('class="ui-door-foot">') == 1 and 'class="ui-world-home"' not in page
+    assert page.count('<div class="ui-chrome ') == 1 and page.count('class="ui-door-foot">') == 1 and page.count('class="ui-world-home"') == 1
     assert page.count('<footer class="ui-door-foot">') == 1   # 🚪 the foot is the page's footer landmark (#620)
     board = page[body.end():page.index('<nav class="ui-world-tools">')]
     from html import escape
@@ -6969,7 +6967,7 @@ def test_the_front_page_carries_the_shared_header_side_and_foot():
     size = re.search(r'<span class="ui-door-size"[^>]*>📦 (\d+) KB</span>', page)
     assert size and abs(int(size[1]) - len(page.encode('utf-8')) / 1024) <= 1 and 'href="https://x.com/myonitbusiness"' in page
     assert '<nav class="nav">' not in page and 'site-footer"' not in page and '📬 Contact' not in page
-    assert page.count('class="ui-gaze"') == 1 and 'class="ui-gaze"' in page[body.end():page.index('<nav class="ui-world-tools">')]   # 🫧 in the shared header
+    assert 'class="ui-gaze"' not in page and '<a class="ui-world-home"' in page[body.end():page.index('<nav class="ui-world-tools">')]
     assert 'value="./tools/#chat"' in page or './tools/#chat' in page                       # 🚪 the doors lead from the root
 
 
@@ -6999,17 +6997,19 @@ def test_progress_bell_uses_shared_header_and_emoji_states(monkeypatch):
 
 def test_a_tool_page_board_reads_its_card():
     """🧰 The board of a page starts with what the page says of itself (PySaiyanWeBoo board_sentences: a sentence per item, up to three,
-    120 characters each), then the cards (tools_site); 🏠 leads to them, except on the front page itself."""
+    120 characters each), then the cards (tools_site); 🏠 leads to them, including the front page itself."""
     site = PAGES.tools_site('../../')
     assert site['items'][0]['text'] == PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL[0]['title'] and site['home'] == '../../index.html#tools'
-    assert PAGES.tools_site('./', home=False)['home'] is False and site['door'][0]['href'] == '../../index.html#tools'
+    assert PAGES.tools_site('./')['home'] == './index.html#tools' and site['door'][0]['href'] == '../../index.html#tools'
     switches = [row for row in site['settings'] if 'on' in row]
     assert [row for row in site['settings'] if 'href' in row] == [
         {'label': '🙂 丸顔編集工房', 'href': '../../tools/#round-face-studio'}]
-    assert {'label': '🙂 丸顔編集工房', 'href': './tools/#round-face-studio'} in PAGES.tools_site('./', home=False)['settings']
+    assert {'label': '🙂 丸顔編集工房', 'href': './tools/#round-face-studio'} in PAGES.tools_site('./')['settings']
     assert site['words']['丸顔編集工房'][0] == 'Round-face studio'
     assert site['table_spacing'] == 'narrow'
     assert 'pswb-table-spacing' not in str(site['spell'])
+    assert 'pswb-face' not in str(site['spell']) and 'pswb-header-face' not in str(site['spell'])
+    assert PAGES.tools_site('./')['face_preference'] == site['face_preference'] == 'myon-portfolio'
     assert 'font:16px/1.6 var(--ui-font,Meiryo,メイリオ,sans-serif)' in (ROOT / 'scripts/front_page.py').read_text(encoding='utf-8')
     # 🔘 every page's header has the 🔘 button with the switch for the SI base value after a unit (on to start); its words are in 🌐's languages, and off hides the note by CSS alone
     assert [{k: row[k] for k in ('label', 'key', 'on')} for row in switches] == [{'label': '🧭 SI 基本単位での値', 'key': 'si', 'on': True}, {'label': '🔥 先に温める', 'key': 'warm', 'on': False}] and site['words']['先に温める'][0] == 'Warm up ahead' and site['words']['SI 基本単位での値'][0] == 'Value in SI base units'
@@ -7065,7 +7065,7 @@ def test_the_side_door_lists_the_oss_behind_the_modules_the_site_delivers(tmp_pa
         site = PAGES.tools_site('./', oss=rows)
         assert site['doors'] == list(rows) and 'doors' not in PAGES.tools_site('./')
         page = '<!doctype html><html lang="ja"><head><title>T</title></head><body><main><p>本文</p></main></body></html>'
-        built = PAGES.add_site_chrome(page, 'index.html', home=False, oss=rows)
+        built = PAGES.add_site_chrome(page, 'index.html', oss=rows)
         side = built[built.index('<div class="ui-world-side">'):]
         assert '<a href="https://github.com/owner/temml">📜 temml</a>' in side and side.index('data-menu="clip"') < side.index('data-menu="door"')
         with monkeypatch.context() as front_config:

@@ -2684,11 +2684,11 @@ const valuesFor = item => new Map([...(valuesPanelFor(item)?.querySelectorAll("i
 const textEdits = new Map(); // only in this view; no storage or network access
 const frameEdits=new Map(), framesFor=item=>frameEdits.get(item.id)||new Map();
 const framePanel=panel.querySelector("#pdf-studio-frame-edit"), frameUnlock=panel.querySelector("#pdf-studio-frame-unlock"),
-      frameReset=panel.querySelector("#pdf-studio-frame-reset");
+      frameReset=panel.querySelector("#pdf-studio-frame-reset"), frameNext=panel.querySelector("#pdf-studio-frame-next");
 let currentFrame=null, frameBindings=[];
 const clearFrameEditor=()=>{
   for(const b of frameBindings)b.dispose();
-  frameBindings=[];currentFrame=null;frameReset.disabled=true;
+  frameBindings=[];currentFrame=null;frameReset.disabled=true;frameNext.disabled=true;frameNext.textContent="重なる枠線を選び直す";
 };
 
 const localSupplements = new Map(); // verified additions to the local draft; never modify the shipped original
@@ -2846,7 +2846,7 @@ const bindFrameEditor=()=>{
     const overlay=make("g",{"data-pdf-frame-editor":"true","pointer-events":"none"});
     svg.append(overlay);
     svg.style.touchAction="none";
-    let selected=null,gesture=null;
+    let selected=null,gesture=null,candidates=[];
     const handles=(b,rect)=>{
       if(!rect)return [["first",b[0],b[1]],["last",b[2],b[3]]];
       const [l,t,r,d]=b,x=(l+r)/2,y=(t+d)/2;
@@ -2877,6 +2877,22 @@ const bindFrameEditor=()=>{
       frameEdits.set(item.id,draft);++editRevision;reviewInvalidateOutput();
       status.textContent="枠線を変更しました。学習用。座標・文字TOONに保存できます。";
     };
+    const selectFrame=()=>{
+      currentFrame={page,index:selected,reset:()=>{
+        const b=origins[selected];
+        pdfFramePaint(nodes[selected],b);commit(b);paint();
+      },next:()=>{
+        if(gesture||candidates.length<2)return;
+        selected=candidates[(candidates.indexOf(selected)+1)%candidates.length];
+        selectFrame();
+      }};
+      for(const g of doc.querySelectorAll("[data-pdf-frame-editor]"))g.replaceChildren();
+      frameReset.disabled=false;
+      frameNext.disabled=candidates.length<2;
+      frameNext.textContent="重なる枠線を選び直す"+(candidates.length>1?
+        "（"+(candidates.indexOf(selected)+1)+"/"+candidates.length+" "+(nodes[selected].localName==="line"?"線":"矩形")+"）":"");
+      paint();
+    };
     const binding=bindHand(svg,{
       grab(point,{turning}){
         if(turning)return false;
@@ -2888,19 +2904,19 @@ const bindFrameEditor=()=>{
           if(handle)mode=handle[0];
           else if(distance(p,b,nodes[selected].localName==="rect")>12*u)selected=null;
         }else selected=null;
-        if(selected===null){
-          let best=12*u;
-          nodes.forEach((n,i)=>{const d=distance(p,pdfFrameNodeBounds(n),n.localName==="rect");if(d<best){best=d;selected=i}});
+        if(mode==="move"){
+          // Nearest first; exact overlaps start with the topmost drawn element.
+          // Retain the explicit selection for the next drag rather than silently
+          // changing the target when several nearby shapes are present.
+          candidates=nodes.map((n,i)=>({i,d:distance(p,pdfFrameNodeBounds(n),n.localName==="rect")}))
+            .filter(({d})=>d<12*u).sort((a,b)=>a.d-b.d||b.i-a.i).map(({i})=>i);
+          if(selected===null)selected=candidates[0]??null;
+          else if(!candidates.includes(selected))candidates.unshift(selected);
         }
-        if(selected===null){currentFrame=null;frameReset.disabled=true;for(const g of doc.querySelectorAll("[data-pdf-frame-editor]"))g.replaceChildren();return false;}
-        currentFrame={page,index:selected,reset:()=>{
-          const b=origins[selected];
-          pdfFramePaint(nodes[selected],b);commit(b);paint();
-        }};
-        for(const g of doc.querySelectorAll("[data-pdf-frame-editor]"))g.replaceChildren();
-        frameReset.disabled=false;
+        if(selected===null){currentFrame=null;frameReset.disabled=true;frameNext.disabled=true;frameNext.textContent="重なる枠線を選び直す";for(const g of doc.querySelectorAll("[data-pdf-frame-editor]"))g.replaceChildren();return false;}
+        selectFrame();
         gesture={start:p,bounds:pdfFrameNodeBounds(nodes[selected]),mode};
-        paint();return true;
+        return true;
       },
       move(point){
         if(!gesture)return;
@@ -2922,6 +2938,7 @@ const bindFrameEditor=()=>{
 };
 frameUnlock.addEventListener("change",()=>{++editRevision;bindFrameEditor();});
 frameReset.addEventListener("click",()=>currentFrame?.reset());
+frameNext.addEventListener("click",()=>currentFrame?.next());
 
 preview.addEventListener('load', () => {
   bindFrameEditor();
@@ -3427,6 +3444,7 @@ def pdf_panel(ui, guide=None):
         + f'<div id="pdf-studio-frame-edit"{geometry_hidden}>'
         + psw_forms.switch_html("枠線を直接編集", id="pdf-studio-frame-unlock", checked=False)
         + '<button type="button" class="ui-button" id="pdf-studio-frame-reset" disabled>選んだ枠線を原本位置に戻す</button>'
+        + '<button type="button" class="ui-button" id="pdf-studio-frame-next" disabled>重なる枠線を選び直す</button>'
         '<p>枠線を1本ずつ選んでドラッグ、青い丸で端・角を調整。隣の線・項目名・記入欄・頁の実寸は自動で変えません。編集を終了すると通常のスクロールに戻ります。</p></div>'
         f'<h2{psw_theme.design_label_attrs("📑 改ページプレビュー")}>📑 改ページプレビュー</h2><nav id="pdf-studio-page-toc" aria-label="ページ目次"><ol></ol></nav>'
         '<div class="ui-studio-output" data-ui-studio-output><iframe id="pdf-studio-preview" title="帳票プレビュー" sandbox="allow-same-origin" data-ui-reloads></iframe></div>'
