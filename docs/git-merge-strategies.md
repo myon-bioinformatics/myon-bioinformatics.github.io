@@ -85,7 +85,7 @@ blocks[1]:
 ```
 
 - ブランチを切り替えずに、別の作業を並べて進められる。
-- 同じブランチを 2 つの worktree で同時に開くことはできない。
+- 同じブランチは、ふつう 2 つの worktree で同時に開けない（`--force` を付けたときだけ開ける）。
 
 ## pin は first-parent の merge commit を指す
 
@@ -105,30 +105,31 @@ blocks[1]:
 
 - **pin は first-parent の merge commit を指す。squash の SHA は pin にできない。**
 - merge commit なら `M^2` が合流した先頭を返すので、「確認した先頭」と pin を結び付けられる。
-- squash の `S` は親が `C` の 1 つだけで、`M^2` のように `E` をたどれない。`S` の履歴をさかのぼっても `E` には届かないので、pin にできない。
+- squash の `S` は履歴をさかのぼっても `E` に届かないので、pin にできない。
 
 ## そのまま打てるコマンド
 
 変数だけ入れ替えれば動きます（`N` は PR 番号）。
 
+:::cards コマンド（7）
 ```bash
 # 準備: PR の先頭 SHA を確認する
 N=123
 HEAD=$(gh pr view $N --json headRefOid -q .headRefOid)
 ```
-
+---
 ```bash
 # 1. merge commit
 git switch main && git merge --no-ff feature -m "Merge feature"
 gh pr merge $N --merge --match-head-commit $HEAD
 ```
-
+---
 ```bash
 # 2. squash
 git switch main && git merge --squash feature && git commit -m "feature をまとめて取り込む"
 gh pr merge $N --squash --match-head-commit $HEAD
 ```
-
+---
 ```bash
 # 3. rebase（共有前のブランチだけ）
 git switch feature && git rebase origin/main
@@ -136,7 +137,7 @@ git switch main && git merge --ff-only feature
 # 共有済みなら rebase せず、origin/main を取り込む
 git switch feature && git merge origin/main
 ```
-
+---
 ```bash
 # 4. reset と、戻したあとの取り消し
 git reset --soft HEAD~1
@@ -145,7 +146,7 @@ git reset --hard origin/main
 git reflog
 git reset --hard HEAD@{1}
 ```
-
+---
 ```bash
 # 5. worktree
 git worktree add ../repo-fix -b fix/x origin/main
@@ -153,10 +154,11 @@ git worktree list
 git worktree remove ../repo-fix
 git worktree prune
 ```
-
+---
 ```bash
 # pin の確認（M は合流コミットの SHA、E は PR の先頭）
 git log --first-parent --merges --oneline main
 git rev-parse M^1 M^2
 git merge-base --is-ancestor E main && echo "E は main から届く"
 ```
+:::

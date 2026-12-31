@@ -2735,7 +2735,8 @@ def test_ironmate_pptx_status_is_prototype_not_product_ready():
     assert "text replacement within each text run" in editing["supported"]
     assert "explicit solid RGB slide background" in editing["supported"]
     assert "theme/inherited text colors and slide backgrounds" in editing["unsupported"]
-    assert "arrow attributes and advanced formatting" in editing["unsupported"]
+    assert "adding arrows and advanced formatting" in editing["unsupported"]
+    assert not any("TOML" in line for line in editing["supported"])
 
     html = (SITE / "index.html").read_text(encoding="utf-8")
     assert '<a class="ui-console" href="./tools/#slide-studio">' in html and "Open Repository" not in html   # 🎮 the console opens the tool
