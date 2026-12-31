@@ -1593,7 +1593,7 @@ def test_the_restore_spell_of_both_pages_carries_all_this_site_keeps_and_nothing
     assert found["tools/index.html"] == spell and spell["scope"] == "myon-portfolio" and len(set(keys)) == len(keys)
     assert spell["private"] == ["📝 原稿・入力", "📋 コピー履歴"] and spell["keys"]["📋 コピー履歴"] == ["pswb-clip"]
     assert set(spell["keys"]["📝 原稿・入力"]) == {"pswb-drafts:myon-portable-" + name
-                                                for name in ("unit-expression", "markdown", "model", "motion-script")}          # what was copied travels only when ticked
+                                                for name in ("unit-expression", "markdown", "model", "model-desk", "motion-script")}          # what was copied travels only when ticked
     areas = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"', screen)
     adventures = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"[^>]*\sdata-rpg[\s>]', screen)
     pins = re.findall(r'data-pins="([^"]+)"', screen)
@@ -1777,6 +1777,90 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
     assert panel.index('<h1>') < picker < panel.index('id="model-source"') and 'id="model-sample"' not in panel
     assert re.findall(r'<option value="(json|toon|hair-original|hair-cut)"[^>]*>', panel[picker:]) == ['json', 'toon', 'hair-original', 'hair-cut']
     assert not (SITE / "tools/model-studio/index.html").is_file()
+
+
+def desk_answers(script, value=None):
+    """🧰 The desk's rules (scripts/model_studio.py DESK) in Node, with the manuscript's words, colors and the editor's own mesh check."""
+    import shutil
+    if not shutil.which("node"):
+        pytest.skip("node is not installed")
+    from scripts import model_studio as model
+    rich = PAGES._rich()
+    _, words, _ = rich.app_words(SITE_READ(model.SOURCE), "model-studio")
+    head = ("const words=" + json.dumps(words) + ",say=" + json.dumps(rich.app_data(SITE_READ(model.SOURCE), "model-studio")["say"]) + ",limit=256*1024,"
+            'keys=["type","x","y","z","i","j","k"],decodeToon=async()=>null,sample=' + json.dumps(model.SAMPLE) + ";" + model.VALIDATE + model.DESK
+            + "const value=JSON.parse(require('node:fs').readFileSync(0,'utf8')),start=()=>add({objects:[],shapes:{},picked:0},'🔺 四角錐',structuredClone(sample)),"
+              "one=(desk,id)=>desk.objects.find(o=>o.id===id);")
+    run = subprocess.run(["node", "-e", head + script], input=json.dumps(value), text=True, capture_output=True)
+    assert run.returncode == 0, run.stderr
+    return json.loads(run.stdout)
+
+
+def test_the_desk_keeps_every_shape_as_it_was_whatever_is_done_to_it():
+    """🧊 200 seeded walks over every operation: no mesh and no earlier desk ever changes, and a file of the desk opens to the same desk."""
+    import random
+    seed = random.Random(20261231)
+    phrases = ["右に{n}", "左に{n}", "奥に{n}", "手前に{n}", "上に{n}", "下に{n}", "{n}度回して", "左に{n}度回して", "x軸に{n}度", "向き{n}度", "{n}倍", "倍率{n}", "大きく", "小さく",
+               "しまって", "全部しまって", "戻ってきて", "もう1つ", "等間隔に並べて", "縦に間隔{n}で並べて", "x={n} y=-{n}", "床に置いて", "元の形に"]
+    walks = [[seed.choice(phrases).format(n=round(seed.uniform(1, 9) * 10 ** -seed.randint(0, 3), 6)) for _ in range(12)] for _ in range(200)]
+    same, back, kinds = desk_answers("""let same=true,back=true;const kinds=new Set();
+      for(const walk of value){let desk=start();const mesh=desk.shapes.s1,seen=[];
+        for(const text of walk){seen.push([desk,JSON.stringify(desk)]);const got=told(desk,text,say);kinds.add(got.op);desk=got.desk;
+          if(desk.objects.some(o=>![...o.at,...o.turn,o.scale].every(Number.isFinite)||!(o.scale>0)))throw Error(text);}
+        same&&=Object.values(desk.shapes).every(m=>m===mesh)&&JSON.stringify(mesh)===JSON.stringify(sample)&&seen.every(([d,was])=>JSON.stringify(d)===was);
+        const again=opened(JSON.parse(JSON.stringify(filed(desk))),checkMesh);
+        back&&=JSON.stringify(filed(again))===JSON.stringify(filed(desk));}
+      console.log(JSON.stringify([same,back,[...kinds].sort()]));""", walks)
+    assert same and back and kinds == sorted({"move", "turn", "scale", "stow", "recall", "copy", "line", "place", "floor", "reset"})
+
+
+def test_the_desk_does_what_it_is_told():
+    """💬 One phrase, one operation, on the object named or picked; words it does not know change nothing."""
+    rows = desk_answers("""const at=(desk,id=1)=>{const o=one(desk,id);return [o.at,o.turn,o.scale,o.away]};let desk=start();const out=[];
+      for(const text of value.single)out.push([text,at(told(start(),text,say).desk)]);
+      let two=told(start(),"もう1つ",say).desk,away=told(two,"四角錐 2をしまって",say).desk;
+      console.log(JSON.stringify({single:out,copied:two.objects.map(o=>[o.name,o.at]),named:away.objects.map(o=>o.away),
+        back:told(away,"戻ってきて",say),none:told(two,"戻ってきて",say).count,unknown:told(two,"こんにちは",say),undo:told(two,"元に戻して",say),
+        row:told(told(two,"もう1つ",say).desk,"間隔5で等間隔に並べて",say).desk.objects.map(o=>o.at),
+        turned:[[0,1],[0,-1],[1,1],[1,-1]].map(right=>["右","奥"].map(way=>told(start(),way+"に1",say,right).desk.objects[0].at))}));""",
+        {"single": ["右に1.5", "左へ2", "奥に１", "手前に1", "上に3", "45度回して", "左に30度回して", "x軸に90度", "2倍", "半分に", "大きくして", "しまって", "ｘ＝３ ｙ＝－１", "倍率0.5"]})
+    rest = [[0, 0, 0], [0, 0, 0], 1, False]
+    want = {"右に1.5": {0: [1.5, 0, 0]}, "左へ2": {0: [-2, 0, 0]}, "奥に１": {0: [0, 1, 0]}, "手前に1": {0: [0, -1, 0]}, "上に3": {0: [0, 0, 3]}, "45度回して": {1: [0, 0, -45]},
+            "左に30度回して": {1: [0, 0, 30]}, "x軸に90度": {1: [90, 0, 0]}, "2倍": {2: 2}, "半分に": {2: .5}, "大きくして": {2: 1.25}, "しまって": {3: True},
+            "ｘ＝３ ｙ＝－１": {0: [3, -1, 0]}, "倍率0.5": {2: .5}}
+    assert dict(rows["single"]) == {text: [change.get(n, value) for n, value in enumerate(rest)] for text, change in want.items()}
+    assert rows["copied"] == [["🔺 四角錐", [0, 0, 0]], ["🔺 四角錐 2", [2.5, 0, 0]]] and rows["named"] == [False, True]
+    assert rows["back"]["count"] == 1 and [o["away"] for o in rows["back"]["desk"]["objects"]] == [False, False] and rows["none"] == 0
+    assert rows["unknown"] == {"op": None} and rows["undo"] == {"op": "undo"}
+    assert [at[0] for at in rows["row"]] == [-2.5, 2.5, 7.5]
+    assert rows["turned"] == [[[1, 0, 0], [0, 1, 0]], [[-1, 0, 0], [0, -1, 0]], [[0, 1, 0], [-1, 0, 0]], [[0, -1, 0], [1, 0, 0]]]
+
+
+def test_a_ray_takes_the_nearest_object_and_carries_it():
+    """✋ A ray (from a finger today, a tracked hand later) takes the front object; followed from above it slides on its height, from the side it rises;
+    past the edge or above the horizon it is leaving; a near miss is taken by the ring."""
+    got = desk_answers("""const down=(x,y)=>({from:[x,y,9],way:[0,0,-1]});let desk=told(start(),"もう1つ",say).desk;
+      const above=change(desk,[2],()=>({at:[0,0,5]})),held=pick(desk,[down(.2,.1)]),slid=follow(desk,held,down(1.2,.6),down(.2,.1));
+      const side=x=>({from:[0,-9,.5],way:[0,Math.sqrt(1-x*x),x]}),grip=pick(desk,[side(0)]),rose=follow(desk,grip,side(.1),side(0));
+      // the matrix of a plain perspective view from z=10 looking down: what a ray through a point meets is that point
+      const f=1/Math.tan(Math.PI/8),matrix=[f,0,0,0, 0,f,0,0, 0,0,-1.002,-1, 0,0,9.82,10],seen=ray(matrix,.3*f/10,-.2*f/10),t=-seen.from[2]/seen.way[2];
+      console.log(JSON.stringify({front:pick(above,[down(0,0)]).id,behind:pick(desk,[down(0,0)]).id,miss:pick(desk,[down(0,4)]),ring:pick(desk,[down(0,1.1),down(0,.9)])?.id,
+        slid:[slid.desk.objects[0].at,slid.leaving],off:follow(desk,held,down(40,0),down(.2,.1)).leaving,sky:follow(desk,held,{from:[0,0,9],way:[0,0,1]},down(.2,.1)),
+        rose:rose.desk.objects[0].at.map(v=>+v.toFixed(2)),hit:seen.from.map((v,a)=>+(v+seen.way[a]*t).toFixed(6)),
+        away:pick(told(desk,"全部しまって",say).desk,[down(0,0)])}));""")
+    assert got["front"] == 2 and got["behind"] == 1 and got["miss"] is None and got["ring"] == 1 and got["away"] is None
+    assert got["slid"] == [[1, .5, 0], False] and got["off"] is True and got["sky"] == {"desk": None, "leaving": True}
+    assert got["rose"][0] == 0 and got["rose"][2] > .5 and got["hit"][:2] == [.3, -.2]
+
+
+def test_a_desk_file_is_checked_before_it_opens():
+    """📂 A row or a shape that does not add up is refused whole."""
+    bad = [{"objects": []}, {"extra": 1}, {"shapes": {}}, {"shapes": {"s1": {"type": "mesh3d"}}}, *({"row": change} for change in (
+        {"scale": 0}, {"scale": "1"}, {"x": None}, {"name": " "}, {"name": "x" * 41}, {"away": 0}, {"shape": "s9"}, {"shape": "__proto__"}, {"more": 1}))]
+    got = desk_answers("""const good=()=>JSON.parse(JSON.stringify(filed(start())));
+      const tryOne=data=>{try{return opened(data,checkMesh)&&"open"}catch(error){return error.message}};
+      console.log(JSON.stringify([tryOne(good()),...value.map(({row,...top})=>{const data={...good(),...top};if(row)Object.assign(data.objects[0],row);return tryOne(data)})]));""", bad)
+    assert got[0] == "open" and all(answer != "open" for answer in got[1:]), got
 
 
 def test_model_studio_ar_controls_bridge_and_invoke_json():

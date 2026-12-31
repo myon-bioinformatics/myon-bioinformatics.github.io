@@ -20313,6 +20313,30 @@ hair:
   length: 0.7
   bundle_radius: 0.035
   cut_z: 1.1
+colors[6]: "#3b82a0","#c8783c","#5a9367","#b5577a","#8a7fc0","#b39a3e"
+say[11]{op,words}:
+  reset,元の形 最初の形 はじめの形
+  undo,元に戻 取り消 やめて
+  redo,やり直
+  recall,戻って 呼び戻 呼んで 出して 帰って
+  stow,しまって しまう 退避 どけて ポイ 片付け
+  line,等間隔 並べ
+  copy,もう1つ もう一つ 増や 複製
+  floor,置いて 下ろ 床に
+  turn,度 回 向き 角度
+  scale,倍 大きく 小さく 半分
+  move,右 左 奥 手前 上 下
+buttons[9]{icon,say,title}:
+  ↩️,元に戻す,元に戻す
+  ↪️,やり直す,やり直す
+  ↺,左に15度回して,左に回す
+  ↻,右に15度回して,右に回す
+  ➖,小さくして,小さくする
+  ➕,大きくして,大きくする
+  ⧉,もう1つ,もう1つ置く
+  🎒,しまって,退避する
+  📣,戻ってきて,戻ってきて
+phrases[8]: 戻ってきて,しまって,右に1,45度回して,2倍,x=1 y=0,等間隔に並べて,元に戻す
 design[3]{id,label,labels,model-gap,model-source}:
   standard,標準（プレビュー・アイコン）,iconic,16px,1fr
   editing,編集優先（文字・広めの間隔）,words,24px,1.5fr
@@ -20347,6 +20371,33 @@ words:
   exported_glb: ✅ GLB（AR用・Y-up・m）を書き出しました。
   exported_stl: ✅ STL（3Dプリント用・Z-up・mm）を書き出しました。
   python_unavailable: 計算の実行環境を起動できませんでした。
+  save_desk: 💾 机 TOON
+  invalid_desk: 机のファイルに誤りがあります。物の行と形の名前を確かめてください。
+  solid: 🧊 立体
+  tools: 選んだ物の操作
+  objects: 机の物
+  choose: 選ぶ
+  call_back: 呼び戻す
+  say_label: 言葉で動かす
+  send: 送る
+  hand_ready: ✋ つかんで動かし、外へ投げると 🎒 に入ります。
+  let_go: 🎒 ここで放すと退避します。
+  nothing: 🤷 当てはまる物がありません。
+  unheard: 🤔 「戻ってきて」「右に1」「45度回して」のように書いてください。
+  did:
+    hand: ✋ 動かしました。
+    undo: ↩️ 1つ前に戻しました。
+    redo: ↪️ やり直しました。
+    stow: 🎒 {0} 個を退避しました。
+    recall: 📣 {0} 個が戻りました。
+    reset: 🧊 {0} 個を元の形と場所に戻しました。
+    line: 📏 {0} 個を等間隔に並べました。
+    copy: ⧉ もう1つ置きました。
+    floor: ⬇️ {0} 個を床に置きました。
+    place: 📍 {0} 個の位置を決めました。
+    turn: 🔄 {0} 個を回しました。
+    scale: ↔️ {0} 個の大きさを変えました。
+    move: ➡️ {0} 個を動かしました。
   metric_size: 外接寸法
   metric_ar_size: AR 実寸 (m)
   metric_area: 表面積
