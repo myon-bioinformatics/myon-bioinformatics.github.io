@@ -718,11 +718,11 @@ def example_models():
 
 def python_sources():
     """🐍 The room's files: this file, DRAgoWing, and the FFSS modules the topics' models import."""
-    from importlib.resources import files
+    from scripts.cli_support import makimono_room_source
     models = _rich().ffss_files(*(topic["spec"]["model"].partition(".")[0] + ".py" for topic in topics() if "model" in topic["spec"]))
-    drawing = {name: path for name, path in _rich()._room_paths().items() if name.startswith(("dragowing.py", "dragolib/", "vendor/cli_args/", "vendor/sakanalytics/"))}
+    drawing = {name: path for name, path in _rich().room_paths().items() if name.startswith(("dragowing.py", "dragolib/", "vendor/cli_args/", "vendor/sakanalytics/"))}
     return {"pocket_lab.py": Path(__file__).read_text(encoding="utf-8"), "cli_args.py": drawing["vendor/cli_args/cli_args.py"].read_text(encoding="utf-8"),
-            "makimono_pyodide.py": (files("pswlib") / "makimono_pyodide.py").read_text(encoding="utf-8"),
+            **makimono_room_source(),
             **{name: Path(path).read_text(encoding="utf-8") for name, path in drawing.items()},
             **{f"ssislib/{name}": (ROOT / "vendor/ssislib" / name).read_text(encoding="utf-8")
                for name in ("__init__.py", "math_primitives.py", "vacuum_validation.py")},

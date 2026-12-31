@@ -193,6 +193,14 @@ def test_load_module_is_the_shared_cli_support_helper():
     assert load_module is support_load_module   # 📦 #622: one sibling loader (project_pages/world/publish_composition delegate)
 
 
+def test_makimono_room_source_is_the_one_room_module_reading():
+    from importlib.resources import files
+    from scripts.cli_support import makimono_room_source, rich_markdown as rich
+    source = makimono_room_source()
+    assert source == {'makimono_pyodide.py': files('pswlib').joinpath('makimono_pyodide.py').read_text(encoding='utf-8')}
+    assert source['makimono_pyodide.py'] == Path(rich.room_paths()['makimono_pyodide.py']).read_text(encoding='utf-8')
+
+
 PARSERS = [
     'scripts/project_pages.py',
     'scripts/chat.py',

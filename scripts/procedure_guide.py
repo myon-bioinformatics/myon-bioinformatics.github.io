@@ -739,9 +739,8 @@ def refresh_sources(output: Path) -> dict:
 
 
 def python_sources(root: Path = ROOT) -> dict[str, str]:
-    from importlib.resources import files
-    from scripts.cli_support import rich_markdown as rich
-    return {**rich.toon_sources(root), "makimono_pyodide.py": files("pswlib").joinpath("makimono_pyodide.py").read_text(encoding="utf-8"),
+    from scripts.cli_support import makimono_room_source, rich_markdown as rich
+    return {**rich.toon_sources(root), **makimono_room_source(),
             "procedure_guide.py": Path(__file__).read_text(encoding="utf-8"),
             **{name: (root / "vendor" / name).read_text(encoding="utf-8") for name in ("pythdragoras_conditions.py", "pythdragoras_observable_choice.py")},
             "procedures.json": json.dumps(published(tables(root), json.loads((root / "api/procedures.json").read_text(encoding="utf-8"))), ensure_ascii=False, separators=(",", ":"))}

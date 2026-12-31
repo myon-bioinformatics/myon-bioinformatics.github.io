@@ -105,12 +105,12 @@ CSS = """#stick-studio-panel{min-width:0}
 """
 
 def python_sources():
-    from scripts.cli_support import rich_markdown as rich
-    drawing = {name: path for name, path in rich._room_paths().items() if name.startswith(
+    from scripts.cli_support import makimono_room_source, rich_markdown as rich
+    drawing = {name: path for name, path in rich.room_paths().items() if name.startswith(
         ("dragowing.py", "dragolib/", "vendor/cli_args/", "vendor/sakanalytics/", "vendor/ssislib/"))}
     return {**{name: Path(path).read_text(encoding="utf-8") for name, path in drawing.items()},
             "cli_args.py": Path(drawing["vendor/cli_args/cli_args.py"]).read_text(encoding="utf-8"),
-            "makimono_pyodide.py": Path(rich._room_paths()["makimono_pyodide.py"]).read_text(encoding="utf-8"),
+            **makimono_room_source(),
             "stick_studio.py": Path(__file__).read_text(encoding="utf-8"),
             "stick_layout.py": (ROOT / "vendor/stick_layout.py").read_text(encoding="utf-8"),
             **{f"ssislib/{name}": (ROOT / "vendor/ssislib" / name).read_text(encoding="utf-8")

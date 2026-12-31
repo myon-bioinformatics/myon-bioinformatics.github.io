@@ -51,7 +51,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # file finds it however the caller loaded it (by path, as a script, or as scripts.project_pages).
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from scripts.cli_support import load_module, onto_graph, toon   # 📜 toon: Ironmate's TOON reader and writer
+from scripts.cli_support import load_module, makimono_room_source, onto_graph, toon   # 📜 toon: Ironmate's TOON reader and writer
 
 
 def _rich() -> ModuleType:
@@ -1323,12 +1323,10 @@ MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480
 
 def molecule_python_sources(root: Path = ROOT) -> dict[str, str]:
     """Bundle only canonical providers, including MAKIMONO from the pinned PSWB package."""
-    from importlib.resources import files as package_files
     files = {'dragowing.py': 'vendor/dragowing/dragowing.py',
              'dragolib/static_svg.py': 'vendor/dragowing/dragolib/static_svg.py',
              **{f'ssislib/{name}': f'vendor/ssislib/{name}' for name in ('__init__.py', 'result_summary.py', 'centroid.py', 'structure_tools.py')}}
-    runtime = package_files('pswlib').joinpath('makimono_pyodide.py').read_text(encoding='utf-8')
-    return {'makimono_pyodide.py': runtime,
+    return {**makimono_room_source(),
             **{name: (root / path).read_text(encoding='utf-8') for name, path in files.items()}}
 
 
@@ -3148,8 +3146,7 @@ def save_sources(root: Path = ROOT) -> dict[str, str]:
     writer it calls (its deck writer ``deck_file`` answers the slide editor's 📤 PPTX over ui-toon), and Ironmate's TOON reader/writer
     with its pinned codec (📜 ui-toon), each as vendored. The blocks-to-slides writer (pptx_mapping) is not here: no tool of this screen
     saves a page as slides through it."""
-    from importlib.resources import files
-    return {'makimono_pyodide.py': files('pswlib').joinpath('makimono_pyodide.py').read_text(encoding='utf-8'),
+    return {**makimono_room_source(),
             'unitcalc.py': (root / 'vendor/unitcalc.py').read_text(encoding='utf-8'),
             'application_assistance.py': (root / 'vendor/aoi_application_assistance.py').read_text(encoding='utf-8'),
             'aoi_pdf_text_coverage.py': (root / 'vendor/aoi_pdf_text_coverage.py').read_text(encoding='utf-8'),
