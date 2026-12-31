@@ -48,6 +48,43 @@ def tearDownModule():
         _world_resources.close()
 
 
+class PhotoWorldTests(unittest.TestCase):
+    def test_real_floor_accepts_chosen_photo_without_camera_request(self):
+        import base64
+        spec={"schema":"world/1","id":"photo-only","floors":[{"id":"real","label":"R","width":128,"height":128,"tile":32,"real":True,"player":{"emoji":"🙂","x":48,"y":48},"spots":[{"id":"a","label":"A","x":64,"y":64,"body":"b"}]}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp,"index.html").write_text(W.world_document(spec),encoding="utf-8")
+            with serve_static(tmp) as origin, _world_browser.new_context(viewport={"width":390,"height":800}) as context:
+                context.add_init_script("""(()=>{
+                  window.cameraRequests=0;window.revoked=[];
+                  Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:()=>{cameraRequests++;throw Error('camera forbidden')}}});
+                  const revoke=URL.revokeObjectURL.bind(URL);URL.revokeObjectURL=value=>{revoked.push(value);revoke(value)};
+                })()""")
+                page=context.new_page();page.goto(origin+"/index.html")
+                picker=page.locator(".ui-world-pick-grid [data-emoji]")
+                if picker.count() and picker.first.is_visible():picker.first.click()
+                more=page.locator('[data-menu="more"]')
+                def show():
+                    if not more.locator(":scope > summary").evaluate("el=>el.parentElement.open"):more.locator(":scope > summary").click()
+                    page.locator(".ui-world-real").click()
+                    expect(page.locator(".ui-world-ask")).to_be_visible()
+                    expect(page.locator(".ui-world-ask [data-t=camera]")).to_have_count(0)
+                show()
+                picture=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGZQAAAAASUVORK5CYII=")
+                with page.expect_file_chooser() as chosen:
+                    page.locator(".ui-world-ask [data-t=photo]").click()
+                chosen.value.set_files({"name":"chosen.png","mimeType":"image/png","buffer":picture})
+                image=page.locator(".ui-real")
+                expect(image).to_have_count(1)
+                self.assertEqual(image.evaluate("el=>el.tagName"),"IMG");url=image.get_attribute("src")
+                self.assertTrue(url.startswith("blob:"))
+                expect(page.locator("video")).to_have_count(0)
+                self.assertEqual(page.evaluate("cameraRequests"),0)
+                show();page.locator(".ui-world-ask [data-t=clear]").click()
+                expect(image).to_have_count(0);self.assertEqual(page.evaluate("revoked"),[url])
+                self.assertEqual(page.evaluate("cameraRequests"),0)
+
+
 class AreaTests(unittest.TestCase):
     """Each area opens from its #route on the staged 🧰 page and draws: the shell names it, its map and a floor show,
     a picked player stands there with its game's HUD, nothing overflows and no script error or console error is raised."""

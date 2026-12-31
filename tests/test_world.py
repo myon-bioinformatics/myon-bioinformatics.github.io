@@ -505,7 +505,7 @@ def test_the_chrome_speaks_the_eleven_languages_of_flutter_navigation_basic():
     shared = json.loads(psw_chrome.shell_js(page="").split("CHROME_TEXT=")[1].split(";\n")[0])
     assert not set(W.WORLD_TEXT) & set(shared)                                 # a word is written once: 🏠 ⭐ ⚙️ 🫧 🚪 📦 "in N min" are PySaiyanWeBoo's
     assert not {w[0] for w in W.WORLD_TEXT.values()} & {w[0] for w in shared.values()}
-    runtime = ("invalid", "camera", "photo", "clear", "unavailable")           # said by the script (a validity message, the ask() choices), not in the markup
+    runtime = ("invalid", "photo", "clear")           # said by the script (a validity message, the ask() choices), not in the markup
     overworld = W.world_html(W.EXAMPLES["overworld"])
     # 🌐 the rest sayIn finds by their words: the scenes' buttons and labels, the shell's (world_shell.py); each is in one of them, in Japanese
     by_words = [k for k in W.WORLD_TEXT if f'data-t="{k}"' not in overworld and k not in runtime]
@@ -602,7 +602,7 @@ def test_the_overworld_example_swaps_objects_and_ships_only_the_kinds_it_uses():
     assert W.example_data("overworld") == json.loads(json.dumps(W.EXAMPLES["overworld"]))
 
 
-def test_a_real_floor_asks_for_a_photo_or_camera_and_other_worlds_do_not():
+def test_a_real_floor_asks_for_a_chosen_photo_and_other_worlds_do_not():
     floor = {"id": "r", "label": "R", "width": 128, "height": 128, "tile": 32, "real": True, "player": {"emoji": "🙂", "x": 48, "y": 48},
              "spots": [{"id": "a", "label": "A", "x": 64, "y": 64, "body": "b"}]}
     spec = {"schema": "world/1", "id": "w", "floors": [floor]}
@@ -1749,10 +1749,14 @@ class WorldPageTests(unittest.TestCase):
         for word in ("sessionStorage", "indexedDB", "cookie", "XMLHttpRequest", "sendBeacon", "WebSocket",
                      "caches", "Intl", "timeZone", "geolocation", "pushState", "postMessage", "Worker"):
             self.assertNotIn(word, remaining, word)  # replaceState only edits the #spot fragment
-        # The one thing asked of the browser is a camera stream, shown on a <video> and nothing else: a chosen photo is an object URL on an <img>.
-        # Neither is drawn to a canvas, read back, recorded, stored or sent.
-        self.assertEqual(re.findall(r"navigator\.(\w+)", W.WORLD_JS), ["mediaDevices"])
-        self.assertEqual(W.WORLD_JS.count("getUserMedia"), 1)
+        # Only an explicitly chosen photo is an object URL on an img. No video
+        # camera request or frame extraction, display, recording or export.
+        self.assertEqual(re.findall(r"navigator\.(\w+)", W.WORLD_JS), [])
+        self.assertNotIn("getUserMedia", W.WORLD_JS)
+        self.assertNotIn("srcObject", W.WORLD_JS)
+        self.assertNotIn("createElement('video')", W.WORLD_JS)
+        self.assertIn("file.accept='image/*'", W.WORLD_JS)
+        self.assertIn("URL.revokeObjectURL(url)", W.WORLD_JS)
         for word in ("canvas", "drawImage", "FileReader", "ImageCapture", "MediaRecorder", "toDataURL", "toBlob", "createImageBitmap", "arrayBuffer", "readAsDataURL"):
             self.assertTrue(word not in W.WORLD_JS, word)
         keep = re.search(r"function keeper\(key\)\{.*?\]\}", W.WORLD_JS, re.S)   # 💾 only through PSWB's keeper (one copy of it)

@@ -444,32 +444,21 @@ jobs:
           if-no-files-found: ${{ needs.changes.outputs.full == 'true' && 'error' || 'ignore' }}
           retention-days: 14
 
-  # 🎞️ main renews the README's GIFs from this run's recordings (push and the weekly schedule; never a pull request).
-  # Each GIF has a UTC-stamped name, so a glob takes the newest. The world job waits for the front one: one commit at a time.
-  evidence-front:
+  # 🎞️ main renews the README's GIFs once per successful run; raw artifacts remain separate.
+  # The full lane selects six files; World selects one. When both run, the publisher
+  # downloads both artifacts into separate directories and writes all seven together.
+  evidence:
     needs: [changes, browser]
-    if: github.event_name != 'pull_request' && needs.changes.outputs.full == 'true'
+    if: github.event_name != 'pull_request' && (needs.changes.outputs.full == 'true' || needs.changes.outputs.world == 'true')
     permissions:
       contents: write
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@ecde26b2cee596f9161ac72702f0329e207e0825
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@aa74a5a052749409c894f935b7ffb45c84a36435
     with:
-      artifact: portfolio-browser-evidence-front
+      artifact: ${{ needs.changes.outputs.full == 'true' && 'portfolio-browser-evidence-front' || 'portfolio-browser-evidence-levels' }}
+      artifact_secondary: ${{ needs.changes.outputs.full == 'true' && needs.changes.outputs.world == 'true' && 'portfolio-browser-evidence-levels' || '' }}
       files: >-
-        docs/evidence/home-screen.gif=home-screen/home-screen-shortcut-*.gif
-        docs/evidence/chat.gif=chat/chat-conversation-*.gif
-        docs/evidence/chat-gauge.gif=chat-gauge/chat-gauge-*.gif
-        docs/evidence/maps.gif=maps/map-links-pins-*.gif
-        docs/evidence/browser.gif=browser/browser.gif
-        docs/evidence/browser.json=browser/browser.json
-  evidence-world:
-    needs: [changes, browser, evidence-front]
-    if: ${{ !cancelled() && needs.browser.result == 'success' && needs.evidence-front.result != 'failure' && github.event_name != 'pull_request' && needs.changes.outputs.world == 'true' }}
-    permissions:
-      contents: write
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@ecde26b2cee596f9161ac72702f0329e207e0825
-    with:
-      artifact: portfolio-browser-evidence-levels
-      files: docs/evidence/tools-chrome.gif=tools-chrome/tools-chrome-star-and-language-*.gif
+        ${{ needs.changes.outputs.full == 'true' && 'docs/evidence/home-screen.gif=home-screen/home-screen-shortcut-*.gif docs/evidence/chat.gif=chat/chat-conversation-*.gif docs/evidence/chat-gauge.gif=chat-gauge/chat-gauge-*.gif docs/evidence/maps.gif=maps/map-links-pins-*.gif docs/evidence/browser.gif=browser/browser.gif docs/evidence/browser.json=browser/browser.json' || '' }}
+        ${{ needs.changes.outputs.world == 'true' && (needs.changes.outputs.full == 'true' && 'docs/evidence/tools-chrome.gif=../evidence-secondary/tools-chrome/tools-chrome-star-and-language-*.gif' || 'docs/evidence/tools-chrome.gif=tools-chrome/tools-chrome-star-and-language-*.gif') || '' }}
   actionlint:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.workflow_changed != 'false') }}

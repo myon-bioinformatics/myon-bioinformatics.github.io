@@ -9,6 +9,8 @@ in the file as the Markdown that was typed, so it opens again as it was. This fi
 from __future__ import annotations
 
 import base64
+from contextlib import contextmanager
+from contextvars import ContextVar
 import functools
 import hashlib
 import html
@@ -16,6 +18,7 @@ import importlib.util
 import json
 import re
 import struct
+from time import perf_counter_ns
 import urllib.parse
 import sys
 from html.parser import HTMLParser
@@ -1012,11 +1015,17 @@ def catalog_notes():
     return [(label, path, read(path)) for path, label in (*documents, *simulations)]
 
 
-def preset_documents() -> dict[str, str]:
-    """📚 Each catalogue document as the editor opens it, by path: a note made of other manuscripts (📗 the handbook, its
-    ``gather`` fences) comes already gathered, so what is shown is what can be edited and saved."""
+def preset_documents(*, paths=None) -> dict[str, str]:
+    """📚 Each selected catalogue document as the editor opens it, by path: a note made of other manuscripts (📗 the handbook, its
+    ``gather`` fences) comes already gathered, so what is shown is what can be edited and saved. Omit paths for the whole catalogue."""
     notes = catalog_notes()
-    return {path: gathered_markdown(text, notes) for path, text in ((path, read(path)) for path, _ in preset_entries())}
+    entries = [path for path, _ in preset_entries()]
+    if paths is not None:
+        selected = set(paths)
+        if not selected <= set(entries):
+            raise ValueError("unknown Markdown preset")
+        entries = [path for path in entries if path in selected]
+    return {path: gathered_markdown(read(path), notes) for path in entries}
 
 
 def site_edits() -> dict[str, str]:
@@ -2554,8 +2563,96 @@ const pdfReviewAutoMap = (page,rows) => {
 """
 
 
+PDF_FRAME_HELPERS_JS = r"""
+// Work in original 0.01pt coordinates; no second drawing/print engine.
+const pdfFrameBounds = geometry => {
+  const {page, x, y, rects, strokes} = geometry;
+  const axis = (a, max) => Array.isArray(a) && a.length && a.length<=2048 &&
+    a.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=max&&(!i||v>a[i-1]));
+  if(!Number.isInteger(page.width)||!Number.isInteger(page.height)||page.width<=0||page.height<=0||
+     !axis(x,page.width)||!axis(y,page.height)||!Array.isArray(rects)||rects.length>10000||!Array.isArray(strokes)||strokes.length>1024)
+    throw new Error("枠線の座標が不正です");
+  const out=rects.map(r=>{
+    if(Object.keys(r).sort().join(",")!=="b,l,r,t" || !Object.values(r).every(Number.isInteger) ||
+       r.l<0||r.r>=x.length||r.l>=r.r||r.t<0||r.b>=y.length||r.t>=r.b)throw new Error("枠線の矩形が不正です");
+    return [x[r.l],y[r.t],x[r.r],y[r.b]];
+  });
+  for(const l of strokes)out.push([l.x1,l.y1,l.x2,l.y2]);
+  if(out.some((b,i)=>!pdfFrameValid(b,page,i<rects.length)))throw new Error("枠線が頁の外です");
+  return out;
+};
+const pdfFrameValid=(b,dim,rect)=>Array.isArray(b)&&b.length===4&&
+  b.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=(i%2?dim.height:dim.width))&&
+  (!rect||(b[0]<b[2]&&b[1]<b[3]));
+const pdfFrameKey=(page,index)=>page+"/"+index;
+const pdfFrameEqual=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+const pdfFrameOverlay=(geometry,page,edits)=>{
+  const bounds=pdfFrameBounds(geometry), count=geometry.rects.length;
+  let touched=false;
+  for(let i=0;i<bounds.length;i++){
+    const b=edits.get(pdfFrameKey(page,i));
+    if(!b)continue;
+    if(!pdfFrameValid(b,geometry.page,i<count))throw new Error("枠線が頁の外です");
+    bounds[i]=b;touched=true;
+  }
+  if(!touched)return;
+  const x=[...new Set([...geometry.x,...bounds.slice(0,count).flatMap(b=>[b[0],b[2]])])].sort((a,b)=>a-b);
+  const y=[...new Set([...geometry.y,...bounds.slice(0,count).flatMap(b=>[b[1],b[3]])])].sort((a,b)=>a-b);
+  if(x.length>2048||y.length>2048)throw new Error("枠線の座標数が上限です");
+  geometry.x=x;geometry.y=y;
+  geometry.rects=bounds.slice(0,count).map(b=>({l:x.indexOf(b[0]),t:y.indexOf(b[1]),r:x.indexOf(b[2]),b:y.indexOf(b[3])}));
+  geometry.strokes=geometry.strokes.map((l,i)=>({...l,x1:bounds[count+i][0],y1:bounds[count+i][1],x2:bounds[count+i][2],y2:bounds[count+i][3]}));
+};
+const pdfFrameRead=(original,incoming)=>{
+  const edits=new Map();
+  for(const page of incoming.pages){
+    const prior=original.pages.find(p=>p.number===page.number);
+    if(!prior)throw new Error("枠線の頁が一致しません");
+    const a=pdfFrameBounds(prior.geometry), b=pdfFrameBounds(page.geometry);
+    if(a.length!==b.length||prior.geometry.rects.length!==page.geometry.rects.length)
+      throw new Error("枠線の数が一致しません");
+    for(let i=0;i<a.length;i++)if(!pdfFrameEqual(a[i],b[i]))edits.set(pdfFrameKey(page.number,i),b[i]);
+    const candidate=structuredClone(prior.geometry);
+    pdfFrameOverlay(candidate,page.number,edits);
+    for(const key of ["x","y","rects","strokes"]){
+      if(JSON.stringify(candidate[key])!==JSON.stringify(page.geometry[key]))throw new Error("枠線の構造が一致しません");
+      page.geometry[key]=prior.geometry[key];
+    }
+  }
+  return edits;
+};
+const pdfFrameNodes=svg=>[...svg.children].filter(n=>["rect","line"].includes(n.localName));
+const pdfFrameNodeBounds=n=>n.localName==="rect"?
+  [Number(n.getAttribute("x")),Number(n.getAttribute("y")),
+   Number(n.getAttribute("x"))+Number(n.getAttribute("width")),Number(n.getAttribute("y"))+Number(n.getAttribute("height"))]:
+  ["x1","y1","x2","y2"].map(k=>Number(n.getAttribute(k)));
+const pdfFramePaint=(n,b)=>{
+  const attrs=n.localName==="rect"?{x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1]}:{x1:b[0],y1:b[1],x2:b[2],y2:b[3]};
+  for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));
+};
+const pdfFrameDrag=(a,dx,dy,mode,dim,rect)=>{
+  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,Math.round(v)));
+  if(mode==="move"){
+    dx=clamp(dx,-Math.min(a[0],a[2]),dim.width-Math.max(a[0],a[2]));
+    dy=clamp(dy,-Math.min(a[1],a[3]),dim.height-Math.max(a[1],a[3]));
+    return [a[0]+dx,a[1]+dy,a[2]+dx,a[3]+dy];
+  }
+  const b=[...a];
+  if(!rect){const i=mode==="first"?0:2;b[i]=clamp(a[i]+dx,0,dim.width);b[i+1]=clamp(a[i+1]+dy,0,dim.height);}
+  else{
+    if(mode.includes("w"))b[0]=clamp(a[0]+dx,0,a[2]-1);
+    if(mode.includes("e"))b[2]=clamp(a[2]+dx,a[0]+1,dim.width);
+    if(mode.includes("n"))b[1]=clamp(a[1]+dy,0,a[3]-1);
+    if(mode.includes("s"))b[3]=clamp(a[3]+dy,a[1]+1,dim.height);
+  }
+  return b;
+};
+"""
+
+
 PDF_STUDIO_JS = r"""
 import { pythonRoom } from "./vendor/pswb/js/async-task.js";
+import { bindHand } from "./vendor/pswb/js/hand.js";
 const panel = document.getElementById('pdf-studio-panel');
 const config = JSON.parse(panel.querySelector('#pdf-studio-config').textContent);
 const fieldsPanel = panel.querySelector('#pdf-studio-fields'), fieldForm = panel.querySelector('#pdf-studio-field-form');
@@ -2583,6 +2680,15 @@ const valuePanels = [...panel.querySelectorAll("[data-pdf-value-case]")];
 const valuesPanelFor = item => valuePanels.find(node=>node.dataset.pdfValueCase===item.id);
 const valuesFor = item => new Map([...(valuesPanelFor(item)?.querySelectorAll("input[name]")||[])].map(input=>[input.name,input.value]));
 const textEdits = new Map(); // only in this view; no storage or network access
+const frameEdits=new Map(), framesFor=item=>frameEdits.get(item.id)||new Map();
+const framePanel=panel.querySelector("#pdf-studio-frame-edit"), frameUnlock=panel.querySelector("#pdf-studio-frame-unlock"),
+      frameReset=panel.querySelector("#pdf-studio-frame-reset");
+let currentFrame=null, frameBindings=[];
+const clearFrameEditor=()=>{
+  for(const b of frameBindings)b.dispose();
+  frameBindings=[];currentFrame=null;frameReset.disabled=true;
+};
+
 const localSupplements = new Map(); // verified additions to the local draft; never modify the shipped original
 const supplementsFor = item=>localSupplements.get(item.id)||new Map();
 const allTextRows = item=>[...item.texts,...Array.from(supplementsFor(item),([page,rows])=>
@@ -2599,6 +2705,13 @@ const readText = () => {
 const geometryProjection = item => {
   const template = document.createElement('template');
   template.innerHTML = item.paged;
+  for(const [pageIndex,svg] of [...template.content.querySelectorAll(".markdown-page svg")].entries()){
+    pdfFrameNodes(svg).forEach((node,index)=>{
+      const b=framesFor(item).get(pdfFrameKey(pageIndex+1,index));
+      if(b)pdfFramePaint(node,b);
+    });
+  }
+
   if(textVisible.checked) for(const [page,rows] of supplementsFor(item)) {
     const svg=template.content.querySelector("#page-"+page+" svg");
     if(!svg)throw new Error("追記する頁が一致しません");
@@ -2635,10 +2748,11 @@ const askToon = (op,input) => new Promise((resolve,reject)=>{
 });
 async function editedToon(item) {
   const edits = new Map(editsFor(item));
-  const values = valuesFor(item);
-  if (!edits.size && !Array.from(supplementsFor(item).values()).some(rows=>rows.length) && !item.fields.some(row=>values.get(row.name)!==row.value)) return item.toon;
+  const values = valuesFor(item), frameSnapshot=new Map(framesFor(item));
+  if (!edits.size && !frameSnapshot.size && !Array.from(supplementsFor(item).values()).some(rows=>rows.length) && !item.fields.some(row=>values.get(row.name)!==row.value)) return item.toon;
   const doc = await askToon("parse",item.toon);
   for(const page of doc.pages){
+    pdfFrameOverlay(page.geometry,page.number,frameSnapshot);
     const rows=supplementsFor(item).get(page.number)||[];
     if(rows.length)page.geometry.texts=[...(page.geometry.texts||[]),...rows.map(row=>({...row}))];
   }
@@ -2659,6 +2773,7 @@ const update = () => {
   const geometry = item !== config;
   fieldsPanel.hidden = geometry;
   mode.hidden = !geometry;
+  framePanel.hidden=!geometry;clearFrameEditor();
   textPanel.hidden = !geometry || !allTextRows(item).length || !textVisible.checked;
   for (const node of valuePanels) node.hidden = !geometry || node.dataset.pdfValueCase!==item.id || !textVisible.checked;
   textValue.disabled = !unlock.checked;
@@ -2701,7 +2816,7 @@ textPanel.querySelector("[data-pdf-text-reset]").addEventListener("click",()=>{
   if(!edits.size)textEdits.delete(item.id);
   readText();reviewInvalidateOutput();preview.srcdoc=projection(false);
 });
-picker.addEventListener('change', () => {++editRevision;unlock.checked=false;update();});
+picker.addEventListener('change', () => {++editRevision;unlock.checked=false;frameUnlock.checked=false;update();});
 // A geometry-only manual action is an explicit request to see that control.
 // Reveal its existing first sample before the common anchor handler scrolls;
 // opening the workshop still starts in the authored casebook, and drafts stay intact.
@@ -2715,7 +2830,99 @@ document.addEventListener('click', event => {
 fieldForm.addEventListener('submit', event => event.preventDefault());
 fieldForm.addEventListener('input', () => {++editRevision;update();});
 fieldForm.addEventListener('reset', () => {++editRevision;setTimeout(update, 0);});
+const bindFrameEditor=()=>{
+  clearFrameEditor();
+  const item=geometryCase();if(!item||!frameUnlock.checked||!preview.contentDocument)return;
+  const doc=preview.contentDocument,ns="http://www.w3.org/2000/svg";
+  const base=doc.createElement("template");base.innerHTML=item.paged;
+  const make=(tag,attrs)=>{const el=doc.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el};
+  for(const [pageIndex,svg] of [...doc.querySelectorAll(".markdown-page svg")].entries()){
+    const page=pageIndex+1,nodes=pdfFrameNodes(svg),origins=pdfFrameNodes(base.content.querySelectorAll(".markdown-page svg")[pageIndex]).map(pdfFrameNodeBounds), dim={width:svg.viewBox.baseVal.width,height:svg.viewBox.baseVal.height};
+    const box=()=>svg.getBoundingClientRect();
+    const local=p=>{const r=box();return{x:p.x*dim.width/r.width,y:p.y*dim.height/r.height}};
+    const units=()=>Math.max(dim.width/box().width,dim.height/box().height);
+    const overlay=make("g",{"data-pdf-frame-editor":"true","pointer-events":"none"});
+    svg.append(overlay);
+    svg.style.touchAction="none";
+    let selected=null,gesture=null;
+    const handles=(b,rect)=>{
+      if(!rect)return [["first",b[0],b[1]],["last",b[2],b[3]]];
+      const [l,t,r,d]=b,x=(l+r)/2,y=(t+d)/2;
+      if((d-t)/units()<10)return [["w",l,y],["e",r,y]];
+      if((r-l)/units()<10)return [["n",x,t],["s",x,d]];
+      return [["nw",l,t],["n",x,t],["ne",r,t],["e",r,y],["se",r,d],["s",x,d],["sw",l,d],["w",l,y]];
+    };
+    const distance=(p,b,rect)=>{
+      if(rect)return Math.hypot(Math.max(b[0]-p.x,0,p.x-b[2]),Math.max(b[1]-p.y,0,p.y-b[3]));
+      const vx=b[2]-b[0],vy=b[3]-b[1],n=vx*vx+vy*vy;
+      const t=n?Math.max(0,Math.min(1,((p.x-b[0])*vx+(p.y-b[1])*vy)/n)):0;
+      return Math.hypot(p.x-b[0]-t*vx,p.y-b[1]-t*vy);
+    };
+    const paint=()=>{
+      overlay.replaceChildren();
+      if(selected===null||currentFrame?.page!==page)return;
+      const node=nodes[selected],b=pdfFrameNodeBounds(node),rect=node.localName==="rect",u=units();
+      overlay.append(make(node.localName,rect?{x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1],fill:"none",stroke:"#1269da","stroke-width":3*u}:
+        {x1:b[0],y1:b[1],x2:b[2],y2:b[3],stroke:"#1269da","stroke-width":3*u}));
+      for(const [mode,x,y] of handles(b,rect))overlay.append(make("circle",{cx:x,cy:y,r:5*u,fill:"#ffffff",stroke:"#1269da","stroke-width":2*u,"data-pdf-frame-handle":mode}));
+    };
+    const commit=b=>{
+      if(selected===null)return;
+      const key=pdfFrameKey(page,selected),draft=new Map(framesFor(item));
+      // The authored frame is always obtained from the unmodified existing SVG projection.
+      const original=origins[selected];
+      if(pdfFrameEqual(b,original))draft.delete(key);else draft.set(key,b);
+      frameEdits.set(item.id,draft);++editRevision;reviewInvalidateOutput();
+      status.textContent="枠線を変更しました。学習用。座標・文字TOONに保存できます。";
+    };
+    const binding=bindHand(svg,{
+      grab(point,{turning}){
+        if(turning)return false;
+        const p=local(point),u=units();
+        let mode="move";
+        if(currentFrame?.page===page&&selected!==null){
+          const b=pdfFrameNodeBounds(nodes[selected]);
+          const handle=handles(b,nodes[selected].localName==="rect").find(([,x,y])=>Math.hypot(p.x-x,p.y-y)<=10*u);
+          if(handle)mode=handle[0];
+          else if(distance(p,b,nodes[selected].localName==="rect")>12*u)selected=null;
+        }else selected=null;
+        if(selected===null){
+          let best=12*u;
+          nodes.forEach((n,i)=>{const d=distance(p,pdfFrameNodeBounds(n),n.localName==="rect");if(d<best){best=d;selected=i}});
+        }
+        if(selected===null){currentFrame=null;frameReset.disabled=true;for(const g of doc.querySelectorAll("[data-pdf-frame-editor]"))g.replaceChildren();return false;}
+        currentFrame={page,index:selected,reset:()=>{
+          const b=origins[selected];
+          pdfFramePaint(nodes[selected],b);commit(b);paint();
+        }};
+        for(const g of doc.querySelectorAll("[data-pdf-frame-editor]"))g.replaceChildren();
+        frameReset.disabled=false;
+        gesture={start:p,bounds:pdfFrameNodeBounds(nodes[selected]),mode};
+        paint();return true;
+      },
+      move(point){
+        if(!gesture)return;
+        const p=local(point),node=nodes[selected],b=pdfFrameDrag(gesture.bounds,p.x-gesture.start.x,p.y-gesture.start.y,gesture.mode,dim,node.localName==="rect");
+        pdfFramePaint(node,b);paint();
+      },
+      spread(){}, // a frame's explicit endpoints, not a two-finger rotation gesture
+      drop(){
+        if(!gesture)return;
+        const b=pdfFrameNodeBounds(nodes[selected]);if(!pdfFrameEqual(b,gesture.bounds))commit(b);
+        gesture=null;paint();
+      },
+      cancel(){if(gesture)pdfFramePaint(nodes[selected],gesture.bounds);gesture=null;paint();}
+    });
+    const lost=()=>binding.hand.cancel();
+    svg.addEventListener("lostpointercapture",lost);
+    frameBindings.push({dispose(){binding.dispose();svg.removeEventListener("lostpointercapture",lost);overlay.remove();svg.style.removeProperty("touch-action")}});
+  }
+};
+frameUnlock.addEventListener("change",()=>{++editRevision;bindFrameEditor();});
+frameReset.addEventListener("click",()=>currentFrame?.reset());
+
 preview.addEventListener('load', () => {
+  bindFrameEditor();
   const body = preview.contentDocument?.body;
   if (body) {
     preview.style.height = Math.max(320, body.scrollHeight + 32) + 'px';   // 📏 up to the frame's own max-height, then it scrolls inside
@@ -2752,8 +2959,9 @@ const applyGeometrySource = async (getText, {selectedOnly=false, isCurrent=()=>t
     const item=config.geometries.find(row=>row.id===incoming?.id);
     if (!item) throw new Error("文字編集に対応する様式ではありません");
     const original=await askToon("parse",item.toon), edits=new Map(), values=new Map(), supplements=new Map();
-    // Only the text values and their provenance may differ from the selected library original.
-    // Reject changed coordinates/pages, missing/unknown text IDs or any arbitrary SVG/HTML payload.
+    const changedFrames=pdfFrameRead(original,incoming);
+    // Validated base frame coordinates, text and provenance may differ.
+    // Everything else (page, identifiers, field placement and overlays) must match the original.
     const base=new Map(original.pages.flatMap(page=>page.geometry.texts||[]).map(row=>[row.id,row]));
     const ids=new Set();
     for (const page of incoming.pages) {
@@ -2790,11 +2998,11 @@ const applyGeometrySource = async (getText, {selectedOnly=false, isCurrent=()=>t
       return false;
     }
     ++editRevision;
-    textEdits.set(item.id,edits);localSupplements.set(item.id,supplements);
+    textEdits.set(item.id,edits);localSupplements.set(item.id,supplements);frameEdits.set(item.id,changedFrames);
     reviewReset();
     for (const input of valuesPanelFor(item)?.querySelectorAll("input[name]")||[]) input.value=values.get(input.name)??"";
-    picker.value=item.id;unlock.checked=false;update();reviewSync(); // keep the chosen PDF/HTML projection
-    status.textContent="📂 文字の修正を読み込みました";
+    picker.value=item.id;unlock.checked=false;frameUnlock.checked=false;update();reviewSync(); // keep the chosen PDF/HTML projection
+    status.textContent=changedFrames.size?"📂 枠線・文字の修正を読み込みました":"📂 文字の修正を読み込みました";
     return true;
   } catch(error) {status.textContent="⚠️ "+String(error?.message??error);return false;}
   finally {busy=false;}
@@ -3211,6 +3419,10 @@ def pdf_panel(ui, guide=None):
     )
     preview_region = (
         '<p id="pdf-studio-status" class="ui-studio-status" role="status" aria-live="polite"></p>'
+        + f'<div id="pdf-studio-frame-edit"{geometry_hidden}>'
+        + psw_forms.switch_html("枠線を直接編集", id="pdf-studio-frame-unlock", checked=False)
+        + '<button type="button" class="ui-button" id="pdf-studio-frame-reset" disabled>選んだ枠線を原本位置に戻す</button>'
+        '<p>枠線を1本ずつ選んでドラッグ、青い丸で端・角を調整。隣の線・項目名・記入欄・頁の実寸は自動で変えません。編集を終了すると通常のスクロールに戻ります。</p></div>'
         f'<h2{psw_theme.design_label_attrs("📑 改ページプレビュー")}>📑 改ページプレビュー</h2><nav id="pdf-studio-page-toc" aria-label="ページ目次"><ol></ol></nav>'
         '<div class="ui-studio-output" data-ui-studio-output><iframe id="pdf-studio-preview" title="帳票プレビュー" sandbox="allow-same-origin" data-ui-reloads></iframe></div>'
     )
@@ -3218,7 +3430,7 @@ def pdf_panel(ui, guide=None):
         '<details id="pdf-studio-original-edit"><summary>⋯ 原稿（Markdown＋TOON）の編集</summary>'
         '<textarea id="pdf-studio-source" class="ui-input" readonly aria-label="現在の原稿" data-chrome-private autocomplete="off" placeholder="Markdown＋TOON の原稿">'
         + html.escape(initial_geometry["source"] if initial_geometry else source) + '</textarea>'
-        '<p>原稿を明示的に読み込んで編集できます。既存の座標・頁または記入欄の識別子が異なる場合は反映しません。</p>'
+        '<p>原稿を明示的に読み込んで編集できます。基礎枠線の座標だけ編集できます。頁・記入欄の識別子や項目名の位置は変えません。</p>'
         '<button id="pdf-studio-original-load" type="button" class="ui-button">編集する原稿を読み込む</button>'
         '<label for="pdf-studio-original-file">保存した原稿を開く（端末内）</label>'
         '<input id="pdf-studio-original-file" class="ui-input" type="file" accept=".md,.markdown,.toon" data-chrome-private>'
@@ -3277,7 +3489,7 @@ def pdf_panel(ui, guide=None):
                               "@media(max-width:900px){#pdf-studio-page-toc ol{flex-wrap:wrap;overflow-x:visible}"
                               "#pdf-studio-page-toc li{min-width:0;max-width:100%}"
                               "#pdf-studio-page-toc button{display:block;min-width:0;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;text-align:start}}" + ("#procedure-guide-fold:not([open])> :not(summary){display:none}" + guide[1] if guide else ""))
-    return psw_page.add_part(page, {"js": PAGED_SAVE_JS + PDF_FIELD_JS + PDF_LOCAL_REVIEW_HELPERS_JS + PDF_STUDIO_JS + assistance.SCRIPT + document_design_js(design, "pdf-studio-panel")})
+    return psw_page.add_part(page, {"js": PAGED_SAVE_JS + PDF_FIELD_JS + PDF_LOCAL_REVIEW_HELPERS_JS + PDF_FRAME_HELPERS_JS + PDF_STUDIO_JS + assistance.SCRIPT + document_design_js(design, "pdf-studio-panel")})
 
 
 def pdf_panel_with_guide(ui):
@@ -3805,24 +4017,66 @@ def _manuscript_map():
             + "\n".join(f"| {escape(where)} | `{path}` | {how} |" for where, path, how in rows))
 
 
+# The desktop stage opts into this one operation boundary. Interactive manuscript editing and other callers
+# do not record work; each stage scope is reset even if a render/classification fails.
+_SITE_CLASSIFICATION_WORK = ContextVar("site_classification_work", default=None)
+
+
+@contextmanager
+def observe_site_classification(work):
+    token = _SITE_CLASSIFICATION_WORK.set((work, []))
+    try:
+        yield
+    finally:
+        _SITE_CLASSIFICATION_WORK.reset(token)
+
+
 def site_pages(notes):
     """🗂️ Every page of the site as one manuscript, a page each (``---``, where 🔍's 改ページ and 💾's HTML break): 🏠 the front
     page, then each 🧰 tool page in docs/site.md's ``tools`` order (all but 🗃️ 例の工房, samples of how to write), each under its
     ``# `` title with the manuscript it is written in, its own ``gather:`` filled in. A ``toon`` fence the editor has no drawing for stays named in a line: an
     ``app:`` is the tool the site runs there, the front page's tables are what the site draws its sections from."""
     pages = [f"{SITE}#{row['id']}" for row in _site_written()[1] if row["id"] != EXAMPLES]
+    observed = _SITE_CLASSIFICATION_WORK.get()
+
+    def classify(fence, body):
+        if observed is not None:
+            work, child_spans = observed
+            child_spans.append(0)
+            started = perf_counter_ns()
+        try:
+            try:
+                render_fragment(fence, build_time={})
+            finally:
+                if observed is not None:
+                    elapsed = perf_counter_ns() - started
+                    own = elapsed - child_spans.pop()
+                    if child_spans:
+                        child_spans[-1] += elapsed
+            return fence
+        except (ValueError, TypeError, KeyError):
+            key = re.match(r"[^\n:\[{]*", body)[0]
+            if key == "app":
+                return f"> 🧰 `{body.partition(chr(10))[0].strip()}`：ここで道具が動きます（サイトの画面）"
+            return f"> 📄 `{key}`：サイトが表や一覧に描くデータ（原稿にそのまま）"
+        finally:
+            if observed is not None:
+                # The complete render input is the original fence and fixed fresh build_time={} argument,
+                # in this stage's context. No memo hits are recorded, and an observation is never a TOON error.
+                identity = b"build_time={}\0" + fence.encode("utf-8", "surrogatepass") if own >= 0 else None
+                work.record("site_pages.render_fragment", identity, max(0, own))
+
+    # Identical static TOON in multiple source pages has the same classification.
+    # Keep only this request's original fence or fallback text, not rendered HTML.
+    # Large inline artwork does not occupy the bounded memo of ordinary fences.
+    @functools.lru_cache(maxsize=1024)
+    def classified(fence):
+        return classify(fence, FENCE.fullmatch(fence)[3])
 
     def drawn(match):
         if match[2].strip() != "toon":
             return match[0]
-        try:
-            render_fragment(match[0], build_time={})
-            return match[0]
-        except (ValueError, TypeError, KeyError):
-            key = re.match(r"[^\n:\[{]*", match[3])[0]
-            if key == "app":
-                return f"> 🧰 `{match[3].partition(chr(10))[0].strip()}`：ここで道具が動きます（サイトの画面）"
-            return f"> 📄 `{key}`：サイトが表や一覧に描くデータ（原稿にそのまま）"
+        return classified(match[0]) if len(match[0]) <= 65536 else classify(match[0], match[3])
 
     out = []
     for path in [SITE, *pages]:

@@ -1830,7 +1830,7 @@ def _expand_floor(floor: Any) -> Any:
     """``{"id", "label", "classroom": {rows, groups, per_group, tile}}`` stands for ``classroom_floor(...)``, ``{"land": {theme, cols, rows, seed,
     tile}}`` for ``land_floor(...)`` and ``{"place": {points, meters, ...}}`` for ``place_floor(...)``, so JSON alone (no Python in the calling
     repository) can ask for a classroom, a land or a real place; ``spots``,
-    ``actors`` and ``player`` given beside it replace the generated ones, and ``real`` marks it as a floor with a photo or camera behind it."""
+    ``actors`` and ``player`` given beside it replace the generated ones, and ``real`` marks it as a floor with a user-selected photo behind it."""
     if not isinstance(floor, dict):
         return floor
     makers = {"classroom": (classroom_floor, {"rows", "groups", "per_group", "tile"}), "land": (land_floor, {"theme", "cols", "rows", "seed", "tile"}),
@@ -2597,7 +2597,7 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
         me = f'<button type="button" class="ui-button ui-world-grid-only" data-me hidden {_wt("me")}>🎯</button>' if tiled else ""
         walk = ('<div class="ui-world-motion-controls" hidden><form class="ui-world-walk"><label>X <input class="ui-input" name="x" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label>'
                 f'<label>Y <input class="ui-input" name="y" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label><button type="submit" class="ui-button" {_wt("walk")}>🚶</button></form>{me}</div>') if playable else ""
-        backdrop = f'<button type="button" class="ui-button ui-world-real" data-real hidden {_wt("backdrop")}>🖼️📷</button>' if real else ""
+        backdrop = f'<button type="button" class="ui-button ui-world-real" data-real hidden {_wt("backdrop")}>🖼️</button>' if real else ""
         side += icon(wid, "more", escape(registered_icon("world.more")), _wt("screen"), walk + backdrop, hidden=True)
     settings = ((f'<button type="button" class="ui-button ui-world-pause" aria-pressed="false" data-pause="⏸️" data-resume="▶️" {_wt("pause")}>⏸️</button>' if playable else "") +
                 (f'<button type="button" class="ui-button" data-pick-open {_wt("avatar")}>🙂✏️</button>' if avatars else "") +
@@ -2808,7 +2808,7 @@ _WORLD_CSS = (
     ".ui-world-pick-form label{display:grid;gap:.25rem;min-width:0}.ui-world-pick-form input{max-width:100%;box-sizing:border-box}"
     ".ui-world-pick-form button{min-height:44px}"
     ".ui-real{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;user-select:none;-webkit-user-select:none}"
-    ".ui-world[data-js] .ui-floor[data-real]:not([data-backdrop])::after{content:\"🖼️📷\";position:absolute;left:50%;top:50%;font-size:48px;line-height:1;opacity:.5;"
+    ".ui-world[data-js] .ui-floor[data-real]:not([data-backdrop])::after{content:\"🖼️\";position:absolute;left:50%;top:50%;font-size:48px;line-height:1;opacity:.5;"
     "pointer-events:none;transform:translate(-50%,-50%) scale(calc(1 / var(--z,1)))}.ui-world-real{font-size:1.5rem;line-height:1}"
     ".ui-world[data-pick] .ui-player{visibility:hidden}.ui-player span{white-space:nowrap}"
     "@media(prefers-reduced-motion:reduce){.ui-world *{transition:none!important}.ui-actor,.ui-board-run{animation-play-state:paused!important}}"
@@ -3186,18 +3186,15 @@ const ask=(glyph,choices,t)=>new Promise(done=>{asking?.(null);const box=documen
  box.addEventListener('click',e=>{if(e.target===box)end(null)});box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();end(null)}else if(e.key==='Tab'){e.preventDefault();const bs=[...grid.querySelectorAll('button')];bs.at((bs.indexOf(document.activeElement)+(e.shiftKey?-1:1))%bs.length).focus()}});
  card.append(head,grid);box.append(card);(pick?pick.parentElement:view.parentElement).append(box);say(box);el.setAttribute('data-ask','');asking=end;grid.querySelector('button').focus()});
 el.ask=ask;
-// 🖼️📷 a floor marked real can show a photo you pick or your camera behind its props. It is only shown (an object URL or a camera stream on an element of this page):
-// never drawn, read back, stored or sent. 🧹, leaving the floor (camera) or closing the page lets it go.
-const realBtn=el.querySelector('[data-real]'),file=realBtn&&document.createElement('input');
+// A chosen picture only, on a floor marked real. No live camera or frame capture.
+const realBtn=el.querySelector('.ui-world-real[data-real]'),file=realBtn&&document.createElement('input');
 let back=null,lastFloor=null;
 const unback=()=>{if(!back)return;back.stop();back.node.remove();back.floor.removeAttribute('data-backdrop');back=null},
- backdrop=(node,stop,live)=>{unback();const f=floor();node.className='ui-real';node.setAttribute('aria-hidden','true');f.prepend(node);f.setAttribute('data-backdrop','');back={node,stop,live,floor:f}},
- syncReal=()=>{const f=floor();if(f===lastFloor)return;lastFloor=f;if(realBtn)realBtn.hidden=!f.hasAttribute('data-real');if(back&&back.live&&back.floor!==f)unback()},
- camera=async()=>{try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false}),v=document.createElement('video');v.muted=true;v.autoplay=true;v.playsInline=true;v.srcObject=stream;
-  backdrop(v,()=>{for(const t of stream.getTracks())t.stop();v.srcObject=null},true);v.play?.().catch(()=>{})}catch(e){ask('⚠️',[],'unavailable')}};
+ backdrop=(node,stop)=>{unback();const f=floor();node.className='ui-real';node.setAttribute('aria-hidden','true');f.prepend(node);f.setAttribute('data-backdrop','');back={node,stop,floor:f}},
+ syncReal=()=>{const f=floor();if(f===lastFloor)return;lastFloor=f;if(realBtn)realBtn.hidden=!f.hasAttribute('data-real')};
 if(file){file.type='file';file.accept='image/*';file.hidden=true;el.append(file);
- file.addEventListener('change',()=>{const f=file.files[0];file.value='';if(!f||!f.type.startsWith('image/'))return;const url=URL.createObjectURL(f),img=new Image();img.alt='';img.draggable=false;img.src=url;backdrop(img,()=>URL.revokeObjectURL(url),false)})}
-realBtn?.addEventListener('click',()=>{shut();ask('🖼️📷',[{glyph:'📷',t:'camera',value:'camera'},{glyph:'🖼️',t:'photo',value:'photo'},...(back?[{glyph:'🧹',t:'clear',value:'clear'}]:[])],'backdrop').then(v=>{if(v==='camera')camera();else if(v==='photo')file.click();else if(v==='clear')unback()})});
+ file.addEventListener('change',()=>{const f=file.files[0];file.value='';if(!f||!f.type.startsWith('image/'))return;const url=URL.createObjectURL(f),img=new Image();img.alt='';img.draggable=false;img.src=url;backdrop(img,()=>URL.revokeObjectURL(url))})}
+realBtn?.addEventListener('click',()=>{shut();ask('🖼️',[{glyph:'🖼️',t:'photo',value:'photo'},...(back?[{glyph:'🧹',t:'clear',value:'clear'}]:[])],'backdrop').then(v=>{if(v==='photo')file.click();else if(v==='clear')unback()})});
 addEventListener('pagehide',unback);onFloor=syncReal;syncReal();
 el.querySelector('[data-me]')?.addEventListener('click',()=>{const p=walk.where?.();if(p){follow=true;lx=ly=undefined;go(p[0],p[1],Math.max(z,2))}});
 

@@ -209,3 +209,49 @@ assert.equal(originalFile.value,"");};
     assert "local file draft checks passed" in done.stdout
     apply = js[js.index('originalApply.addEventListener("click"'):js.index("document.addEventListener('ui-chrome-action', async event => {", js.index('originalApply.addEventListener("click"'))]
     assert "applyGeometrySource(" in apply and "prepareManuscript(text)" in apply and "originalDraftPending=false" in apply
+
+
+def test_pdf_frame_edits_round_trip_without_moving_other_fields_or_changing_page():
+    """Synthetic blank geometry; the original line positions and non-frame metadata remain authoritative."""
+    import shutil
+    import subprocess
+    import pytest
+    if not shutil.which("node"):
+        pytest.skip("Node is unavailable")
+    script = "const assert=require('node:assert/strict');\n" + RICH["PDF_FRAME_HELPERS_JS"] + r"""
+const geometry={unit:"0.01pt",page:{width:10000,height:20000},
+  x:[100,200,300,500],y:[100,200,400,600],
+  rects:[{l:0,t:0,r:1,b:1},{l:2,t:2,r:3,b:3}],
+  strokes:[{x1:500,y1:600,x2:800,y2:900,width:10,dash:[20,10]}],
+  texts:[{id:"p1-t001",x:110,y:150,text:"項目名",source:"pdf-text"}],
+  overlays:[]};
+const original={id:"fixture",pages:[{number:1,geometry}],fields:[{name:"field",value:"",placements:[{x:500,y:800}]}]};
+const edited=structuredClone(original), a=pdfFrameBounds(geometry);
+const changes=new Map([["1/0",pdfFrameDrag(a[0],50,70,"move",geometry.page,true)],
+  ["1/2",pdfFrameDrag(a[2],250,100,"last",geometry.page,false)]]);
+pdfFrameOverlay(edited.pages[0].geometry,1,changes);
+const after=pdfFrameBounds(edited.pages[0].geometry);
+assert.deepEqual(after,[[150,170,250,270],a[1],[500,600,1050,1000]]);
+assert.deepEqual(edited.pages[0].geometry.texts,geometry.texts);
+assert.deepEqual(edited.fields,original.fields);
+assert.deepEqual(edited.pages[0].geometry.page,geometry.page);
+const opened=structuredClone(edited);
+assert.deepEqual([...pdfFrameRead(original,opened)], [...changes]);
+assert.deepEqual(opened,original);
+assert.deepEqual(pdfFrameDrag(a[0],-999,-999,"move",geometry.page,true),[0,0,100,100]);
+assert.deepEqual(pdfFrameDrag(a[0],999,999,"nw",geometry.page,true),[199,199,200,200]);
+assert.deepEqual(pdfFrameDrag(a[0],99999,99999,"se",geometry.page,true),[100,100,10000,20000]);
+for(const change of ["rect-count","stroke-style","axis","out-of-page","page"]){
+  const bad=structuredClone(edited),g=bad.pages[0].geometry;
+  if(change==="rect-count")g.rects.pop();
+  if(change==="stroke-style")g.strokes[0].width=99;
+  if(change==="axis")g.x.push(9999);
+  if(change==="out-of-page")g.strokes[0].x1=-1;
+  if(change==="page")bad.pages[0].number=2;
+  assert.throws(()=>pdfFrameRead(original,bad));
+}
+console.log("frame edit tests passed");
+"""
+    done = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+    assert done.returncode == 0, done.stderr
+    assert "frame edit tests passed" in done.stdout
