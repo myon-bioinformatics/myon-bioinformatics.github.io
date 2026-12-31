@@ -8,6 +8,7 @@ import runpy
 from scripts.model_workspace import (
     WORKSPACE_CSS,
     WORKSPACE_JS,
+    voice_bar_html,
     workspace_stage_html,
 )
 
@@ -83,6 +84,7 @@ SCRIPT = r"""
 import {downloadText} from "./vendor/pswb/js/records.js";
 import {bindDial, dialAngle} from "./vendor/pswb/js/dial.js";
 import {bindHand} from "./vendor/pswb/js/hand.js";
+import {voiceSession} from "./vendor/pswb/js/voice.js";
 import {keeper} from "./vendor/pswb/js/ui.js";
 const home = document.getElementById("model-source").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
 const $ = id => home.querySelector("#model-" + id);
@@ -453,22 +455,52 @@ scaleInput.addEventListener("input", () => {
   if (!Number.isFinite(val)) return;
   runOp({type: "scale", scale: val}, firstTurn());
 });
+// 💬 One entrance for words, typed or heard: what came of them, or null when they mean nothing here.
+function tell(text) {
+  if (!workspace) return null;
+  const bare = text => text.replace(/[^\p{L}\p{N}]/gu, ""), tool = input.tools.find(({name}) => { const asked = bare(text), rest = asked.replace(bare(name), ""); return rest !== asked && /^(を?(出|置|追加|持).*)?$/.test(rest); });
+  if (tool && !workspace.objects.some(({label}) => label.startsWith(tool.name))) {   // a tool that is not there yet comes when it is named
+    return bringTool(tool);
+  }
+  const {ok, op} = parseWorkspaceCommand(text, workspace, input.say, rightward());
+  if (!ok) return null;
+  if (op.type === "hush") { voice.stop(); return {ok}; }
+  return runOp(op);
+}
 cmdForm.addEventListener("submit", event => {
   event.preventDefault();
   if (!workspace) return;
-  const bare = text => text.replace(/[^\p{L}\p{N}]/gu, ""), tool = input.tools.find(({name}) => { const asked = bare(cmdInput.value), rest = asked.replace(bare(name), ""); return rest !== asked && /^(を?(出|置|追加|持).*)?$/.test(rest); });
-  if (tool && !workspace.objects.some(({label}) => label.startsWith(tool.name))) {   // a tool that is not there yet comes when it is named
-    if (bringTool(tool)?.ok) cmdInput.value = "";
-    return;
-  }
-  const parsed = parseWorkspaceCommand(cmdInput.value, workspace, input.say, rightward());
-  if (!parsed.ok) {
-    say("cmd_hint");
-    return;
-  }
-  const result = runOp(parsed.op);
-  if (result?.ok) cmdInput.value = "";
+  const result = tell(cmdInput.value);
+  if (!result) say("cmd_hint");
+  else if (result.ok) cmdInput.value = "";
 });
+// 🎙️ Voice: off until one of its buttons is pressed, and each says where the sound goes. What is settled goes through tell() at once, with no send button.
+const voiceBar = $("voice"), heardOut = $("heard"), ears = [...voiceBar.querySelectorAll("[data-voice]")];
+let ear;
+const showVoice = state => {
+  const on = ["preparing", "fetching", "live"].includes(state);
+  voiceBar.toggleAttribute("data-on", on);
+  for (const button of ears) {
+    const mine = on && button === ear;
+    button.setAttribute("aria-pressed", String(mine));
+    button.textContent = words["voice_" + (mine ? state : button.dataset.voice)];
+    button.hidden = on ? !mine : !voice.places.includes(button.dataset.voice);
+  }
+  heardOut.textContent = on ? "" : words["voice_" + state] ?? "";
+  $("voice-note").textContent = words["voice_note_" + (voice.places[0] ?? "none")];
+};
+const quote = (key, text) => { heardOut.textContent = words[key].replace("{text}", () => text); };
+function obey(texts) {
+  if (voice.state !== "live") return;
+  if (held || drag) { setTimeout(obey, 200, texts); return; }   // ✋ the hand finishes first
+  if (!texts.some(text => [...text].length <= 24 && tell(text))) quote("voice_lost", texts[0]);   // a long sentence is talk, not a command
+}
+const voice = voiceSession({root: voiceBar, changed: showVoice, heard(texts, final) { quote("voice_heard", texts[0]); if (final) obey(texts); }});
+for (const button of ears) button.addEventListener("click", () => {
+  if (button.getAttribute("aria-pressed") === "true") return voice.stop();
+  ear = button; voice.start(button.dataset.voice);
+});
+showVoice(voice.state);
 // The shared dial turns, springs back and edits its field; whatever the field then holds becomes the tool's value, one step back each time.
 for (const kind of ["ui-rotary-dial", "input", "click", "pointerup"]) rotaryPanel.addEventListener(kind, event => {
   const sel = selectedObj(), field = event.target.closest("[data-dial]")?.querySelector("[data-rotary-value]");
@@ -824,7 +856,7 @@ def model_panel(ui):
     preview = (
         '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}">'
         '<div id="model-view" data-state="pending" role="img" aria-label="{preview}">{ready}</div>'
-    ).format_map(values) + workspace_stage_html(words, data["phrases"], data["tools"]) + '</section>'
+    ).format_map(values) + voice_bar_html(words) + workspace_stage_html(words, data["phrases"], data["tools"]) + '</section>'
     editor = """<section data-ui-design-region="source" data-ui-design-live aria-label="{source}">
 <label for="model-source">{source} <output id="model-format" class="ui-tag" for="model-source"></output>
 <textarea class="ui-input" id="model-source" data-ui-draft="myon-portable-model" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>

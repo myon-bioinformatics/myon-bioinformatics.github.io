@@ -670,6 +670,95 @@ def test_the_one_slide_editor_opens_a_deck_and_exports_pptx(browser, studio_orig
         page.context.close()
 
 
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["modern", "github-like"])
+def test_slide_tabs_share_the_deck_and_history(browser, studio_origin, width, theme):
+    """The published iframe uses PSWB's tabs, the actual Ironmate deck, and one history."""
+    page = _page(browser, studio_origin, mobile=width == 320)
+    page.set_viewport_size({"width": width, "height": 900})
+    try:
+        studio = _studio(page, studio_origin, "slide-studio")
+        studio.wait_for_function("() => !!window.IronmateSlideStudio")
+        page.click('.ui-chrome [data-menu="settings"] > summary')
+        page.select_option(".ui-chrome [data-ui-theme-switch]", theme)
+        expect(studio.locator("body")).to_have_attribute("data-ui-theme", theme)
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        if settings.get_attribute("open") is not None:
+            settings.locator("summary").first.click()
+
+        slide_tabs = studio.locator("[data-slide-tab]")
+        add = studio.locator("#slides-tab-add")
+        def act(name, value=None):
+            return studio.evaluate("([n,v]) => v === null ? IronmateSlideStudio.act(n) : IronmateSlideStudio.act(n,v)", [name, value])
+        def order():
+            return studio.evaluate("IronmateSlideStudio.deck.slides.map(s => s.layers.map(l => l.text))")
+        def active():
+            return studio.evaluate("IronmateSlideStudio.active")
+
+        act("emoji", "A")
+        for title in ("B", "C"):
+            add.click()
+            act("emoji", title)
+        assert order() == [["A"], ["B"], ["C"]] and active() == 2
+        expect(slide_tabs.nth(2)).to_have_attribute("aria-current", "page")
+        studio.locator('[data-act="slide-up"]').click()
+        assert order() == [["A"], ["C"], ["B"]] and active() == 1
+        act("undo")
+        assert order() == [["A"], ["B"], ["C"]] and active() == 2
+        act("redo")
+        assert order() == [["A"], ["C"], ["B"]] and active() == 1
+
+        studio.locator("#slides-tab-list").click()
+        expect(studio.locator("#slides-pages")).to_be_visible()
+        studio.locator("#slides-pages button").last.click()
+        expect(studio.locator("#slides-pages")).to_be_hidden()
+        assert active() == 2
+        slide_tabs.nth(2).press("ArrowRight")  # wraps once, focus stays on the chosen tab
+        assert active() == 0
+        expect(slide_tabs.nth(0)).to_be_focused()
+        if width == 1280:
+            slide_tabs.nth(0).drag_to(slide_tabs.nth(2))
+            assert order() == [["C"], ["B"], ["A"]] and active() == 2
+            act("undo")
+            assert order() == [["A"], ["C"], ["B"]]
+        else:
+            # Real Chromium touch input over the blank upper part of the frame's stage.
+            stage = studio.locator("#slides-stage")
+            stage.scroll_into_view_if_needed()
+            box = stage.bounding_box()
+            x, y = box["x"] + .82 * box["width"], box["y"] + .1 * box["height"]
+            session = page.context.new_cdp_session(page)
+            session.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+            session.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x - 64, "y": y}]})
+            session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+            session.detach()
+            studio.wait_for_function("IronmateSlideStudio.active === 1")
+        act("slide-copy")
+        assert len(order()) == 4
+        studio.locator("[data-slide-close]:visible").click()
+        assert len(order()) == 3
+        expected, index = order(), active()
+        # The existing original/export and reload must retain the reordered deck.
+        with page.expect_download() as pending:
+            act("toon")
+        saved = json.loads(pending.value.path().read_bytes())
+        assert [[l["text"] for l in s["layers"]] for s in saved["slides"]] == expected
+        page.reload()
+        page.wait_for_function("() => document.querySelector('#slide-studio iframe')?.dataset.ready")
+        studio = page.locator("#slide-studio iframe").element_handle().content_frame()
+        studio.wait_for_function("() => !!window.IronmateSlideStudio")
+        assert order() == expected and active() == index
+        for _ in range(17):
+            act("slide-add")
+        expect(studio.locator("#slides-tab-add")).to_be_disabled()
+        assert len(order()) == 20
+        assert studio.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+        if width == 320:
+            assert studio.locator("#slides-tabs").evaluate("el => el.scrollWidth > el.clientWidth")
+    finally:
+        page.context.close()
+
+
 @pytest.mark.parametrize("mobile", [False, True], ids=["desktop", "touch-390"])
 def test_slide_editor_alternate_toon_layout_preserves_native_actions(browser, tmp_path, monkeypatch, mobile):
     """Rebuild the existing workbench with a changed manuscript order; no additional public route."""
@@ -2480,6 +2569,7 @@ def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chrom
         expect(status).to_have_text("↪️ やり直しました。")
         assert middle(0) == placed
         # 👀 empty space is still the view's: the camera turns, the solid stays
+        view.scroll_into_view_if_needed()   # the buttons just pressed stand well below it
         box = view.bounding_box()
         eye = "el => Object.values(el._fullLayout.scene._scene.getCamera().eye)"
         before = view.evaluate(eye)
@@ -2623,6 +2713,172 @@ def test_model_studio_tools_are_dialled_and_remember(molecule_chromium, width):
         name = f"model-dial-{width}"
         gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
         assert not errors, errors
+
+
+# 🎙️ A stand-in for the browser's recogniser: no microphone is opened, and the test says what was "heard".
+HEARD_JS = """({device}) => {
+  const made = window.recognisers = [];
+  class Recogniser {
+    constructor() { made.push(this); }
+    start() { this.started = true; setTimeout(() => this.onstart?.()); }
+    abort() { this.aborted = true; }
+  }
+  if (device) { Recogniser.room = "available"; Recogniser.available = async () => (window.askedWhere = true, Recogniser.room); Recogniser.install = async () => false; }
+  Object.defineProperty(window, "SpeechRecognition", {value: device ? Recogniser : undefined, configurable: true});
+  Object.defineProperty(window, "webkitSpeechRecognition", {value: device === null ? undefined : Recogniser, configurable: true});
+  window.speak = (texts, final = true, at = made.at(-1)) => {
+    const part = texts.map(transcript => ({transcript})); part.isFinal = final;
+    at.onresult({results: [part]}); if (final) at.onend();
+  };
+}"""
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width, device", [(390, False), (1280, True)])
+def test_model_studio_voice_is_pressed_on_heard_at_once_and_stopped(molecule_chromium, width, device):
+    """🎙️ Off until its button is pressed, which names where the sound goes; a settled sentence moves the solid with no send button, a mishearing goes back by ↩️ or
+    「違う」, talk moves nothing, and OFF, the words for it or another view close the microphone. The recogniser is a stand-in: 390 like a browser that cannot
+    promise the device (prefixed, no available()), 1280 like one that can. Frames go to $STUDIO_CLIPBOARD_EVIDENCE as model-voice-<width>-<UTC>.gif."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch) as context:
+        page = context.new_page()
+        errors, asked = [], []
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script(f"({HEARD_JS})({json.dumps({'device': device})})")
+        page.goto(f"{origin}/tools/#model-studio")
+        status, pose, heard, note = (page.locator("#model-" + name) for name in ("status", "pose-summary", "heard", "voice-note"))
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        page.on("request", lambda request: asked.append(request.url))
+        cam = gif_recorder.GifCamera(page)
+        inside, outside = page.locator("[data-voice=device]"), page.locator("[data-voice=outside]")
+        ear = inside if device else outside
+        expect(outside).to_have_text("🌐 声で動かす（提供元へ送って聞く）")
+        expect(outside).to_be_visible()
+        expect(inside).to_be_visible(visible=device)
+        expect(note).to_contain_text("提供元")
+        assert page.evaluate("[recognisers.length, window.askedWhere ?? null]") == [0, None]   # nothing listens, or is even asked, before the press
+
+        def speak(*texts, final=True):
+            count = page.evaluate("recognisers.length")
+            page.evaluate("([texts, final]) => speak(texts, final)", [list(texts), final])
+            if final and ear.get_attribute("aria-pressed") == "true":
+                page.wait_for_function("count => recognisers.length === count + 1", arg=count)   # the next sentence is awaited
+            cam.hold(300)
+
+        ear.scroll_into_view_if_needed()
+        cam.snap()
+        ear.click()
+        expect(ear).to_have_text("🔴 聞いています（押すと止まる）")
+        expect(ear).to_have_attribute("aria-pressed", "true")
+        expect(outside if device else inside).to_be_hidden()
+        assert page.evaluate("[recognisers.length, recognisers[0].processLocally ?? null, recognisers[0].lang]") == [1, True if device else None, "ja-JP"]
+        cam.hold(300)
+        # 💬 while it is said it is only shown; settled, it is done
+        still = pose.inner_text()
+        speak("右に", final=False)
+        expect(heard).to_have_text("🎙️「右に」")
+        assert pose.inner_text() == still
+        speak("右に一。", "右に市")
+        expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
+        expect(page.locator("#model-cmd")).to_have_value("")
+        moved = pose.inner_text()
+        assert moved != still
+        speak("しまって")
+        expect(status).to_contain_text("退避しました（削除せず保持）")
+        speak("戻って北", "戻ってきて")                                             # the likeliest wording that means something here
+        expect(status).to_contain_text("呼び戻しました")
+        assert pose.inner_text() == moved
+        # ↩️ a mishearing goes back by hand or by voice
+        speak("2倍")
+        expect(pose).to_contain_text("2×")
+        page.locator("#model-undo").click()
+        assert pose.inner_text() == moved
+        speak("左に5")
+        assert pose.inner_text() != moved
+        speak("違う。")
+        expect(status).to_have_text("↩️ 1つ前の操作に戻しました。")
+        assert pose.inner_text() == moved
+        # 🗣️ talk is not a command
+        speak("昨日は駅の右にある店へ寄ってから家に戻ってきて夕飯を作りました")
+        expect(heard).to_contain_text("🤔")
+        speak("そうですね")
+        expect(heard).to_have_text("🤔「そうですね」は動かし方の言葉にありません。")
+        assert pose.inner_text() == moved
+        # 👁️ the sign that it listens, which is also the way out, stays in sight beside the solid and beside the box below it
+        for part in ("#model-view", "#model-cmd"):
+            page.locator(part).evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+            page.wait_for_timeout(200)
+            expect(ear).to_be_in_viewport(ratio=1)
+            assert ear.evaluate("el => { const b = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)); }"), part
+        # ✋ the hand finishes first, then what was said is done
+        if not touch:
+            page.locator("#model-stage").evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+            box = page.locator("#model-stage [data-model-obj]").bounding_box()
+            page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            page.mouse.down()
+            speak("半分に")
+            assert pose.inner_text() == moved
+            page.mouse.up()
+            expect(pose).to_contain_text("0.5×")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        # ⏹️ OFF by the button: what comes later is not heard
+        now = pose.inner_text()
+        ear.click()
+        expect(ear).to_have_attribute("aria-pressed", "false")
+        assert page.evaluate("recognisers.at(-1).aborted")
+        page.evaluate("speak(['しまって'])")
+        page.wait_for_timeout(400)
+        assert pose.inner_text() == now and page.evaluate("recognisers.filter(one => !one.aborted && one.started).length") == page.evaluate("recognisers.length - 1")
+        # 📴 by the words for it, and by leaving for another tool
+        ear.click()
+        expect(ear).to_have_text("🔴 聞いています（押すと止まる）")
+        speak("マイクを止めて")
+        expect(ear).to_have_attribute("aria-pressed", "false")
+        ear.click()
+        expect(ear).to_have_text("🔴 聞いています（押すと止まる）")
+        page.evaluate("location.hash = '#unit-studio'")
+        page.wait_for_function("recognisers.at(-1).aborted")
+        page.evaluate("location.hash = '#model-studio'")
+        expect(ear).to_have_attribute("aria-pressed", "false")
+        # 🚫 a refused microphone is said, and the text box still works
+        ear.click()
+        page.wait_for_function("recognisers.at(-1).started")
+        page.evaluate("recognisers.at(-1).onerror({error: 'not-allowed'})")
+        expect(heard).to_contain_text("マイクが許可されていません")
+        page.locator("#model-cmd").fill("元の形に")
+        page.locator("#model-cmd-run").click()
+        expect(status).to_contain_text("原点・初期倍率")
+        # 🔒 when the device turns out not to have it, nothing is sent: that is said, and the other button waits for its own press
+        if device:
+            page.evaluate("SpeechRecognition.room = 'unavailable'")
+            count = page.evaluate("recognisers.length")
+            ear.click()
+            expect(heard).to_contain_text("声は送っていません")
+            expect(inside).to_be_hidden()
+            expect(outside).to_have_attribute("aria-pressed", "false")
+            assert page.evaluate("recognisers.length") == count
+        assert not [url for url in asked if not url.startswith((origin, "blob:", "data:")) and "pyodide" not in url], asked
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
+        name = f"model-voice-{width}"
+        gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+def test_model_studio_without_speech_recognition_keeps_hands_and_words(molecule_chromium):
+    """🙅 A browser with no recogniser gets one line instead of the buttons; the pad and the text box are as before."""
+    with molecule_chromium.new_context(viewport={"width": 390, "height": 844}) as context:
+        page = context.new_page()
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.add_init_script(f"({HEARD_JS})({{device: null}})")
+        page.goto(f"{os.environ['STUDIO_ORIGIN']}/tools/#model-studio")
+        expect(page.locator("#model-status")).to_have_text("✅ 描画しました。", timeout=30000)
+        expect(page.locator("#model-voice-note")).to_have_text("🎙️ このブラウザは声に対応していません。手と文字で動かせます。")
+        expect(page.locator("[data-voice]:visible")).to_have_count(0)
+        page.locator("#model-cmd").fill("右に1")
+        page.locator("#model-cmd-run").click()
+        expect(page.locator("#model-status")).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
