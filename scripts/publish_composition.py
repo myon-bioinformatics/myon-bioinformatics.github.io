@@ -20,7 +20,7 @@ from pathlib import Path
 # file finds it however the caller loaded it (by path, as a script, or as scripts.publish_composition).
 if str(Path(__file__).resolve().parents[1]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.cli_support import load_module as _load_module, rich_markdown as _rm
+from scripts.cli_support import load_module as _load_module, makimono_room_source, rich_markdown as _rm
 
 
 def _beside(name):
@@ -259,7 +259,7 @@ def python_sources(root: Path) -> dict[str, str]:
     """🐍 What the composer's Pyodide room loads (``tools/listen/python.json``): MAKIMONO's room module, QueRyu's row
     ordering, SSIS's note arithmetic and Ironmate's MusicXML (with the bounded XML parser it reads through), each as vendored."""
     from importlib.resources import files
-    sources = {"makimono_pyodide.py": files("pswlib").joinpath("makimono_pyodide.py").read_text(encoding="utf-8"),
+    sources = {**makimono_room_source(),
                **{f"pswlib/{name}": files("pswlib").joinpath(name).read_text(encoding="utf-8")
                   for name in ("__init__.py", "element_appearance.py")},   # 🎨 PSWB's appearance, for song_toon
                # 🏷 the HTML writer that appearance calls is Ironmate's, installed beside pswlib under its own name

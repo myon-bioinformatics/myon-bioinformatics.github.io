@@ -31,6 +31,13 @@ def onto_graph():
     return onto.Graph, load_module("graph_algorithms", "vendor/ontolib/graph_algorithms.py")
 
 
+def makimono_room_source() -> dict[str, str]:
+    """🐍 MAKIMONO's Pyodide room module as a room lays it out (``{file: text}``), read once here from the pinned PSWB
+    package: every studio room that ships it (🧊 🎵 📐 🧭 🥢 💾 ⚛️) spreads this instead of restating the path."""
+    from importlib.resources import files
+    return {"makimono_pyodide.py": files("pswlib").joinpath("makimono_pyodide.py").read_text(encoding="utf-8")}
+
+
 def __getattr__(name: str):
     # cli_args, toon and rich_markdown are bootstrapped on first use, so importing load_module alone (world.py,
     # publish_composition.py, project_pages.py) loads none of them. 📜 toon is Ironmate's json_structure (parse_toon, dump_toon over the pinned

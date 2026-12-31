@@ -3534,7 +3534,7 @@ def ffss_files(*modules):
     return dict(sorted(held.items()))
 
 
-def _room_paths():
+def room_paths():
     """🐍 The room's own files and where each is read from (the TOON codec and the drawn cache join them in ``panel``)."""
     from importlib.resources import files
     import ascii_artist as aa
@@ -3568,7 +3568,7 @@ def _room_paths():
 
 def room_addresses():
     """📦 What the room loads, in order and from tools/: the shared bundles (``SHARED_ROOMS``), then its own."""
-    names = [*_room_paths(), *toon_sources(), "rich_markdown_drawn.json"]
+    names = [*room_paths(), *toon_sources(), "rich_markdown_drawn.json"]
     return [path.removeprefix("tools/") for path in room_bundles(dict.fromkeys(names, ""), ROOM)]
 
 
@@ -3713,7 +3713,7 @@ def panel(ui):
                               css=shared_css + PREVIEW_CSS + CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS + design["css"]
                               + element_appearance_controls_css(host_selector='[data-studio-inspector="rich-markdown-inspector"]'))
     page = psw_page.add_part(page, {"js": PAGED_SAVE_JS + SCRIPT + element_appearance_client_js() + document_design_js(design, "rich-markdown-panel")})
-    room = _room_paths()
+    room = room_paths()
     local_config = {"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                     "sources": room_addresses(), "languages": list(build_time), "manuscript_mib": MANUSCRIPT_MIB,
                     "css": shared_css + PREVIEW_CSS,
