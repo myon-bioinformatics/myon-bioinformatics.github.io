@@ -3762,10 +3762,6 @@ def share_site_styles(front: str, tools: str) -> tuple[str, str, dict[str, bytes
 _FRONT_LABEL_EN = {
     'SI 基本単位での値': 'Value in SI base units',
     '先に温める': 'Warm up ahead',
-    '部位': 'Part',
-    '部位の色': 'Part color',
-    '既定に戻す': 'Back to default',
-    'すべて既定に': 'All to default',
 }
 _TOOLS_LABEL_JA = {
     'About': '自己紹介',

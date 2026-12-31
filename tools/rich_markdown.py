@@ -802,7 +802,6 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     "examples",   # 🗃️ the view that stands first on the shelf, ahead of the document (EXAMPLES, below)
     "portfolio-discovery-form", *(f"discovery-{part}" for part in ("heading", "query", "kind", "topic", "status", "results")),
     "chat-command-choice", "chat-command-example", "chat-design-choice", "chat-design-workspace", "judgment-design-choice",
-    *(f"tools-face-{part}" for part in ("part", "part-color", "reset-part", "reset-parts")),   # ⚙️ 🫧 the round face, its 🎨 parts
     "better-than-word", "better-than-word-design-choice", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-source",
     *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
