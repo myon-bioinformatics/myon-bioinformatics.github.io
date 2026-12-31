@@ -1636,9 +1636,9 @@ def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
     vocabulary = {"regions": ("preview", "source"), "movable": (), "variables": ("--ui-model-gap","--ui-model-source")}
     design = psw_theme.validate_design_presets(spec, **vocabulary)
     assert [(p["id"], p["regions"], p["labels"], p["vars"]) for p in design["presets"]] == [
-        ("standard", ["preview", "source"], "iconic", {"--ui-model-gap": "0.75rem","--ui-model-source":"1fr"}),
-        ("editing", ["preview", "source"], "words", {"--ui-model-gap": "1rem","--ui-model-source":"1.5fr"}),
-        ("inspection", ["preview", "source"], "words", {"--ui-model-gap": "0.75rem","--ui-model-source":"0.65fr"}),
+        ("standard", ["preview", "source"], "iconic", {"--ui-model-gap": "16px","--ui-model-source":"1fr"}),
+        ("editing", ["preview", "source"], "words", {"--ui-model-gap": "24px","--ui-model-source":"1.5fr"}),
+        ("inspection", ["preview", "source"], "words", {"--ui-model-gap": "16px","--ui-model-source":"0.65fr"}),
     ]
     assert design["movable"] == []
     for mutate in (lambda p: p.update(regions=["preview", "preview"]),

@@ -1577,8 +1577,8 @@ hints[4]{target,title,text}:
 app: maps
 layout[1]: coordinates
 design[2]{id,label,labels,map-space}:
-  standard,標準（コンパクト）,iconic,0.75rem
-  reading,読みやすさ優先（縦並び・広めの間隔）,words,1.25rem
+  standard,標準（コンパクト）,iconic,16px
+  reading,読みやすさ優先（縦並び・広めの間隔）,words,24px
 words:
   title: 地点
   lead: 地図アプリで開く・共有する操作は ⋯ にあります。
@@ -1663,7 +1663,6 @@ route:
   start: 始点
   end: 終点
   observer: 📍 別の地点から見る（任意）
-  landmarks: 目印
   clear: クリア
   swap: 🔁 入れ替える
   show: 表示
@@ -1754,8 +1753,8 @@ hints[3]{target,title,text}:
 app: worlds
 layout[1]: world
 design[2]{id,label,labels,world-design-gap}:
-  standard,標準（コンパクト・アイコン）,iconic,0.35rem
-  reading,案内優先（文字・広めの間隔）,words,0.75rem
+  standard,標準（コンパクト・アイコン）,iconic,8px
+  reading,案内優先（文字・広めの間隔）,words,16px
 ```
 
 ## ❓ 使い方
@@ -1766,7 +1765,7 @@ design[2]{id,label,labels,world-design-gap}:
 | 🐉 竜と秘宝 | 集めた秘宝と、まだの秘宝の取り方 |
 | 📍 | この階の場所の一覧。選ぶとそこへ歩く |
 | 🎒 🕹️ | 持ち物と、この地図の設定（⏸️ 動きを止める・🙂✏️ 絵文字・🔍 拡大・🫥 透け具合・🏷️ 名前の出し方） |
-| ⁝ | X・Y を打って、その場所へ歩く。🎯 で自分の場所を映す |
+| ⁝ | X・Y を打って、その場所へ歩く。🎯 で自分の場所を映す。「📷 実空間×仮想」の階では、🖼️📷 で写真やカメラを背景にできる（保存も送信もしない） |
 | 🛗 | 大阪・東京・ロンドンなどのエリアや階を選んで移る |
 | 🚶 歩く | 矢印キー / WASD で歩く。人・落ちもの・宝箱・魔物はクリックでも近づける |
 | 📜 ⚔️ | 冒険手帳でクエスト・実績・図鑑・装備を見る。⚔️ 探索で周りの魔物をさがして戦う |
@@ -1795,7 +1794,7 @@ blocks[1]:
 
 ```toon
 hints[4]{target,title,text}:
-  "#world-switcher",🌍 ワールド,いま歩いている空間と、🧑 主人公・🐉 竜と秘宝がここに出ます。
+  "#world-switcher",🌍 ワールド,いま歩いている空間と、🧑 主人公・🐉 竜と秘宝・📖 攻略ガイドがここに出ます。
   "#world-relics-btn",🐉 竜と秘宝,集めた秘宝の数です。開くと、まだの秘宝の取り方が分かります。
   "#overworld-map",地図,場所に近づくとイベントが起きます。🛗 で別の土地へ移れます。
   "#overworld-map [data-rpg-journal-btn]",📜 冒険手帳,クエストの進みと実績・図鑑・装備がここで分かります。まず 🌿 や 🎁 を探してみましょう。
@@ -20289,23 +20288,23 @@ words:
 
 ## ❓ 使い方
 
-はじめは「文書事例集・記入フォーム」が開きます。未入力の欄は、印刷では空欄です。
+📚 は「文書事例集・記入フォーム」から始まります。未入力の欄は、印刷では空欄です。
 
 | 操作 | できること |
 | --- | --- |
-| 🏛️ 行政手続の概算・必要書類 | 手元の金額や条件から、対象見込み・概算の幅・不足情報・公式出典を端末内で確認。正式申請書とは区別し、必要なら計算メモを保存 |
+| 🏛️ 行政手続の概算・必要書類 | 医療費控除（通常方式）の対象見込み・概算の幅・足りない情報・必要書類・公式の出典を、端末内で確かめる。💾 で残るのは計算のメモで、申請書ではない |
 | 📚 ライブラリから選択 | 事例集か、東京都の様式を開く |
 | 文書の値を入力 | 欄に書くと 📑 に反映する。欄は区分ごとの札で、横に送る。（必須）が空のままでは PDF・HTML にできない |
 | 📑 改ページプレビュー | 頁のボタンで移動して確かめる |
 | 枠線のみ / 枠＋様式 | 枠だけを出すか、項目名と記入値も出すかを選ぶ（東京都の様式だけ）。「枠線のみ」でも、💾 の TOON・Markdown には記入値が残る |
 | 📝 項目名の修正（任意） | ロックを外し、読み取った文字を直す（東京都の様式だけ） |
 | 💾 | PDF（印刷）か HTML で保存する。「座標・文字TOON」は直した文字と記入値を残し、📂 で続きから開ける |
-| ⋯ 原稿（Markdown＋TOON）の編集 | この工房内で現在の原稿を開き、検査・反映して印刷または保存する。様式の識別子と記入欄は維持 |
+| ⋯ 原稿（Markdown＋TOON）の編集 | いまの原稿をこの工房の中で開き、直して印刷・保存する。様式の識別子と記入欄は残す |
 | ⚙️ 画面デザイン | 標準・ゆったり・カード操作を選ぶ。記入値は変わらない |
 
 ### 枠線と様式の切替
 
-押すと、その欄へ移ります。
+📚 で東京都の様式を選ぶと出ます。押すと、その欄へ移ります。
 
 ```toon
 blocks[1]:
@@ -20408,7 +20407,7 @@ design[3]{id,label,labels,regions,workbench-gap,workbench-padding,workbench-rail
 | ➕📄 📑 ✖️📄 🗂️ | ページを足す・複製する・消す・一覧で見る |
 | 🆕 | 白紙1枚から始める |
 | 🔽 🔄 🔼 | 文字をすべて小さく・元の大きさに・大きく |
-| 🎛️ | 選んだものの位置や大きさを数字で決める。何も選ばなければページの大きさと背景 |
+| 🎛️ | 選んだものの位置や大きさを数字で決める。画像は ✂️ 切り抜き・🌫️ ぼかし・モザイクも。何も選ばなければページの大きさと背景 |
 | 🔲 | 4枚を並べて編集する |
 | 👾 ドット絵 | 形・大きさ・配色から点の絵を作り、スライドに置く。📚 で形を選んでも開く |
 | 📂 | 画像・カメラ・クリップボード・Markdown・TOON・JSON から取り込む |
@@ -20600,48 +20599,44 @@ calculation:
     圧力と体積,1 atmの一定圧力と1 Lの体積変化の積。,1 atm*1 L,J,exact
     圧力だけでは仕事にならない,体積変化を指定しない atm は J に換算できない。,1 atm,J,rejected
     電力レベル,1 mWを基準とする正の電力比の常用対数。dBmの数値。,10*log10(1 W/(1 mW)),"",exact
-formulas[4]:
-  - id: electrical_energy
-    calculation:
-      title: 電力量と効率
-      condition: 入力電力は一定。使用時間は0以上、効率は0〜100%。有効量と損失量の和は入力エネルギー。
-      symbols[3]{id,symbol,role,label,value,unit,minimum,maximum}:
-        input_power,P,variable,入力電力,500,W,0,
-        duration,t,variable,使用時間,3,h,0,
-        efficiency,η,variable,効率,80,pct,0,100
-      results[4]{id,symbol,label,expression,unit}:
-        input_energy,E,入力エネルギー,P*t,J
-        useful_energy,E_u,有効エネルギー,η*E,J
-        energy_loss,E_l,損失エネルギー,E-E_u,J
-        converted_energy,,電力量換算,E,kWh
-  - id: heat_energy
-    calculation:
-      title: 熱量
-      condition: 比熱は一定のモデル値とする。相変化や放熱は含まない。負の温度差は放熱を表す。
-      symbols[3]{id,symbol,role,label,value,unit,minimum,maximum}:
-        mass,m,variable,質量,2,kg,0,
-        specific_heat,c,constant,比熱（モデル値）,4184,J/(kg*K),0,
-        temperature_change,ΔT,variable,温度差,5,K,,
-      results[1]{id,symbol,label,expression,unit}:
-        heat,Q,熱量,m*c*ΔT,J
-  - id: power_level
-    calculation:
-      title: 電力レベル
-      condition: 正の電力を1 mWと比較する。対数の引数が0以下のときは計算できない。答えは dBm の数値。
-      symbols[2]{id,symbol,role,label,value,unit,minimum,maximum}:
-        input_power,P,variable,電力,100,W,0,
-        reference_power,P_ref,constant,基準電力,1,mW,,
-      results[1]{id,symbol,label,expression,unit}:
-        level,L_P,電力レベル（dBmの数値）,10*log10(P/P_ref),1
-  - id: wavelength_energy
-    calculation:
-      title: 光子のエネルギー
-      condition: 真空中の光。波長は正。光速 c_0 とプランク定数 h_P は既存のSI定義値を参照する。
-      symbols[1]{id,symbol,role,label,value,unit,minimum,maximum}:
-        wavelength,λ,variable,真空波長,500,nm,0,
-      results[2]{id,symbol,label,expression,unit}:
-        frequency,ν,振動数,c_0/λ,Hz
-        photon_energy,E,光子のエネルギー,h_P*ν,eV
+formulas:
+  electrical_energy:
+    title: 電力量と効率
+    condition: 入力電力は一定。使用時間は0以上、効率は0〜100%。有効量と損失量の和は入力エネルギー。
+    symbols[3]{id,symbol,role,label,value,unit,minimum,maximum}:
+      input_power,P,variable,入力電力,500,W,0,
+      duration,t,variable,使用時間,3,h,0,
+      efficiency,η,variable,効率,80,pct,0,100
+    results[4]{id,symbol,label,expression,unit}:
+      input_energy,E,入力エネルギー,P*t,J
+      useful_energy,E_u,有効エネルギー,η*E,J
+      energy_loss,E_l,損失エネルギー,E-E_u,J
+      converted_energy,,電力量換算,E,kWh
+  heat_energy:
+    title: 熱量
+    condition: 比熱は一定のモデル値とする。相変化や放熱は含まない。負の温度差は放熱を表す。
+    symbols[3]{id,symbol,role,label,value,unit,minimum}:
+      mass,m,variable,質量,2,kg,0
+      specific_heat,c,constant,比熱（モデル値）,4184,J/(kg*K),0
+      temperature_change,ΔT,variable,温度差,5,K,
+    results[1]{id,symbol,label,expression,unit}:
+      heat,Q,熱量,m*c*ΔT,J
+  power_level:
+    title: 電力レベル
+    condition: 正の電力を1 mWと比較する。対数の引数が0以下のときは計算できない。答えは dBm の数値。
+    symbols[2]{id,symbol,role,label,value,unit,minimum}:
+      input_power,P,variable,電力,100,W,0
+      reference_power,P_ref,constant,基準電力,1,mW,
+    results[1]{id,symbol,label,expression,unit}:
+      level,L_P,電力レベル（dBmの数値）,10*log10(P/P_ref),1
+  wavelength_energy:
+    title: 光子のエネルギー
+    condition: 真空中の光。波長は正。光速 c_0 とプランク定数 h_P は既存のSI定義値を参照する。
+    symbols[1]{id,symbol,role,label,value,unit,minimum}:
+      wavelength,λ,variable,真空波長,500,nm,0
+    results[2]{id,symbol,label,expression,unit}:
+      frequency,ν,振動数,c_0/λ,Hz
+      photon_energy,E,光子のエネルギー,h_P*ν,eV
 graph:
   type: Tool
   name: name
@@ -20658,7 +20653,7 @@ graph:
 | `sqrt(2 m^2)`・`180 deg -> rad` | 根と π は、真の値を必ず含む範囲 `δ ∈ [下限, 上限]` |
 | `6 kWh -> W`・`3 m + 2 s` | ❌ 次元が合わない計算は止まる |
 | `1 kWh = 3.6e6 J` | 両辺の次元と、等しいか・どちらが大きいか・差 |
-| `specific_heat_capacity_joules_per_kilogram_per_kelvin` | 🏷 完全英語名で単位を読む。省略名は受理しない。 |
+| `specific_heat_capacity_joules_per_kilogram_per_kelvin` | 🏷 完全な英語名から単位を読む。省略した名前は読まない |
 | `L/mol`・`L×mol^-1`・`L✖️mol⁻¹`・`L mol^-1` | どれも同じ単位。全角・`㎏`・`^(-1)`・`1.5×10³` も読む |
 | `I = 2 A; R = 3 ohm; V = I*R` | 値に名前を付けて続ける。`I` のような量の記号は、先に値を決めて使う |
 | `25 °C -> °F`・`30 °C - 20 °C` | 温度。内部は K で、差も K で出る |
@@ -20667,35 +20662,34 @@ graph:
 | 操作 | できること |
 | --- | --- |
 | `mg ▾` | 答えの単位を替える。内部の値はそのままなので、元の単位に戻せば同じ数字になる |
-| 電卓の表示有効桁 | 6・10・15 桁を選べます。表示の丸めだけを変え、根・対数・三角関数などの近似の保証桁数と同一視しません。 |
+| 電卓の表示有効桁 | 6・10・15 桁から選ぶ。変わるのは見せる桁数だけで、根・対数・三角関数の近似の精度ではない |
 | 📚 ライブラリ | 見本を選ぶと、式を欄に入れて計算する |
-| 🧮 定数と変数を分けて計算 | 入力変数だけ数値を変える。固定定数・量の記号・単位・成立条件・定義域を確認して計算する。 |
+| 🧮 定数と変数を分けて計算 | 入力変数の数値だけを変えて計算する。定数・単位・成り立つ条件・値の範囲も並んでいる |
 | ▶ の横の 🐺 | 式をコピーして Wolfram\|Alpha を開く。式が渡るのは、開いた先に自分で貼り付けたときだけ |
 | キーの下の 🐺 | 測定値や物質の性質など、この電卓に無いものを聞く例。押すと Wolfram\|Alpha の結果が新しい画面で開く |
 | 上の 🔘 の 🪜 途中式 | 近似が入ったところの途中式を足す |
-| 上の ⚙️ の 画面デザイン | 標準と、答えを大きくする読みやすさ優先を切り替える |
+| 入力モード | 💻 PCモードと、数字を手書きで入れられて答えも大きい 📱 スマホモードを切り替える。式は変わらない |
 
 ```toon
 blocks[1]:
   - type: accordion
-    items[3]{text,note}:
-      ⚠️ 間違えやすい書き方,"`1/3 m` は 1 ÷ (3 m) です。3 分の 1 メートルは `(1/3) m` と書きます。\n\n`J/mol K` のように 2 通りに読める書き方と、`gal` のように国で値が違う単位は計算しません。💡 から選び直します。"
-      📌 使える定数,"SI の定義値（2019 年）です。`c_0` `h_P` `k_B` `N_A` `q_e` `g_n` `T_0` `R_gas` `F_Far`。π は `pi` と書きます。"
+    items[4]{text,note}:
+      ⚠️ 間違えやすい書き方,"`1/3 m` は `1 ÷ (3 m)` です。3 分の 1 メートルは `(1/3) m` と書きます。\n\n`J/mol K` のように 2 通りに読める書き方と、`gal` のように国で値が違う単位は計算しません。💡 から選び直します。"
+      📌 使える定数,"SI の定義値（2019 年）です。`c_0` `h_P` `k_B` `N_A` `q_e` `g_n` `T_0` `R_gas` `F_Far`。π は `pi` とも書けます。"
       📝 原稿に表として置く,"文書生成工房の原稿に `calculation` と書くと、同じ計算が表になります。書き方は 📗 書き方の手引きにあります。"
+      🔗 換算の比較先,"[keisan エネルギー換算](https://keisan.site/ja/exec/system/1236239547)、[電力換算](https://keisan.site/ja/exec/system/1305510551)。熱化学カロリー・国際蒸気表カロリーは [NIST SP 811](https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8)、電子ボルトは [BIPM の現行 SI 定義](https://www.bipm.org/en/measurement-units/si-defining-constants) に合わせます。"
 ```
 
-量の記号はその式の定義の中で使います。たとえば P は仕事率 (W) か圧力 (Pa)、Q は熱量 (J) か電荷 (C) かを単位・意味で区別します。η は効率、ΔT は温度差など、慣例的な記号を使います。
-
-| 種類 | 命名規則 | 例 |
+:::details 🏷️ 記号と名前の付け方
+| 種類 | 付け方 | 例 |
 | --- | --- | --- |
-| 識別名 | 小文字の英単語の区切りに1個のアンダースコア。先頭・末尾・連続は禁止。TOON は単位を別列に持つ。 | `estimated_energy` |
-| 数式の記号 | その式で定義する。大文字・小文字とギリシャ文字を区別し、アンダースコアは数学的添字の表記。 | P、η、E_u |
-| 単位 | SI の記号・単位式。大文字と小文字を保持。 | J、W、s |
-| 固定単位の新規コード項目 | 量の名前の末尾に完全な英語名。分子は複数形、分母は単数形。 | `estimated_energy_joules`、`measured_energy_joules`、`power_watts`、`duration_seconds` |
+| 量の記号 | 式ごとに決める。大文字・小文字・ギリシャ文字を区別し、`_` は添字。P は仕事率か圧力、Q は熱量か電荷のように、同じ文字は単位で見分ける | `P`・`η`・`ΔT`・`E_u` |
+| 単位 | SI の記号と単位式。大文字・小文字はそのまま | `J`・`W`・`s` |
+| 識別名 | 小文字の英単語を `_` 1つでつなぐ。先頭・末尾・連続の `_` は使えない | `estimated_energy` |
+| 単位つきの名前 | 末尾に単位の完全な英語名。分子は複数形、分母は単数形で、積は `_times_`、分母は `_per_`、2乗・3乗は直後に `_squared`・`_cubed` | `power_watts`・`duration_seconds` |
 
-単位の積は `_times_`、各分母は `_per_`、直前の単位の2乗・3乗は `_squared`・`_cubed` と明記します。たとえば `specific_heat_capacity_joules_per_kilogram_per_kelvin` は J/(kg·K)。数式や単位の意味をアンダースコアだけで推測しません。固定単位名では省略形を受理しません。推定値と実測値を別名にし、未観測は 0 とせず未測定とします。過去の観測記録は改名しません。[正規の命名規則](https://github.com/myon-bioinformatics/Aoi/blob/main/research/unitcalc/README.md#英語名とアンダースコアの命名規則)
-
-換算の比較先: [keisan エネルギー換算](https://keisan.site/ja/exec/system/1236239547)、[電力換算](https://keisan.site/ja/exec/system/1305510551)。熱化学カロリー・国際蒸気表カロリーは [NIST SP 811](https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8) に合わせます。電子ボルトは [BIPM の現行SI定義](https://www.bipm.org/en/measurement-units/si-defining-constants) を使います。
+推定値と実測値は `estimated_energy_joules`・`measured_energy_joules` のように名前を分け、測っていない値は 0 ではなく未測定とします。[くわしい決まり](https://github.com/myon-bioinformatics/Aoi/blob/main/research/unitcalc/README.md#英語名とアンダースコアの命名規則)
+:::
 
 ## 💡 ヒント
 
@@ -20734,9 +20728,9 @@ hair:
   bundle_radius: 0.035
   cut_z: 1.1
 design[3]{id,label,labels,model-gap,model-source}:
-  standard,標準（プレビュー・アイコン）,iconic,0.75rem,1fr
-  editing,編集優先（文字・広めの間隔）,words,1rem,1.5fr
-  inspection,観察優先（広いプレビュー・操作カード）,words,0.75rem,0.65fr
+  standard,標準（プレビュー・アイコン）,iconic,16px,1fr
+  editing,編集優先（文字・広めの間隔）,words,24px,1.5fr
+  inspection,観察優先（広いプレビュー・操作カード）,words,16px,0.65fr
 words:
   preview: 立体プレビュー
   source: メッシュ TOON / JSON
@@ -24048,28 +24042,18 @@ hints[3]{target,title,text}:
 
 # 💬 横断チャットのコマンド
 
-右側の共通ドックの 💬 横断チャット（`scripts/chat.py`）のコマンド一覧です。`commands` は `/` のあとの名前ごとに、
-`icon`・`does`（すること）・`book`（📇 索引のどの本に入るか。`page_books` の名前のどれか）・
-`examples`（📇 索引とページのチップに出る例。どれも `/名前` で始まる）を持ち、あるものだけ `args`（引数の書き方）と
-`chip: true`（ページの下部チップに出す）を書きます。横断チャットの「機能・オプション」でも同じ例を選択し、入力欄で編集してから送信できます。`typos` は入力ミスの例で、
-「もしかして」の見本として索引に出ます。`tools` は端末内の MCP サーバーが並べる
-このチャットの道具（`find`・`show`・`onto`）で、`does`（説明）と引数の表 `args`（`name`・`type`・`need` は必須／任意・`does`）を
-持ちます。`kinds` は `/find` のファイルの種類の表で、`aliases` はコマンドなしで
-打ったときの別名です（空白で区切る。無ければ `""`）。種類の名前そのものは
-`scripts/chat.py` の分類が決める6つ（onto・jsonl・lock・config・test・data）です。
-`words` はチャットが言うことの全部です（返事、🤖 `/ask` がモデルに渡す案内文、
-チャットのページの文言）。`名前: 文` で書き、英語のあるものは `en` に同じ名前で書きます
-（コードからは `<名前>_en` で呼ぶ）。`{error}` のような `{名前}` は
-返事ごとに入る値の場所です。`script_` で始まる語はページの JS が、`page_` で始まる語は
-チャットのページと 📇 索引（`page_books` は本の名前を「、」で区切り、`page_expect_<コマンド>`
-はそのコマンドの期待する返事）が使います。表の列名のように「、」で区切った語もあります。
-どの語も `scripts/chat.py` か `scripts/project_pages.py` が名前で呼び、呼ばれない語や
-書かれていない語があるとテストが止めます。
+右側の共通ドックの 💬 横断チャットが言うことと、できることの原稿です。コマンドや文言はここだけを直します（`scripts/chat.py` の
+`chat_manuscript` が読み、形の誤りはそこで断る）。ページの中（Pyodide）では、この原稿と TOON の読み手が `chat.py` の横に置かれます。
 
-コマンドや道具の文言を直す・足すときはこの原稿だけを直します。`scripts/chat.py` の
-`chat_manuscript` が読み、形（例が1つ以上あり `/名前` で始まること、`book` が `page_books` の本であること、別名が重ならないこと。名前の重複は TOON が断る）を確かめて
-`COMMANDS` と `TYPOS` と道具の表と `KINDS`・`KIND_ALIASES` と `WORDS` になります。
-ページの中（Pyodide）では、この原稿と TOON コーデックが `chat.py` の横に置かれます。
+| 行 | 書くこと |
+| --- | --- |
+| `commands` | `/` のあとの名前ごとに `icon`・`does`（すること）・`book`（📇 索引のどの本か。`page_books` の名前のどれか）・`examples`（どれも `/名前` で始まる）。あるものだけ `args`（引数の書き方）と `chip: true`（ページの下のチップに出す）。例は 📇 索引・チップ・🧰 機能・オプションに出る |
+| `typos` | 「もしかして」の見本になる打ち間違い |
+| `tools` | 端末内の MCP サーバーが並べる、このチャットの道具。`does` と、引数の表 `args`（`need` は必須／任意） |
+| `kinds` | `/find` のファイルの種類（`scripts/chat.py` の分類が決める6つ）と、コマンドなしで打ったときの別名 `aliases`（空白で区切り、無ければ `""`） |
+| `words` | チャットの文言を `名前: 文` で。`{error}` のような `{名前}` は返事ごとに入る値。`script_` はページの JS、`page_` はチャットのページと 📇 索引（`page_expect_<コマンド>` は期待する返事）、`ask_` は 🤖 `/ask` がモデルに渡す文にも使う。「、」で区切った語は本の名前や表の列名 |
+| `en` | `words` と同じ名前で、英語の文（コードからは `<名前>_en`） |
+| `graph` | どの列が何か。サイトの知識グラフに入る |
 
 ```toon
 commands:
@@ -24457,7 +24441,7 @@ en:
 | --- | --- | --- | --- |
 | ［receipt］ | ［verification］ | ［attachments］ | ［applicationNote］ |
 
-この表は記入欄の区分と読み順の見本です。枠線の再現は 📄 申請・PDF工房 に移しています。行列結合、署名線、欄の厳密な位置や宣誓文は、この表では再現しません。
+この表は記入欄の区分と読み順の見本です。枠線は 📄 申請・PDF工房 の「教員免許様式（東京都）」で再現しています。セルの結合、署名線、欄の厳密な位置、宣誓文は、この表では再現しません。
 
 ---
 
