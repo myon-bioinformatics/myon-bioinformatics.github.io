@@ -6398,7 +6398,7 @@ def test_front_table_labels_return_to_japanese_when_language_is_ja(page):
     expected = {
         '[data-chrome-switch="si"]': ("Value in SI base units", "SI 基本単位での値"),
         '[data-chrome-switch="warm"]': ("Warm up ahead", "先に温める"),
-        '.object-part-colors[data-object-part-scope="tools-face"]': ("🫧 parts", "🫧 の部位"),
+        '.object-part-colors[data-object-part-scope="tools-face"]': ("🫧 Blinking face parts", "🫧 まばたき顔の部位"),
         '#tools-face-part': ("Part", "部位"),
         '#tools-face-part-color': ("Part color", "部位の色"),
         '#tools-face-reset-part': ("Back to default", "既定に戻す"),
@@ -6407,6 +6407,11 @@ def test_front_table_labels_return_to_japanese_when_language_is_ja(page):
     for selector, (english, _japanese) in expected.items():
         expect(page.locator(selector).first).to_have_attribute("aria-label", english)
     page.locator('#tools-chrome [data-menu="settings"] > summary').click()
+    specimen = page.locator("[data-ui-font-sample]")
+    expect(specimen).to_have_attribute("lang", "ja")
+    expect(specimen).to_have_text("あいう ABC 123")
     page.locator("#tools-chrome [data-lang]").select_option("ja")
+    expect(specimen).to_have_attribute("lang", "ja")
+    expect(specimen).to_have_text("あいう ABC 123")
     for selector, (_english, japanese) in expected.items():
         expect(page.locator(selector).first).to_have_attribute("aria-label", japanese)
