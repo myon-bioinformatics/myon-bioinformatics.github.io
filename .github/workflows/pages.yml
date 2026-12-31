@@ -6,6 +6,10 @@ on:
   push:
     branches: ["main"]
 
+  # Refresh externally sourced workshop records without manufacturing a source commit.
+  # Only the current main ref may publish; use the same staged/browser gates as push.
+  workflow_dispatch:
+
   pull_request:
     # 🧺 Whole folders the build reads, not single files, so a new script or tool cannot slip past the preview.
     paths:
@@ -39,7 +43,7 @@ permissions:
 # Cancel obsolete PR previews while production deployments run to completion.
 # 🗂 A catalog refresh that failed or committed nothing builds nothing, so it queues alone and never replaces a pending deploy.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('pages-preview-{0}', github.event.pull_request.number) || (github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.head_sha == github.sha)) && format('pages-noop-{0}', github.run_id) || 'pages' }}
+  group: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && format('pages-noop-{0}', github.run_id) || github.event_name == 'pull_request' && format('pages-preview-{0}', github.event.pull_request.number) || (github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.head_sha == github.sha)) && format('pages-noop-{0}', github.run_id) || 'pages' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -54,7 +58,7 @@ jobs:
     # Keep the three-engine staged regression running even on slow apt mirrors.
     timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 60 }}
     # 🗂 After a catalog refresh, only when main moved past the refresh's own SHA (an unchanged catalog commits nothing).
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha != github.sha)
+    if: (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha != github.sha))
     permissions:
       contents: read
       pages: read
@@ -393,7 +397,7 @@ jobs:
   # Deployment job
   deploy:
     timeout-minutes: 15
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.build.result == 'success' && needs.clipboard.result == 'success' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.clipboard.result == 'success' }}
     permissions:
       contents: read
       pages: write
