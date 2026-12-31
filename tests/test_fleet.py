@@ -182,21 +182,29 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
         assert browser == ({suite} if suite in {"flow", "front", "studio", "world"} else set())
 
     assert prepare("false", '["smoke"]') == (["tests/test_fleet.py"], set(), False, [])
-    for suites, expected in ((["portal", "front"], ["front", "levels"]), (["world"], ["levels"]),
-                             (["portal", "world"], ["front", "levels"]), (["smoke"], []),
+    for suites, expected in ((["portal", "front"], ["everything", "front", "levels"]), (["world"], ["levels"]),
+                             (["portal", "world"], ["everything", "front", "levels"]), (["smoke"], []),
                              (["flow", "studio"], ["front", "levels"]), (["studio"], ["levels"]),
-                             (["flow"], ["front"]), (["front"], ["front", "levels"]),
-                             (["unknown"], ["front", "levels"])):
+                             (["flow"], ["front"]), (["front"], ["everything", "front", "levels"]),
+                             (["unknown"], ["everything", "front", "levels"])):
         assert plan["browser_lanes"](prepare("false", json.dumps(suites))[1]) == expected
+    # Every browser selection is still covered with no unnecessary everything lane.
+    from itertools import combinations
+    for count in range(5):
+        for subset in combinations(("flow", "front", "studio", "world"), count):
+            expected = sorted(({"front"} if {"flow", "front"} & set(subset) else set())
+                              | ({"levels"} if {"front", "studio", "world"} & set(subset) else set())
+                              | ({"everything"} if "front" in subset else set()))
+            assert plan["browser_lanes"](set(subset)) == expected
     assert prepare("false", '["world"]') == (["tests/test_fleet.py", "tests/test_world.py"], {"world"}, False, ["levels"])
     assert prepare("false", '["flow","studio"]') == (
         ["tests/test_fleet.py", "tests/test_daniell_markdown.py", "tests/test_publish_composition.py"], {"flow", "studio"}, False,
         ["front", "levels"],
     )
-    assert prepare("false", "[]") == (["tests"], {"flow", "front", "studio", "world"}, True, ["front", "levels"])
+    assert prepare("false", "[]") == (["tests"], {"flow", "front", "studio", "world"}, True, ["everything", "front", "levels"])
     for run_all, suites in (("true", '["flow"]'), ("", ""), ("false", ""), ("false", '["unknown"]')):
-        assert prepare(run_all, suites) == (["tests"], {"flow", "front", "studio", "world"}, True, ["front", "levels"])
-    full_plan = (["tests"], {"flow", "front", "studio", "world"}, True, ["front", "levels"])
+        assert prepare(run_all, suites) == (["tests"], {"flow", "front", "studio", "world"}, True, ["everything", "front", "levels"])
+    full_plan = (["tests"], {"flow", "front", "studio", "world"}, True, ["everything", "front", "levels"])
     front_plan = (["tests"], {"front"}, True, ["front"])
     for suites in (["ci-plan"], ["smoke", "ci-plan"]):
         assert prepare("false", json.dumps(suites), "pull_request") == front_plan
@@ -211,7 +219,7 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     for suites in ('["unknown"]', "[]", "", "{", '[null]', '["ci-plan", null]'):
         assert prepare("false", suites, "pull_request") == full_plan
     assert prepare("true", '["ci-plan"]', "pull_request") == full_plan
-    assert prepare("false", '["front"]', "pull_request")[3] == ["front", "levels"]
+    assert prepare("false", '["front"]', "pull_request")[3] == ["everything", "front", "levels"]
     world_plan = prepare("false", '["world"]', "pull_request")
     assert world_plan[3] == ["levels"]
     assert "junit-world-py3.15/world.xml" in plan["expected_reports"](world_plan[1])
@@ -280,16 +288,15 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
     assert "world-nagoyaction" not in browser and "WORLD_SHOTS" not in browser
     upload = browser.index("name: Preserve World JUnit")
     assert upload < browser.index("name: Preserve screenshots and generated evidence")
-    # 🧵 Two lanes on two runners: every browser check names its lane, the World is a member of the one group on the
-    # levels lane, and one lane's failure does not cancel the other (its evidence and JUnit still arrive).
+    # 🧵 Every check names its lane; World stays on levels, and one lane's failure does not cancel others' evidence or JUnit.
     assert "    strategy:\n      fail-fast: false\n      matrix:\n        lane: ${{ fromJSON(needs.changes.outputs.lanes) }}\n" in browser
     assert "matrix.lane == 'world'" not in browser
     provider = upload
     # 🧵 The front page and the maps are the front lane's own group: each a separate process with its own staged site and
     # no shared pytest cache; all run to the end before the gate and the uploads. 📶 Each manuscript level is its
     # own process of the front page's module, named by explicit nodeid: with the front page's -k complement every test
-    # of the module runs exactly once, and the maps run whole. The five levels run on the levels lane's runner, the
-    # front page and the maps on the front lane's: the plan adds the levels lane exactly when the front checks run.
+    # of the module runs exactly once, and the maps run whole. Four levels share the levels runner; everything runs alone.
+    # Front selection adds both lanes, unless the existing planner-only fast path explicitly requests just front.
     front = browser.index("- parallel:")
     assert front < provider and browser.count("- parallel:") == 1
     pair = browser[front:provider].partition("\n      - ")[0]
@@ -308,11 +315,12 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
               for i in (1, 2, 3)]
     assert [shlex.split(line.partition("run:")[2]) for line in pair.splitlines() if line.lstrip().startswith("run:")] == [
         [*watch, "python", "-m", "pytest", *plugin, "-p", "no:cacheprovider", module,
-         "-q", "--durations=10", *selection]
+         "-q", *(["-s"] if module == f"{graded}[everything]" else []), "--durations=10", *selection]
         for watch, plugin, module, selection in (
             *((watch, plugin, "tests/test_front_page.py", selection)
               for watch, (plugin, selection) in zip((sentinel, [], []), rounds)),
-            *(([], [], f"{graded}[{level}]", []) for level in ("bare", "prose", "manual", "as-written", "everything")),
+            *(([], [], f"{graded}[{level}]", []) for level in ("bare", "prose", "manual", "as-written")),
+            ([], [], f"{graded}[everything]", []),
             ([], [], "tests/test_maps.py", []))] + [
         ["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/test_site.py", "tests/test_rich_markdown_notation_css.py",
          "tests/test_rich_markdown_tone_contrast.py", "-q", "-rs", "-k", "home_screen_in_chromium or chat_in_chromium or (in_chromium and not test_site.py)"],
@@ -352,20 +360,21 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
     assert chat == [False] * 9 + [True, False, False, False]
     # 🎞️ The README's main GIF: evidence-gif re-records it from its receipt's plan, beside the chat on the front lane.
     assert ["scripts.ci_checks browser-evidence" in step for step in members] == [False] * 10 + [True, False, False]
-    assert ["levels" if "::test_" in step or is_world or is_studio else "front"
+    assert ["everything" if "[everything]" in step else "levels" if "::test_" in step or is_world or is_studio else "front"
             for step, is_world, is_studio, is_chat in zip(members, world, studio, chat)] == [
         step.partition("if: matrix.lane == '")[2].partition("' && needs.changes.outputs.")[0] for step in members]
     assert [step.partition("needs.changes.outputs.")[2].partition(" == 'true'\n")[0] for step in members] == [
         "world" if is_world else "studio" if is_studio else "full" if is_chat else "front"
         for step, is_world, is_studio, is_chat in zip(members, world, studio, chat)]
-    # 📥 Five level checks, the Studio check and the World in the group, the Ironmate checkout both the Studio and level checks read
+    # 📥 Four level checks, Studio and World share a group; the fifth is alone. The same Ironmate checkout serves both groups.
     # and the World's JUnit upload; the chat, the MAKIMONO checkout it reads and its cached model are the front lane's.
-    assert browser.count("matrix.lane == 'levels'") == 9 and pair.count("matrix.lane == 'levels'") == 7
+    assert browser.count("matrix.lane == 'levels'") == 8 and pair.count("matrix.lane == 'levels'") == 6
+    assert browser.count("matrix.lane == 'everything'") == 2 and pair.count("matrix.lane == 'everything'") == 1
     lab = browser[browser.index("name: Checkout the verified MAKIMONO source\n"):].partition("\n      - ")[0]
     assert "if: matrix.lane == 'front' && (needs.changes.outputs.full == 'true' || needs.changes.outputs.front == 'true')\n" in lab
     assert "path: .test-deps/MAKIMONO\n" in lab
     ironmate = browser[browser.index("name: Checkout current Ironmate Office inputs"):].partition("\n      - ")[0]
-    assert ironmate.count("if: matrix.lane == 'levels' && (needs.changes.outputs.studio == 'true' || needs.changes.outputs.front == 'true')\n") == 1
+    assert ironmate.count("if: (matrix.lane == 'levels' || matrix.lane == 'everything') && (needs.changes.outputs.studio == 'true' || needs.changes.outputs.front == 'true')\n") == 1
     assert "path: .test-deps/Ironmate\n" in ironmate
     assert "continue-on-error" not in pair and pair.count("tests/world_browser.py") == 1
     # 📱💬📝🎨 The home screen, the chat and the rich Markdown pages: one member of the front lane's group (it takes the maps' core

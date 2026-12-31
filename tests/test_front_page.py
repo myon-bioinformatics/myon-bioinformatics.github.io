@@ -5023,8 +5023,15 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
     pages = load_module("project_pages", "scripts/project_pages.py")
     front = pages._front_module()
     rank = rich.GRADATION.index(level)
+    from time import monotonic
+    started = monotonic()
+    def progress(phase):
+        if level == "everything":
+            print(f"gradation {level}: {phase} ({monotonic() - started:.1f}s)", flush=True)
     directory = tmp_path_factory.mktemp(f"gradation-{level}")
+    progress("staging")
     pages.stage_gradation(directory, level)
+    progress("stage ready")
     receipt = directory / "media/tools/receipt.json"
     made = json.loads(receipt.read_text(encoding="utf-8"))["made"] if receipt.is_file() else []
     cards = {card["id"]: card for card in front.portal_tools()}
@@ -5032,10 +5039,22 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
     said, frames, verdicts = [], [], []
     with serve_static(directory) as origin:
         context = browser.new_context(base_url=origin, viewport={"width": 1280, "height": 800})
-        page = context.new_page()
         errors = []
-        page.on("pageerror", lambda error: errors.append(str(error)))
+        def capture_page():
+            page = context.new_page()
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            return page
+        # The everything manuscript deliberately repeats the full handbook in
+        # every view. Bound that layout capture to one tool document at a time:
+        # keep the shared browser context/settings, but not all previous huge
+        # hidden views. The four other levels and navigation tests still switch
+        # tools within one page, and all three width/language/theme selections
+        # for each tool happen within its same page.
+        page = None if level == "everything" else capture_page()
         for tool in tools:
+            if page is None:
+                page = capture_page()
+            progress(f"tool {tool}")
             card = cards[tool]
             standby = "build" in card and tool not in made          # 🧰 a tool this build did not make shows ⏸, no manuscript
             page.set_viewport_size({"width": 1280, "height": 800})
@@ -5079,11 +5098,18 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
                 verdicts.append({"level": level, "tool": tool, "width": width, "lang": lang, "theme": theme,
                                  "standby": standby, "passed": not found, "found": found})
                 frames.append((page.screenshot(), f"{view} · {'✅' if not found else '💥 ' + str(len(found))}", not found))
+            if level == "everything":
+                progress(f"capture {tool}: {page.evaluate('document.getElementsByTagName("*").length')} DOM elements")
+                page.close()
+                page = None
         context.close()
+    assert len(verdicts) == len(tools) * len(GRADED_VIEWS) == len(frames)
+    progress(f"views ready: {len(verdicts)}")
     said += [f"{level} page error: {error}" for error in errors]
     evidence = ROOT / "test-results" / "gradation"
     evidence.mkdir(parents=True, exist_ok=True)
     (evidence / f"{level}.json").write_text(json.dumps(verdicts, ensure_ascii=False, indent=1), encoding="utf-8")
+    progress(f"encoding {len(frames)} frames")
     encoder = browser.new_page()
     encoder.set_content(psw_gif.gif_recorder_document())
     encoder.evaluate("o => { window.rec = new UiGif.Recorder(o); }", {"width": 480, "height": 600, "caption": 32})
@@ -5091,6 +5117,7 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
                                                  for png, caption, ok in frames])
     gif = base64.b64decode(encoder.evaluate("() => rec.encodeBase64({})")["gif"])
     encoder.close()
+    progress("GIF encoded")
     target = gif_recorder.gif_targets(evidence, [f"manuscript-{level}"], run_details=["timestamp"])
     target[f"manuscript-{level}"].write_bytes(gif)
     assert said == [], "\n".join(said)
@@ -6398,7 +6425,7 @@ def test_front_table_labels_return_to_japanese_when_language_is_ja(page):
     expected = {
         '[data-chrome-switch="si"]': ("Value in SI base units", "SI 基本単位での値"),
         '[data-chrome-switch="warm"]': ("Warm up ahead", "先に温める"),
-        '.object-part-colors[data-object-part-scope="tools-face"]': ("🫧 parts", "🫧 の部位"),
+        '.object-part-colors[data-object-part-scope="tools-face"]': ("🫧 Blinking face parts", "🫧 まばたき顔の部位"),
         '#tools-face-part': ("Part", "部位"),
         '#tools-face-part-color': ("Part color", "部位の色"),
         '#tools-face-reset-part': ("Back to default", "既定に戻す"),
@@ -6407,6 +6434,11 @@ def test_front_table_labels_return_to_japanese_when_language_is_ja(page):
     for selector, (english, _japanese) in expected.items():
         expect(page.locator(selector).first).to_have_attribute("aria-label", english)
     page.locator('#tools-chrome [data-menu="settings"] > summary').click()
+    specimen = page.locator("[data-ui-font-sample]")
+    expect(specimen).to_have_attribute("lang", "ja")
+    expect(specimen).to_have_text("あいう ABC 123")
     page.locator("#tools-chrome [data-lang]").select_option("ja")
+    expect(specimen).to_have_attribute("lang", "ja")
+    expect(specimen).to_have_text("あいう ABC 123")
     for selector, (_english, japanese) in expected.items():
         expect(page.locator(selector).first).to_have_attribute("aria-label", japanese)

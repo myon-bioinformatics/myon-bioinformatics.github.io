@@ -18,6 +18,11 @@ def test_built_pages_align_aria_label_language():
                 if re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', label)]
     assert japanese == []
     assert 'aria-label="Close"' in front
+    # The font preview deliberately shows Japanese glyphs even on an English page.
+    for page in (front, tools):
+        sample = re.search(r'<span[^>]*data-ui-font-sample[^>]*>あいう ABC 123</span>', page)
+        assert sample and 'lang="ja"' in sample.group(0)
+
     for english in ('About', 'send', 'done', 'Views', '💬 message'):
         assert f'aria-label="{english}"' not in tools, english
     assert 'aria-label="自己紹介"' in tools
