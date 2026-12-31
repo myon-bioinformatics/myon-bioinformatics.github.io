@@ -71,7 +71,7 @@ CSS = """
 [data-simulation-library] .dw-plot img,.tool-manuscript .dw-plot img{display:block;max-width:100%;height:auto}
 [data-simulation-library] .dw-read li{overflow-wrap:normal}
 [data-simulation-library] .dw-read li span{white-space:nowrap}
-#simulation-ising-replay{scroll-margin-top:64px}
+[data-pocket] [data-sim],#simulation-ising-replay{scroll-margin-top:64px}
 #simulation-ising-replay .ui-shelf-row>li{width:min(92%,640px);justify-items:stretch}
 .pocket-navigation [hidden]{display:none}
 .pocket-workspace,.pocket-conditions,.pocket-observation{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-pocket-space);min-width:0;align-content:start}
@@ -618,12 +618,13 @@ def _rich():
 
 def topics(text=None):
     """🪄 The manuscript's topics, in order: each ``## `` section holding an ``estimate:`` fence as ``{id, title, prose, spec}``."""
+    from pswlib.shared import _element_id
     rich, found = _rich(), []
     text = rich.read(SOURCE) if text is None else text
     for section in rich.estimate_sections(text):
         title, _, body = section.partition("\n")
         spec = dict(rich.toon_values(section, "estimate")[0])
-        found.append({"id": spec["id"], "title": title[3:].strip(), "spec": spec,
+        found.append({"id": _element_id(spec["id"]), "title": title[3:].strip(), "spec": spec,
                       "prose": rich._sub_outside_examples(rich.TOON_FENCE, lambda fence: "" if fence[1].startswith("estimate:") else fence[0], body).strip()})
     if len({topic["id"] for topic in found}) != len(found):
         raise ValueError("🪄 each topic has its own id")
@@ -872,7 +873,7 @@ def _card(topic, words, answer, note, shown=True):
     saved = lambda name: button(name, f'data-{name} data-chrome-io="{esc(words[name])}"')   # 💾 the header's save menu lists the topic's own
     extra = ((saved("gif") if spec.get("view", {}).get("kind") == "map" else "")
              + (button("play", f'data-play="{esc(" ".join(spec["play"]))}"') if "play" in spec else ""))
-    return (f'<section class="ui-card" data-sim="{esc(topic["id"])}" data-answer="./{TOOL}/{esc(topic["id"])}.json" '
+    return (f'<section id="{TOOL}-{esc(topic["id"])}" class="ui-card" data-sim="{esc(topic["id"])}" data-answer="./{TOOL}/{esc(topic["id"])}.json" '
             f'data-library-of="simulation-case" data-library-case="{esc(topic["id"])}"{"" if shown else " hidden"}>'
             f'<h2{psw_theme.design_label_attrs(topic["title"])}>{esc(topic["title"])}</h2><p class="pocket-note">{esc(note)}</p>'
             f'<div class="pocket-workspace" data-ui-design-workspace><div class="pocket-conditions" data-ui-design-region="conditions" data-ui-design-movable>'

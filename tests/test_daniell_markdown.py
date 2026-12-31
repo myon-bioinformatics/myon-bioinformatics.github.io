@@ -122,7 +122,7 @@ def _series(dw, records, field):
 
 def _images(bp, html):
     """Each figure's inline drawing by the values it draws, which a browser's own serialization keeps."""
-    figures = re.findall(r'<figure class="dragowing-figure">(?:(?!</figure>).)*?(<svg\b.*?</svg>)', html, re.S)
+    figures = re.findall(r'<figure class="dragowing-figure"[^>]*>(?:(?!</figure>).)*?(<svg\b.*?</svg>)', html, re.S)
     assert len(figures) == len(bp.HtmlTree(html).css("figure.dragowing-figure svg"))
     return [re.findall(r'\b(?:aria-label|d|points|cx|cy|x|y|fill|stroke)="([^"]*)"', figure) for figure in figures]
 

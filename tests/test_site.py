@@ -6795,6 +6795,8 @@ def test_a_tool_page_board_reads_its_card():
         {'label': '🙂 丸顔編集工房', 'href': '../../tools/#round-face-studio'}]
     assert {'label': '🙂 丸顔編集工房', 'href': './tools/#round-face-studio'} in PAGES.tools_site('./', home=False)['settings']
     assert site['words']['丸顔編集工房'][0] == 'Round-face studio'
+    assert site['table_spacing'] == 'narrow'
+    assert 'pswb-table-spacing' not in str(site['spell'])
     assert 'font:16px/1.6 var(--ui-font,Meiryo,メイリオ,sans-serif)' in (ROOT / 'scripts/front_page.py').read_text(encoding='utf-8')
     # 🔘 every page's header has the 🔘 button with the switch for the SI base value after a unit (on to start); its words are in 🌐's languages, and off hides the note by CSS alone
     assert [{k: row[k] for k in ('label', 'key', 'on')} for row in switches] == [{'label': '🧭 SI 基本単位での値', 'key': 'si', 'on': True}, {'label': '🔥 先に温める', 'key': 'warm', 'on': False}] and site['words']['先に温める'][0] == 'Warm up ahead' and site['words']['SI 基本単位での値'][0] == 'Value in SI base units'
@@ -7634,7 +7636,23 @@ def test_the_pocket_panel_shows_each_case_on_the_site():
     for label in ('腎モデル・混合のみ', '腎モデル・すべて遅延', 'RC = 2 s', 'RC = 8 s'):
         assert label in panel, label
     from scripts import pocket_lab as lab
-    assert panel.count('data-sim=') == len(lab.topics()) >= 35 and 'plotly.js' in panel and 'async-task.js' in panel
+    topics = lab.topics()
+    assert panel.count('data-sim=') == len(topics) >= 35 and 'plotly.js' in panel and 'async-task.js' in panel
+    # A canonical anchor belongs to the existing shared estimate card, never another view.
+    assert re.findall(r'<section id="simulation-([^" ]+)" class="ui-card" data-sim="([^" ]+)"', panel) == [
+        (topic["id"], topic["id"]) for topic in topics]
+    ids = re.findall(r'\bid="([^"]+)"', re.sub(r'<script\b[^>]*>.*?</script>', '', panel, flags=re.S))
+    assert len(ids) == len(set(ids))
+    assert 'id="simulation-ising-replay"' in panel
+    root = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
+    routes = re.search(r'<section\b[^>]*\bid="simulation"[^>]*\bdata-routes="([^"]*)"', root)
+    assert routes and {f'simulation-{topic["id"]}' for topic in topics} <= set(routes[1].split())
+    assert 'simulation-ising-replay' in routes[1].split()
+    assert not re.search(r'<section\b[^>]*\bid="simulation-magsafe"[^>]*\bdata-ui-view', root)
+    text = SITE_READ(lab.SOURCE)
+    for bad in ('"m agsafe"', '"../magsafe"', '"magsafe#other"'):
+        with pytest.raises(ValueError, match="element id"):
+            lab.topics(text.replace('id: magsafe', f'id: {bad}', 1))
 
 
 def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_regions():
