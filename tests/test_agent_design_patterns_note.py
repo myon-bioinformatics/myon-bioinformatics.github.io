@@ -23,7 +23,10 @@ def test_the_worked_examples_link_to_the_canonical_nephron_source() -> None:
     assert "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md" in NOTE
     assert "\n```toon\ngraph:\n" in NEPHRON and "\n```toon\nffss:\n" in NEPHRON
     assert "todo / doing / done" in NOTE
-    assert [list(figure) for figure in FIGURES] == [["blocks"], ["blocks"], ["graph"], ["blocks"]]  # only the independent HarnessMM diagram
+    assert [list(figure) for figure in FIGURES] == [["blocks"], ["blocks"], ["diagram"], ["diagram"], ["graph"], ["blocks"]]  # the two loops, then the independent HarnessMM diagram
+    loops = [[edge for edge in figure["diagram"]["edges"] if edge["return"] is True] for figure in FIGURES if "diagram" in figure]
+    assert [[(edge["source"], edge["target"]) for edge in back] for back in loops] == [[("ok", "write")], [("check", "draft")]]
+    assert loops[0][0]["limit"] == 3   # 🔁 the rewrite is bounded, as the text says
     assert [figure["blocks"][0]["type"] for figure in FIGURES if "blocks" in figure] == ["gallery", "stepper", "pager"]
     assert all(label in NEPHRON and label in NOTE for label in ("混合のみ", "半分が遅延", "すべて遅延"))
 

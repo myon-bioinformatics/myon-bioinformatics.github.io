@@ -33,13 +33,13 @@ recorded in `assets/brand/portfolio-brand-manifest.toon`.
 
 今回指定された新しい概念図を、そのまま README に掲載しました。
 CI・再利用、テスト／レンダリング／記録、GitHub Pages での公開が明記され、
-更新中の README・`profile.json`・`projects.json` の内容と対応しています。
+README と [site.md](site.md) の Profile・Projects の内容と対応しています。
 そのうえで、残る確認点だけを記録します。図や本文は勝手に修正していません。
 
-- **主な言語**：新しい図も Python / Go / TypeScript の表記です。このブランチの現在の紹介は Python / Node.js / Dart (Flutter)。Languages のバーは公開・非アーカイブの Linguist バイトに基づく正規化（[skills.md](skills.md)）で、Go / TypeScript は現行の分量より経歴の残差として低めに残しています。Domain・Tools、職歴の本文はリポジトリの比率だけでは変えません。
-- **扱う対象**：図は生命科学を起点にしていますが、現在の活動には Aoi 系の野球データ研究、開発者向けの単一ファイルツール、LLM / MCP の実験も含まれます。README の短い About も GUI/CLI・security & backend 中心のため、詳しい現状は `profile.json.currentFocus` と `projects.json` を参照してください。
+- **主な言語**：新しい図も Python / Go / TypeScript の表記です。いまの Languages は Python / Node.js / Bash / TypeScript / Go で、Flutter / Dart は Tools & Infra にあります。Languages のバーは公開・非アーカイブの Linguist バイトに基づく正規化（[skills.md](skills.md)）で、Go / TypeScript は現行の分量より経歴の残差として低めに残しています。Domain・Tools、職歴の本文はリポジトリの比率だけでは変えません。
+- **扱う対象**：図は生命科学を起点にしていますが、現在の活動には Aoi 系の野球データ研究、開発者向けの単一ファイルツール、LLM / MCP の実験も含まれます。詳しい現状は [site.md](site.md) の 🧑‍💻 Profile の `currentFocus` と 📦 Projects を参照してください。
 - **成果と目標**：「医療・創薬への貢献」などの Impact は、確認済みの実装実績と同一視せず、目指す方向として読むのが安全です。
 
-親プロフィール README は自動生成部分があり、`profile.json` と
-`projects.json` が正本です。今後図の文言を見直す場合は、マージ済みの正本を
+親プロフィール README の自動生成部分は `profile.json` と `projects.json` から作られ、
+その 2 つの正本は `docs/site.md` の TOON 表です。今後図の文言を見直す場合は、マージ済みの正本を
 改めて確認してください（[SSOT](ssot.md)）。

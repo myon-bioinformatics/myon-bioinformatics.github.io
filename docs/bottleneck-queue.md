@@ -29,12 +29,12 @@ series:
 ## 離散時間の台数保存則
 
 ```toon
-math: N_in = N_out + N_queue
+N_in = N_out + N_queue
 ```
 
 ## パラメータと運転状態
 
-流入・ボトルネック条件（表の値は固定です）。
+この計算例の条件です。
 
 | 条件 | 値 |
 | --- | --- |
@@ -62,7 +62,7 @@ blocks[2]:
 blocks[1]:
   - type: pager
     prev: 🐟 流動性ろ材 vs ロールろ材
-    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/fluidized-filter.md"
+    prev_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/fluidized-filter.md
     next: 🔌 コンデンサの放電と一次の緩和
-    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/first-order-relaxation.md"
+    next_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/first-order-relaxation.md
 ```

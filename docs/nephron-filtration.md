@@ -45,7 +45,7 @@ graph:
 混合槽の初期量を 100（モデル量）、混合の時定数を 3（モデル時刻）に固定し、出口を遅延なしと遅延 3（モデル時刻）の二つに分けます。両方の弁の開き具合の和を1にし、遅延側の割合だけを0%・50%・100%と変えます。時間と量はモデル内の単位です。
 
 ```toon
-"multi-series":
+multi-series:
   title: 観測槽に到達した累積量
   x_title: モデル時刻
   y_title: 累積到達量（モデル量）
@@ -61,9 +61,9 @@ graph:
       y[11]: 0,0,0,0,28.347,48.658,63.212,73.640,81.112,86.466,90.303
 ```
 
-モデル時刻 3 までの到達量は順に 63.212、31.606、0（モデル量）です。遅延管の途中にある量も含めると、各条件の総量は 100（モデル量）のままです。図は回路の計算値で、ヒトのMRIで得た時間曲線は未入力です。
+モデル時刻 3 までの到達量は順に 63.212、31.606、0（モデル量）です。遅延管の途中にある量も含めると、各条件の総量は 100（モデル量）のままです。図は回路の計算値で、ヒトの MRI で測った時間曲線ではありません。
 
-以下の原稿は、「腎モデル」の3条件の計算を書いたものです。🪄 推定・推移工房がこの原稿を計算して図にします。
+次の図は、同じ3条件を計算し直したものです。槽と管の中身も、時刻ごとに送って見られます。
 
 ```toon
 ffss:
@@ -96,7 +96,7 @@ ffss:
 blocks[1]:
   - type: pager
     prev: 🧪 温度変化と一次反応の速度
-    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/arrhenius-ramp.md"
+    prev_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/arrhenius-ramp.md
     next: 🐟 流動性ろ材 vs ロールろ材
-    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/fluidized-filter.md"
+    next_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/fluidized-filter.md
 ```

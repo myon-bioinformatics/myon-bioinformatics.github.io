@@ -852,7 +852,7 @@ def rpg_validate(rpg_in: Any, *, spot_ids: set[str], floor_ids: set[str]) -> dic
             "atk": _bounded_int(hero_in.get("atk", PLAYER_BASE["atk"]), "hero atk", 1, 99),
             "def": _bounded_int(hero_in.get("def", PLAYER_BASE["def"]), "hero def", 0, 99),
             "gold": _bounded_int(hero_in.get("gold", 0), "hero gold", 0, 99999)}
-    npcs_in = rpg_in.get("npcs", {})
+    npcs_in, deeds_in = rpg_in.get("npcs", {}), _world_rows("rpg", rpg_in, "deeds", 32)
     if not isinstance(npcs_in, dict) or len(npcs_in) > 64:
         raise ValueError("rpg npcs maps up to 64 spot or actor ids")
     npcs: dict[str, dict[str, Any]] = {}
@@ -873,6 +873,8 @@ def rpg_validate(rpg_in: Any, *, spot_ids: set[str], floor_ids: set[str]) -> dic
         if help_in is not None:
             if not isinstance(help_in, dict) or set(help_in) - {"deed_id", "title", "fame", "action_label", "done_text", "req_item", "repeatable", "cost", "stamina_cost", "heal_hp"}:
                 raise ValueError("npc help has deed_id, title, fame, action_label, done_text, optional req_item, repeatable and cost")
+            deed = next((d for d in deeds_in if isinstance(d, dict) and d.get("id") == help_in.get("deed_id")), {})
+            help_in = {**{key: deed[key] for key in ("title", "fame", "cost") if key in deed}, **help_in}   # what the deeds table says is not written again
             req_item = help_in.get("req_item")
             if req_item is not None and req_item not in spot_ids:
                 raise ValueError(f"help req_item {req_item!r} must reference an existing spot")
@@ -1096,7 +1098,6 @@ def rpg_validate(rpg_in: Any, *, spot_ids: set[str], floor_ids: set[str]) -> dic
             "target": _bounded_int(fame_in.get("target", 95), "fame target", 1, 9999),
             "label": _world_text(fame_in.get("label", "知名度"), "fame label", 24),
         }
-    deeds_in = _world_rows("rpg", rpg_in, "deeds", 32)
     deeds, seen_deed = [], set()
     for d in deeds_in:
         if not isinstance(d, dict) or set(d) - {"id", "title", "desc", "fame", "npc_id", "reward_label", "cost", "on_purchase"}:
@@ -1294,7 +1295,7 @@ def rescue_validate(rescue_in: Any, *, floors: list[dict[str, Any]]) -> dict[str
                 "exp": _bounded_int(nd.get("exp", 0), "loot exp", 0, 9999),
                 "medals": _bounded_int(nd.get("medals", 0), "loot medals", 0, 9999),
                 "consumable": bool(nd.get("consumable", itype in ("water", "heal", "bomb"))),
-                **({"opened_emoji": _world_emoji(nd["opened_emoji"])} if "opened_emoji" in nd else {}),
+                **({"opened_emoji": _world_emoji(nd.get("opened_emoji", "📭"))} if kind == "chest" or "opened_emoji" in nd else {}),
                 **({"requires_fires": _bounded_int(nd["requires_fires"], "requires_fires", 1, 99)} if "requires_fires" in nd else {}),
             })
         nodes.append(base_node)
@@ -1574,10 +1575,13 @@ def _world_lines(value: Any, label: str) -> list[str]:
     return [_world_text(line, label, 200) for line in value]
 
 
-def _world_item(item_in: Any) -> dict[str, Any]:
-    """Checked spot item: emoji, label, optional body, plus optional kind (take/drop/chest), need (key spot id) and xp."""
-    if not isinstance(item_in, dict) or set(item_in) - {"emoji", "label", "body", "kind", "need", "xp"} or "emoji" not in item_in or "label" not in item_in:
-        raise ValueError("a spot item has emoji, label and optional body, kind, need and xp")
+def _world_item(item_in: Any, spot: dict[str, Any]) -> dict[str, Any]:
+    """Checked spot item: emoji, label, optional body, plus optional kind (take/drop/chest), need (key spot id) and xp.
+    Without a label it is the thing its ``spot`` shows: the spot's label, and the spot's body unless it has its own."""
+    if not isinstance(item_in, dict) or set(item_in) - {"emoji", "label", "body", "kind", "need", "xp"} or "emoji" not in item_in:
+        raise ValueError("a spot item has emoji and optional label, body, kind, need and xp")
+    if "label" not in item_in:
+        item_in = {"label": spot.get("label"), "body": spot.get("body", ""), **item_in}
     out: dict[str, Any] = {"emoji": _world_emoji(item_in["emoji"]), "label": _world_text(item_in["label"], "label", 40),
                            "body": _world_text(item_in.get("body", ""), "body", 400, required=False)}
     if "kind" in item_in:
@@ -1729,7 +1733,7 @@ def world_validate(spec: Any) -> dict[str, Any]:
                 raise ValueError("category must be a lowercase token")
             item = None
             if "item" in spot:
-                item = _world_item(spot["item"])
+                item = _world_item(spot["item"], spot)
             spots.append({"id": _world_id(spot.get("id"), "spot id", spot_ids), "x": _bounded_int(spot.get("x"), "x", 0, width),
                           "y": _bounded_int(spot.get("y"), "y", 0, height), "label": _world_text(spot.get("label"), "label", 40),
                           "category": category, "body": _world_text(spot.get("body", ""), "body", 400, required=False),
@@ -1989,7 +1993,7 @@ def _place_point(point: Any, seen: set[str]) -> dict[str, Any]:
             "category": category, "body": _world_text(point.get("body", ""), "body", 400, required=False),
             **({"flip": _world_text(point["flip"], "flip", 16)} if "flip" in point else {}),
             **({"sign": point["sign"]} if "sign" in point else {}), **({"mark": _world_mark(point["mark"])} if "mark" in point else {}),
-            **({"item": _world_item(point["item"])} if "item" in point else {}),
+            **({"item": _world_item(point["item"], point)} if "item" in point else {}),
             **({"quiz": _world_quiz(point["quiz"])} if "quiz" in point else {}),
             **({"talk": _world_talk(point["talk"], allow_after_quiz="quiz" in point)} if "talk" in point else {}),
             **({"link": _world_link(point["link"])} if "link" in point else {})}
@@ -2564,7 +2568,7 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
     """A world's map keeps the page short and says it with icons (the words are the aria-label and title, in 11 languages):
 
     header  the board and the tools of the whole world: 🛖 home, ⭐ favourites, 🕹️ settings, and any emoji of your own (``tools``)
-    side    ☰ the places of this floor, ⁝ the controls of this screen; 48px buttons whose panel opens over the map
+    side    📍 the places of this floor, ⁝ the controls of this screen; 48px buttons whose panel opens over the map
     footer  🛗 the pulldown that moves between floors (plain floor labels stand in for it until JS runs)
 
     ``embedded``: a screen's header has its own 🏠 ⚙️ and 🌐, so 🛖 and 🕹️ say "this world's" and there is no second 🌐
@@ -5102,12 +5106,18 @@ SCHOOL_LESSONS = school_lessons((Path(__file__).resolve().parents[1] / "docs/wor
 
 def _filled(value: Any) -> Any:
     """📋 What a manuscript wrote: an empty cell is a field left out, and a group of nothing but empty cells
-    (``item{emoji,label}``) the whole group, so rows that differ in a field or two still fit one table."""
+    (``item{emoji,label}``) the whole group, so rows that differ in a field or two still fit one table. A ``{from,to}`` or
+    ``{lat,lon}`` table is its pairs, and ``points:`` / ``nodes:`` may be written as one list per category / kind."""
     if isinstance(value, list):
-        return [_filled(row) for row in value]
+        rows = [_filled(row) for row in value]
+        return [[*row.values()] if isinstance(row, dict) and [*row] in (["from", "to"], ["lat", "lon"]) else row for row in rows]
     if not isinstance(value, dict):
         return value
     kept = {key: _filled(cell) for key, cell in value.items() if cell != ""}
+    for key, group in (("points", "category"), ("nodes", "kind")):
+        if isinstance(kept.get(key), dict):
+            kept[key] = [{**row, group: name} if isinstance(row, dict) else row
+                         for name, rows in kept[key].items() for row in (rows if isinstance(rows, list) else [rows])]
     return {key: cell for key, cell in kept.items() if cell != {} or value[key] == {}}
 
 

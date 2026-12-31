@@ -10,7 +10,7 @@ SAMPLE = {"type": "mesh3d", "x": [-1, 1, 1, -1, 0], "y": [-1, -1, 1, 1, 0],
           "z": [0, 0, 0, 0, 1.5], "i": [0, 0, 0, 1, 2, 3], "j": [2, 3, 1, 2, 3, 0],
           "k": [1, 2, 4, 4, 4, 4]}
 CSS = """
-[data-model-workspace]{gap:var(--ui-model-gap,.75rem)}
+[data-model-workspace]{gap:var(--ui-model-gap)}
 @media(min-width:901px){[data-ui-design-scope=model-studio][data-ui-design=editing] [data-model-workspace]{grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-model-source))}}
 [data-model-workspace]>*{min-width:0}
 #model-view{width:100%;height:clamp(240px,48vh,480px);min-height:240px;min-width:0;overflow:hidden}

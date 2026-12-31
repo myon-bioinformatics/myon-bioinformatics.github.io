@@ -1,8 +1,12 @@
 # 介護福祉士試験で使う式
 
-介護福祉士試験の計算でよく出る式を、キーのない `toon` フェンスの1行で書いた学習用ノートです。過去問そのものではなく、式の読み方を残すための見本です。単位や項目名は `" "` で囲んで立体にします。単位には色と太字が自動で付きます。単位は式の中に書きます。SI の基本単位のうち、ここでは [m]{単位}、kg、[s]{単位} を出します。打ち消す単位は `~~ ~~` で取り消し線にします。
+介護福祉士試験の計算でよく出る式を読む、学習用のノートです。過去問そのものではありません。
 
 このノートは数式表記の見本であり、臨床的な妥当性は未検証です。実際の介護・食事・服薬の判断には使わないでください。
+
+:::details ✍️ 式の書き方
+式は、キーのない `toon` フェンスに1行で書いています。単位や項目名は `" "` で囲んで立体にします。単位には色と太字が自動で付きます。単位は式の中に書きます。SI の基本単位のうち、ここでは [m]{単位}、kg、[s]{単位} を出します。打ち消す単位は `~~ ~~` で取り消し線にします。
+:::
 
 ## 体格と食事
 
@@ -309,7 +313,7 @@ C_1*"mg/mL"*V_1*~~"mL"~~ = C_2*"mg/mL"*V_2*~~"mL"~~
 blocks[1]:
   - type: pager
     prev: 🩺 看護師国家試験の式
-    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nursing-exam-formulas.md"
+    prev_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nursing-exam-formulas.md
     next: 🧸 保育士試験の式
-    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nursery-teacher-exam-formulas.md"
+    next_href: https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nursery-teacher-exam-formulas.md
 ```

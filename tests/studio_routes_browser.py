@@ -1804,9 +1804,9 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
                 settings.locator("> summary").click()
             settings.locator("[data-ui-theme-switch]").select_option(theme)
             for design, order, label, gap in (
-                ("editing", ["preview","source"], "プレビュー更新", "16px"),
-                ("inspection", ["preview","source"], "プレビュー更新", "12px"),
-                ("standard", ["preview","source"], "▶️ プレビュー更新", "12px"),
+                ("editing", ["preview","source"], "プレビュー更新", "24px"),
+                ("inspection", ["preview","source"], "プレビュー更新", "16px"),
+                ("standard", ["preview","source"], "▶️ プレビュー更新", "16px"),
             ):
                 choose_design.select_option(design)
                 expect(root).to_have_attribute("data-ui-design", design)
@@ -4099,7 +4099,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                 toon_examples = toon_examples.replace("frac[2]: x,2", "frac[2]: x,3").replace("（TOON）", "（TOON編集）")
                 box.fill(toon_examples + "\n## toon-" + heading + "\n")
                 expect(frame.locator("h2", has_text="toon-" + heading)).to_be_visible(timeout=60000)
-                expect(frame.locator("mfrac mn").first).to_have_text("3")
+                expect(frame.locator("mfrac > mn", has_text=re.compile(r"^3$")).first).to_be_visible()   # the edited `math:` tree, after the one-line formulas
                 expect(frame.locator("figure.dragowing-figure svg")).to_have_count(1)
                 expect(frame.locator(".ascii-artist-card-diagram")).to_have_count(1)
                 expect(frame.locator(".ascii-artist-card-diagram")).to_contain_text("検証済み結果復元")
