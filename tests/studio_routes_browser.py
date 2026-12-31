@@ -3198,6 +3198,161 @@ def test_the_workshop_draws_and_recalculates_in_the_page(molecule_chromium, widt
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
 @pytest.mark.parametrize("width", [320, 1280])
+def test_workshop_draws_magsafe_controlled_pose(molecule_chromium, width):
+    """The shared hand changes only the existing TOON model inputs on release."""
+    import math
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=width == 320) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert page.goto(f"{origin}/tools/#simulation-magsafe").ok
+        card = page.locator('[data-sim="magsafe"]')
+        pose = card.locator("[data-magsafe-pose]")
+        moving = pose.locator("[data-magsafe-movable]")
+        field = card.locator('input[type=number][data-param="r"]')
+        angle = card.locator('input[type=number][data-param="θ"]')
+        plots = card.locator("[data-figure].js-plotly-plot")
+        expect(plots).to_have_count(2, timeout=60000)
+        expect(pose).to_be_visible()
+        expect(field).to_have_value("8")
+        expect(angle).to_have_value("20")
+        expect(moving).to_have_attribute("transform", "translate(8 0) rotate(-20)")
+        pose.scroll_into_view_if_needed()
+        point = lambda x, y: pose.evaluate(
+            "(e,p)=>{const q=new DOMPoint(...p).matrixTransform(e.getScreenCTM());return {x:q.x,y:q.y}}", [x,y])
+        start, end = point(8, 0), point(0, 0)
+        if width == 320:
+            touch = context.new_cdp_session(page)
+            event = lambda kind, *points: touch.send("Input.dispatchTouchEvent", {"type":kind,"touchPoints":list(points)})
+            event("touchStart", start)
+            event("touchMove", end)
+        else:
+            page.mouse.move(start["x"], start["y"])
+            page.mouse.down()
+            page.mouse.move(end["x"], end["y"], steps=4)
+        expect(moving).to_have_attribute("transform", "translate(0 0) rotate(-20)")
+        expect(field).to_have_value("8")
+        if width == 320:
+            event("touchEnd")
+        else:
+            page.mouse.up()
+        expect(field).to_have_value("0")
+        expect(card.locator("[role=status]")).to_contain_text("✅", timeout=150000)
+        page.wait_for_function("document.querySelector('[data-sim=magsafe] [data-figure]').data.at(-1).x[0] === 0")
+        expected = plots.evaluate_all("gs=>gs.map(g=>({x:g.data.at(-1).x[0],y:g.data.at(-1).y[0],dash:g.data[0].line.dash}))")
+        assert [one["x"] for one in expected] == [0,0]
+        assert [one["dash"] for one in expected] == ["dot","dot"]
+        assert expected[0]["y"] == pytest.approx(-10 - 4 * math.exp(-.8**2), abs=.001)
+        assert expected[1]["y"] == 0
+        # A cancelled drag, including a route change while held, never commits.
+        start, end = point(0,0), point(-8,0)
+        if width == 320:
+            event("touchStart", start)
+            event("touchMove", end)
+            expect(moving).to_have_attribute("transform", "translate(-8 0) rotate(-20)")
+            event("touchCancel")
+        else:
+            page.mouse.move(start["x"],start["y"])
+            page.mouse.down()
+            page.mouse.move(end["x"],end["y"], steps=4)
+            expect(moving).to_have_attribute("transform", "translate(-8 0) rotate(-20)")
+            pose.evaluate("e=>e.dispatchEvent(new PointerEvent('pointercancel',{bubbles:true}))")
+            page.mouse.up()
+        expect(moving).to_have_attribute("transform", "translate(0 0) rotate(-20)")
+        expect(field).to_have_value("0")
+        center = point(0,0)
+        if width == 320:
+            right = {"x":center["x"]+30,"y":center["y"]}
+            turned = {"x":center["x"]+30*math.cos(math.radians(20)),"y":center["y"]+30*math.sin(math.radians(20))}
+            event("touchStart", {**center,"id":1})
+            event("touchStart", {**center,"id":1}, {**right,"id":2})
+            event("touchMove", {**center,"id":1}, {**turned,"id":2})
+        else:
+            page.keyboard.down("Shift")
+            page.mouse.move(center["x"],center["y"])
+            page.mouse.down()
+            page.mouse.move(center["x"]+40,center["y"],steps=5)
+        expect(moving).to_have_attribute("transform", "translate(0 0) rotate(0)")
+        expect(angle).to_have_value("20")
+        if width == 320:
+            event("touchEnd")
+        else:
+            page.mouse.up()
+            page.keyboard.up("Shift")
+        expect(angle).to_have_value("0")
+        expect(card.locator("[role=status]")).to_contain_text("✅",timeout=150000)
+        page.wait_for_function("document.querySelector('[data-sim=magsafe] [data-figure]').data.at(-1).y[0] === -14")
+        # A route change also invalidates any active gesture.
+        start,end=point(0,0),point(8,0)
+        if width == 320:
+            event("touchStart",start)
+            event("touchMove",end)
+        else:
+            page.mouse.move(start["x"],start["y"])
+            page.mouse.down()
+            page.mouse.move(end["x"],end["y"],steps=4)
+        expect(moving).to_have_attribute("transform", "translate(8 0) rotate(0)")
+        retained_field = field.element_handle()
+        page.evaluate("location.hash='#rotation-studio'")
+        expect(card).not_to_be_visible()
+        if width == 320:
+            event("touchEnd")
+        else:
+            page.mouse.up()
+        assert retained_field.evaluate("e=>e.value") == "0"
+        retained_field.dispose()
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
+@pytest.mark.parametrize("width", [320, 390, 1280])
+def test_magsafe_deep_link_renders_both_observations(molecule_chromium, width):
+    """Actual published conditions and plot viewport contract (#1103); no claim of hardware capture."""
+    import math
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=width < 1000) as context:
+        page = context.new_page()
+        errors, requests = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: requests.append(request.url))
+        assert page.goto(f"{origin}/tools/#simulation-magsafe").ok
+        card = page.locator('[data-sim="magsafe"]')
+        expect(card).to_be_visible()
+        expect(page.locator("#simulation-case")).to_have_value("magsafe")
+        plots = card.locator("[data-figure].js-plotly-plot")
+        expect(plots).to_have_count(2, timeout=60000)
+        assert "MagSafe" in card.locator("h2").inner_text()
+        assert card.locator("[data-calculation] [data-result]").count() == 1
+        assert card.locator("[data-calculation] tbody tr").count() == 4
+        trace_values = plots.evaluate_all("gs => gs.map(g => ({n:g.data.map(t=>t.x.length),x:g.data[1].x[0],y:g.data[1].y[0]}))")
+        assert [one["n"] for one in trace_values] == [[61, 1], [61, 1]]
+        assert [one["x"] for one in trace_values] == [8, 8]
+        assert trace_values[0]["y"] == pytest.approx(-10 * math.exp(-1) - 4 * math.exp(-(.8 ** 2)), abs=.001)
+        assert trace_values[1]["y"] == pytest.approx(-2 * 10 * 8 / 64 * math.exp(-1), abs=.001)
+        assert not any("pyodide.mjs" in url for url in requests)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        if width == 320:
+            strip = card.locator("ul.ui-shelf-row").first
+            receipt = strip.evaluate("""async e => {
+                e.scrollLeft = e.scrollWidth;
+                await new Promise(resolve => setTimeout(resolve, 500));
+                return {end:e.scrollLeft, available:e.scrollWidth-e.clientWidth};
+            }""")
+            assert receipt["available"] > 0 and abs(receipt["end"] - receipt["available"]) <= 2, receipt
+            card.locator('input[type=number][data-param="r"]').fill("0")
+            expect(card.locator("[role=status]")).to_contain_text("✅", timeout=150000)
+            assert any("pyodide.mjs" in url for url in requests)
+            changed = plots.evaluate_all("gs => gs.map(g => ({dash:g.data[0].line.dash,x:g.data.at(-1).x[0],y:g.data.at(-1).y[0]}))")
+            assert [one["dash"] for one in changed] == ["dot", "dot"]
+            assert [one["x"] for one in changed] == [0, 0]
+            assert changed[0]["y"] == pytest.approx(-10 - 4 * math.exp(-(.8 ** 2)), abs=.001)
+            assert changed[1]["y"] == 0
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
+@pytest.mark.parametrize("width", [320, 1280])
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_the_workshop_draws_serial_transfer_equal_and_near_rates(molecule_chromium, width, scheme):
     """Actual Python-room recomputation and DRAW/Plotly traces, not merely the generated build JSON."""

@@ -29,7 +29,7 @@ from ssislib.math_primitives import exp_diff_ratio, log_ratio_over_diff
 TOOL = "simulation"
 ROOM = "tools/simulation/python.json"   # 🐍 fetched when a condition is moved (the first figures are drawn from the build's answers)
 MODULES = {"plotly": "./vendor/plotly.js", "tone": "./vendor/tone-studio.min.js", "records": "./vendor/pswb/js/records.js",
-           "room": "./vendor/pswb/js/async-task.js"}
+           "room": "./vendor/pswb/js/async-task.js", "hand": "./vendor/pswb/js/hand.js"}
 CSS = """
 .pocket-lab{display:grid;gap:16px}
 .pocket-lab .ui-card{min-width:0;display:grid;gap:var(--ui-pocket-space);align-content:start}
@@ -508,7 +508,10 @@ document.querySelector("[data-simulation-library]")?.addEventListener("click", e
 const say = (card, text) => { card.querySelector("[role=status]").textContent = text; if (text === words.unavailable) card.dataset.undrawn = ""; };
 const fields = card => [...card.querySelectorAll("input[type=number][data-param]")];
 const params = card => Object.fromEntries(fields(card).map(el => [el.dataset.param, el.valueAsNumber]));
-const put = (card, given) => { for (const el of card.querySelectorAll("[data-param]")) if (el.dataset.param in given) el.value = given[el.dataset.param]; };
+const put = (card, given) => {
+  for (const el of card.querySelectorAll("[data-param]")) if (el.dataset.param in given) el.value = given[el.dataset.param];
+  card.magsafePose?.();
+};
 // 🐍 the build's own function (scripts/pocket_lab.py) in MAKIMONO's room, one call at a time
 const ask = (card, name, ...args) => calls = calls.catch(() => {}).then(async () => {
   const {pythonRoom} = await lib("room");
@@ -573,17 +576,94 @@ async function save(card, name, type, extension) {
     say(card, words.done);
   } catch (error) { say(card, words.unavailable); }
 }
+// The SVG is a controlled projection of the native r / θ inputs; only the existing
+// run() on release calculates the TOON model. No second magnetic model or clock.
+async function bindMagsafe(card, commit) {
+  const surface = card.querySelector("[data-magsafe-pose]");
+  if (!surface) return;
+  const moving = surface.querySelector("[data-magsafe-movable]");
+  const r = fields(card).find(el => el.dataset.param === "r");
+  const theta = fields(card).find(el => el.dataset.param === "θ");
+  const radius = Number(moving.querySelector("circle").getAttribute("r"));
+  const {bindHand} = await lib("hand");
+  const active = () => card.isConnected && !card.closest("[hidden]") && picker.value === card.dataset.sim
+    && /^#simulation(?:$|[-?])/.test(location.hash);
+  const pose = (offset, angle) => moving.setAttribute("transform", `translate(${offset} 0) rotate(${-angle})`);
+  const valid = () => Number.isFinite(r.valueAsNumber) && Number.isFinite(theta.valueAsNumber);
+  const show = () => { if (valid()) pose(r.valueAsNumber, theta.valueAsNumber); };
+  const coordinate = point => new DOMPoint(point.x + surface.getBoundingClientRect().left,
+    point.y + surface.getBoundingClientRect().top).matrixTransform(surface.getScreenCTM().inverse());
+  const snap = (el, value) => Math.max(Number(el.min), Math.min(Number(el.max),
+    Number(el.min) + Math.round((value - Number(el.min)) / Number(el.step)) * Number(el.step)));
+  let held;
+  const clear = () => { held = undefined; show(); };
+  const hit = point => {
+    const at = coordinate(point);
+    return Math.hypot(at.x-r.valueAsNumber, at.y) <= radius;
+  };
+  const hand = bindHand(surface, {
+    grab(point) {
+      if (!active() || !valid() || !hit(point)) return false;
+      const at = coordinate(point);
+      held = {x: at.x, r: r.valueAsNumber, theta: theta.valueAsNumber,
+        nextR: r.valueAsNumber, nextTheta: theta.valueAsNumber};
+      return true;
+    },
+    move(point) {
+      if (!held || !active()) return;
+      held.nextR = snap(r, held.r + coordinate(point).x - held.x);
+      pose(held.nextR, held.nextTheta);
+    },
+    spread({turn}) {
+      if (!held || !active()) return;
+      held.nextTheta = snap(theta, held.theta - turn);
+      pose(held.nextR, held.nextTheta);
+    },
+    drop() {
+      const before = held;
+      clear();
+      if (!before || !active() || r.valueAsNumber !== before.r || theta.valueAsNumber !== before.theta) return;
+      if (before.nextR !== before.r || before.nextTheta !== before.theta)
+        commit({r: before.nextR, θ: before.nextTheta});
+    },
+    cancel: clear
+  });
+  card.magsafePose = () => { if (held) hand.hand.cancel(); show(); };
+  const ending = new Set(); // normal pointerup releases capture after the event
+  surface.addEventListener("pointerdown", event => ending.delete(event.pointerId), true);
+  surface.addEventListener("pointerup", event => { if (surface.hasPointerCapture(event.pointerId)) ending.add(event.pointerId); }, true);
+  surface.addEventListener("lostpointercapture", event => {
+    if (!ending.delete(event.pointerId)) hand.hand.cancel();
+  });
+  const lifetime = new AbortController();
+  const release = () => { hand.dispose(); lifetime.abort(); };
+  picker.addEventListener("change", () => hand.hand.cancel(), {signal:lifetime.signal});
+  window.addEventListener("hashchange", () => {
+    if (!card.isConnected || !/^#simulation(?:$|[-?])/.test(location.hash)) release();
+    else hand.hand.cancel();
+  }, {signal:lifetime.signal});
+  window.addEventListener("pagehide", release, {signal:lifetime.signal});
+  show();
+}
 for (const card of cards) {
   let waiting;
+  bindMagsafe(card, given => {
+    clearTimeout(waiting);
+    put(card, given);
+    run(card);
+  }).catch(() => {}); // the native numbers still operate if the optional hand module is unavailable
   card.addEventListener("input", event => {
     const name = event.target.dataset?.param;
     if (!name) return;
     for (const el of card.querySelectorAll("[data-param]")) if (el !== event.target && el.dataset.param === name) el.value = event.target.value;
+    card.magsafePose?.();
     clearTimeout(waiting);
     waiting = setTimeout(() => run(card), 250);
   });
   card.querySelector("[data-reset]").addEventListener("click", () => {
     for (const el of card.querySelectorAll("[data-param]")) el.value = el.defaultValue;
+    card.magsafePose?.();
+    clearTimeout(waiting);
     run(card);
   });
   card.querySelector("[data-csv]").addEventListener("click", () => save(card, "csv_text", "text/csv", "csv"));
@@ -870,6 +950,13 @@ def _card(topic, words, answer, note, shown=True):
     figures = _rich().figure_strip([
         (f'<p class="pocket-figure-title">📈 {esc(one["title"])}</p><div class="pocket-view" data-figure role="img" aria-label="{esc(topic["title"])}: {esc(one["title"])}"></div>', "pocket-figure")
         for one in answer["figures"]])
+    pose = ""
+    if topic["id"] == "magsafe":
+        from pswlib.magsafe_ui import magsafe_pose_html
+        controls = {row["name"]: row for row in spec["params"]}
+        pose = magsafe_pose_html(label=topic["title"], offset_mm=answer["params"]["r"],
+                                 angle_deg=answer["params"]["θ"],
+                                 offset_limit_mm=max(abs(controls["r"]["min"]), abs(controls["r"]["max"])))
     saved = lambda name: button(name, f'data-{name} data-chrome-io="{esc(words[name])}"')   # 💾 the header's save menu lists the topic's own
     extra = ((saved("gif") if spec.get("view", {}).get("kind") == "map" else "")
              + (button("play", f'data-play="{esc(" ".join(spec["play"]))}"') if "play" in spec else ""))
@@ -880,7 +967,7 @@ def _card(topic, words, answer, note, shown=True):
             f'<div class="pocket-prose">{_rich().render_fragment(topic["prose"], build_time={})}</div>{said("conditions")}<div class="ui-studio-row pocket-params">{inputs}</div>'
             f'<div class="ui-studio-row">{button("reset", "data-reset")}{saved("csv")}{extra}'
             f'<p class="ui-studio-status" role="status" aria-live="polite"></p></div></div>'
-            f'<div class="pocket-observation ui-studio-output" data-ui-studio-output data-ui-design-region="observation">{said("observation")}{figures}'
+            f'<div class="pocket-observation ui-studio-output" data-ui-studio-output data-ui-design-region="observation">{said("observation")}{pose}{figures}'
             f'{said("calculation")}<div data-calculation>{answer["html"]}</div></div></div></section>')
 
 
