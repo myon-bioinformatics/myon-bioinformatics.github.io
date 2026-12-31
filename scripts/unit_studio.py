@@ -257,8 +257,8 @@ def units_in_use(root: Path = ROOT) -> dict:
 
 def python_sources(root: Path = ROOT) -> dict[str, str]:
     """🐍 What the room loads: MAKIMONO's runtime from the pinned PSWB package and Aoi's one file."""
-    from importlib.resources import files
-    return {"makimono_pyodide.py": files("pswlib").joinpath("makimono_pyodide.py").read_text(encoding="utf-8"),
+    from scripts.cli_support import makimono_room_source
+    return {**makimono_room_source(),
             "unitcalc.py": (root / "vendor/unitcalc.py").read_text(encoding="utf-8")}
 
 
