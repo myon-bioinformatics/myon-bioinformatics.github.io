@@ -20793,7 +20793,7 @@ words:
   speech_note: 1行が1フレーズ、`|1200` は長さ（ms）です。声のほうが長い行は、▶ や 💾 のときに声が終わるまで延びます。
   speech_example: "画面右上の共有ボタンを押します|4000\nPDF形式を選んで保存します|4000\n保存したファイルを確認します|4000"
   sfx: 💿 効果音
-  sfx_note: メニューの 📂 で音声を追加します。
+  sfx_note: 利用許諾のある読み上げ・歌唱WAVや効果音も 📂 から追加し、開始秒を指定します。外部音源は計画保存に含まれないため、再読込時に選び直してください。必要なクレジットは作品に別途記載してください。
   sfx_open: 📂 効果音
   sfx_io: 効果音を追加
   sfx_list: 効果音クリップ
@@ -20826,6 +20826,7 @@ en:
   speech_voice_unavailable: Voice catalogue unavailable.
   speech_voice_budget: The stored narration exceeds local capacity.
   speech_voice_late: Narration restoration missed its scheduled time.
+  sfx_note: Add permitted speech or singing WAV files and sound effects with 📂, then set the start time. The plan does not contain these audio files; select them again after reopening. Include required credits separately in your finished work.
 ```
 
 ## ❓ 使い方
@@ -22909,6 +22910,7 @@ words:
     song_sample_track: ➕ 録音をトラックに追加
     song_vocal:
       import: ボーカルWAVを選択パッドに取り込む
+      note: 利用許諾のある読み上げ・歌唱WAV（整数PCM、8MiB以下）を選択パッドへ取り込んでトラックに割り当てます。既定は音階OFFです。音源はこの端末に保存され、TOON・MusicXMLに同梱されません。必要なクレジットは作品に別途記載してください。
       pitch: 音階で変調
       pitch_note: 既定OFFで原音高・速度。ONのとき選択パッドの音を基準に変調する。曲では音価が鳴る長さを決めます。
       sample: ボーカル
@@ -23000,6 +23002,7 @@ en:
   _pads:
     song_vocal:
       import: Import vocal WAV to selected pad
+      note: Import permitted speech or singing WAV (integer PCM, up to 8 MiB) into the selected pad and assign it to a track. Pitch by notes defaults to off. Audio is saved on this device, not embedded in TOON or MusicXML. Include required credits separately in your finished work.
       pitch: Pitch by notes
       pitch_note: Default off keeps original pitch and speed. On uses the selected pad as the reference pitch. Note values gate sound in a score.
       sample: Vocal
