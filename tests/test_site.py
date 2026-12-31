@@ -6790,15 +6790,21 @@ def test_a_tool_page_board_reads_its_card():
     site = PAGES.tools_site('../../')
     assert site['items'][0]['text'] == PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL[0]['title'] and site['home'] == '../../index.html#tools'
     assert PAGES.tools_site('./', home=False)['home'] is False and site['door'][0]['href'] == '../../index.html#tools'
+    switches = [row for row in site['settings'] if 'on' in row]
+    assert [row for row in site['settings'] if 'href' in row] == [
+        {'label': '🙂 丸顔編集工房', 'href': '../../tools/#round-face-studio'}]
+    assert {'label': '🙂 丸顔編集工房', 'href': './tools/#round-face-studio'} in PAGES.tools_site('./', home=False)['settings']
+    assert site['words']['丸顔編集工房'][0] == 'Round-face studio'
+    assert 'font:16px/1.6 var(--ui-font,Meiryo,メイリオ,sans-serif)' in (ROOT / 'scripts/front_page.py').read_text(encoding='utf-8')
     # 🔘 every page's header has the 🔘 button with the switch for the SI base value after a unit (on to start); its words are in 🌐's languages, and off hides the note by CSS alone
-    assert [{k: row[k] for k in ('label', 'key', 'on')} for row in site['settings']] == [{'label': '🧭 SI 基本単位での値', 'key': 'si', 'on': True}, {'label': '🔥 先に温める', 'key': 'warm', 'on': False}] and site['words']['先に温める'][0] == 'Warm up ahead' and site['words']['SI 基本単位での値'][0] == 'Value in SI base units'
+    assert [{k: row[k] for k in ('label', 'key', 'on')} for row in switches] == [{'label': '🧭 SI 基本単位での値', 'key': 'si', 'on': True}, {'label': '🔥 先に温める', 'key': 'warm', 'on': False}] and site['words']['先に温める'][0] == 'Warm up ahead' and site['words']['SI 基本単位での値'][0] == 'Value in SI base units'
     rich = _front()._rich_markdown()
     # 🪧 each switch is one of TaxOntOy's signs: its label reads back to switch.<key> from the emoji, the words or both, and
     # the site's English word is the sign's
     signs, table = rich._emoji_signs()
-    assert [(row['key'], 'icon' in row) for row in site['settings']] == [('si', True), ('warm', True)]   # 🧭 and 🔥 are the virtual world's: these show their own dot art
+    assert [(row['key'], 'icon' in row) for row in switches] == [('si', True), ('warm', True)]   # 🧭 and 🔥 are the virtual world's: these show their own dot art
     assert signs.keeper('🔥', table) == 'world.fire' and signs.keeper('🧭', table) == 'world.radar' and signs.confusable(table) == {}
-    for row in site['settings']:
+    for row in switches:
         name, found = 'switch.' + row['key'], signs.sign('switch.' + row['key'], table)
         shape = signs.icon(name, table)   # 🖼️ TaxOntOy says the shape (an outline from Fluent UI System Icons), DRAgoWing draws it, PSWB places it
         assert shape['schema'] == 'taxontoy-icon-path/1' and row['icon'] == rich._dragowing().static_svg().icon_svg(shape)

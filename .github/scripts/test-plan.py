@@ -65,10 +65,10 @@ def run_static(targets, junitxml):
 
 
 def browser_lanes(browser):
-    # 📶 The manuscript levels are front checks on a runner of their own; the Studio and World checks run there too.
+    # 📶 Four manuscript levels share Studio/World; the full everything stress case has its own runner.
     lanes = {"world": "levels", "studio": "levels"}
     lanes = {lanes.get(name, "front") for name in browser}
-    return sorted(lanes | {"levels"} if "front" in browser else lanes)
+    return sorted(lanes | {"levels", "everything"} if "front" in browser else lanes)
 
 
 def expected_reports(browser):

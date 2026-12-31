@@ -281,7 +281,8 @@ def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = T
                      *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in doors)],
             'foot': [_front_module().about()],
             # 🪧 their emoji and words are TaxOntOy's signs (switch.si, switch.warm); docs/site.md's words say them in 🌐's languages
-            'settings': [_rich().emoji_sign_row('switch.si', 'si', True), _rich().emoji_sign_row('switch.warm', 'warm', False)],                     # 💬 the chat's models before the first question (chat_script decides what is in effect)                    # 🔘 every page's 🔘 button in the header: the SI base value after a unit (rich_markdown.UNIT_SI_SWITCH_CSS)
+            'settings': [_rich().emoji_sign_row('switch.si', 'si', True), _rich().emoji_sign_row('switch.warm', 'warm', False),
+                         {'label': '🙂 丸顔編集工房', 'href': prefix + 'tools/#round-face-studio'}],                     # 💬 the chat's models before the first question (chat_script decides what is in effect)                    # 🔘 every page's 🔘 button in the header: the SI base value after a unit (rich_markdown.UNIT_SI_SWITCH_CSS)
             'spell': {'scope': 'myon-portfolio', 'keys': spell_keys(), 'private': ['📝 原稿・入力', '📋 コピー履歴'], 'without': ['🎙️ 録音'], 'module': prefix + 'tools/spell.mjs'}, **({'doors': list(oss)} if oss else {})}
 
 
@@ -3746,7 +3747,7 @@ def share_site_styles(front: str, tools: str) -> tuple[str, str, dict[str, bytes
 _FRONT_LABEL_EN = {
     'SI 基本単位での値': 'Value in SI base units',
     '先に温める': 'Warm up ahead',
-    '🫧 の部位': '🫧 parts',
+    '🫧 まばたき顔の部位': '🫧 Blinking face parts',
     '部位': 'Part',
     '部位の色': 'Part color',
     '既定に戻す': 'Back to default',
