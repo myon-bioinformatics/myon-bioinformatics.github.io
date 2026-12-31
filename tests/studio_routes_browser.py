@@ -2504,8 +2504,8 @@ def test_model_studio_spatial_workspace_drag_stow_recall_and_rotary_dial(molecul
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with exact QR module and Plotly")
 @pytest.mark.parametrize("width", [320, 1280])
-def test_model_studio_paired_marker_sweep_is_local_and_reversible(molecule_chromium, width):
-    """Actual pinned QR decoder + camera-session + workspace, using synthetic frames only."""
+def test_model_studio_paired_marker_live_recognition_and_privacy(molecule_chromium, width):
+    """Actual paired QR decoder and camera session: observe live recognition, then stop, wrong token, route departure and denial."""
     origin = os.environ["STUDIO_ORIGIN"]
     with molecule_chromium.new_context(viewport={"width": width, "height": 848}, accept_downloads=True) as context:
         page = context.new_page()
@@ -2513,10 +2513,10 @@ def test_model_studio_paired_marker_sweep_is_local_and_reversible(molecule_chrom
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.add_init_script(r"""(() => {
           const fixture = window.markerFixture = {asks:0, stopped:0, deny:false, rows:null, x:.5, y:.5};
-          const canvas = document.createElement("canvas");
-          canvas.width=640;canvas.height=480;
-          const ctx=canvas.getContext("2d");
+          let canvas, ctx;
+          fixture.events=[];fixture.liveHistory=[];fixture.generation=0;
           function paint(){
+            if(!ctx)return;
             ctx.fillStyle="#fff";ctx.fillRect(0,0,640,480);
             if (!fixture.rows) return;
             const rows=fixture.rows, scale=4;
@@ -2524,21 +2524,30 @@ def test_model_studio_paired_marker_sweep_is_local_and_reversible(molecule_chrom
             ctx.fillStyle="#000";
             rows.forEach((row,y)=>[...row].forEach((on,x)=>{if(on==="1")ctx.fillRect(left+x*scale,top+y*scale,scale,scale);}));
           }
-          fixture.paint=paint;paint();
-          setInterval(paint,30);
+          fixture.paint=paint;
           const native=crypto.getRandomValues.bind(crypto);
           crypto.getRandomValues=function(bytes){
             if(fixture.nextToken && bytes instanceof Uint8Array && bytes.length===16) {
-              fixture.nextToken=false;bytes.fill(17);return bytes;
+              fixture.nextToken=false;
+              const tokenByte=17+fixture.generation++;
+              bytes.fill(tokenByte);fixture.pairedHex=tokenByte.toString(16).padStart(2,"0").repeat(16);
+              return bytes;
             }
             return native(bytes);
           };
           Object.defineProperty(navigator.mediaDevices,"getUserMedia",{configurable:true,value:async options=>{
             fixture.asks++;fixture.options=options;
             if(fixture.deny)throw new DOMException("synthetic denial","NotAllowedError");
-            paint();const stream=canvas.captureStream(30);
+            const mine=document.createElement("canvas");mine.width=640;mine.height=480;
+            canvas=mine;ctx=mine.getContext("2d");paint();
+            const stream=mine.captureStream(30),timer=setInterval(()=>{if(canvas===mine)paint();},30);
+            fixture.events.push({session:fixture.asks,state:"capture",t:performance.now()});
             for(const track of stream.getTracks()){
-              const stop=track.stop.bind(track);track.stop=()=>{fixture.stopped++;stop();};
+              const session=fixture.asks,stop=track.stop.bind(track);
+              track.stop=()=>{
+                fixture.stopped++;fixture.events.push({session,state:"stop",t:performance.now()});
+                clearInterval(timer);if(canvas===mine){canvas=null;ctx=null;}stop();
+              };
             }
             return stream;
           }});
@@ -2566,66 +2575,59 @@ def test_model_studio_paired_marker_sweep_is_local_and_reversible(molecule_chrom
             assert page.evaluate("!JSON.stringify(localStorage).includes('local-marker:')")
             page.evaluate(r"""async () => {
               const {qrMatrix}=await import("/tools/vendor/qr.mjs");
-              markerFixture.rows=qrMatrix([["local-marker:"+"11".repeat(16),"Byte"]]);
+              markerFixture.rows=qrMatrix([["local-marker:"+markerFixture.pairedHex,"Byte"]]);
               markerFixture.x=markerFixture.y=.5;markerFixture.paint();
             }""")
 
-        def start():
+        def start(after_first=""):
+            session=page.evaluate("markerFixture.asks + 1")
+            page.evaluate(r"""mode => {
+              const f=markerFixture,dot=document.querySelector('#model-marker-point');
+              const observer=new MutationObserver(records=>{
+                if(!records.some(r=>r.attributeName==='cx')||dot.getAttribute('visibility')!=='visible')return;
+                const status=document.querySelector('#model-marker-status').textContent;
+                f.liveHistory.push({session:f.asks,status,audio:f.options.audio,t:performance.now(),x:Number(dot.getAttribute('cx')),y:Number(dot.getAttribute('cy'))});
+                observer.disconnect();
+                if(mode==='wrong'){f.rows=f.wrongRows;f.paint();}
+                else if(mode==='route')location.hash='#unit-studio';
+                else if(mode==='stop')document.querySelector('#model-marker-stop').click();
+              });
+              observer.observe(dot,{attributes:true,attributeFilter:['cx']});
+              f.stopLiveObservation=()=>observer.disconnect();
+            }""",after_first)
             page.locator("#model-marker-start").click()
-            expect(result).to_contain_text("留めてから払って", timeout=10000)
-            expect(page.locator("#model-marker-point")).to_have_attribute("visibility","visible",timeout=10000)
-            assert page.evaluate("markerFixture.options.audio") is False
+            try:
+                page.wait_for_function("n=>markerFixture.liveHistory.some(row=>row.session===n)",arg=session,timeout=10000)
+            except Exception:
+                print("Actual camera lifecycle samples:",page.evaluate("({events:markerFixture.events,live:markerFixture.liveHistory})"))
+                raise
+            finally:
+                page.evaluate("markerFixture.stopLiveObservation()")
+            accepted=page.evaluate("n=>markerFixture.liveHistory.find(row=>row.session===n)",session)
+            assert "留めてから払って" in accepted["status"] and accepted["audio"] is False
+            assert abs(accepted["x"]) < .25 and abs(accepted["y"]) < .25
 
         generate()
         assert page.evaluate("markerFixture.asks") == 0
-        page.evaluate(r"""() => {
-          const f=markerFixture, dot=document.querySelector('#model-marker-point');
-          f.sweepSamples=[];
-          let anchor=null, count=0, phase=0;
-          const near=(x,target)=>Math.abs(x-target)<.25;
-          const observer=new MutationObserver(records=>{
-            if(!records.some(r=>r.attributeName==='cx'))return;
-            const x=Number(dot.getAttribute('cx')), y=Number(dot.getAttribute('cy')), t=performance.now();
-            f.sweepSamples.push({t,x,y,phase});
-            if(phase===0&&near(x,0)&&near(y,0)){
-              anchor??=t;count++;
-              if(count>=3&&t-anchor>=100){phase=1;f.x=.63;f.paint();}
-            } else if(phase===1&&near(x,2.6)&&near(y,0)){
-              phase=2;f.x=.84;f.paint();
-            } else if(phase===2&&near(x,6.8)&&near(y,0)){
-              observer.disconnect();
-            }
-          });
-          observer.observe(dot,{attributes:true,attributeFilter:['cx']});
-          f.stopSweepObservation=()=>observer.disconnect();
-        }""")
-        start()
-        try:
-            expect(result).to_contain_text("払って退避しました",timeout=5000)
-        except AssertionError:
-            print("Actual paired-marker samples:",page.evaluate("markerFixture.sweepSamples"))
-            raise
-        finally:
-            page.evaluate("markerFixture.stopSweepObservation()")
-        expect(page.locator("#model-stowed")).to_be_visible()
-        assert page.evaluate("markerFixture.stopped") == 1
-        page.locator("#model-recall").click()
+        start("stop")
+        expect(result).to_contain_text("カメラとマーカーを停止しました")
         expect(page.locator("#model-stowed")).to_be_hidden()
+        assert page.evaluate("markerFixture.stopped") == 1
         assert source.input_value()==original and pose.inner_text()==initial_pose
 
         # Wrong paired token cancels after a valid sample, never stows a second object.
         generate()
-        start()
         page.evaluate(r"""async () => {
           const {qrMatrix}=await import("/tools/vendor/qr.mjs");
-          markerFixture.rows=qrMatrix([["local-marker:"+"22".repeat(16),"Byte"]]);markerFixture.paint();
+          markerFixture.wrongRows=qrMatrix([["local-marker:"+"22".repeat(16),"Byte"]]);
         }""")
+        start("wrong")
         expect(result).to_contain_text("見失ったため停止",timeout=5000)
         expect(page.locator("#model-stowed")).to_be_hidden()
         assert page.evaluate("markerFixture.stopped") == 2
         generate()
-        start()
-        page.evaluate("location.hash='#unit-studio'")
+        start("route")
+        expect(page).to_have_url(re.compile(r"#unit-studio$"))
         page.wait_for_function("markerFixture.stopped===3")
         page.evaluate("location.hash='#model-studio'")
         expect(marker).to_be_visible()
@@ -2644,6 +2646,67 @@ def test_model_studio_paired_marker_sweep_is_local_and_reversible(molecule_chrom
         assert not [url for url in requested if urlsplit(url).scheme in ("http","https") and not url.startswith(origin+"/")]
         assert not errors
 
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with canonical tracker and model workspace")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_model_studio_replays_recorded_marker_samples(molecule_chromium, width):
+    """Replay a real accepted synthetic-camera point series, not a live camera or a real-time performance claim.
+
+    The test replaces only the marker camera input adapter; the actual page's canonical trackedHand,
+    selected-target hit/active predicates, completion callback, and workspace stow/recall remain in use.
+    """
+    origin = os.environ["STUDIO_ORIGIN"]
+    # From a successful diagnostic run of the actual staged QR scanner (relative ms).
+    recorded = [[0,.5,.5],[251.1,.5,.5],[350.1,.5,.5],[438.8,.6296875,.5],[524.2,.840625,.5]]
+    adapter = """export function markerCamera({point,active,changed}) {
+      let state="idle";
+      return {get state(){return state}, async start(){
+        state="live";changed(state);
+        for(const [timestamp,x,y] of globalThis.markerReplay){
+          if(state!=="live"||!active())break;
+          point(timestamp,x===null?null:{x,y});
+        }
+        return state==="live";
+      }, stop(){if(state!=="idle"){state="idle";changed(state)}},dispose(){this.stop()}};
+    }"""
+    with molecule_chromium.new_context(viewport={"width":width,"height":848},accept_downloads=True) as context:
+        page=context.new_page()
+        errors,requests=[],[]
+        page.on("pageerror",lambda error:errors.append(str(error)))
+        page.on("request",lambda req:requests.append(req.url))
+        page.add_init_script("""window.markerCameraRequests=0;Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:async()=>{markerCameraRequests++;throw Error('recorded replay does not use a camera')}})""")
+        # Only this explicitly named recorded replay test supplies prerecorded positions.
+        page.route("**/marker-camera.js",lambda route:route.fulfill(status=200,content_type="application/javascript",body=adapter))
+        assert page.goto(f"{origin}/tools/#model-studio").ok
+        expect(page.locator("#model-status")).to_have_text("✅ 描画しました。",timeout=30000)
+        source,pose=page.locator("#model-source"),page.locator("#model-pose-summary")
+        original,initial=source.input_value(),pose.inner_text()
+        marker=page.locator("#model-marker");marker.locator("summary").click()
+        result=page.locator("#model-marker-status")
+        def run(samples,wanted):
+            page.evaluate("samples=>{window.markerReplay=samples}",samples)
+            with page.expect_download() as download:
+                page.locator("#model-marker-make").click()
+            assert download.value.suggested_filename=="local-marker.svg"
+            page.locator("#model-marker-start").click()
+            expect(result).to_contain_text(wanted)
+        run(recorded,"払って退避しました")
+        expect(page.locator("#model-stowed")).to_be_visible()
+        page.locator("#model-recall").click()
+        expect(page.locator("#model-stowed")).to_be_hidden()
+        assert source.input_value()==original and pose.inner_text()==initial
+        # Gap >300 ms, slow sweep >600 ms, and a lost sample all refuse the same operation.
+        for samples in (
+            [[0,.5,.5],[301,.5,.5],[410,.84,.5]],
+            [[0,.5,.5],[100,.5,.5],[300,.55,.5],[500,.60,.5],[701,.65,.5]],
+            [[0,.5,.5],[100,.5,.5],[180,None,None]],
+        ):
+            run(samples,"見失ったため停止")
+            expect(page.locator("#model-stowed")).to_be_hidden()
+            assert source.input_value()==original and pose.inner_text()==initial
+        assert page.evaluate("markerCameraRequests")==0
+        assert page.locator("#model-marker video,#model-marker canvas").count()==0
+        assert not errors
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
 @pytest.mark.parametrize("width", [390, 1280])
