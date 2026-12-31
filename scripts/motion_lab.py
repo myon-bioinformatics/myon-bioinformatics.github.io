@@ -1296,13 +1296,16 @@ $("video-save-plan").onclick = async () => {
     say(words.saved_plan_json);
   }
 };
-$("video-open-plan").addEventListener("change", async event => {
-  const file = event.target.files?.[0];
-  event.target.value = "";
-  if (!file) return;
+const planInput=$("video-open-plan");
+const planViewActive=()=>home.isConnected&&!home.closest?.("[data-ui-view]")?.hidden;
+const openVideoPlan=async input=>{
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file||!planViewActive()) return;
   try {
     const text = await file.text();
     const plan = /^[{[]/.test(text.trimStart()) ? JSON.parse(text) : await inRoom(["ironlib.json_structure", "parse_toon"], text);
+    if(!planViewActive())return;
     if (state.job || state.playing?.record) return say(words.story_busy);
     if (plan?.diagram_type || plan?.diagram?.diagram_type)
       return showDiagram(plan.diagram_type ? {diagram:plan} : plan, false);
@@ -1322,6 +1325,7 @@ $("video-open-plan").addEventListener("change", async event => {
     const voices=new Map();
     if(Array.isArray(plan.tracks)&&plan.tracks.some(row=>row?.voice!==undefined)){
       await ensureSpeechVoices();
+      if(!planViewActive())return;
       for(const row of plan.tracks.filter(row=>row?.voice!==undefined)){
         if((row.id!=="speech"&&(!ids.has(row.id)||extraKind(row.id)!=="narration"))||
            voices.has(row.id)||!voiceById(row.voice))throw Error("voice");
@@ -1344,14 +1348,18 @@ $("video-open-plan").addEventListener("change", async event => {
     refreshPreview();
     say(words.restored);
   } catch {
-    say(words.unreadable_plan);
+    if(planViewActive())say(words.unreadable_plan);
   }
-});
+};
+planInput.addEventListener("change",event=>openVideoPlan(event.target));
 
 hydrateVideoAppearances(JSON.parse(script.dataset.look));
 syncVideoTrackChrome();
 appearancePicker?.syncFields();
 refreshPreview();
+// A native file picker can finish before this deferred module is bound.
+// The input already owns that file; consume it exactly once through the same handler.
+if(planInput.files?.length)openVideoPlan(planInput);
 """.replace("VIDEO_DEFAULT_COLORS", json.dumps(VIDEO_TRACK_COLORS)).replace("VIDEO_DEFAULT_SIZES", json.dumps(VIDEO_TRACK_SIZES))
 
 

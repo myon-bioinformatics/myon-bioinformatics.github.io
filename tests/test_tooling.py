@@ -1349,6 +1349,11 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
     with pytest.raises(ValueError, match=r'listen/python\.json'):                             # 🐍 no song model for the room
         publish(tmp_path)
     (tmp_path / 'tools/listen/python.json').write_text('', encoding='utf-8')
+    for asset in ('tools/audio/python.json', 'tools/python/cache.json', 'tools/python/cli.json'):
+        with pytest.raises(ValueError, match=re.escape(asset)):
+            publish(tmp_path)
+        (tmp_path / asset).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / asset).write_text('', encoding='utf-8')
     with pytest.raises(ValueError, match=r'guitar-acoustic\.LICENSE\.txt'):                  # 🎸 no recordings' credit
         publish(tmp_path)
     (tmp_path / 'tools/vendor/guitar-acoustic.LICENSE.txt').write_text('', encoding='utf-8')
@@ -1463,7 +1468,10 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert 'id="song-save" data-chrome-io="MusicXML を書き出す"'.encode() in lab
     assert 'id="song-open" accept=".musicxml,.xml" data-chrome-io="MusicXML を読み込む"'.encode() in lab
     assert 'sonic-pi-net/sonic-pi（CC0）'.encode() in lab and 'ESC-10（CC BY 3.0）'.encode() in lab
-    assert 'new URL("../vendor/tone-studio.build.json", import.meta.url)' in player and 'await player.play(plan);' in player
+    assert 'new URL("../vendor/tone-studio.build.json", import.meta.url)' in player
+    assert 'await player.play(toneNotes,undefined,prepared)' in player
+    assert player.count('createAudioPlayer(') == 1 and 'const started = padContext().currentTime' not in player
+    assert 'schedule:(ctx,when,duration)=>schedulePadSample(ctx,note.midi,held,when,duration)' in player
     assert '"[data-song-track]"' in player and '"[data-track]"' not in player             # the timeline owns data-track
     assert 'IronmateComposition' not in player
     assert 'export function createAudioPlayer(' in psw_sources.js_source('studio-audio.js')

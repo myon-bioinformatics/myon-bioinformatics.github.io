@@ -1037,7 +1037,7 @@ if (editor) {
     const length = Math.max(0, ...rows.filter(row => !row.loop).map(end));
     for (const row of rows.filter(row => row.loop && end(row) < length)){
       if(!current())return null;
-      const drawn=await planned(row.kept,moved,parameters,Math.min(64,Math.ceil(length/end(row))));if(!current())return null;
+      const drawn=await planned(row.kept,moved,parameters,Math.min(64, Math.ceil(length / end(row))));if(!current())return null;
       Object.assign(row,drawn);
     }
     return rows;
