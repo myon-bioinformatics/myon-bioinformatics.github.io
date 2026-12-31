@@ -1836,6 +1836,18 @@ def test_the_desk_does_what_it_is_told():
     assert rows["turned"] == [[[1, 0, 0], [0, 1, 0]], [[-1, 0, 0], [0, -1, 0]], [[0, 1, 0], [-1, 0, 0]], [[0, -1, 0], [1, 0, 0]]]
 
 
+def test_every_word_the_studio_offers_is_understood():
+    """📨 The buttons, the box's suggestions and the examples say things the desk knows; the desk example opens."""
+    from scripts import model_studio as model
+    from tests.test_examples import TOON, example_entries
+    data = PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio")
+    said = [row["say"] for row in data["buttons"]] + data["phrases"] + [entry["write"].strip() for entry in example_entries("model-studio", "言葉で動かす")]
+    desks = [TOON.parse_toon(entry["write"]) for entry in example_entries("model-studio", "机のファイル")]
+    known, names = desk_answers("console.log(JSON.stringify([value[0].map(text=>told(start(),text,say).op),value[1].map(desk=>opened(desk,checkMesh).objects.map(o=>[o.name,o.away]))]));", [said, desks])
+    assert len(said) >= 25 and None not in known, dict(zip(said, known))
+    assert names == [[["手前の三角", False], ["奥の三角", True]]]
+
+
 def test_a_ray_takes_the_nearest_object_and_carries_it():
     """✋ A ray (from a finger today, a tracked hand later) takes the front object; followed from above it slides on its height, from the side it rises;
     past the edge or above the horizon it is leaving; a near miss is taken by the ring."""

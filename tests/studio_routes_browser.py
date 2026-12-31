@@ -4,6 +4,7 @@ import base64
 import importlib.metadata
 import importlib.util
 import json
+import math
 import os
 import random
 import re
@@ -2134,6 +2135,166 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         assert len(Path(download.value.path()).read_bytes()) == 84 + 50 * len(mesh["i"])
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert len(modules) == 1 and not errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_desk_is_held_thrown_called_back_and_kept(molecule_chromium, width):
+    """✋ The same desk under a finger (390, real touch events) and a mouse (1280): held, turned and resized in the 3D view, thrown to 🎒, called back
+    with words, undone, reloaded and carried in a file, while the shape in the editor never changes. Empty space still turns the view.
+    Where a solid is on the screen is worked out here from Plotly's camera, the other way round from the page's own ray.
+    Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-desk-<width>-<UTC>.gif."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch, accept_downloads=True) as context:
+        page = context.new_page()
+        errors = []
+        page.route("**/pyodide*", lambda route: route.abort())   # 🐍 nothing on the desk needs Python: its file is JSON then
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#model-studio")
+        status, said, view, source = (page.locator("#model-" + name) for name in ("status", "said", "view", "source"))
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        shape, chips = source.input_value(), page.locator("#model-objects [data-object]")
+        cdp = context.new_cdp_session(page) if touch else None
+
+        def solids():
+            return view.evaluate("el => el.data.filter(d => d.type === 'mesh3d').map(d => [Array.from(d.x), Array.from(d.y), Array.from(d.z)])")
+
+        def middle(at):
+            return [round(sum(axis) / len(axis), 3) for axis in solids()[at]]
+
+        def seen(at=0):
+            """The pixel where a solid's middle is drawn, from the matrices of the live WebGL scene."""
+            view.scroll_into_view_if_needed()
+            page.wait_for_timeout(150)
+            camera = view.evaluate("""el => { const s = el._fullLayout.scene._scene, c = s.glplot.cameraParams, b = s.container.getBoundingClientRect();
+                return {m: [c.model, c.view, c.projection].map(m => Array.from(m)), scale: Array.from(s.dataScale), box: [b.x, b.y, b.width, b.height]}; }""")
+            point = [value * scale for value, scale in zip(middle(at), camera["scale"])] + [1]
+            for matrix in camera["m"]:
+                point = [sum(matrix[col * 4 + row] * point[col] for col in range(4)) for row in range(4)]
+            x, y, w, h = camera["box"]
+            return x + (point[0] / point[3] + 1) / 2 * w, y + (1 - point[1] / point[3]) / 2 * h
+
+        def fingers(kind, *points):
+            cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y, "id": n} for n, (x, y) in enumerate(points)]})
+
+        def drag(start, by, still=True, look=None):
+            """One press, eight steps and a release; ``still`` rests before letting go, so it is a placing and not a throw."""
+            path = [(start[0] + by[0] * n / 8, start[1] + by[1] * n / 8) for n in range(9)]
+            if touch:
+                fingers("touchStart", path[0])
+            else:
+                page.mouse.move(*path[0])
+                page.mouse.down()
+            for point in path[1:]:
+                fingers("touchMove", point) if touch else page.mouse.move(*point)
+                cam.snap()
+            if still:
+                page.wait_for_timeout(200)
+            held = look() if look else None
+            fingers("touchEnd") if touch else page.mouse.up()
+            return held
+
+        def tell(text):
+            page.locator("#model-say").fill(text)
+            page.locator("#model-send").click()
+
+        cam = gif_recorder.GifCamera(page)
+        first, start = middle(0), seen()
+        cam.snap()
+        # ✋ carried: while it is held its middle stays by the finger, and only its place changes
+        near = drag(start, (56, 32), look=seen)
+        assert math.dist(near, (start[0] + 56, start[1] + 32)) < 24, (start, near)
+        expect(said).to_have_text("✋ 動かしました。")
+        placed = middle(0)
+        assert placed != first and placed[2] == first[2] and source.input_value() == shape
+        page.locator("#model-tools [data-step='-1']").click()
+        expect(said).to_have_text("↩️ 1つ前に戻しました。")
+        assert middle(0) == first
+        page.locator("#model-tools [data-step='1']").click()
+        expect(said).to_have_text("↪️ やり直しました。")
+        assert middle(0) == placed
+        # 👀 empty space is still the view's: the camera turns, the solid stays
+        box = view.bounding_box()
+        eye = "el => Object.values(el._fullLayout.scene._scene.getCamera().eye)"
+        before = view.evaluate(eye)
+        drag((box["x"] + 12, box["y"] + box["height"] - 12), (72, 0))
+        assert math.dist(before, view.evaluate(eye)) > .05 and middle(0) == placed
+        # 🔄 two fingers, or the wheel and the right button: size and direction
+        def size():
+            return max(solids()[0][2]) - min(solids()[0][2])
+        tall, (x, y) = size(), seen()
+        if touch:
+            fingers("touchStart", (x - 20, y))
+            fingers("touchStart", (x - 20, y), (x + 20, y))
+            for n in range(1, 9):
+                fingers("touchMove", (x - 20 - 2 * n, y), (x + 20 + 2 * n, y))
+            page.wait_for_timeout(200)
+            fingers("touchEnd")
+        else:
+            page.mouse.move(x, y)
+            for _ in range(4):
+                page.mouse.wheel(0, -100)
+            page.wait_for_timeout(600)
+        assert size() > tall * 1.3 and source.input_value() == shape
+        cam.hold(200)
+        # 💬 words and hands move the one state
+        was = middle(0)
+        tell("ｘ＝１ ｙ＝０ 向き0")
+        expect(said).to_contain_text("📍")
+        tell("右に1")
+        expect(said).to_contain_text("➡️")
+        assert middle(0) != was
+        tell("ほげ")
+        expect(said).to_contain_text("🤔")
+        here = middle(0)
+        # 🎒 thrown over the edge it is kept, not deleted; 📣 the words bring back the same solid
+        x, y = seen()
+        drag((x, y), (box["x"] - 8 - x, 0), still=False)
+        expect(said).to_have_text("🎒 1 個を退避しました。")
+        expect(chips).to_have_text(["🎒 四角錐"])
+        assert solids() == [] and source.input_value() == shape
+        cam.hold(300)
+        tell("戻ってきて")
+        expect(said).to_have_text("📣 1 個が戻りました。")
+        expect(chips).to_have_text(["四角錐"])
+        assert middle(0) == here
+        cam.hold(300)
+        # ♻️ a second one, put away; the page opened again has the same desk
+        page.locator("#model-tools [data-say='もう1つ']").click()
+        expect(chips).to_have_count(2)
+        tell("間隔3で並べて")
+        expect(said).to_contain_text("📏")
+        cam.hold(300)
+        tell("四角錐 2をしまって")
+        expect(chips).to_have_text(["四角錐", "🎒 四角錐 2"])
+        desk = solids()
+        page.reload()
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        expect(chips).to_have_text(["四角錐", "🎒 四角錐 2"])
+        assert solids() == desk and source.input_value() == shape
+        # 💾 the whole desk in one file, and back
+        save = page.locator('#tools-chrome [data-menu="save"]')
+        save.locator("> summary").click()
+        with page.expect_download() as download:
+            save.locator("[data-chrome-io-row]").get_by_role("button", name="💾 机 TOON").click()
+        kept = Path(download.value.path()).read_bytes()
+        assert download.value.suggested_filename == "desk.json" and [row["away"] for row in json.loads(kept)["objects"]] == [False, True]
+        if save.evaluate("el => el.open"):
+            save.locator("> summary").click()
+        tell("全部元の形に戻して")
+        assert solids() != desk
+        page.locator("#model-file").set_input_files(files=[{"name": "desk.json", "mimeType": "application/json", "buffer": kept}])
+        expect(chips).to_have_text(["四角錐", "🎒 四角錐 2"])
+        expect(status).to_have_text("✅ 描画しました。")
+        assert solids() == desk
+        page.locator("#model-objects [data-away]").click()
+        expect(said).to_have_text("📣 1 個が戻りました。")
+        assert len(solids()) == 2 and page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        cam.hold(300)
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
+        name = f"model-desk-{width}"
+        gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+        assert not errors, errors
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")

@@ -628,7 +628,7 @@ FRONT_ENGLISH = {
     'どのページでも、下の 🐦 で自己紹介とリンク（GitHub・X など）が開く': 'On any page, 🐦 at the bottom opens the introduction and links (GitHub, X and others)',
     'どのページでも、そのページの使い方とヒントがここに出る': 'On any page, that page\'s manual and hints appear here',
     # 💡 hints
-    '🗒️ このページの中': '🗒️ On this page',
+    '═ このページの中': '═ On this page',
     'ページの目次（見出し）が並び、押すとそこへ移ります。': 'Lists the page contents (its headings); press one to go there.',
     '💬 チャット': '💬 Chat',
     '道具やリポジトリのことを聞けます。': 'Ask about tools or repositories.',
