@@ -350,8 +350,9 @@ MANUSCRIPT = 'docs/site.md'
 
 def structured(kind: str, name: str, url: str, description: str) -> str:
     """🪞 A page's schema.org description as a JSON-LD block (data, not a script that runs): what it is, its name and address."""
+    from pswlib import shared as _psw_shared
     data = {'@context': 'https://schema.org', '@type': kind, 'name': name, 'url': url, 'description': description, 'inLanguage': 'ja'}
-    return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace('</', '<\\/') + '</script>'
+    return '<script type="application/ld+json">' + _psw_shared.script_json(data) + '</script>'
 
 
 def _sections(text: str) -> list[str]:

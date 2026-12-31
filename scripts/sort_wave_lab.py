@@ -90,7 +90,8 @@ def _replay_word(words, name, *, prefix="", **slots):
 
 
 def _trace_receipt(trace):
-    return json.dumps(trace, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
+    from pswlib import shared as _psw_shared
+    return _psw_shared.script_json(trace, allow_nan=False)
 
 
 def _replay_section(identifier, algorithm, words, cards, trace, result):
