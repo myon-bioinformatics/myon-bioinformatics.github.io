@@ -2822,7 +2822,7 @@ def test_standard_sort_replay(engine, playwright, request, width, scheme):
             page = context.new_page()
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
-            assert page.goto(origin + "/tools/#algorithm-visualizer").ok
+            assert page.goto(origin + "/tools/#pyramid-sort-wave").ok
             demo = page.locator("#pyramid-sort-wave-demo")
             canvas = demo.locator("canvas")
             expect(canvas).to_be_visible()
@@ -2875,7 +2875,7 @@ def test_algorithm_workshop_draws_weighted_graph_replays(staged_chromium, reques
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.goto(f"{origin}/tools/#algorithm-visualizer")
+        page.goto(f"{origin}/tools/#pyramid-sort-wave")
         root = page.locator('[data-ui-design-scope="pyramid-sort-wave"]')
         demo = root.locator("#pyramid-sort-wave-demo")
         canvas = demo.locator("canvas")
