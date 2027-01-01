@@ -839,6 +839,15 @@
       "sha256": "35dda02a6e2d01cc3f2f8985aaaa78c9a4a102055eec467125a5269ce3e4ce7c"
     },
     {
+      "repository": "myon-bioinformatics/SciSeqInfSuites",
+      "ref": "main",
+      "commit": "8607c1cde290ab9eedd91face7a5f3ac24351b31",
+      "source": "ssislib/spherical_dome_membrane_reference.py",
+      "destination": "vendor/ssislib/spherical_dome_membrane_reference.py",
+      "blob_sha": "8495dfdc8f0a3373086ad90386d8181d95d81bfe",
+      "sha256": "cfed264d6239ada6841e3eb6d122db71b6edb16076999caca0b385e90437ab60"
+    },
+    {
       "repository": "myon-bioinformatics/ascii_artist",
       "ref": "main",
       "commit": "e17a71ca3792335ae778c9bca58a7f609f05d624",
