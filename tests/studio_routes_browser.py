@@ -3319,6 +3319,89 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
 @pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
+    """🍳 The same desk with a pan: food put in it with a finger (390) or a mouse (1280) changes colour only while the fire, off until pressed, is on; the spoon going round
+    turns what is in the pan; the written dish comes out and the fire goes out; another view puts it out too.
+    Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-kitchen-<width>-<UTC>.gif."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch) as context:
+        page = context.new_page()
+        errors = []
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#model-studio")
+        status, view, stage, fire, cooked = (page.locator("#model-" + name) for name in ("status", "view", "stage", "fire", "cook"))
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        expect(page.locator("#model-kitchen")).to_be_hidden()
+        cam, cdp = gif_recorder.GifCamera(page), context.new_cdp_session(page) if touch else None
+        page.locator("#model-kitchen-set").click()
+        expect(status).to_contain_text("本物の火や刃物は使いません")
+        expect(cooked).to_have_text("🍳 フライパンは空です。")
+        expect(fire).to_have_attribute("aria-pressed", "false")
+
+        def pieces():
+            return {row["label"].split(" ", 1)[1]: row for row in workspace_record(page)["objects"]}
+
+        def carry(*spots):
+            stage.scroll_into_view_if_needed()
+            box = stage.bounding_box()
+            path = [(box["x"] + (x * 14 + 10) / 20 * box["width"], box["y"] + (10 - y * 14) / 20 * box["height"]) for x, y in spots]   # half a metre to the wall
+            for n, (x, y) in enumerate(path):
+                if touch:
+                    cdp.send("Input.dispatchTouchEvent", {"type": "touchMove" if n else "touchStart", "touchPoints": [{"x": x, "y": y, "id": 0}]})
+                else:
+                    page.mouse.move(x, y)
+                    if not n:
+                        page.mouse.down()
+                cam.snap()
+            page.wait_for_timeout(150)
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}) if touch else page.mouse.up()
+
+        def into_pan(name):
+            x, y, _ = pieces()[name]["pose"]["position"]
+            carry((x, y), (x / 2, y / 2), (.02, 0), (.05, .08))
+
+        into_pan("トマト")
+        expect(cooked).to_contain_text("🍅 トマト 生")
+        into_pan("卵")
+        expect(cooked).to_contain_text("🥚 卵 生")
+        assert all(row["heat"] == 0 for row in pieces().values() if row.get("kind") == "food")
+        colours = "el => el.data.filter(d => d.type === 'mesh3d').map(d => d.color)"
+        cold = view.evaluate(colours)
+        fire.click()
+        expect(fire).to_have_text("🔥 火を消す")
+        # 🥄 the spoon goes round in the pan, and what is in it with the spoon
+        before = pieces()["トマト"]["pose"]["position"]
+        x, y, _ = pieces()["木べら"]["pose"]["position"]
+        carry((x, y), (.2, .1), *[(.05 + .07 * math.cos(math.radians(a)), .1 + .07 * math.sin(math.radians(a))) for a in range(0, 361, 30)])
+        assert math.dist(before, pieces()["トマト"]["pose"]["position"]) > .01
+        page.locator("#model-stir").click()
+        expect(cooked).to_have_text("🍽️ 🍳 トマトと卵の炒めもののできあがり", timeout=30000)
+        expect(fire).to_have_attribute("aria-pressed", "false")
+        food = pieces()
+        assert 10 <= food["トマト"]["heat"] < 25 and food["玉ねぎ"]["heat"] == 0 and food["きのこ"]["heat"] == 0
+        page.wait_for_timeout(300)
+        warm = view.evaluate(colours)
+        assert [a == b for a, b in zip(cold, warm)][:3] == [True, False, False] and len(warm) == 6
+        cam.hold(600)
+        kept = workspace_record(page)
+        page.wait_for_timeout(1200)
+        assert workspace_record(page) == kept   # with the fire out nothing goes on
+        fire.click()
+        expect(fire).to_have_attribute("aria-pressed", "true")
+        page.evaluate("location.hash = 'home'")
+        page.wait_for_timeout(900)
+        page.evaluate("location.hash = 'model-studio'")
+        expect(fire).to_have_attribute("aria-pressed", "false")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
+        name = f"model-kitchen-{width}"
+        gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width", [390, 1280])
 def test_model_studio_tools_are_dialled_and_remember(molecule_chromium, width):
     """☎️ The phone and the safe are solids that carry the shared rotary dial: a hole turned to the stopper and let go enters its symbol in the object
     (a finger at 390, a mouse at 1280; the 0 travels 270°), let go early it enters nothing, and ↩️, a reload and the other tool keep each its own.

@@ -265,7 +265,7 @@ function paintStage() {
     g.setAttribute("role", "button");
     g.setAttribute("tabindex", "0");
     g.setAttribute("aria-label", obj.label);
-    if (line) { if (obj.paint && obj.id !== workspace.selected) line.style.stroke = obj.paint; g.appendChild(line); }
+    if (line) { if (obj.paint && obj.id !== workspace.selected) line.style.stroke = cookedPaint(obj); g.appendChild(line); }
     const label = document.createElementNS(SVG_NS, "text");
     label.setAttribute("x", String(roundNum(center[0], 3)));
     label.setAttribute("y", String(roundNum(-center[1], 3)));
@@ -294,6 +294,7 @@ function paintStage() {
   undoBtn.disabled = workspace.history.length === 0;
   redoBtn.disabled = !workspace.future?.length;
   gridBtn.setAttribute("aria-pressed", String(Boolean(workspace.grid)));
+  showKitchen();
   if ((workspace.room?.unit ?? null) !== roomUnit) { roomUnit = workspace.room?.unit ?? null; unit.value = roomUnit ?? "mm"; }   // 📏 a room is in metres, for its size in AR
   if (!held && !gliding) keepWorkspace(JSON.stringify(serializeWorkspace(workspace)));
   const sel = selectedObj();
@@ -326,7 +327,7 @@ function drawWorkspace3d(startedAt = revision, space) {
   })();
 }
 const lens = () => view._fullLayout?.scene?._scene;
-const paintOf = obj => obj.id === workspace.selected ? "#3b82a0" : obj.paint ?? "#6b7280";
+const paintOf = obj => obj.id === workspace.selected && !obj.heat ? "#3b82a0" : cookedPaint(obj) ?? "#6b7280";   // food shows how far it is
 let eye;
 async function drawOnce(startedAt, space) {
   if (!workspace) return "unavailable";
@@ -482,7 +483,7 @@ async function enterRoom(shown) {
     session = await navigator.xr.requestSession("immersive-ar", {optionalFeatures: ["hit-test", "dom-overlay"], domOverlay: {root: over}});
     inRoom = {look: null, right: () => [1, 0]};
     session.addEventListener("end", close);
-    for (const node of [status, voiceBar, $("actions")]) { const mark = document.createComment(""); node.before(mark); over.append(node); lent.push(() => mark.replaceWith(node)); }   // the page's own words, voice and buttons come along
+    for (const node of [status, voiceBar, $("actions"), kitchen]) { const mark = document.createComment(""); node.before(mark); over.append(node); lent.push(() => mark.replaceWith(node)); }   // the page's own words, voice and buttons come along
     over.hidden = false;
     over.onbeforexrselect = event => { if (event.target !== over) event.preventDefault(); };   // a press on a button is not a hand in the room
     leave.onclick = () => session.end();
@@ -584,11 +585,56 @@ save.addEventListener("click", async event => {
 });
 addObjBtn.addEventListener("click", () => runOp({type: "add_copy"}));
 // 🏠 The manuscript's room and furniture, as one step; pressed again it is the first arrangement once more.
-function furnish() {
+function furnish(id = "home") {
   if (inRoom) { say("ws_err_in_room"); return {ok: false}; }   // its size there was settled when the floor was put down
-  return runOp({type: "furnish", ...input.furniture}, {syncSource: true});
+  const got = runOp({type: "furnish", ...input.rooms[id]}, {syncSource: true});
+  if (id === "kitchen") say("ws_cook_ready");
+  return got;
 }
-$("furnish").addEventListener("click", furnish);
+$("furnish").addEventListener("click", () => furnish());
+$("kitchen-set").addEventListener("click", () => furnish("kitchen"));
+// 🍳 The kitchen: a fire that is on only while it is pressed on and seen, a spoon that goes round, and the food's own colour for how far it is.
+const kitchen = $("kitchen"), fireBtn = $("fire"), cookOut = $("cook");
+let burning = null, stirredAt = -Infinity, round = null, dish = null;
+const aside = change => {   // ⏳ what time does, in the state and in the one a held object is laid over; no step of its own for ↩️
+  for (const one of [held, loose]) if (one?.base) one.base = change(one.base);
+  if (gliding) gliding.end = change(gliding.end);
+  workspace = change(workspace);
+};
+function fire(on) {
+  clearInterval(burning?.timer); burning = null;
+  if (on && panOf(workspace)) {
+    let last = performance.now();
+    burning = {timer: setInterval(() => {
+      if (!workspace || !panOf(workspace) || document.hidden || !kitchen.isConnected || kitchen.closest("main")?.closest("[hidden]")) return fire(false);
+      const now = performance.now(), seconds = Math.min(1, (now - last) / 1000), before = workspace; last = now;
+      aside(state => cookStep(state, seconds, now - stirredAt < 3000));
+      if (workspace !== before) { paintStage(); drawWorkspace3d(revision, held?.space).catch(() => {}); }
+    }, 500)};
+  }
+  fireBtn.setAttribute("aria-pressed", String(Boolean(burning)));
+  fireBtn.textContent = words[burning ? "cook_fire_on" : "cook_fire"];
+}
+const stir = degrees => { stirredAt = performance.now(); aside(state => swirl(state, degrees)); };
+fireBtn.addEventListener("click", () => fire(!burning));
+$("stir").addEventListener("click", () => { settle(); stir(60); paintStage(); drawWorkspace3d(revision).catch(() => {}); });
+function showKitchen() {
+  kitchen.hidden = !panOf(workspace);
+  if (kitchen.hidden) { if (burning) fire(false); dish = null; return; }
+  const food = inPan(workspace), made = dishOf(workspace, input.recipes), text = made ? words.cook_made.replace("{dish}", () => made)
+    : food.length ? food.map(o => `${o.label} ${words["cook_" + fireStage(o.heat ?? 0)]}`).join("　") : words.cook_empty;
+  if (cookOut.textContent !== text) cookOut.textContent = text;
+  if (made && made !== dish) fire(false);   // 🍽️ it is ready: the fire goes out by itself
+  dish = made;
+}
+/** 🥄 The spoon held in the pan: how far it has gone round since the last point, in degrees; a tenth of a turn stirs. */
+function goRound([x, y]) {
+  const pan = panOf(workspace), [dx, dy] = pan ? [x - pan.at[0], y - pan.at[1]] : [9, 9], far = Math.hypot(dx, dy);
+  if (!pan || far > 1.3 * pan.r || far < .1 * pan.r) { round = null; return; }
+  const angle = Math.atan2(dy, dx) * 180 / Math.PI, by = round ? wrapDeg(angle - round.angle) : 0;
+  round = {angle, sum: (round?.sum ?? 0) + by};
+  if (Math.abs(round.sum) >= 36) { stir(round.sum / 2); round.sum = 0; }
+}
 gridBtn.addEventListener("click", () => workspace && runOp({type: "grid", on: !workspace.grid}));
 // 👆 A place in two taps, without dragging: the selected object goes to the spot of the pad touched next, or changes places with the object touched next.
 const arm = on => { here = on; hereBtn.setAttribute("aria-pressed", String(on)); };
@@ -630,6 +676,12 @@ function tell(text) {
   if (!ok) return null;
   if (op.type === "hush") { voice.stop(); return {ok}; }
   if (op.type === "furnish") return furnish();
+  if (op.type === "cook") return furnish("kitchen");
+  if (op.type === "fire" || op.type === "stir") {
+    if (!panOf(workspace)) { say("ws_err_no_pan"); return {ok: false}; }
+    if (op.type === "fire") fire(op.on); else $("stir").click();
+    return {ok: true};
+  }
   return runOp(op);
 }
 cmdForm.addEventListener("submit", event => {
@@ -782,7 +834,9 @@ const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, th
   move(point) {
     const {position, leaving} = followRay(held.base, held, held.look(point), held.first), away = out(point, position, leaving);
     if (held.leaving !== away) { held.leaving = away; mark(away); say(away ? "ws_let_go" : "ws_held"); }
-    if (position) live(applyWorkspaceOp(held.base, {type: "move", id: held.id, position}).state, held.space);
+    if (!position) return;
+    if (held.base.objects.find(o => o.id === held.id).kind === "spoon") goRound(held.at.map((n, a) => n + position[a] - held.base.objects.find(o => o.id === held.id).pose.position[a]));
+    live(applyWorkspaceOp(held.base, {type: "move", id: held.id, position}).state, held.space);
   },
   spread({scale, turn}) { live(resized(held.base, held.id, scale, turn), held.space); },
   drop({vx, vy, tap, ...point}) {
@@ -1105,14 +1159,21 @@ def tool_mesh(size, face, around=16):
 
 
 def parts_mesh(parts, around=12):
-    """🪑 Furniture from the manuscript's plain parts, each a closed solid of its own standing on ``z``: a box ``w`` × ``d`` × ``h``, or a round one of that width and depth."""
+    """🪑 Furniture from the manuscript's plain parts, each a closed solid of its own standing on ``z``: a box ``w`` × ``d`` × ``h``, a round one of that width and depth, or a ring of it."""
     points, faces = [], []
     for part in parts:
-        if min(part["w"], part["d"], part["h"]) <= 0 or part["shape"] not in ("box", "round"):
+        if min(part["w"], part["d"], part["h"]) <= 0 or part["shape"] not in ("box", "round", "ring"):
             raise ValueError("invalid part")
         edge = ([(-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)] if part["shape"] == "box"
                 else [(math.cos(math.tau * n / around) / 2, math.sin(math.tau * n / around) / 2) for n in range(around)])
         start, count = len(points), len(edge)
+        if part["shape"] == "ring":   # the wall of a pan: outer and inner edge, below and above
+            points += [(part["x"] + by * a * part["w"], part["y"] + by * b * part["d"], part["z"] + up) for up in (0, part["h"]) for by in (1, .94) for a, b in edge]
+            for n in range(count):
+                after, low_in, high, high_in = (n + 1) % count, count, 2 * count, 3 * count
+                for a, b, c, d in ((n, after, high + after, high + n), (low_in + after, low_in + n, high_in + n, high_in + after), (high + n, high + after, high_in + after, high_in + n), (after, n, low_in + n, low_in + after)):
+                    faces += [(start + a, start + b, start + c), (start + a, start + c, start + d)]
+            continue
         points += [(part["x"] + a * part["w"], part["y"] + b * part["d"], part["z"] + up) for up in (0, part["h"]) for a, b in edge]
         for n in range(count):
             after = (n + 1) % count
@@ -1121,13 +1182,13 @@ def parts_mesh(parts, around=12):
     return {"type": "mesh3d", **{axis: [round(point[n], 4) for point in points] for n, axis in enumerate("xyz")}, **{key: [one[n] for one in faces] for n, key in enumerate("ijk")}}
 
 
-def furniture(data):
-    """🏠 The room and its pieces as the page takes them: the manuscript's ``room``, ``furniture`` (where each stands) and ``parts`` (what it is made of)."""
-    made = {piece["id"] for piece in data["furniture"]}
-    if {part["of"] for part in data["parts"]} != made:
+def furnished_rooms(data):
+    """🏠 The rooms and their pieces as the page takes them: the manuscript's ``rooms``, ``furniture`` (where each stands, and what it is for) and ``parts`` (what it is made of)."""
+    if {part["of"] for part in data["parts"]} != {piece["id"] for piece in data["furniture"]}:
         raise ValueError("every part belongs to a piece, and every piece has parts")
-    return {"room": data["room"], "pieces": [{**{key: piece[key] for key in ("name", "paint", "x", "y", "turn")}, "mesh": parts_mesh([part for part in data["parts"] if part["of"] == piece["id"]])}
-                                             for piece in data["furniture"]]}
+    return {room["id"]: {"room": {"half": room["half"], "unit": room["unit"]}, "pieces": [
+        {**{key: piece[key] for key in ("name", "paint", "x", "y", "turn")}, **({"kind": piece["kind"]} if piece["kind"] else {}), "mesh": parts_mesh([part for part in data["parts"] if part["of"] == piece["id"]])}
+        for piece in data["furniture"] if piece["room"] == room["id"]]} for room in data["rooms"]}
 
 
 def model_panel(ui):
@@ -1203,7 +1264,7 @@ def model_panel(ui):
     }) + board + '<noscript><p>{noscript}</p></noscript></main>'.format_map(values)
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
         "./vendor/plotly.js", SCRIPT, data={"words": words, "samples": samples, "say": data["say"],
-              "tools": [{"name": tool["name"], "dial": tool["dial"], "mesh": tool_mesh([tool[axis] for axis in "xyz"], tool["face"])} for tool in data["tools"]], "furniture": furniture(data)})
+              "tools": [{"name": tool["name"], "dial": tool["dial"], "mesh": tool_mesh([tool[axis] for axis in "xyz"], tool["face"])} for tool in data["tools"]], "rooms": furnished_rooms(data), "recipes": data["recipes"]})
     chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
     page = psw_page.render_document(
         title=title,

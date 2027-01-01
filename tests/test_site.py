@@ -2039,8 +2039,9 @@ def test_a_furnished_room_keeps_everything_inside_its_walls():
     squares, copies and tools find free floor; ↩️ brings back the desk that was there, and a file opens as it was."""
     import random
     from scripts import model_studio as model
-    made = model.furniture(PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio"))
-    for piece in made["pieces"]:
+    rooms = model.furnished_rooms(PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio"))
+    made = rooms["home"]
+    for piece in [piece for room in rooms.values() for piece in room["pieces"]]:
         mesh = piece["mesh"]
         edges = [(face[n], face[(n + 1) % 3]) for face in zip(mesh["i"], mesh["j"], mesh["k"]) for n in range(3)]
         assert len(set(edges)) == len(edges) and {(b, a) for a, b in edges} == set(edges), piece["name"]
@@ -2077,7 +2078,47 @@ const square=at.slice(0,2).every(v=>Math.abs(v/step-Math.round(v/step))<.01);if(
     assert got["swapped"] == [[[*chair[:2], 0], [*desk[:2], 0]]] * 2 and got["alone"] == ["swap_two"] * 2
     assert got["many"] == [16, True, 0, "too_many_objects"] and got["tool"] == [.1, True, 0]
     assert got["back"] and got["again"] and got["opened"] and got["refused"] == [True] * 5 and got["pushed"] == [False, True]
-    assert got["words"] == [{"type": "furnish"}] * 2 + [{"type": "grid", "on": True}, {"type": "grid", "on": False}]
+    assert got["words"] == [{"type": "furnish", "on": True}] * 2 + [{"type": "grid", "on": True}, {"type": "grid", "on": False}]
+
+
+def test_what_is_in_the_pan_is_cooked_and_nothing_else_is():
+    """🍳 The manuscript's kitchen: food thrown over the pan lands in it and never in other food, a carried pan takes it along, the fire reaches only what is inside, stirring
+    is quicker and does not burn; each written dish comes of its own food, done, and of no other; ↩️ and a file keep how far it is, and no food is ever lost."""
+    import itertools
+    import random
+    from scripts import model_studio as model
+    data = PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio")
+    kitchen, recipes = model.furnished_rooms(data)["kitchen"], data["recipes"]
+    foods = [piece["name"].split(" ", 1)[1] for piece in kitchen["pieces"] if piece.get("kind") == "food"]
+    assert all(set(recipe["foods"].split(" ")) <= set(foods) for recipe in recipes)
+    seed = random.Random(20270104)
+    fires = [[round(seed.uniform(1, 9) * 10 ** -seed.randint(0, 2), 4), seed.random() < .5] for _ in range(300)]
+    sets = [list(one) for size in range(1, len(foods) + 1) for one in itertools.combinations(foods, size)]
+    got = workspace_answers("""
+      const {kitchen,recipes,fires,sets}=value,mesh=()=>true,show=state=>JSON.stringify(serializeWorkspace(state)),room=applyWorkspaceOp(start(),{type:"furnish",...kitchen}).state;
+      const byName=(state,name)=>state.objects.find(o=>o.label.endsWith(name)),heats=state=>state.objects.filter(o=>o.kind==="food").map(o=>o.heat);
+      const aim=(state,name,over=1.4)=>{const o=byName(state,name),pan=panOf(state);return [o.id,[0,1].map(a=>(pan.at[a]-o.pose.position[a])*over/GLIDE_S)]};
+      const toss=(state,name)=>{const [id,speed]=aim(state,name);return applyWorkspaceOp(state,{type:"move",id,position:slideTo(state,id,speed),rest:true}).state};
+      const full=value.foods.reduce(toss,room),within=inPan(full).length,apart=inPan(full).map(o=>boxOf(applyPoseToMesh(o.shape,o.pose))),ring=([[a,b],[c,d]])=>[(a+b)/2,(c+d)/2,Math.max(b-a,d-c)/2],clash=apart.map(ring).some(([x,y,r],n,all)=>all.slice(n+1).some(([a,b,q])=>Math.hypot(a-x,b-y)<r+q-.002));
+      const pan=panOf(full).id,moved=applyWorkspaceOp(full,{type:"move",id:pan,position:[-9,9]}).state,taken=inPan(moved).length,far=moved.objects.find(o=>o.id===pan).pose.position;
+      let state=toss(room,value.foods[0]),seconds=0,fair=true;const other=heats(state).slice(1);
+      for(const [dt,stirred] of fires){const was=state;state=cookStep(state,dt,stirred);const [a]=heats(was),[b]=heats(state);fair&&=b>=a&&b-a<=dt*(stirred?2:1)+.001&&(!stirred||a>=FIRE.burnt||b<FIRE.burnt)&&JSON.stringify(heats(state).slice(1))===JSON.stringify(other)}
+      const done=state=>cookStep(state,FIRE.done),dishes=sets.map(names=>dishOf(done(names.reduce(toss,room)),recipes)),raw=sets.map(names=>dishOf(names.reduce(toss,room),recipes)).filter(Boolean).length;
+      const whirled=swirl(full,90),kept=value.foods.every(name=>byName(whirled,name)),burnt=cookStep(full,40),out=applyWorkspaceOp(full,{type:"move",id:byName(full,value.foods[0]).id,position:[-.3,-.3],rest:true}).state;
+      const file=JSON.parse(show(burnt)),refused=change=>{const data=structuredClone(file);Object.assign(data.objects.find(o=>o.kind==="food"),change);return !validateWorkspaceData(data,mesh)};
+      console.log(JSON.stringify({start:inPan(room).length,within,clash,taken,far,fair,same:cookStep(room,5)===room,dishes,raw,round:inPan(whirled).length,kept,
+        stages:[0,4,10,25].map(fireStage),paints:[0,5,10,40].map(heat=>cookedPaint({kind:"food",paint:"#d8432f",heat})),plain:cookedPaint({paint:"#123456"}),
+        burnt:[...new Set(heats(burnt))],opened:validateWorkspaceData(file,mesh)&&show(hydrateWorkspace(file))===show(burnt),refused:[{heat:-1},{heat:"1"},{kind:"knife"},{heat:61}].map(refused),
+        out:[byName(out,value.foods[0]).pose.position,inPan(out).length],back:heats(applyWorkspaceOp(applyWorkspaceOp(done(full),{type:"stow_all"}).state,{type:"undo"}).state),
+        missed:inPan(applyWorkspaceOp(room,{type:"move",id:aim(room,value.foods[0])[0],position:slideTo(room,aim(room,value.foods[0])[0],[-9,0]),rest:true}).state).length,
+        words:["料理をする","火をつけて","火を消して","火を止めて","まぜて"].map(text=>parseWorkspaceCommand(text,room,say).op)}));""",
+        {"kitchen": kitchen, "recipes": recipes, "fires": fires, "sets": sets, "foods": foods})
+    assert (got["start"], got["within"], got["clash"], got["taken"], got["round"], got["kept"], got["missed"]) == (0, len(foods), False, len(foods), len(foods), True, 0)
+    assert got["far"][0] < 0 < got["far"][1] and max(map(abs, got["far"][:2])) < .5 and got["fair"] and got["same"]
+    assert dict(zip(map(tuple, sets), got["dishes"])) == {tuple(one): next((recipe["name"] for recipe in recipes if set(recipe["foods"].split(" ")) == set(one)), None) for one in sets} and got["raw"] == 0
+    assert got["stages"] == ["raw", "warm", "done", "burnt"] and len(set(got["paints"])) == 4 and got["paints"][0] == "#d8432f" and got["plain"] == "#123456"
+    assert got["burnt"] == [40] and got["opened"] and got["refused"] == [True] * 4 and got["out"] == [[-.3, -.3, 0], len(foods) - 1] and got["back"] == [10] * len(foods)
+    assert got["words"] == [{"type": "cook", "on": True}, {"type": "fire", "on": True}, {"type": "fire", "on": False}, {"type": "fire", "on": False}, {"type": "stir", "on": True}]
 
 
 def test_a_trembling_hand_is_calmed_and_a_moving_one_is_not_held_back():
