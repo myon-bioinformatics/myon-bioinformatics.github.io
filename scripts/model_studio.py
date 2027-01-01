@@ -269,7 +269,7 @@ function paintStage() {
     const label = document.createElementNS(SVG_NS, "text");
     label.setAttribute("x", String(roundNum(center[0], 3)));
     label.setAttribute("y", String(roundNum(-center[1], 3)));
-    label.textContent = obj.id.replace("obj-", "#");
+    label.textContent = /^\p{Extended_Pictographic}/u.test(obj.label) ? obj.label.split(" ")[0] : obj.id.replace("obj-", "#");   // 🛋️ its own sign where it has one
     g.appendChild(label);
     groups.push(g);
   }
