@@ -20764,7 +20764,11 @@ words:
   ws_stow: 📤 退避
   ws_recall: 🧲 呼び戻す
   ws_undo: ↩️ 元に戻す
+  ws_undo_2: ↩️ 2つ戻す
   ws_redo: ↪️ やり直す
+  ws_redo_2: ↪️ 2つ進める
+  ws_hold: 📌 今の状態を一時保持
+  ws_restore: ↩️ 一時保持した状態に戻す
   ws_reset: 🔁 原点へ
   ws_arrange: 並べ方
   ws_furnish: 🏠 模様替え（家具を並べる）
@@ -20905,7 +20909,11 @@ words:
   ws_aligned: ✅ 有効な物体を等間隔に並べました。
   ws_reset_done: ✅ 原点・初期倍率・回転 0° に戻しました。
   ws_undone: ↩️ 1つ前の操作に戻しました。
+  ws_undone_2: ↩️ 2つ前の操作に戻しました。
   ws_redone: ↪️ やり直しました。
+  ws_redone_2: ↪️ 2つ操作を進めました。
+  ws_checkpoint: 📌 今の作業空間をメモリに一時保持しました。
+  ws_restored: ↩️ 一時保持した作業空間に戻しました。
   ws_held: ✋ つかんでいます。
   ws_let_go: 📤 ここで放すと退避します。
   ws_selected: ✅ 操作対象を切り替えました。
