@@ -139,6 +139,26 @@ const stage = $("stage"), stageObjects = $("stage-objects"), stowedTray = $("sto
 const poseOut = $("pose-summary"), addObjBtn = $("add-obj"), stowBtn = $("stow");
 const recallBtn = $("recall"), undoBtn = $("undo"), redoBtn = $("redo"), resetBtn = $("reset-pose");
 const hereBtn = $("here"), gridBtn = $("grid");
+const undo2Btn = $("undo-2"), redo2Btn = $("redo-2"), holdBtn = $("hold"), restoreBtn = $("restore");
+let workspaceCheckpoint = null;
+const historyBlocked = () => !workspace || !!(held || gliding) || $("apply").disabled || !home.isConnected || !!home.closest("[hidden],[inert],[aria-hidden=true]") || document.hidden;
+function refreshHistoryButtons() {
+  const blocked = historyBlocked();
+  const undo = workspace?.history.length ?? 0, redo = workspace?.future?.length ?? 0;
+  undoBtn.disabled = blocked || undo < 1; undo2Btn.disabled = blocked || undo < 2;
+  redoBtn.disabled = blocked || redo < 1; redo2Btn.disabled = blocked || redo < 2;
+  holdBtn.disabled = blocked; restoreBtn.disabled = blocked || !workspaceCheckpoint;
+  // The immersive AR overlay cannot show the top-level chrome. Lend its own controls back while inside it.
+  for (const [button, key] of [[undoBtn, "undo"], [undo2Btn, "undo-2"], [redoBtn, "redo"], [redo2Btn, "redo-2"], [holdBtn, "hold"], [restoreBtn, "restore"]]) {
+    // Keep the original immersive spatial view unobstructed: only its pre-existing local undo/redo travel.
+    // The other four are available again from the common header on exit.
+    const advanced = !["undo", "redo"].includes(key);
+    const hidden = !!inRoom && advanced;
+    if (button.hidden !== hidden) button.hidden = hidden;
+    if (inRoom) button.removeAttribute("data-chrome-history");
+    else if (button.dataset.chromeHistory !== key) button.dataset.chromeHistory = key;
+  }
+}
 const yawInput = $("yaw"), yawOut = $("yaw-out"), scaleInput = $("scale"), scaleOut = $("scale-out");
 const cmdForm = $("cmd-form"), cmdInput = $("cmd"), rotaryPanel = $("rotary-panel");
 const rotaryApply = $("rotary-apply"), dials = [...rotaryPanel.querySelectorAll("[data-dial]")];
@@ -199,7 +219,7 @@ const sayWsMessage = key => {
     copied: "ws_copied", tool_added: "ws_tool_added", entered: "ws_entered", moved: "ws_moved", rotated: "ws_rotated", scaled: "ws_scaled",
     stowed: "ws_stowed", recalled: "ws_recalled", recalled_all: "ws_recalled_all",
     aligned: "ws_aligned", reset: "ws_reset_done", undone: "ws_undone",
-    redone: "ws_redone", selected: "ws_selected", shape_updated: "ws_shape_updated",
+    redone: "ws_redone", restored: "ws_restored", selected: "ws_selected", shape_updated: "ws_shape_updated",
     no_undo: "ws_err_no_undo", no_redo: "ws_err_no_redo", none_stowed: "ws_err_none_stowed",
     already_stowed: "ws_err_already_stowed", too_many_objects: "ws_err_too_many", room_space: "ws_err_room_space",
     none_active: "ws_err_none_active", furnished: "ws_furnished", swapped: "ws_swapped", swap_two: "ws_err_swap", grid_on: "ws_grid_on", grid_off: "ws_grid_off",
@@ -293,8 +313,7 @@ function paintStage() {
     stowedTray.replaceChildren();
   }
   recallBtn.disabled = stowed.length === 0;
-  undoBtn.disabled = workspace.history.length === 0;
-  redoBtn.disabled = !workspace.future?.length;
+  refreshHistoryButtons();
   gridBtn.setAttribute("aria-pressed", String(Boolean(workspace.grid)));
   showKitchen(); showGym();
   if ((workspace.room?.unit ?? null) !== roomUnit) { roomUnit = workspace.room?.unit ?? null; unit.value = roomUnit ?? "mm"; }   // 📏 a room is in metres, for its size in AR
@@ -387,7 +406,9 @@ async function drawOnce(startedAt, space) {
 function runOp(op, {syncSource = false, recordHistory = true} = {}) {
   if (!workspace) return;
   settle();
-  const result = applyWorkspaceOp(workspace, op, {recordHistory});
+  return commitWorkspaceResult(applyWorkspaceOp(workspace, op, {recordHistory}), op, syncSource);
+}
+function commitWorkspaceResult(result, op, syncSource = false) {
   if (!result.ok) {
     sayWsMessage(result.errorKey);
     return result;
@@ -477,6 +498,7 @@ async function enterRoom(shown) {
     if (!inRoom) return;
     boundHand.hand.cancel(); settle(); inRoom = null;
     refreshBellRing();
+    refreshHistoryButtons();
     for (const back of lent) back();
     over.hidden = true; again.onclick = leave.onclick = over.onbeforexrselect = null;
     renderer?.setAnimationLoop(null); renderer?.dispose();
@@ -486,6 +508,7 @@ async function enterRoom(shown) {
     session = await navigator.xr.requestSession("immersive-ar", {optionalFeatures: ["hit-test", "dom-overlay"], domOverlay: {root: over}});
     inRoom = {look: null, right: () => [1, 0]};
     refreshBellRing();
+    refreshHistoryButtons();
     session.addEventListener("end", close);
     for (const node of [status, voiceBar, $("actions"), kitchen, gym]) { const mark = document.createComment(""); node.before(mark); over.append(node); lent.push(() => mark.replaceWith(node)); }   // the page's own words, voice and buttons come along
     over.hidden = false;
@@ -716,8 +739,31 @@ function chosen(id) {
 }
 stowBtn.addEventListener("click", () => runOp({type: "stow"}));
 recallBtn.addEventListener("click", () => runOp({type: "recall_all"}));
-undoBtn.addEventListener("click", () => runOp({type: "undo"}));
-redoBtn.addEventListener("click", () => runOp({type: "redo"}));
+const moveHistory = (type, count) => {
+  if (historyBlocked()) return;
+  const button = type === "undo" ? (count === 2 ? undo2Btn : undoBtn) : (count === 2 ? redo2Btn : redoBtn);
+  if (button.disabled) return;
+  commitWorkspaceResult(stepWorkspaceHistory(workspace, type, count), {type}, true);
+  if (count === 2) say(type === "undo" ? "ws_undone_2" : "ws_redone_2");
+};
+undoBtn.addEventListener("click", () => moveHistory("undo", 1));
+undo2Btn.addEventListener("click", () => moveHistory("undo", 2));
+redoBtn.addEventListener("click", () => moveHistory("redo", 1));
+redo2Btn.addEventListener("click", () => moveHistory("redo", 2));
+holdBtn.addEventListener("click", () => {
+  if (historyBlocked() || holdBtn.disabled) return;
+  workspaceCheckpoint = snapshotWorkspace(workspace);
+  refreshHistoryButtons(); say("ws_checkpoint");
+});
+restoreBtn.addEventListener("click", () => {
+  if (historyBlocked() || restoreBtn.disabled || !workspaceCheckpoint) return;
+  commitWorkspaceResult(restoreWorkspaceSnapshot(workspace, workspaceCheckpoint), {type: "restore"}, true);
+});
+for (const name of ["ui-view-loading", "ui-chrome-view"]) document.addEventListener(name, event => {
+  if ((event.detail?.name && event.detail.name !== "model-studio") || !home.isConnected || home.closest("[hidden]")) workspaceCheckpoint = null;
+  refreshHistoryButtons();
+});
+document.addEventListener("visibilitychange", refreshHistoryButtons);
 resetBtn.addEventListener("click", () => runOp({type: "reset_pose"}));
 let knob = 0;
 const firstTurn = () => { const now = Date.now(), first = now - knob > 500; knob = now; return {recordHistory: first}; };   // one turn of a knob is one step back
@@ -958,6 +1004,7 @@ const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, th
     bellMotion.reset();
     held = {...got, look, base: workspace, first: look(point), space: viewRoom(workspace), leaving: false, kind: workspace.objects.find(o => o.id === got.id).kind};
     refreshBellRing();
+    refreshHistoryButtons();
     taken(true);
     return this.took = true;
   },
@@ -989,6 +1036,7 @@ const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, th
     bellMotion.reset();
     const last = held, {id, base, leaving} = held; held = null;
     refreshBellRing();
+    refreshHistoryButtons();
     mark(false); taken(false);
     if (last.kind === "bag" && !(tap && here)) {
       if (tap) runOp({type: "select", id});
@@ -1034,7 +1082,7 @@ const boundHand = bindHand(view, Object.assign(holding({
 }), {
   over(point) { const got = !held?.look && under(sight(), point); if (got && got.id !== over) { settle(); over = got.id; } return Boolean(got); },
   nudge({scale, turn}) {   // one turn of the wheel is one step back
-    loose ??= {id: over, base: workspace, scale: 1, turn: 0}; held = {}; loose.scale *= scale; loose.turn += turn;
+    loose ??= {id: over, base: workspace, scale: 1, turn: 0}; held = {}; refreshHistoryButtons(); loose.scale *= scale; loose.turn += turn;
     const got = resized(loose.base, loose.id, loose.scale, loose.turn);
     loose.blocked = got.ok ? null : got.errorKey;
     if (got.ok) live(got.state); else sayWsMessage(got.errorKey);
@@ -1241,6 +1289,7 @@ async function render(imported) {
   const resetWs = resetWorkspaceOnRender;
   resetWorkspaceOnRender = false;
   $("apply").disabled = $("case").disabled = $("file").disabled = true;
+  refreshHistoryButtons();
   formatLabel.textContent = "";
   say("ready");
   try {
@@ -1293,6 +1342,7 @@ async function render(imported) {
     }
   } finally {
     $("apply").disabled = $("case").disabled = $("file").disabled = false;
+    refreshHistoryButtons();
   }
 }
 $("apply").addEventListener("click", () => render());

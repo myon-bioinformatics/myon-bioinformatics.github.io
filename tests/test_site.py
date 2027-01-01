@@ -1914,6 +1914,35 @@ def workspace_answers(script, value=None):
     return json.loads(run.stdout)
 
 
+def test_model_studio_domain_history_steps_and_ram_snapshot():
+    got=workspace_answers("""
+let s=start(), before=JSON.stringify(snapshotWorkspace(s));
+let one=applyWorkspaceOp(s,{type:"move",position:[1,2,0]}).state;
+let absent=stepWorkspaceHistory(one,"undo",2);
+let two=applyWorkspaceOp(one,{type:"rotate",rotation:[0,0,30]}).state;
+let checkpoint=snapshotWorkspace(two);
+let three=applyWorkspaceOp(two,{type:"scale",scale:2}).state;
+let undo=stepWorkspaceHistory(three,"undo",2), redo=stepWorkspaceHistory(undo.state,"redo",2);
+let restored=restoreWorkspaceSnapshot(redo.state,checkpoint);
+let undoRestore=stepWorkspaceHistory(restored.state,"undo");
+let redoRestore=stepWorkspaceHistory(undoRestore.state,"redo");
+let same=restoreWorkspaceSnapshot(redoRestore.state,checkpoint);
+let copy=restoreWorkspaceSnapshot(three,checkpoint);
+copy.state.objects[0].pose.position[0]=99;
+console.log(JSON.stringify({
+ absent:!absent.ok&&absent.state===one, invalid:!stepWorkspaceHistory(one,"undo",3).ok,
+ undo:JSON.stringify(snapshotWorkspace(undo.state))===JSON.stringify(snapshotWorkspace(one)),
+ redo:JSON.stringify(snapshotWorkspace(redo.state))===JSON.stringify(snapshotWorkspace(three)),
+ restored:JSON.stringify(snapshotWorkspace(restored.state))===JSON.stringify(checkpoint),
+ undoRestore:JSON.stringify(snapshotWorkspace(undoRestore.state))===JSON.stringify(snapshotWorkspace(three)),
+ redoRestore:JSON.stringify(snapshotWorkspace(redoRestore.state))===JSON.stringify(checkpoint),
+ noExtra:same.state===redoRestore.state, independent:checkpoint.objects[0].pose.position[0]===1,
+ serialOnly:!Object.hasOwn(serializeWorkspace(restored.state),"history")&&!Object.hasOwn(serializeWorkspace(restored.state),"future"),
+ unchanged:JSON.stringify(snapshotWorkspace(s))===before
+}));""")
+    assert got and all(got.values()), got
+
+
 def test_a_ray_in_the_room_holds_the_same_workspace():
     """🕶️ Standing anywhere in a room, turned and sized by chance: a point goes out and comes back, the matrix says the same, and a ray that meets an object in the
     room takes it and carries it as far as the finger goes, in the workspace's own units."""
