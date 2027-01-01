@@ -4,11 +4,13 @@ import base64
 import hashlib
 import importlib.metadata
 import importlib.util
+import io
 import json
 import math
 import os
 import random
 import re
+import runpy
 import struct
 import subprocess
 from pathlib import Path
@@ -3085,6 +3087,96 @@ def test_model_studio_tools_are_dialled_and_remember(molecule_chromium, width):
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
         name = f"model-dial-{width}"
         gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+        assert not errors, errors
+
+
+ROOM_JS = """({viewer}) => {
+    // The viewer is the system's: where the test has one, its link is caught at the press and what it holds is kept.
+    const supports = DOMTokenList.prototype.supports;
+    DOMTokenList.prototype.supports = function (token) { return token === "ar" ? viewer : supports.call(this, token); };
+    window.opened = [];
+    document.addEventListener("click", event => {
+        const link = event.target.closest?.('a[rel="ar"]');
+        if (!link || !viewer) return;
+        event.preventDefault();
+        opened.push(fetch(link.href).then(async got => ({type: got.headers.get("content-type"), name: link.download, only: link.children.length === 1 && link.firstElementChild.tagName === "IMG" && link.childNodes.length === 1,
+            bytes: Array.from(new Uint8Array(await got.arrayBuffer()))})));
+    }, true);
+    document.addEventListener("ui-toon", event => {   // the exporter itself answers, outside the page: no Python room has to start here
+        if (event.detail.op !== "mesh-export") return;
+        event.preventDefault(); event.stopImmediatePropagation();
+        writeMesh(event.detail.input).then(event.detail.resolve, event.detail.reject);
+    }, true);
+}"""
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width, viewer", [(390, True), (1280, False)])
+def test_model_studio_places_the_floor_in_the_room(molecule_chromium, width, viewer):
+    """🕶️ The objects on the floor leave as one USDZ, where they stand: into the AR viewer where the browser has one (stood in for here), else as a file.
+    What is put away stays behind, no camera is asked for, and the workspace is as it was."""
+    write = runpy.run_path(str(Path(__file__).resolve().parents[1] / "vendor/aoi_mesh3d.py"))["mesh3d_export_payload"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=viewer, is_mobile=viewer, accept_downloads=True) as context:
+        page = context.new_page()
+        errors, asked = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.expose_function("writeMesh", lambda ask: asked.append(ask) or write(ask["mesh"], ask["format"], ask["unit"], ask["ground"], ask["name"], ask["fit"]))
+        page.add_init_script(f"({ROOM_JS})({json.dumps({'viewer': viewer})})")
+        page.add_init_script("window.cameras = 0; if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => { cameras++; throw Error('camera'); };")
+        page.goto(f"{os.environ['STUDIO_ORIGIN']}/tools/#model-studio")
+        status, press, link = page.locator("#model-status"), page.locator("#model-room"), page.locator("#model-room-link")
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        expect(press).to_have_text("🕶️ 部屋に置く" if viewer else "💾 部屋に置くファイル（USDZ）")
+        expect(link).to_be_hidden()
+
+        def tell(text):
+            page.locator("#model-cmd").fill(text)
+            page.locator("#model-cmd-run").click()
+
+        def room():
+            """The package that left, and the box of each object in it, in metres."""
+            if viewer:
+                before = page.evaluate("opened.length")
+                press.click()
+                page.wait_for_function("count => opened.length > count", arg=before)
+                got = page.evaluate("opened.at(-1)")
+                assert (got["type"], got["name"], got["only"]) == ("model/vnd.usdz+zip", "workspace.usdz", True)
+                expect(status).to_contain_text("✅ できました。")
+                expect(link).to_be_visible()
+                raw = bytes(got["bytes"])
+            else:
+                with page.expect_download() as saved:
+                    press.click()
+                assert saved.value.suggested_filename == "workspace.usdz"
+                expect(status).to_have_text("✅ 出ている物を1つのファイル（USDZ）にしました。")
+                raw = Path(saved.value.path()).read_bytes()
+            layer = zipfile.ZipFile(io.BytesIO(raw)).read("workspace.usda").decode()
+            return [[float(value) for value in re.findall(r"-?\d[\d.e-]*", row)] for row in re.findall(r"extent = \[(.*)\]", layer)]
+
+        tell("複製")
+        tell("右に3")
+        expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
+        before = workspace_record(page)
+        two = room()
+        assert len(two) == 2 and workspace_record(page) == before
+        assert all(abs(box[1]) < 1e-6 for box in two)   # on the floor
+        assert max(max(b[axis + 3] for b in two) - min(b[axis] for b in two) for axis in range(3)) == pytest.approx(0.4, abs=1e-4)
+        page.locator("#model-room-size").select_option("0")
+        if viewer:
+            expect(link).to_be_hidden()   # the one made before no longer fits
+        page.locator("#model-unit").select_option("cm")
+        real = room()
+        assert [round(box[axis + 3] - box[axis], 5) for box in real for axis in range(3)] == [0.02, 0.015, 0.02] * 2
+        tell("しまって")
+        expect(status).to_contain_text("✅ 退避しました")
+        expect(link).to_be_hidden()
+        assert len(room()) == 1
+        tell("全部しまって")
+        press.click()
+        expect(status).to_have_text("表示中の物体がありません。")
+        assert len(asked) == 3 and page.evaluate("cameras") == 0
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors, errors
 
 

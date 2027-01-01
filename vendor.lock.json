@@ -823,11 +823,11 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "bfa0a9c30c3bb2a826ff827b9d00191e2e3e29b8",
+      "commit": "eed3d5cee0642015c282f43c93f5797a4122fe56",
       "source": "triglib/mesh3d.py",
       "destination": "vendor/aoi_mesh3d.py",
-      "blob_sha": "7593c870e773f544777fee2b393fcbb7564c877e",
-      "sha256": "9bb1a67172f30c7e5efb393cf79a554b5b8cac077b6ed0063ef42f07e472db4d"
+      "blob_sha": "834a3df0d1959bc0c4f4fb5b2ac1a234c9f1ccaa",
+      "sha256": "f296cd4657b0608bf235beba8c06e4038efb1980797654358b6e6c749779d950"
     },
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",

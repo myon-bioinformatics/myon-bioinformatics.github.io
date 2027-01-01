@@ -588,19 +588,24 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
     expect(figures).to_have_count(2)
     expected_labels = (("SSIS", "FFSS", "Acceleration", "Flight"),
                        ("Numerical flight", "Range [m]", "Height [m]"))
-    for figure, labels in zip(figures.all(), expected_labels):
+    for index, (figure, labels) in enumerate(zip(figures.all(), expected_labels)):
         figure.scroll_into_view_if_needed()
         image = figure.locator("svg")
-        expect(figure).to_have_attribute("data-figure-display", "fit")
         toggle = figure.locator(":scope > .ui-figure-size > input")
-        expect(toggle).not_to_be_checked()
-        fitted = figure.evaluate("""e => {const svg=e.querySelector('svg');return {
-            shown:svg.getBoundingClientRect().width, native:svg.viewBox.baseVal.width,
-            capacity:e.clientWidth, extent:e.scrollWidth-e.clientWidth}}""")
-        assert fitted["shown"] == pytest.approx(min(fitted["native"], fitted["capacity"]), abs=1), fitted
-        assert fitted["extent"] <= 1, fitted
-        toggle.check()
-        expect(toggle).to_be_checked()
+        if index == 0:  # Static comparison: fit defaults to full view, with the original native geometry available.
+            expect(figure).to_have_attribute("data-figure-display", "fit")
+            expect(toggle).not_to_be_checked()
+            fitted = figure.evaluate("""e => {const svg=e.querySelector('svg');return {
+                shown:svg.getBoundingClientRect().width, native:svg.viewBox.baseVal.width,
+                capacity:e.clientWidth, extent:e.scrollWidth-e.clientWidth}}""")
+            assert fitted["shown"] == pytest.approx(min(fitted["native"], fitted["capacity"]), abs=1), fitted
+            assert fitted["extent"] <= 1, fitted
+            toggle.check()
+            expect(toggle).to_be_checked()
+        else:  # Interactive flight replay: native dimensions and its existing scrub control remain authoritative.
+            assert figure.get_attribute("data-figure-display") is None
+            expect(toggle).to_have_count(0)
+            expect(figure.get_by_role("list", name="Range [m]を動かす", exact=True)).to_have_count(1)
         geometry = figure.evaluate("""e => {
             const svg = e.querySelector('svg'), outer = e.getBoundingClientRect();
             e.scrollLeft = 0;

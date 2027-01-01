@@ -1864,7 +1864,7 @@ const wrongDoc=make("mesh-export",{mesh:{},format:"glb",unit:"mm",ground:true},p
 const inspect=make("mesh-inspect",{mesh:{type:"mesh3d"},unit:"cm"});toon(inspect);assert(inspect.claimed,"inspect not routed");
 const exp=make("mesh-export",{mesh:{type:"mesh3d"},format:"glb",unit:"cm",ground:false});toon(exp);assert(exp.claimed,"export not routed");
 assert(JSON.stringify(calls[0])===JSON.stringify(["aoi_mesh3d","inspect_mesh3d",[{type:"mesh3d"},"cm"],false]),"bad inspect call: "+JSON.stringify(calls[0]));
-assert(JSON.stringify(calls[1])===JSON.stringify(["aoi_mesh3d","mesh3d_export_payload",[{type:"mesh3d"},"glb","cm",false],true]),"bad export call: "+JSON.stringify(calls[1]));
+assert(JSON.stringify(calls[1])===JSON.stringify(["aoi_mesh3d","mesh3d_export_payload",[{type:"mesh3d"},"glb","cm",false,"mesh3d",null],true]),"bad export call: "+JSON.stringify(calls[1]));
 """
         subprocess.run(["node", "-e", code], check=True)
 
@@ -1884,6 +1884,12 @@ assert(JSON.stringify(calls[1])===JSON.stringify(["aoi_mesh3d","mesh3d_export_pa
             glb = json.loads(invoke_json("aoi_mesh3d", "mesh3d_export_payload", json.dumps({"args": [model.SAMPLE, "glb", "mm", True]})))
             assert glb["filename"] == "mesh3d.glb" and base64.b64decode(glb["base64"]).startswith(b"glTF")
             stl = json.loads(invoke_json("aoi_mesh3d", "mesh3d_export_payload", json.dumps({"args": [model.SAMPLE, "stl", "mm", True]})))
+            away = {**model.SAMPLE, "x": [x + 6 for x in model.SAMPLE["x"]]}   # 🕶️ two objects as they stand, for the AR viewer
+            room_file = json.loads(invoke_json("aoi_mesh3d", "mesh3d_export_payload", json.dumps({"args": [
+                [{"mesh": model.SAMPLE, "color_rgba": [0, 0.5, 1, 1]}, {"mesh": away}], "usdz", "cm", True, "workspace", 0.4]})))
+            assert (room_file["filename"], room_file["type"]) == ("workspace.usdz", "model/vnd.usdz+zip")
+            assert base64.b64decode(room_file["base64"]).count(b'def Mesh "object_') == 2
+            assert room_file["inspection"]["bounds"]["size"] == [8.0, 2.0, 1.5]
             assert stl["filename"] == "mesh3d.stl" and len(base64.b64decode(stl["base64"])) == 84 + 50 * len(model.SAMPLE["i"])
         finally:
             sys.path.remove(room)
