@@ -2263,6 +2263,28 @@ def test_a_ray_takes_the_nearest_object_and_carries_it():
     assert got["room"][0] == [[0, 0, 0], 6, 0] and got["room"][1][0] == [0, 0, 0] and got["room"][1][1] > 60
 
 
+def test_dropping_a_room_piece_on_another_swaps_only_their_places():
+    """🔀 A pinched or flicked piece let go over another names that partner; empty floor, the bag and the pan do not."""
+    from scripts import model_studio as model
+
+    made = model.furnished_rooms(PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio"))
+    got = workspace_answers("""
+      const room=applyWorkspaceOp(start(),{type:"furnish",...value.home}).state,down=(x,y)=>({from:[x,y,9],way:[0,0,-1]});
+      const [desk,chair,bed]=room.objects,atPiece=o=>down(o.pose.position[0],o.pose.position[1]);
+      const partner=dropSwapTarget(room,desk.id,atPiece(chair)),empty=dropSwapTarget(room,desk.id,down(0,0));
+      const swapped=applyWorkspaceOp(room,{type:"swap",id:desk.id,other:partner}).state;
+      const kept=o=>JSON.stringify([o.shape,o.pose.rotation,o.pose.scale,o.pose.position[2]]);
+      const gym=applyWorkspaceOp(room,{type:"furnish",...value.gym}).state,bag=gym.objects.find(o=>o.kind==="bag");
+      const kitchen=applyWorkspaceOp(room,{type:"furnish",...value.kitchen}).state,pan=kitchen.objects.find(o=>o.kind==="pan"),food=kitchen.objects.find(o=>o.kind==="food");
+      console.log(JSON.stringify({partner,chair:chair.id,empty,places:[swapped.objects[0].pose.position,swapped.objects[1].pose.position],
+        was:[desk.pose.position,chair.pose.position],kept:[kept(swapped.objects[0])===kept(desk),kept(swapped.objects[1])===kept(chair)],
+        noRoom:dropSwapTarget(start(),"obj-1",down(0,0)),bag:dropSwapTarget(gym,bag.id,atPiece(bag)),pan:dropSwapTarget(kitchen,food.id,atPiece(pan)),
+        bedSofa:applyWorkspaceOp(room,{type:"swap",id:bed.id,other:room.objects.find(o=>o.label.includes("ソファ")).id}).ok}));""", made)
+    assert got["partner"] == got["chair"] and got["empty"] is None and got["noRoom"] is None
+    assert got["places"] == [got["was"][1], got["was"][0]] and got["kept"] == [True, True]
+    assert got["bag"] is None and got["pan"] is None and got["bedSofa"] is False
+
+
 def test_model_studio_workspace_state_and_commands():
     import runpy
     import shutil
