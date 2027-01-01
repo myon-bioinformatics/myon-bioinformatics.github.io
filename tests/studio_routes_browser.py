@@ -969,6 +969,81 @@ def test_studio_has_one_tools_destination(browser, studio_origin, mobile, route)
         page.context.close()
 
 
+def _stub_device_reader(page):
+    # Only the device audio boundary is stubbed; the deployed PSWB reader, DOM,
+    # sentence traversal, navigation, operation bar and highlights stay real.
+    page.add_init_script(r"""
+    const state=window.voiceFixture={spoken:[],stops:0,paused:false,active:null};
+    const synth=new EventTarget(),voice={voiceURI:'fixture-ja',name:'Device Japanese',lang:'ja-JP',localService:true};
+    synth.getVoices=()=>[voice];
+    Object.defineProperty(synth,'paused',{get:()=>state.paused});
+    synth.speak=utter=>{
+      if(!utter.voice?.localService)throw Error('not a device voice');
+      if(!utter.text)return;
+      state.spoken.push(utter.text);state.active=utter;queueMicrotask(()=>utter.onstart?.());
+    };
+    synth.cancel=()=>{state.stops++;state.active=null;state.paused=false};
+    synth.pause=()=>{state.paused=true};synth.resume=()=>{state.paused=false};
+    Object.defineProperty(window,'speechSynthesis',{value:synth,configurable:true});
+    Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class{constructor(text){this.text=text}},configurable:true});
+    """)
+
+
+@pytest.mark.skipif("chromium" not in os.environ.get("STUDIO_BROWSERS", "chromium").split(","), reason="Uses the existing staged Chromium fixture")
+@pytest.mark.parametrize("width", [320, 390, 1280])
+@pytest.mark.parametrize("theme", ["terminal", "github-like"])
+def test_read_aloud_slide_reads_only_the_canonical_framed_manuscript(staged_chromium, request, width, theme):
+    """The actual slide frame reads its visible author introduction, never the user's deck."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}, has_touch=width < 500) as context:
+        page = context.new_page()
+        _stub_device_reader(page)
+        studio = _studio(page, origin, "slide-studio")
+        studio.wait_for_function("() => !!window.IronmateSlideStudio")
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        settings.locator(":scope > summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        settings.locator("[data-ui-read-voice]").select_option("fixture-ja")
+        settings.locator(":scope > summary").click()
+        source = studio.locator(".tool-manuscript[data-at=top]>article[data-ui-read-source]")
+        intro = "文字・図形・画像を置いてスライドを作り、PowerPoint や PNG などに書き出せます。"
+        expect(source).to_have_count(1)
+        expect(source).to_have_text(intro)
+        expect(studio.locator("[data-ui-read-source]")).to_have_count(1)
+        # A real, authored deck canary must remain untouched and never spoken.
+        studio.evaluate("IronmateSlideStudio.act('emoji','VOICE TEST PRIVATE DECK')")
+        deck = studio.evaluate("JSON.stringify(IronmateSlideStudio.deck)")
+        assert "VOICE TEST PRIVATE DECK" in deck
+        panel = page.locator("[data-ui-read]")
+        start = page.locator("[data-ui-read-start]")
+        start.click()
+        expect(panel).to_have_attribute("data-state", "reading")
+        mark = source.locator("[data-ui-reading]")
+        expect(mark).to_have_text(intro)
+        page.wait_for_function("voiceFixture.spoken.length>0")
+        assert page.evaluate("voiceFixture.spoken") == [intro]
+        assert studio.evaluate("JSON.stringify(IronmateSlideStudio.deck)") == deck
+        assert mark.evaluate("el=>getComputedStyle(el).outlineStyle") == "solid"
+        assert not page.evaluate("CSS.highlights.has('pswb-read-sentence')")
+        assert studio.evaluate("[...CSS.highlights.get('pswb-read-sentence')].map(r=>r.toString()).join('')") == intro
+        panel.locator("[data-read=stop]").click()
+        expect(panel).to_have_attribute("data-state", "off")
+        expect(mark).to_have_count(0)
+        assert not studio.evaluate("CSS.highlights.has('pswb-read-sentence')")
+        page.evaluate("""() => {
+            const frame=document.querySelector('#slide-studio iframe');
+            window.heldReadDocument=frame.contentDocument;
+            window.heldReadRegistry=frame.contentWindow.CSS.highlights;
+        }""")
+        start.click()
+        expect(mark).to_have_text(intro)
+        page.wait_for_function("heldReadRegistry.has('pswb-read-sentence')")
+        page.evaluate("location.hash='molecule'")
+        page.wait_for_function("""() => window.uiViews?.current==='molecule' &&
+            document.querySelector('[data-ui-read]').dataset.state==='off' &&
+            !heldReadRegistry.has('pswb-read-sentence') && !heldReadDocument.querySelector('[data-ui-reading]')""")
+
+
 @pytest.mark.parametrize("width", [320, 390, 1280])
 @pytest.mark.parametrize("theme", ["terminal", "github-like"])
 def test_long_workshop_intro_discloses_one_source(staged_chromium, request, width, theme):
@@ -988,23 +1063,7 @@ def test_long_workshop_intro_discloses_one_source(staged_chromium, request, widt
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": width, "height": 900}, has_touch=width < 500) as context:
         page = context.new_page()
-        # Only the device audio boundary is stubbed; the deployed PSWB reader, DOM,
-        # sentence traversal, navigation, operation bar and highlights stay real.
-        page.add_init_script(r"""
-        const state=window.voiceFixture={spoken:[],stops:0,paused:false,active:null};
-        const synth=new EventTarget(),voice={voiceURI:'fixture-ja',name:'Device Japanese',lang:'ja-JP',localService:true};
-        synth.getVoices=()=>[voice];
-        Object.defineProperty(synth,'paused',{get:()=>state.paused});
-        synth.speak=utter=>{
-          if(!utter.voice?.localService)throw Error('not a device voice');
-          if(!utter.text)return;
-          state.spoken.push(utter.text);state.active=utter;queueMicrotask(()=>utter.onstart?.());
-        };
-        synth.cancel=()=>{state.stops++;state.active=null;state.paused=false};
-        synth.pause=()=>{state.paused=true};synth.resume=()=>{state.paused=false};
-        Object.defineProperty(window,'speechSynthesis',{value:synth,configurable:true});
-        Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class{constructor(text){this.text=text}},configurable:true});
-        """)
+        _stub_device_reader(page)
         assert page.goto(origin + "/tools/#round-face-studio").ok
         settings = page.locator('.ui-chrome [data-menu="settings"]')
         settings.locator(":scope > summary").click()
@@ -2884,6 +2943,7 @@ def test_model_studio_replays_recorded_marker_samples(molecule_chromium, width):
       }, stop(){if(state!=="idle"){state="idle";changed(state)}},dispose(){this.stop()}};
     }
     export const handCamera = markerCamera;   // the page takes both; this one is never pressed here
+    export async function localHandDetector() { throw Error("Recorded marker replay must not start hand detection"); }
     """
     with molecule_chromium.new_context(viewport={"width":width,"height":848},accept_downloads=True) as context:
         page=context.new_page()
@@ -3242,38 +3302,58 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
         tidy()
         page.locator("#model-undo").click()
         assert place("座卓") == [-.2, -1.2, 0]
-        # 💨 flicked away from the viewer in the 3D view
-        view.scroll_into_view_if_needed()
-        page.wait_for_timeout(200)
-        x, y = view.evaluate("""el => { const s = el._fullLayout.scene._scene, c = s.glplot.cameraParams, b = s.container.getBoundingClientRect(), d = el.data[5], mean = a => a.reduce((x, y) => x + y) / a.length;
-            let p = [mean(d.x), mean(d.y), Math.max(...d.z)].map((n, a) => n * s.dataScale[a]).concat(1);
-            for (const m of [c.model, c.view, c.projection]) p = [0, 1, 2, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r] * p[3]);
-            return [b.x + (p[0] / p[3] + 1) / 2 * b.width, b.y + (1 - p[1] / p[3]) / 2 * b.height]; }""")
-        # A flick lasts less than one drawing of this software-rendered view, so it is made in one go; its speed comes from the events' own times.
-        view.evaluate("""(el, [x, y, kind]) => { const at = n => ({bubbles: true, cancelable: true, pointerId: 7, pointerType: kind, isPrimary: true, button: 0, clientX: x, clientY: y - 10 * n});
-            const wait = ms => { const end = performance.now() + ms; while (performance.now() < end); };
-            el.dispatchEvent(new PointerEvent("pointerdown", at(0)));
-            for (let n = 1; n <= 4; n++) { wait(8); el.dispatchEvent(new PointerEvent("pointermove", at(n))); }
-            wait(4); el.dispatchEvent(new PointerEvent("pointerup", at(4))); }""", [x, y, "touch" if touch else "mouse"])
+        def flick_table():
+            # 💨 flicked away from the viewer in the 3D view
+            view.scroll_into_view_if_needed()
+            page.wait_for_timeout(200)
+            x, y = view.evaluate("""el => { const s = el._fullLayout.scene._scene, c = s.glplot.cameraParams, b = s.container.getBoundingClientRect(), d = el.data[5], mean = a => a.reduce((x, y) => x + y) / a.length;
+                let p = [mean(d.x), mean(d.y), Math.max(...d.z)].map((n, a) => n * s.dataScale[a]).concat(1);
+                for (const m of [c.model, c.view, c.projection]) p = [0, 1, 2, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r] * p[3]);
+                return [b.x + (p[0] / p[3] + 1) / 2 * b.width, b.y + (1 - p[1] / p[3]) / 2 * b.height]; }""")
+            # A flick lasts less than one drawing of this software-rendered view, so it is made in one go; its speed comes from the events' own times.
+            view.evaluate("""(el, [x, y, kind]) => { const at = n => ({bubbles: true, cancelable: true, pointerId: 7, pointerType: kind, isPrimary: true, button: 0, clientX: x, clientY: y - 10 * n});
+                const wait = ms => { const end = performance.now() + ms; while (performance.now() < end); };
+                el.dispatchEvent(new PointerEvent("pointerdown", at(0)));
+                for (let n = 1; n <= 4; n++) { wait(8); el.dispatchEvent(new PointerEvent("pointermove", at(n))); }
+                wait(4); el.dispatchEvent(new PointerEvent("pointerup", at(4))); }""", [x, y, "touch" if touch else "mouse"])
+        flick_table()
         expect(status).to_have_text("💨 滑って止まりました。")
         cam.hold(600)
         page.wait_for_timeout(1200)   # it has come to rest
         assert place("座卓")[1] > -.6 and tidy() == []
         page.locator("#model-undo").click()
         assert place("座卓") == [-.2, -1.2, 0]   # one flick, one step back
+        # Grid fit only at rest; the swept path and the optional final square are both safe.
+        page.locator("#model-grid").click()
+        expect(page.locator("#model-grid")).to_have_attribute("aria-pressed", "true")
+        flick_table()
+        expect(status).to_have_text("💨 滑って止まりました。")
+        page.wait_for_timeout(1200)
+        assert place("座卓")[1] > -.6 and tidy() == []
+        page.locator("#model-undo").click()
+        assert place("座卓") == [-.2, -1.2, 0]
+        expect(page.locator("#model-grid")).to_have_attribute("aria-pressed", "true")
+        page.locator("#model-grid").click()
         # 👆 two taps and no dragging: another object changes places, an empty spot takes it
         tap(on_pad(*place("ベッド")[:2]))
         expect(pose).to_contain_text("ベッド")
         here, bed, sofa = page.locator("#model-here"), place("ベッド"), place("ソファ")
+        before_swap = workspace_record(page)
         here.click()
         expect(here).to_have_attribute("aria-pressed", "true")
-        tap(on_pad(sofa[0], sofa[1]))
-        expect(status).to_have_text("🔀 2つの場所を入れ替えました。")
+        tap(on_pad(sofa[0], sofa[1]))  # the bed cannot fit at the sofa's exact location
+        expect(status).to_contain_text("壁やほかの家具と重なるため置けません")
         expect(here).to_have_attribute("aria-pressed", "false")
-        assert place("ソファ")[:2] == [pytest.approx(n, abs=.5) for n in bed[:2]] and place("ベッド")[:2] == [pytest.approx(n, abs=.7) for n in sofa[:2]]   # as far as the walls let them
+        assert workspace_record(page) == before_swap and place("ベッド") == bed and place("ソファ") == sofa
+        tap(on_pad(*place("机")[:2]))
+        desk, chair_place = place("机"), place("椅子")
+        here.click()
+        tap(on_pad(*chair_place[:2]))
+        expect(status).to_have_text("🔀 2つの場所を入れ替えました。")
+        assert place("机") == chair_place and place("椅子") == desk and tidy() == []
         cam.hold(300)
         page.locator("#model-undo").click()
-        assert place("ベッド") == bed
+        assert place("机") == desk and place("椅子") == chair_place
         tap(on_pad(*place("椅子")[:2]))
         here.click()
         tap(on_pad(.4, .3))
@@ -3296,6 +3376,23 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
         expect(status).to_have_text("🔀 2つの場所を入れ替えました。")
         assert place("机")[:2] == [1.2, .6]
         kept = workspace_record(page)
+        assert kept["selected"] == pieces()["椅子"]["id"]
+        # After swapping, the chair is already at the former desk location;
+        # moving it to the *new* desk location is the actual collision case.
+        occupied_x, occupied_y = place("机")[:2]
+        for command in ("倍率10", f"x={occupied_x} y={occupied_y}"):
+            page.locator("#model-cmd").fill(command)
+            page.locator("#model-cmd-run").click()
+            expect(status).to_contain_text("壁やほかの家具と重なるため置けません")
+            assert workspace_record(page) == kept
+        invalid_room = json.loads(json.dumps(kept))
+        invalid_room["objects"][0]["pose"]["position"] = [99, 99, 0]
+        page.locator("#model-file").set_input_files(files=[{"name":"model-workspace.json","mimeType":"application/json","buffer":json.dumps(invalid_room).encode()}])
+        expect(status).to_contain_text("部屋の配置原稿が不正です")
+        assert workspace_record(page) == kept
+        page.locator("#model-file").set_input_files(files=[{"name":"model-workspace.json","mimeType":"application/json","buffer":json.dumps(kept).encode()}])
+        expect(status).to_have_text("✅ 作業空間を読み込みました。")
+        assert workspace_record(page) == kept
         page.reload()
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         assert workspace_record(page) == kept and page.locator("#model-unit").input_value() == "m"
@@ -3386,6 +3483,231 @@ def test_model_studio_tools_are_dialled_and_remember(molecule_chromium, width):
         gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
         assert not errors, errors
 
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with the actual 3D view and camera adapter")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_virtual_bell_held_touch_mouse_and_camera(molecule_chromium, width):
+    """Actual 3D view and canonical hand adapters; stub only the audio output boundary and camera detector input."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    with molecule_chromium.new_context(viewport={"width":width,"height":844},has_touch=touch,is_mobile=touch) as context:
+        page=context.new_page()
+        errors=[]
+        page.on("pageerror",lambda error:errors.append(str(error)))
+        page.route("**/pyodide*",lambda route:route.abort())
+        page.route("**/vendor/hand-landmarker/vision_bundle.mjs",lambda route:route.fulfill(content_type="text/javascript",body=FINDER_JS))
+        page.add_init_script(f"({AIR_JS})()")
+        page.goto(f"{origin}/tools/#model-studio")
+        view,status,bell_sound,bell_status=(page.locator("#model-"+name) for name in ("view","status","bell-sound","bell-status"))
+        expect(status).to_have_text("✅ 描画しました。",timeout=30000)
+        # Leave Sfx scheduling to its existing tests. Observe only consumer calls, independent of a runner's sound device.
+        page.evaluate("""async()=>{const {Sfx}=await import('./vendor/pswb/js/sfx.js');
+          window.bellTest={ready:0,tones:[],disposed:0};
+          Sfx.prototype.ready=async function(){this.bellTestOn=true;bellTest.ready++;return true};
+          Object.defineProperty(Sfx.prototype,'live',{configurable:true,get(){return !!this.bellTestOn}});
+          Sfx.prototype.tone=function(opts){if(this.bellTestOn)bellTest.tones.push(opts)};
+          Sfx.prototype.dispose=async function(){if(this.bellTestOn)bellTest.disposed++;this.bellTestOn=false};
+        }""")
+        page.locator('#model-workspace-box [data-tool="2"]').click()
+        expect(status).to_contain_text("鈴を置きました")
+        assert page.evaluate("bellTest.ready")==0 and page.evaluate("air.asked.length")==0
+        bell=next(o for o in workspace_record(page)["objects"] if o.get("kind")=="bell");shape=bell["shape"]
+        cdp=context.new_cdp_session(page) if touch else None
+        def seen():
+            view.scroll_into_view_if_needed()
+            page.wait_for_timeout(150)
+            return view.evaluate("""el=>{const s=el._fullLayout.scene._scene,c=s.glplot.cameraParams,b=s.container.getBoundingClientRect(),d=el.data.filter(d=>d.type==='mesh3d')[1],mean=a=>a.reduce((x,y)=>x+y,0)/a.length;let q=[mean(d.x),mean(d.y),mean(d.z)].map((v,i)=>v*s.dataScale[i]).concat(1);for(const m of [c.model,c.view,c.projection])q=[0,1,2,3].map(r=>m[r]*q[0]+m[4+r]*q[1]+m[8+r]*q[2]+m[12+r]*q[3]);return [b.x+(q[0]/q[3]+1)*b.width/2,b.y+(1-q[1]/q[3])*b.height/2,Math.min(b.width,b.height)]}""")
+        def act(kind,x=None,y=None):
+            if touch:
+                cdp.send("Input.dispatchTouchEvent",{"type":{"down":"touchStart","move":"touchMove","up":"touchEnd","cancel":"touchCancel"}[kind],"touchPoints":[] if kind in ("up","cancel") else [{"x":x,"y":y,"id":0}]})
+            elif kind=="down":
+                page.mouse.move(x,y);page.mouse.down()
+            elif kind=="move":page.mouse.move(x,y)
+            elif kind=="up":page.mouse.up()
+            else:
+                page.evaluate("document.querySelector('#model-view').dispatchEvent(new PointerEvent('pointercancel',{bubbles:true}))");page.mouse.up()
+        def shake():
+            x,y,size=seen();bounds=view.bounding_box();a=.12*size*(-1 if x>bounds['x']+bounds['width']/2 else 1)
+            act("down",x,y)
+            for dx in (a/3,a*2/3,a,a*2/3,a/3,0):
+                act("move",x+dx,y);page.wait_for_timeout(24)
+            page.wait_for_timeout(180);act("up")
+        shake()
+        assert page.evaluate("bellTest.tones.length")==0
+        bell_sound.click();expect(bell_sound).to_have_attribute("aria-pressed","true")
+        assert page.evaluate("bellTest.ready")==1
+        # A small noisy excursion and a later cancelled one-way move do not sound.
+        x,y,size=seen();act("down",x,y)
+        for dx in (2,-2,2,-2,0):act("move",x+dx,y);page.wait_for_timeout(20)
+        act("up");assert page.evaluate("bellTest.tones.length")==0
+        x,y,size=seen();bounds=view.bounding_box();direction=-1 if x>bounds["x"]+bounds["width"]/2 else 1;act("down",x,y);act("move",x+direction*.12*size,y);act("cancel")
+        assert page.evaluate("bellTest.tones.length")==0
+        shake();expect(bell_status).to_have_text("🔔 鳴りました。")
+        assert page.evaluate("bellTest.tones.length")==3
+        assert page.evaluate("bellTest.tones.map(x=>[x.f,x.dur,x.vol])")==[[710,.52,.08],[1180,.36,.055],[1775,.23,.03]]
+        # Same actual boundHand, now driven by the existing synthetic camera fixture.
+        press=page.locator("#model-air-press")
+        press.click();expect(press).to_have_text("🔴 手を見ています（押すと止まる）",timeout=30000)
+        expect(press).to_have_attribute("aria-pressed","true")
+        assert page.evaluate("air.asked.length")==1
+        x,y,size=seen();bounds=view.bounding_box();start=((x-bounds["x"])/bounds["width"],(y-bounds["y"])/bounds["height"])
+        goal=(start[0]+(-1 if start[0]>.5 else 1)*.14*size/bounds["width"],start[1])
+        def palm(at,shut):
+            page.evaluate("hands=>{palm=hands}",[{"x":(at[0]-.5)*.7+.5,"y":(at[1]-.5)*.7+.5,"side":"Left","shut":shut}])
+            count=page.evaluate("finder.times.length")
+            page.wait_for_function("n=>finder.times.length>=n+3",arg=count)
+        palm(start,False);palm(start,True)
+        expect(page.locator("#model-bell-ring")).to_be_disabled()
+        palm(goal,True);palm(start,True)
+        assert page.evaluate("bellTest.tones.length")==6
+        palm(goal,False);assert page.evaluate("bellTest.tones.length")==6
+        # Loss during a new held one-way excursion cancels; nothing rings on loss.
+        palm(start,False);palm(start,True);palm(goal,True)
+        expect(page.locator("#model-bell-ring")).to_be_disabled()
+        page.evaluate("palm=[]");page.wait_for_timeout(600)
+        assert page.evaluate("bellTest.tones.length")==6
+        expect(page.locator("#model-bell-ring")).to_be_enabled()
+        press.click();expect(press).to_have_attribute("aria-pressed","false")
+        assert page.evaluate("air.tracks.every(t=>t.readyState==='ended')")
+        bell_sound.click();expect(bell_sound).to_have_attribute("aria-pressed","false")
+        shake();assert page.evaluate("bellTest.tones.length")==6
+        assert page.evaluate("bellTest.disposed")==1
+        saved=next(o for o in workspace_record(page)["objects"] if o["id"]==bell["id"])
+        assert saved["shape"]==shape and saved["kind"]=="bell"
+        assert not any(k in saved for k in ("audio","bellArmed","motion","ringCount"))
+        # View exit stops even an armed session, and reopening retains only the tool/shape.
+        bell_sound.click();expect(bell_sound).to_have_attribute("aria-pressed","true")
+        page.evaluate("Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))")
+        expect(bell_sound).to_have_attribute("aria-pressed","false");assert page.evaluate("bellTest.disposed")==2
+        page.evaluate("delete document.hidden")
+        bell_sound.click();expect(bell_sound).to_have_attribute("aria-pressed","true")
+        page.evaluate("location.hash='molecule'");page.wait_for_function("bellTest.disposed===3")
+        page.evaluate("location.hash='model-studio'");expect(bell_sound).to_have_attribute("aria-pressed","false")
+        page.reload();expect(status).to_have_text("✅ 描画しました。",timeout=30000)
+        expect(bell_sound).to_have_attribute("aria-pressed","false")
+        restored=next(o for o in workspace_record(page)["objects"] if o["id"]==bell["id"])
+        assert restored["shape"]==shape and restored["kind"]=="bell"
+        assert not errors,errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with the actual 3D view")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_virtual_bell_rings_once_without_gesture(molecule_chromium, width):
+    """Native keyboard and tap/click alternative. No camera, drag, held object, or new audio clock."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch) as context:
+        page = context.new_page()
+        errors, camera_requests = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: camera_requests.append(request.url) if "hand-landmarker" in request.url else None)
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.add_init_script(f"({AIR_JS})()")
+        page.goto(f"{origin}/tools/#model-studio")
+        status = page.locator("#model-status")
+        sound, ring, out = (page.locator("#model-" + name) for name in ("bell-sound", "bell-ring", "bell-status"))
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        page.evaluate("""async()=>{const {Sfx}=await import('./vendor/pswb/js/sfx.js');
+          window.bellTest={ready:0,tones:[],disposed:0,unavailable:false};
+          Sfx.prototype.ready=async function(){this.bellTestOn=true;bellTest.ready++;return true};
+          Object.defineProperty(Sfx.prototype,'live',{configurable:true,get(){return !!this.bellTestOn&&!bellTest.unavailable}});
+          Sfx.prototype.tone=function(opts){if(this.bellTestOn&&!bellTest.unavailable)bellTest.tones.push(opts)};
+          Sfx.prototype.dispose=async function(){if(this.bellTestOn)bellTest.disposed++;this.bellTestOn=false};
+        }""")
+        expect(ring).to_have_text("🔔 鈴を一度鳴らす")
+        expect(ring).to_be_disabled()
+        def force_ring():
+            ring.evaluate("el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true}))")
+        def counts(tones, ready):
+            assert page.evaluate("[bellTest.tones.length,bellTest.ready,air.asked.length]") == [tones,ready,0]
+            assert not camera_requests
+        force_ring(); counts(0,0)
+        # Explicit enable alone cannot ring, including when no bell exists.
+        sound.focus(); page.keyboard.press("Enter")
+        expect(sound).to_have_attribute("aria-pressed", "true")
+        expect(ring).to_be_disabled(); force_ring(); counts(0,1)
+        sound.focus(); page.keyboard.press("Space")
+        expect(sound).to_have_attribute("aria-pressed", "false")
+        page.locator('#model-workspace-box [data-tool="2"]').click()
+        expect(status).to_contain_text("鈴を置きました")
+        expect(ring).to_be_disabled(); force_ring(); counts(0,1)
+        sound.focus(); page.keyboard.press("Enter")
+        expect(sound).to_have_attribute("aria-pressed", "true")
+        expect(ring).to_be_enabled()
+        original = workspace_record(page)
+        page.keyboard.press("Tab"); expect(ring).to_be_focused()
+        page.keyboard.press("Enter"); counts(3,2)
+        expect(out).to_have_text("🔔 鳴りました。")
+        page.keyboard.press("Space"); counts(6,2)
+        (ring.tap if touch else ring.click)(); counts(9,2)
+        assert workspace_record(page) == original
+        assert page.evaluate("bellTest.tones.map(x=>[x.f,x.dur,x.vol])") == [[710,.52,.08],[1180,.36,.055],[1775,.23,.03]] * 3
+        # Parking the only bell disables the manual ring, even though sound remains armed.
+        page.locator("#model-stow").click()
+        expect(ring).to_be_disabled(); force_ring(); counts(9,2)
+        page.locator("#model-recall").click()
+        expect(ring).to_be_enabled(); assert workspace_record(page)["objects"] == original["objects"]
+        # A lost sound context cannot issue a later tone or silently rearm.
+        page.evaluate("bellTest.unavailable=true")
+        force_ring(); expect(ring).to_be_disabled(); counts(9,2)
+        page.evaluate("bellTest.unavailable=false")
+        sound.click(); expect(sound).to_have_attribute("aria-pressed","false")
+        sound.click(); expect(ring).to_be_enabled(); counts(9,3)
+        page.evaluate("Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))")
+        expect(ring).to_be_disabled(); force_ring(); counts(9,3)
+        page.evaluate("delete document.hidden")
+        expect(ring).to_be_disabled()
+        sound.click(); expect(ring).to_be_enabled(); counts(9,4)
+        page.evaluate("location.hash='molecule'")
+        page.wait_for_function("uiViews.current==='molecule'")
+        page.evaluate("location.hash='model-studio'")
+        page.wait_for_function("uiViews.current==='model-studio'")
+        expect(ring).to_be_disabled()
+        force_ring(); counts(9,4)
+        # The room is the same workspace: adding/arming a bell does not change furniture, walls, or grid.
+        page.locator("#model-furnish").click()
+        expect(status).to_contain_text("家具を並べました")
+        room = workspace_record(page)
+        assert room["room"] == {"half":2.8,"unit":"m"} and len(room["objects"]) == 8
+        assert all("paint" in obj and "kind" not in obj for obj in room["objects"])
+        page.locator("#model-grid").click()
+        expect(page.locator("#model-grid")).to_have_attribute("aria-pressed","true")
+        page.locator('#model-workspace-box [data-tool="2"]').click()
+        expect(status).to_contain_text("鈴を置きました")
+        with_bell = workspace_record(page)
+        bell = with_bell["objects"][-1]
+        assert bell["kind"] == "bell" and bell["pose"]["scale"] == .1
+        assert with_bell["room"] == room["room"] and with_bell["grid"] is True
+        assert with_bell["objects"][:-1] == room["objects"]
+        expect(ring).to_be_disabled()
+        sound.click(); expect(ring).to_be_enabled()
+        (ring.tap if touch else ring.click)(); counts(12,5)
+        assert workspace_record(page) == with_bell
+        page.locator("#model-add-obj").click()
+        copied = workspace_record(page)
+        assert copied["objects"][-1]["kind"] == "bell" and copied["objects"][-1]["shape"] == bell["shape"]
+        assert copied["room"] == room["room"] and copied["grid"] is True
+        assert copied["objects"][:8] == room["objects"]
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with the actual 3D view")
+def test_model_studio_virtual_bell_audio_unavailable_is_safe(molecule_chromium):
+    origin=os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width":390,"height":844}) as context:
+        page=context.new_page()
+        page.add_init_script("Object.defineProperty(window,'AudioContext',{value:undefined,configurable:true});Object.defineProperty(window,'webkitAudioContext',{value:undefined,configurable:true});")
+        errors=[]
+        page.on("pageerror",lambda error:errors.append(str(error)))
+        page.route("**/pyodide*",lambda route:route.abort())
+        page.goto(f"{origin}/tools/#model-studio")
+        expect(page.locator("#model-status")).to_have_text("✅ 描画しました。",timeout=30000)
+        page.locator('#model-workspace-box [data-tool="2"]').click()
+        page.locator("#model-bell-sound").click()
+        expect(page.locator("#model-bell-sound")).to_have_attribute("aria-pressed","false")
+        expect(page.locator("#model-bell-status")).to_have_text("音声出力を開始できませんでした。")
+        expect(page.locator("#model-bell-ring")).to_be_disabled()
+        page.locator('#model-workspace-box [data-tool="2"]').click()
+        assert any(o.get("kind")=="bell" for o in workspace_record(page)["objects"])
+        assert not errors,errors
 
 ROOM_JS = """({viewer}) => {
     // The viewer is the system's: where the test has one, its link is caught at the press and what it holds is kept.
@@ -3663,8 +3985,12 @@ AIR_JS = """() => {
     }}});
 }"""
 # The detector's own shape, with the hands the test holds up (one is the left): their 21 points, mirrored as a camera that faces the person sees them.
-FINDER_JS = """export const HandLandmarker = {async createFromOptions(files, options) { window.finder = {files, options, times: []}; return {detectForVideo(picture, at) {
-    finder.times.push(at);
+FINDER_JS = """export const HandLandmarker = {async createFromOptions(files, options) {
+    const here = window.finder = {files, options, times: [], closed: 0};
+    (window.finders ??= []).push(here);
+    if(window.deferHandDetector)await new Promise(resolve=>window.finishHandDetector=resolve);
+    return {close(){here.closed++;},detectForVideo(picture, at) {
+    here.times.push(at);
     const hands = [window.palm ?? []].flat();
     return {handedness: hands.map(({side = "Left"}) => [{categoryName: side, score: .97}]), landmarks: hands.map(({x, y, shut}) => {
         const put = (dx, dy) => ({x: 1 - x + dx * .075, y: y + dy * .1, z: 0}), points = Array.from({length: 21}, () => put(0, .8));
@@ -3827,7 +4153,7 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         press.click()   # again, and away from the studio: it stops by itself
         expect(press).to_have_text("🔴 手を見ています（押すと止まる）")
         page.evaluate("location.hash = 'home'")
-        page.wait_for_function("air.tracks.length === 2 && air.tracks.every(track => track.readyState === 'ended')")
+        page.wait_for_function("air.tracks.length === 2 && air.tracks.every(track => track.readyState === 'ended') && finders.length===2 && finders.every(one=>one.closed===1)")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1") and not errors, errors
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
         name = f"model-air-{width}"
@@ -5523,6 +5849,100 @@ def test_molecule_viewer_reports_no_webgl_without_raw_exception(molecule_chromiu
           document.body.append(probe); const color = getComputedStyle(probe).color; probe.remove(); return color; }""")
         assert status.evaluate("el=>getComputedStyle(el).color") != muted
         assert view.evaluate("el=>getComputedStyle(el).color") != muted
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_molecule_camera_turns_view_without_changing_model(molecule_chromium, width):
+    """Real 3Dmol and camera session; only the camera stream and detector answers are synthetic."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=width < 500, is_mobile=width < 500) as context:
+        page = context.new_page()
+        page.add_init_script(f"({AIR_JS})()")
+        page.route("**/vendor/hand-landmarker/vision_bundle.mjs", lambda route: route.fulfill(content_type="text/javascript", body=FINDER_JS))
+        errors, requested = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: requested.append(request.url))
+        page.goto(f"{origin}/tools/#molecule")
+        press, view = page.locator("#molecule-air-press"), page.locator("#molecule-view")
+        expect(press).to_be_disabled()
+        assert not page.evaluate("air.asked.length") and not any("hand-landmarker" in url for url in requested)
+        xyz = b"3\nSynthetic asymmetric molecule\nC 0 0 0\nN 1.25 0 0\nO 0 1.32 0\n"
+        page.locator("#molecule-file").set_input_files({"name":"sample.xyz","mimeType":"chemical/x-xyz","buffer":xyz})
+        expect(view).to_have_attribute("data-atoms","3")
+        expect(press).to_be_enabled()
+        assert not any("hand-landmarker" in url for url in requested)
+        # Observe the actual viewer instance using its pinned public prototype.
+        page.evaluate("""async origin => {
+          const {GLViewer}=await import(origin+"/tools/vendor/3dmol.mjs"), rotate=GLViewer.prototype.rotate;
+          GLViewer.prototype.rotate=function(...args){window.actualMolecule=this;return rotate.apply(this,args);};
+        }""", origin)
+        view.focus(); page.keyboard.press("ArrowRight")
+        snapshot=lambda:page.evaluate("actualMolecule.getView()")
+        model=lambda:page.evaluate("actualMolecule.getModel().selectedAtoms({}).map(a=>[a.elem,a.x,a.y,a.z,a.bonds,a.bondOrder])")
+        before=snapshot(); atoms=model(); requested.clear()
+
+        # A pending detector must close on OFF even before camera permission is requested.
+        page.evaluate("window.deferHandDetector=true")
+        press.click(); page.wait_for_function("typeof finishHandDetector==='function'")
+        assert not page.evaluate("air.asked.length")
+        press.click(); page.evaluate("deferHandDetector=false;finishHandDetector()")
+        page.wait_for_function("finders[0].closed===1")
+        assert not page.evaluate("air.asked.length")
+        expect(press).to_have_attribute("aria-pressed","false")
+
+        press.click()
+        expect(page.locator("#molecule-air-out")).to_contain_text("つま")
+        assert page.evaluate("finders.length===2 && finder.options.numHands===2 && air.asked.length===1")
+        assert page.evaluate("document.querySelectorAll('video').length===0")
+        assert all(url.startswith(origin) for url in page.evaluate("[...Object.values(finder.files),finder.options.baseOptions.modelAssetPath]"))
+        def hands(*values):
+            items=[dict(x=x,y=y,shut=shut,side=side) for x,y,shut,side in values]
+            page.evaluate("hands=>window.palm=hands",items)
+            before=page.evaluate("finder.times.length")
+            page.wait_for_function("n=>finder.times.length>=n+4",arg=before)
+        left=lambda x,y,shut=False:(x,y,shut,"Left")
+        right=lambda x,y,shut=False:(x,y,shut,"Right")
+        hands(left(.40,.40)); hands(left(.40,.40,True))
+        for x in (.43,.46,.49,.52):hands(left(x,.44,True))
+        assert snapshot()!=before
+        hands(left(.52,.44)); committed=snapshot()
+        assert model()==atoms
+
+        # Move the already-open hand continuously to the next grip; a large teleport is intentionally loss.
+        for x,y in ((.48,.42),(.44,.40),(.40,.38),(.38,.36)):hands(left(x,y))
+        hands(left(.38,.36),right(.67,.36));hands(left(.38,.36,True),right(.67,.36))
+        hands(left(.38,.36,True),right(.67,.36,True))
+        for x,y in ((.70,.37),(.73,.39),(.76,.41),(.79,.43)):hands(left(.38,.36,True),right(x,y,True))
+        assert snapshot()[3]!=committed[3] and snapshot()[4:]!=committed[4:]
+        hands(left(.38,.36),right(.79,.43)); committed=snapshot()
+        assert model()==atoms
+
+        # Foreign-only open result during a hold cancels, never commits an old view change.
+        hands(left(.40,.40));hands(left(.40,.40,True));hands(left(.46,.43,True))
+        assert snapshot()!=committed
+        hands(right(.46,.43))
+        page.wait_for_timeout(600)
+        assert snapshot()==pytest.approx(committed) and model()==atoms
+
+        # Touch/mouse retains 3Dmol's native input and ends the camera mode.
+        page.evaluate("window.palm=[]")
+        view.scroll_into_view_if_needed(); box=view.bounding_box(); x,y=box["x"]+box["width"]*.5,box["y"]+box["height"]*.5
+        if width<500:
+            cdp=context.new_cdp_session(page)
+            cdp.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":x,"y":y}]})
+            cdp.send("Input.dispatchTouchEvent",{"type":"touchMove","touchPoints":[{"x":x+45,"y":y+20}]})
+            cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+        else:
+            page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+45,y+20,steps=5);page.mouse.up()
+        expect(press).to_have_attribute("aria-pressed","false")
+        page.wait_for_function("finders[1].closed===1 && air.tracks.every(t=>t.readyState==='ended')")
+        assert snapshot()!=committed and model()==atoms
+        press.click();expect(page.locator("#molecule-air-out")).to_contain_text("つま")
+        assert all(url.startswith(origin) or url.startswith("data:") or url.startswith("blob:") for url in requested)
+        page.evaluate("location.hash='#home'")
+        page.wait_for_function("finders[2].closed===1 && air.tracks.every(t=>t.readyState==='ended')")
+        assert not errors,errors
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")
