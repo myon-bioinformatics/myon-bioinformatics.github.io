@@ -998,6 +998,10 @@ const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, th
     }
     if (tap) { workspace = base; chosen(id); return; }
     if (leaving || !base.room && throws(Math.hypot(vx, vy))) { workspace = base; choose(id); runOp({type: "stow", id}, {syncSource: true}); return; }   // it is kept where it stood
+    // 🔀 Pinched or flicked onto another piece and let go there: the two change places, each keeping its shape,
+    // direction, size and height. A pair that cannot fit in each other's place stays as it stood, with the reason.
+    const partner = dropSwapTarget(base, id, last.look(point));
+    if (partner) { workspace = base; choose(id); runOp({type: "swap", id, other: partner}); return; }
     choose(id);
     const at = back => followRay(base, last, last.look({...point, x: point.x - vx * back, y: point.y - vy * back}), last.first).position;
     const [now, before] = base.room && Math.hypot(vx, vy) > 200 ? [at(0), at(.05)] : [], put = (position, rest = true) => applyWorkspaceOp(workspace, {type: "move", id, position, rest}, {recordHistory: false});

@@ -759,6 +759,16 @@ function pickObject(state, rays) {
   return null;
 }
 
+/** 🔀 Letting go over another piece of the room changes places with it: the partner a drop ray meets, or null. Only room
+ * furniture takes part; the bag, the pan and what is cooked in it keep their own gestures. Shapes stay object-local and
+ * the swap itself keeps each piece's direction, size and height, so only the two places change. */
+function dropSwapTarget(state, id, ray) {
+  const held = state?.room && findObj(state, id), play = kind => !["bag", "pan", "food", "spoon"].includes(kind);
+  if (!held || held.stowed || !play(held.kind) || !ray) return null;
+  const got = pickObject({...state, objects: state.objects.filter(obj => obj.id !== id && play(obj.kind))}, [ray]);
+  return got?.id ?? null;
+}
+
 /** Holding: from the state and the point it was taken at, where a ray carries the object. Seen from above it slides at the height it was taken; seen from
  * the side, in the upright plane that faces the viewer. ``leaving`` says that letting go here puts it away. */
 function followRay(state, {id, at}, {from, way}, first) {
