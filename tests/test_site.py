@@ -2034,6 +2034,52 @@ def test_a_virtual_tool_is_a_solid_that_remembers_what_was_dialled():
     assert got["copies"] == [["物体 1", None, None], ["☎️ 黒電話", "1234567890", "119"], ["☎️ 黒電話 3", "1234567890", ""]]
 
 
+def test_a_furnished_room_keeps_everything_inside_its_walls():
+    """🏠 The manuscript's room: nothing stands in anything else; flicked by chance a piece stops at a wall or its neighbour and never goes further than its speed; two change places;
+    squares, copies and tools find free floor; ↩️ brings back the desk that was there, and a file opens as it was."""
+    import random
+    from scripts import model_studio as model
+    made = model.furniture(PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio"))
+    for piece in made["pieces"]:
+        mesh = piece["mesh"]
+        edges = [(face[n], face[(n + 1) % 3]) for face in zip(mesh["i"], mesh["j"], mesh["k"]) for n in range(3)]
+        assert len(set(edges)) == len(edges) and {(b, a) for a, b in edges} == set(edges), piece["name"]
+    seed = random.Random(20270102)
+    flicks = [[seed.randrange(len(made["pieces"])), *(seed.choice((-1, 1)) * seed.uniform(1, 9) * 10 ** -seed.randint(-1, 2) for _ in range(2)), seed.uniform(-180, 180)] for _ in range(600)]
+    got = workspace_answers("""
+      const room=applyWorkspaceOp(start(),{type:"furnish",...value.made}).state,half=room.room.half,mesh=()=>true,show=state=>JSON.stringify(serializeWorkspace(state));
+      const inside=state=>state.objects.every(o=>o.stowed||boxOf(applyPoseToMesh(o.shape,o.pose)).every(([a,b],n)=>n<2?a>=-half-TOUCH&&b<=half+TOUCH:a>=-TOUCH));
+      const pairs=state=>{const all=standing(state);return all.reduce((sum,a,n)=>sum+all.slice(n+1).filter(b=>overlap(a,b)).length,0)};
+      let walls=true,clear=true,far=0,squares=true,stopped=0,whole=0,settled=0,state=room;
+      for(const [n,vx,vy,turn] of value.flicks){
+        const id=state.objects[n].id,before=state.objects[n].pose.position,end=slideTo(state,id,[vx,vy]),went=[0,1].map(a=>end[a]-before[a]),may=[vx,vy].map(v=>v*GLIDE_S);
+        far=Math.max(far,...went.map((d,a)=>Math.max(Math.abs(d)-Math.abs(may[a]),-d*Math.sign(may[a]))));
+        if(Math.hypot(went[0]-may[0],went[1]-may[1])>.01)stopped++;else whole++;
+        state=applyWorkspaceOp(state,{type:"move",id,position:end}).state;walls&&=inside(state);clear&&=pairs(state)===0;
+        const grid=applyWorkspaceOp(state,{type:"grid",on:true}).state,put=applyWorkspaceOp(grid,{type:"move",id,position:end,rest:true}).state,at=put.objects[n].pose.position,step=gridStep(put);
+const square=at.slice(0,2).every(v=>Math.abs(v/step-Math.round(v/step))<.01);if(square)settled++;
+        squares&&=pairs(put)===0&&inside(put)&&(square||at.every((v,a)=>v===end[a]));
+        walls&&=inside(applyWorkspaceOp(state,{type:"rotate",id,rotation:[0,0,turn]}).state);
+      }
+      const [a,b]=room.objects,swapped=tell(room,"机と椅子を入れ替えて").state,one=tell(room,"椅子と入れ替えて").state,many=[..."12345678"].reduce(s=>{const next=tell(s,"もう1つ");return next.ok?next.state:s},room);
+      const tool=applyWorkspaceOp(room,{type:"add_tool",label:"☎️ 黒電話",dial:"12",shape:sample}).state,file=JSON.parse(show(room)),refused=change=>!validateWorkspaceData({...file,...change},mesh);
+      const shifted=followRay(room,{id:a.id,at:[.9,2.4,.7]},{from:[5,2.4,9],way:[0,0,-1]},{way:[0,0,-1]});
+      console.log(JSON.stringify({start:[inside(room),pairs(room)],walls,clear,far,squares,stopped,whole,settled,
+        swapped:[swapped,one].map(s=>s.objects.slice(0,2).map(o=>o.pose.position)),was:[a,b].map(o=>o.pose.position),alone:[tell(room,"入れ替えて"),tell(room,"机を入れ替えて")].map(got=>got.errorKey),
+        many:[many.objects.length,inside(many),pairs(many),applyWorkspaceOp(many,{type:"add_copy"}).errorKey],tool:[tool.objects.at(-1).pose.scale,inside(tool),pairs(tool)],
+        back:show(applyWorkspaceOp(room,{type:"undo"}).state)===show(start()),again:show(applyWorkspaceOp(applyWorkspaceOp(room,{type:"undo"}).state,{type:"redo"}).state)===show(room),
+        opened:validateWorkspaceData(file,mesh)&&show(hydrateWorkspace(file))===show(room),refused:[{room:null},{room:{half:0,unit:"m"}},{room:{half:3,unit:"km"}},{grid:"yes"},{objects:[{...file.objects[0],paint:"red"}]}].map(refused),
+        pushed:[shifted.leaving,followRay(room,{id:a.id,at:[.9,2.4,.7]},{from:[15,2.4,9],way:[0,0,-1]},{way:[0,0,-1]}).leaving],
+        words:["家具を出して","模様替えして","マス目に合わせて","マス目をやめて"].map(text=>parseWorkspaceCommand(text,room,say).op)}));""", {"made": made, "flicks": flicks})
+    assert [got[key] for key in ("start", "walls", "clear", "squares")] == [[True, 0], True, True, True] and got["far"] < .002
+    assert min(got["stopped"], got["whole"]) > 50 and got["settled"] > 400   # both kinds of ending were met
+    desk, chair = got["was"]
+    assert got["swapped"] == [[[*chair[:2], 0], [*desk[:2], 0]]] * 2 and got["alone"] == ["swap_two"] * 2
+    assert got["many"] == [16, True, 0, "too_many_objects"] and got["tool"] == [.1, True, 0]
+    assert got["back"] and got["again"] and got["opened"] and got["refused"] == [True] * 5 and got["pushed"] == [False, True]
+    assert got["words"] == [{"type": "furnish"}] * 2 + [{"type": "grid", "on": True}, {"type": "grid", "on": False}]
+
+
 def test_every_word_the_studio_offers_is_understood():
     """📨 The box's suggestions and the examples say things the workspace knows."""
     from scripts import model_studio as model

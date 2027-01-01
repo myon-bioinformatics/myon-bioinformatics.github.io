@@ -127,13 +127,14 @@ async function decodeToon(text) {
 const keys = ["type", "x", "y", "z", "i", "j", "k"];
 """ + VALIDATE + r"""
 """ + WORKSPACE_JS + r"""
-let saved, workspace, plotly, webgl, revision = 0, syncingDials = false, resetWorkspaceOnRender = false, drawn, held = null, drag = null, loose = null;
+let saved, workspace, plotly, webgl, revision = 0, syncingDials = false, resetWorkspaceOnRender = false, drawn, held = null, loose = null, gliding = null, here = false, roomUnit = null;
 const [keptWorkspace, keepWorkspace] = keeper("pswb-drafts:myon-portable-model-desk");   // ♻️ the workspace as this browser last had it
 const unit = $("unit"), ground = $("ground"), inspectBtn = $("inspect");
 const saveGlb = $("save-glb"), saveStl = $("save-stl"), saveWs = $("save-workspace"), metrics = $("metrics");
 const stage = $("stage"), stageObjects = $("stage-objects"), stowedTray = $("stowed");
 const poseOut = $("pose-summary"), addObjBtn = $("add-obj"), stowBtn = $("stow");
 const recallBtn = $("recall"), undoBtn = $("undo"), redoBtn = $("redo"), resetBtn = $("reset-pose");
+const hereBtn = $("here"), gridBtn = $("grid");
 const yawInput = $("yaw"), yawOut = $("yaw-out"), scaleInput = $("scale"), scaleOut = $("scale-out");
 const cmdForm = $("cmd-form"), cmdInput = $("cmd"), rotaryPanel = $("rotary-panel");
 const rotaryApply = $("rotary-apply"), dials = [...rotaryPanel.querySelectorAll("[data-dial]")];
@@ -197,7 +198,7 @@ const sayWsMessage = key => {
     redone: "ws_redone", selected: "ws_selected", shape_updated: "ws_shape_updated",
     no_undo: "ws_err_no_undo", no_redo: "ws_err_no_redo", none_stowed: "ws_err_none_stowed",
     already_stowed: "ws_err_already_stowed", too_many_objects: "ws_err_too_many",
-    none_active: "ws_err_none_active",
+    none_active: "ws_err_none_active", furnished: "ws_furnished", swapped: "ws_swapped", swap_two: "ws_err_swap", grid_on: "ws_grid_on", grid_off: "ws_grid_off",
   };
   if (map[key]) say(map[key]);
 };
@@ -235,14 +236,15 @@ function showDial(sel) {
 const SVG_NS = "http://www.w3.org/2000/svg";
 // 👻 Where the object in hand was, whoever holds it (a finger, a mouse, a hand, the room, the wheel or the floor pad); nothing until it has changed.
 function past() {
-  const from = held?.base ? held : drag ?? loose, now = from && workspace?.objects.find(o => o.id === from.id);
-  const pose = now && (from.startPose ?? from.base.objects.find(o => o.id === from.id).pose);
+  const from = held?.base ? held : loose, now = from && workspace?.objects.find(o => o.id === from.id);
+  const pose = now && from.base.objects.find(o => o.id === from.id).pose;
   return pose && !now.stowed && JSON.stringify(pose) !== JSON.stringify(now.pose) ? {...now, pose} : null;
 }
+const zoom = () => WORKSPACE_FLOOR_HALF / floorHalf(workspace);   // the pad's floor is always as wide as the pad shows it
 function outline(obj) {   // seen from above
   const {hull, center} = meshFootprint2d(obj.shape, obj.pose), line = hull.length && document.createElementNS(SVG_NS, hull.length >= 3 ? "polygon" : "polyline");
-  line && line.setAttribute("points", hull.map(([x, y]) => `${roundNum(x, 3)},${roundNum(-y, 3)}`).join(" "));
-  return [line, center];
+  line && line.setAttribute("points", hull.map(([x, y]) => `${roundNum(x * zoom(), 3)},${roundNum(-y * zoom(), 3)}`).join(" "));
+  return [line, center.map(n => n * zoom())];
 }
 function paintStage() {
   if (!workspace || !stageObjects) return;
@@ -260,7 +262,7 @@ function paintStage() {
     g.setAttribute("role", "button");
     g.setAttribute("tabindex", "0");
     g.setAttribute("aria-label", obj.label);
-    if (line) g.appendChild(line);
+    if (line) { if (obj.paint && obj.id !== workspace.selected) line.style.stroke = obj.paint; g.appendChild(line); }
     const label = document.createElementNS(SVG_NS, "text");
     label.setAttribute("x", String(roundNum(center[0], 3)));
     label.setAttribute("y", String(roundNum(-center[1], 3)));
@@ -288,7 +290,9 @@ function paintStage() {
   recallBtn.disabled = stowed.length === 0;
   undoBtn.disabled = workspace.history.length === 0;
   redoBtn.disabled = !workspace.future?.length;
-  if (!held && !drag) keepWorkspace(JSON.stringify(serializeWorkspace(workspace)));
+  gridBtn.setAttribute("aria-pressed", String(Boolean(workspace.grid)));
+  if ((workspace.room?.unit ?? null) !== roomUnit) { roomUnit = workspace.room?.unit ?? null; unit.value = roomUnit ?? "mm"; }   // 📏 a room is in metres, for its size in AR
+  if (!held && !gliding) keepWorkspace(JSON.stringify(serializeWorkspace(workspace)));
   const sel = selectedObj();
   if (sel) {
     const [px, py, pz] = sel.pose.position;
@@ -319,7 +323,7 @@ function drawWorkspace3d(startedAt = revision, space) {
   })();
 }
 const lens = () => view._fullLayout?.scene?._scene;
-const paintOf = obj => obj.id === workspace.selected ? "#3b82a0" : "#6b7280";
+const paintOf = obj => obj.id === workspace.selected ? "#3b82a0" : obj.paint ?? "#6b7280";
 let eye;
 async function drawOnce(startedAt, space) {
   if (!workspace) return "unavailable";
@@ -576,6 +580,21 @@ save.addEventListener("click", async event => {
   downloadText(...text === null ? ["mesh3d.json", JSON.stringify(data, null, 2) + "\n"] : ["mesh3d.toon", text, "text/plain"]);
 });
 addObjBtn.addEventListener("click", () => runOp({type: "add_copy"}));
+// 🏠 The manuscript's room and furniture, as one step; pressed again it is the first arrangement once more.
+function furnish() {
+  if (inRoom) { say("ws_err_in_room"); return {ok: false}; }   // its size there was settled when the floor was put down
+  return runOp({type: "furnish", ...input.furniture}, {syncSource: true});
+}
+$("furnish").addEventListener("click", furnish);
+gridBtn.addEventListener("click", () => workspace && runOp({type: "grid", on: !workspace.grid}));
+// 👆 A place in two taps, without dragging: the selected object goes to the spot of the pad touched next, or changes places with the object touched next.
+const arm = on => { here = on; hereBtn.setAttribute("aria-pressed", String(on)); };
+hereBtn.addEventListener("click", () => { if (!workspace) return; settle(); arm(!here); say(here ? "ws_here_on" : "ws_here_off"); });
+function chosen(id) {
+  if (!here || id === workspace.selected) return runOp({type: "select", id});
+  arm(false);
+  return runOp({type: "swap", id: workspace.selected, other: id});
+}
 stowBtn.addEventListener("click", () => runOp({type: "stow"}));
 recallBtn.addEventListener("click", () => runOp({type: "recall_all"}));
 undoBtn.addEventListener("click", () => runOp({type: "undo"}));
@@ -607,6 +626,7 @@ function tell(text) {
   const {ok, op} = parseWorkspaceCommand(text, workspace, input.say, rightward());
   if (!ok) return null;
   if (op.type === "hush") { voice.stop(); return {ok}; }
+  if (op.type === "furnish") return furnish();
   return runOp(op);
 }
 cmdForm.addEventListener("submit", event => {
@@ -635,7 +655,7 @@ const showVoice = state => {
 const quote = (key, text) => { heardOut.textContent = words[key].replace("{text}", () => text); };
 function obey(texts, generation) {
   if (generation !== voiceGeneration || voice.state !== "live" || !voiceBar.isConnected || voiceBar.ownerDocument.hidden || voiceBar.closest("[hidden]")) return;
-  if (held || drag) { setTimeout(obey, 200, texts, generation); return; }   // ✋ the hand finishes first
+  if (held) { setTimeout(obey, 200, texts, generation); return; }   // ✋ the hand finishes first
   if (!texts.some(text => [...text].length <= 24 && tell(text))) quote("voice_lost", texts[0]);   // a long sentence is talk, not a command
 }
 const voice = voiceSession({root: voiceBar, changed: showVoice, heard(texts, final, origin) { quote("voice_heard", texts[0]); if (final && origin === "final") obey(texts, voiceGeneration); }});
@@ -664,17 +684,14 @@ rotaryApply.addEventListener("click", () => {
   if (!sel) return;
   runOp({type: "rotate", rotation: [sel.pose.rotation[0], sel.pose.rotation[1], Number(raw)]});
 });
-// Direct pointer drag on the SVG floor pad (single-state live pose update + outer-rim stow).
-const clientToWorldXY = event => {
-  const r = stage.getBoundingClientRect();
-  return [
-    ((event.clientX - r.left) / r.width) * 20 - 10,
-    10 - ((event.clientY - r.top) / r.height) * 20,
-  ];
+// 🗺️ The floor pad is the same desk seen from straight above: a point of it is a ray downwards, for the same hand as the 3D view's (below).
+const padAt = ({x, y}) => {
+  const {width, height} = stage.getBoundingClientRect();
+  return [(x / width * 20 - 10) / zoom(), (10 - y / height * 20) / zoom()];
 };
-// The marker and pointer use the same forgiving floor hit test.
+// The marker and the hand on the pad use the same forgiving floor hit test.
 function floorHit(wx, wy) {
-  let id, best = 2.6;
+  let id, best = 2.6 / zoom();
   for (const obj of workspace?.objects ?? []) {
     if (obj.stowed) continue;
     const [cx, cy] = meshFootprint2d(obj.shape, obj.pose).center;
@@ -683,100 +700,24 @@ function floorHit(wx, wy) {
   }
   return id;
 }
-stage.addEventListener("pointerdown", event => {
-  if (event.button || !workspace) return;
-  const [wx, wy] = clientToWorldXY(event);
-  const id = event.target.closest?.("[data-model-obj]")?.dataset.modelObj ?? floorHit(wx, wy);
-  if (!id) return;
-  const obj = workspace.objects.find(o => o.id === id);
-  if (!obj || obj.stowed) return;
-  event.preventDefault();
-  drag = {
-    pointerId: event.pointerId,
-    id,
-    startWorld: [wx, wy],
-    startPose: clonePose(obj.pose),
-    space: viewRoom(workspace),
-    history: pushHistory(workspace),
-    moved: false,
-    stowArmed: false,
-  };
-  if (workspace.selected !== id) {
-    workspace = {...workspace, selected: id};
-    syncSourceFromSelected();
-  }
-  stage.dataset.dragging = "true";
-  stage.setPointerCapture?.(event.pointerId);
-  paintStage();
+stage.addEventListener("click", event => {   // 👆 an empty spot: what was held or tapped is the hand's
+  if (!here || padHand.took) return;
+  const box = stage.getBoundingClientRect(), to = padAt({x: event.clientX - box.left, y: event.clientY - box.top}), sel = selectedObj();
+  if (to.some(n => Math.abs(n) > floorHalf(workspace))) return;
+  const {center} = meshFootprint2d(sel.shape, sel.pose);
+  arm(false); runOp({type: "move", position: to.map((n, a) => sel.pose.position[a] + n - center[a]), rest: true});
 });
-stage.addEventListener("pointermove", event => {
-  if (!drag || event.pointerId !== drag.pointerId || !workspace) return;
-  const [wx, wy] = clientToWorldXY(event);
-  const dx = wx - drag.startWorld[0], dy = wy - drag.startWorld[1];
-  if (Math.hypot(dx, dy) > 0.08) drag.moved = true;
-  const nx = drag.startPose.position[0] + dx;
-  const ny = drag.startPose.position[1] + dy;
-  const obj = workspace.objects.find(o => o.id === drag.id);
-  if (!obj) return;
-  drag.stowArmed = Math.abs(wx) > WORKSPACE_FLOOR_HALF || Math.abs(wy) > WORKSPACE_FLOOR_HALF ||
-    Math.abs(nx) > WORKSPACE_FLOOR_HALF || Math.abs(ny) > WORKSPACE_FLOOR_HALF;
-  stage.dataset.stowArmed = drag.stowArmed ? "true" : "false";
-  obj.pose.position = [
-    clampNum(roundNum(nx, 2), -9.2, 9.2),
-    clampNum(roundNum(ny, 2), -9.2, 9.2),
-    drag.startPose.position[2],
-  ];
-  clearMetrics();
-  paintStage();
-  drawWorkspace3d(revision, drag.space).catch(() => {});
-});
-const finishDrag = event => {
-  if (!drag || event.pointerId !== drag.pointerId || !workspace) return;
-  const done = drag;
-  drag = null;
-  delete stage.dataset.dragging;
-  delete stage.dataset.stowArmed;
-  const obj = workspace.objects.find(o => o.id === done.id);
-  if (!obj) return;
-  if (!done.moved) {
-    drawWorkspace3d(revision).catch(() => {});
-    say("ws_selected");
-    return;
-  }
-  if (done.stowArmed) {
-    // Preserve pre-drag floor position so "戻ってきて" returns the object onto the floor.
-    obj.pose = done.startPose;
-    workspace = {...workspace, history: done.history};
-    const result = applyWorkspaceOp(workspace, {type: "stow", id: done.id}, {recordHistory: false});
-    if (result.ok) {
-      workspace = result.state;
-      syncSourceFromSelected();
-      paintStage();
-      drawWorkspace3d(revision).catch(() => {});
-      sayWsMessage(result.messageKey);
-    }
-    return;
-  }
-  obj.pose.position = [
-    clampNum(obj.pose.position[0], -WORKSPACE_FLOOR_HALF, WORKSPACE_FLOOR_HALF),
-    clampNum(obj.pose.position[1], -WORKSPACE_FLOOR_HALF, WORKSPACE_FLOOR_HALF),
-    done.startPose.position[2],
-  ];
-  workspace = {...workspace, history: done.history};
-  paintStage();
-  drawWorkspace3d(revision).catch(() => {});
-  say("ws_moved");
-};
-for (const kind of ["pointerup", "pointercancel", "lostpointercapture"]) {
-  stage.addEventListener(kind, finishDrag);
-}
 stage.addEventListener("keydown", event => {
-  const node = event.target.closest?.("[data-model-obj]");
-  if (!node || !workspace) return;
-  if (event.key === "Enter" || event.key === " ") {
-    event.preventDefault();
-    runOp({type: "select", id: node.dataset.modelObj});
-  }
+  const id = event.target.closest?.("[data-model-obj]")?.dataset.modelObj;
+  if (!id || !workspace) return;
+  const way = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]}[event.key];
+  if (event.key === "Escape") { if (here) { arm(false); say("ws_here_off"); } return; }
+  if (!way && !["Enter", " ", "Delete", "Backspace"].includes(event.key)) return;
+  event.preventDefault();
+  if (way) { choose(id); runOp({type: "move", id, relative: true, position: way.map(n => n * gridStep(workspace))}); }
+  else if (event.key === "Enter" || event.key === " ") chosen(id);
+  else runOp({type: "stow", id}, {syncSource: true});
+  (stageObjects.querySelector(`[data-model-obj="${CSS.escape(id)}"]`) ?? recallBtn).focus();   // the pad was drawn anew
 });
 // ✋ A point of the 3D view becomes rays into the workspace: the point itself, then a ring around it, so a rough touch still takes what is beside it.
 function sight() {
@@ -806,45 +747,82 @@ function choose(id) {   // the held object becomes the selected one, and its sha
   workspace = {...workspace, selected: id};
   syncSourceFromSelected();
 }
+// 💨 Where a flicked object comes to rest is settled before it starts, so whatever is done next finds it there.
+const land = () => { if (!gliding) return; clearTimeout(gliding.timer); const {end} = gliding; gliding = null; live(end); };
+function glide(id, end) {
+  const [from, to] = [workspace, end].map(state => state.objects.find(o => o.id === id).pose.position), begun = performance.now(), space = viewRoom(end);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || Math.hypot(to[0] - from[0], to[1] - from[1]) < 0.01) return live(end);
+  const step = () => {
+    const part = 1 - Math.exp((begun - performance.now()) / (1000 * GLIDE_S));
+    if (part > 0.99) return land();
+    gliding = {end, timer: setTimeout(step, 16)};
+    live({...end, objects: end.objects.map(o => o.id === id ? {...o, pose: {...o.pose, position: from.map((n, a) => n + (to[a] - n) * part)}} : o)}, space);
+  };
+  step();
+}
 let over = null, settling;
-const settle = () => { clearTimeout(settling); if (!loose) return; const {id, scale} = loose; loose = held = null; choose(id); paintStage(); drawWorkspace3d(revision).catch(() => {}); say(scale ? "ws_scaled" : "ws_rotated"); };
-const boundHand = bindHand(view, {
+const settle = () => { land(); clearTimeout(settling); if (!loose) return; const {id, scale} = loose; loose = held = null; choose(id); paintStage(); drawWorkspace3d(revision).catch(() => {}); say(scale ? "ws_scaled" : "ws_rotated"); };
+// ✋ One way of holding for every surface. A surface says how a point becomes a ray (look), what a rough touch means (near), what lies outside it (out), how it shows
+// that letting go puts the object away (mark), and whether a throw does the same (throws).
+const holding = ({look: seen, near = () => null, out, mark, throws}) => ({
+  took: false,
   grab(point) {
+    this.took = false;
+    if (!workspace || held?.base) return false;   // the other surface's hand has it
     settle();
-    const look = inRoom?.look ?? sight(), got = under(look, point);
+    const look = seen(), got = look && (under(look, point) ?? near(point));
     if (!got) return false;
     held = {...got, look, base: workspace, first: look(point), space: viewRoom(workspace), leaving: false};
-    return true;
+    return this.took = true;
   },
   move(point) {
-    const {position, leaving} = followRay(held.base, held, held.look(point), held.first), {width, height} = view.getBoundingClientRect();
-    held.leaving = leaving || !inRoom && (point.x < 0 || point.y < 0 || point.x > width || point.y > height);
-    if (view.hasAttribute("data-leaving") !== held.leaving) { view.toggleAttribute("data-leaving", held.leaving); say(held.leaving ? "ws_let_go" : "ws_held"); }
+    const {position, leaving} = followRay(held.base, held, held.look(point), held.first), away = out(point, position, leaving);
+    if (held.leaving !== away) { held.leaving = away; mark(away); say(away ? "ws_let_go" : "ws_held"); }
     if (position) live(applyWorkspaceOp(held.base, {type: "move", id: held.id, position}).state, held.space);
   },
   spread({scale, turn}) { live(resized(held.base, held.id, scale, turn), held.space); },
-  drop({vx, vy, tap}) {
-    const {id, base, leaving} = held; held = null;
-    view.removeAttribute("data-leaving");
-    if (tap) { workspace = base; runOp({type: "select", id}); return; }
-    if (leaving || Math.hypot(vx, vy) > Math.max(1000, 2.5 * view.clientWidth)) { workspace = base; choose(id); runOp({type: "stow", id}, {syncSource: true}); return; }   // it is kept where it stood
-    choose(id); live(workspace); say("ws_moved");
+  drop({vx, vy, tap, ...point}) {
+    const last = held, {id, base, leaving} = held; held = null;
+    mark(false);
+    if (tap) { workspace = base; chosen(id); return; }
+    if (leaving || !base.room && throws(Math.hypot(vx, vy))) { workspace = base; choose(id); runOp({type: "stow", id}, {syncSource: true}); return; }   // it is kept where it stood
+    choose(id);
+    const at = back => followRay(base, last, last.look({...point, x: point.x - vx * back, y: point.y - vy * back}), last.first).position;
+    const [now, before] = base.room && Math.hypot(vx, vy) > 200 ? [at(0), at(.05)] : [], put = position => applyWorkspaceOp(workspace, {type: "move", id, position, rest: true}, {recordHistory: false}).state;
+    const stood = workspace.objects.find(o => o.id === id).pose.position;
+    if (now && before) { glide(id, put(slideTo(workspace, id, now.map((n, a) => (n - before[a]) / .05)))); say("ws_slid"); return; }
+    live(put(stood)); say("ws_moved");
   },
-  cancel() { const {base} = held; held = null; view.removeAttribute("data-leaving"); live(base); },
+  cancel() { const {base} = held; held = null; mark(false); live(base); },
+});
+const boundHand = bindHand(view, Object.assign(holding({
+  look: () => inRoom?.look ?? sight(),
+  out(point, position, leaving) { const {width, height} = view.getBoundingClientRect(); return leaving || !inRoom && (point.x < 0 || point.y < 0 || point.x > width || point.y > height); },
+  mark: on => view.toggleAttribute("data-leaving", on),
+  throws: speed => speed > Math.max(1000, 2.5 * view.clientWidth),
+}), {
   over(point) { const got = !held?.look && under(sight(), point); if (got && got.id !== over) { settle(); over = got.id; } return Boolean(got); },
   nudge({scale, turn}) {   // one turn of the wheel is one step back
     loose ??= {id: over, base: workspace, scale: 1, turn: 0}; held = {}; loose.scale *= scale; loose.turn += turn;
     live(resized(loose.base, loose.id, loose.scale, loose.turn));
     clearTimeout(settling); settling = setTimeout(settle, 300);
   },
+}));
+const padHand = holding({
+  look: () => ({x, y}, dx = 0, dy = 0) => ({from: [...padAt({x: x + dx, y: y + dy}), 1000], way: [0, 0, -1]}),
+  near(point) { const at = padAt(point), id = !here && floorHit(...at); return id ? {id, at: [...at, 0]} : null; },
+  out(point, position) { const half = floorHalf(workspace); return [...padAt(point), ...workspace.room ? [] : position.slice(0, 2)].some(n => Math.abs(n) > half); },
+  mark: on => { stage.dataset.stowArmed = String(on); },
+  throws: () => false,
 });
+bindHand(stage, padHand);
 
 // The optional camera contributes only an explicitly paired marker position.
 // It never presents a video or stores a marker/frame in the workspace or share history.
 const markerBox = $("marker"), markerMake = $("marker-make"), markerStart = $("marker-start"), markerStop = $("marker-stop");
 const markerStatus = $("marker-status"), markerDot = $("marker-point");
 let markerToken = null, markerTarget = null, markerLocate = null, markerEpoch = 0, markerTimer, markerSeen = false;
-const markerTracker = trackedHand(boundHand.hand, {project: p => ({x: p.x * 20 - 10, y: 10 - p.y * 20})});
+const markerTracker = trackedHand(boundHand.hand, {project: p => { const {width, height} = stage.getBoundingClientRect(), [x, y] = padAt({x: p.x * width, y: p.y * height}); return {x, y}; }});
 const targetActive = () => markerBox.open && markerBox.isConnected && !document.hidden && Boolean(markerTarget &&
   workspace === markerTarget.state && selectedObj()?.id === markerTarget.id && !selectedObj()?.stowed);
 function markerUI(message) {
@@ -907,7 +885,7 @@ markerMake.addEventListener("click", async () => {
 });
 markerStart.addEventListener("click", async () => {
   const selected = selectedObj();
-  if (!markerToken || !selected || selected.stowed || held || drag || markerTarget) return markerUI("marker_select");
+  if (!markerToken || !selected || selected.stowed || held || markerTarget) return markerUI("marker_select");
   markerTarget = {state: workspace, id: selected.id}; markerSeen = false;
   markerTracker.start();
   if (!markerTracker.armSweep({
@@ -1115,6 +1093,32 @@ def tool_mesh(size, face, around=16):
     return {"type": "mesh3d", **{axis: [round(point[n], 4) for point in points] for n, axis in enumerate("xyz")}, **{key: [one[n] for one in faces] for n, key in enumerate("ijk")}}
 
 
+def parts_mesh(parts, around=12):
+    """🪑 Furniture from the manuscript's plain parts, each a closed solid of its own standing on ``z``: a box ``w`` × ``d`` × ``h``, or a round one of that width and depth."""
+    points, faces = [], []
+    for part in parts:
+        if min(part["w"], part["d"], part["h"]) <= 0 or part["shape"] not in ("box", "round"):
+            raise ValueError("invalid part")
+        edge = ([(-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)] if part["shape"] == "box"
+                else [(math.cos(math.tau * n / around) / 2, math.sin(math.tau * n / around) / 2) for n in range(around)])
+        start, count = len(points), len(edge)
+        points += [(part["x"] + a * part["w"], part["y"] + b * part["d"], part["z"] + up) for up in (0, part["h"]) for a, b in edge]
+        for n in range(count):
+            after = (n + 1) % count
+            faces += [(start + n, start + after, start + count + after), (start + n, start + count + after, start + count + n)]
+        faces += [face for n in range(1, count - 1) for face in ((start, start + n + 1, start + n), (start + count, start + count + n, start + count + n + 1))]
+    return {"type": "mesh3d", **{axis: [round(point[n], 4) for point in points] for n, axis in enumerate("xyz")}, **{key: [one[n] for one in faces] for n, key in enumerate("ijk")}}
+
+
+def furniture(data):
+    """🏠 The room and its pieces as the page takes them: the manuscript's ``room``, ``furniture`` (where each stands) and ``parts`` (what it is made of)."""
+    made = {piece["id"] for piece in data["furniture"]}
+    if {part["of"] for part in data["parts"]} != made:
+        raise ValueError("every part belongs to a piece, and every piece has parts")
+    return {"room": data["room"], "pieces": [{**{key: piece[key] for key in ("name", "paint", "x", "y", "turn")}, "mesh": parts_mesh([part for part in data["parts"] if part["of"] == piece["id"]])}
+                                             for piece in data["furniture"]]}
+
+
 def model_panel(ui):
     """One joined panel: the manuscript orders real regions; Plotly and the editor keep their existing behavior."""
     from pswlib import shared as _psw_shared
@@ -1183,7 +1187,7 @@ def model_panel(ui):
     }) + board + '<noscript><p>{noscript}</p></noscript></main>'.format_map(values)
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
         "./vendor/plotly.js", SCRIPT, data={"words": words, "samples": samples, "say": data["say"],
-              "tools": [{"name": tool["name"], "dial": tool["dial"], "mesh": tool_mesh([tool[axis] for axis in "xyz"], tool["face"])} for tool in data["tools"]]})
+              "tools": [{"name": tool["name"], "dial": tool["dial"], "mesh": tool_mesh([tool[axis] for axis in "xyz"], tool["face"])} for tool in data["tools"]], "furniture": furniture(data)})
     chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
     page = psw_page.render_document(
         title=title,
