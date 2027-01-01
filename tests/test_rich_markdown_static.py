@@ -160,7 +160,10 @@ def test_clock_observation_uses_existing_toon_html_and_terminal_owners():
               + '"\n  timezone: Asia/Kathmandu\n```').lstrip()
     html = RICH.render_fragment(source, build_time={})
     assert 'class="dragowing-figure"' in html
-    assert re.search(r'<figure class="dragowing-figure"[^>]*><svg ', html)
+    assert re.search(r'<figure class="dragowing-figure"[^>]*data-figure-display="fit"[^>]*><label class="ui-figure-size">.*?</label><svg ', html, re.S)
+    native = RICH.render_fragment(source, build_time={}, figure_display="native")
+    assert re.search(r'<figure class="dragowing-figure"[^>]*><svg ', native) and 'ui-figure-size' not in native
+    assert re.search(r"<svg .*?</svg>", html, re.S).group() == re.search(r"<svg .*?</svg>", native, re.S).group()
     assert stamp + ' Asia/Kathmandu' in html
     assert moving(html) == []
     plain = RICH.render_terminal(source, color=False, width=24)

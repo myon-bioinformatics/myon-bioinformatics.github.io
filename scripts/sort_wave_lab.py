@@ -100,7 +100,8 @@ def _replay_section(identifier, algorithm, words, cards, trace, result):
     from scripts.cli_support import rich_markdown as rich
 
     source = ":::cards " + algorithm + "\n" + "\n---\n".join(cards) + "\n:::"
-    fragment = rich.figure_css_once(rich.render_fragment(source, build_time={}, raw_html=True))
+    # The replay owns an already-localized native-width card strip; leave its existing controls and geometry unchanged.
+    fragment = rich.figure_css_once(rich.render_fragment(source, build_time={}, raw_html=True, figure_display="native"))
     # 🌐 the renderer shows an inline tag as text; those _replay_word wrote (their words escaped there) become elements again
     fragment = re.sub(r'&lt;span (data-texts="[^"<>]*")&gt;(.*?)&lt;/span&gt;', r'<span \1>\2</span>', fragment)
     return (f'<details id="pyramid-{identifier}-replay" name="pyramid-replays"><summary>{_replay_word(words, identifier + "_open")}</summary>'
