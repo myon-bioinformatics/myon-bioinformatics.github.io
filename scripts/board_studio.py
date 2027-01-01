@@ -26,9 +26,20 @@ def initial_record():
 
 
 def _board(record: Any):
-    if (not isinstance(record, dict) or set(record) != {'schema','board','turn'}
+    if (not isinstance(record, dict) or not {'schema','board','turn'} <= set(record) <= {'schema','board','turn','clock','ended'}
             or record['schema'] != 'manual-board/1' or record['turn'] not in ('white','black')):
         raise ValueError('invalid manual-board/1 record')
+    ended = record.get('ended', False)
+    if type(ended) is not bool or ('ended' in record and not ended):
+        raise ValueError('invalid board finish state')
+    if 'clock' in record:
+        clock = record['clock']
+        if (not isinstance(clock, dict) or set(clock) != {'initial_ms','white_ms','black_ms'}
+                or any(type(value) is not int for value in clock.values())
+                or not 60_000 <= clock['initial_ms'] <= 3_600_000
+                or any(not 0 <= clock[side + '_ms'] <= clock['initial_ms'] for side in ('white','black'))
+                or (not ended and min(clock['white_ms'],clock['black_ms']) == 0)):
+            raise ValueError('invalid board time budget')
     board = PlacementBoard.from_record(record['board'])
     if (board.width, board.height, board.templates) != (8, 8, TEMPLATES) or len(board.placements) > 32:
         raise ValueError('invalid board dimensions or piece templates')
@@ -56,6 +67,7 @@ def shown(record):
 
 def act(record, op, id=None, row=None, column=None, target=None):
     board = _board(record)
+    if record.get('ended'): raise ValueError('finished board')
     if op == 'move': board = board.move(id,row,column)
     elif op == 'swap': board = board.swap(id,target)
     elif op == 'replace': board = board.replace_at(id,target)
@@ -106,6 +118,7 @@ def python_sources():
 CSS = '''#model-board{min-width:0;margin-block:1rem}#model-board .board-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#model-board :is(.ui-button,.ui-input){min-height:44px;max-width:100%;min-width:0}#model-board-view svg{width:min(100%,320px);height:auto;color:#161616;margin:auto;touch-action:manipulation}#model-board-view rect{cursor:pointer}#model-board-view .selected{stroke:#066;stroke-width:.08px}#model-board-status{overflow-wrap:anywhere}#model-card-match{min-width:0;margin-top:1rem}#model-card-match .card-hand{display:flex;flex-wrap:wrap;gap:6px;min-width:0}#model-card-match .card-hand button{min-width:44px;min-height:44px;max-width:100%;border-inline-start:6px solid var(--card-color,currentColor);white-space:normal}#model-card-match [data-card-color=red]{--card-color:#b91c1c}#model-card-match [data-card-color=blue]{--card-color:#2563eb}#model-card-match [data-card-color=green]{--card-color:#15803d}#model-card-match [data-card-color=amber]{--card-color:#b45309}#model-card-match [aria-pressed=true]{outline:2px solid var(--ui-accent,currentColor)}'''
 SCRIPT = r'''import {pythonRoom} from "./vendor/pswb/js/async-task.js";
 import {downloadText} from "./vendor/pswb/js/records.js";
+import {deadlineClock,formatCountdown} from "./vendor/pswb/js/deadline-clock.js";
 const root=document.getElementById("model-board");
 const cfg=JSON.parse(root.querySelector("[data-board-config]").textContent),w=cfg.words;
 const $=id=>root.querySelector("#model-board-"+id), controls=[...root.querySelectorAll("[data-board-control]")];
@@ -117,19 +130,108 @@ const mark=()=>{$("view").querySelectorAll("rect").forEach(el=>el.classList.togg
 const turn=()=>{$("turn").textContent=record.turn==="white"?w.board_white:w.board_black;};
 const repaint=()=>{$("from").replaceChildren(new Option(w.board_select,""),...record.board.placements.map(p=>new Option(`${p.variant==='white'?w.board_light:w.board_dark} ${cfg.glyphs[p.template]} ${p.row+1},${p.column+1}`,p.id)));mark();turn();};
 const status=s=>{$("status").textContent=s;};
-function paint(got){record=got.record;$("view").innerHTML=got.svg;selected=null;repaint();}
-async function ask(fn,args,done,feedback={report:status,pending:w.board_pending,ready:w.board_ready,error:w.board_error}){if(busy)return;const mine=++generation;busy=true;controls.forEach(c=>c.disabled=true);renderCards();feedback.report(feedback.pending);try{room??=pythonRoom({runtime:cfg.pyodide,sources:cfg.sources,module:"makimono_pyodide"});if(!room.ready)await room.boot();if(mine!==generation)return;const got=JSON.parse(await room.call("invoke_json",["board_studio",fn,JSON.stringify({args})]));if(mine!==generation)return;done(got);feedback.report(feedback.ready);}catch(error){if(mine===generation)feedback.report(feedback.error);}finally{if(mine===generation){busy=false;controls.forEach(c=>c.disabled=false);renderCards();feedback.settled?.();}}}
-function leave(){generation++;if(room){room.close();room=undefined;}busy=false;controls.forEach(c=>c.disabled=false);status("");concealCards();}
+const activeBudget=()=>record.clock?.[record.turn+"_ms"]??0;
+function expireClock(){
+  if(!record.clock||record.ended)return;
+  record={...record,clock:{...record.clock,[record.turn+"_ms"]:0},ended:true};
+  selected=null;mark();refreshClock();$("clock-status").textContent=w.board_clock_expired;
+}
+let handoffNow=null;
+const clock=deadlineClock({now:()=>handoffNow??performance.now(),onTick:()=>renderClockTimes(),onExpire:expireClock});
+function snapshot(){
+  if(!clock.running)return record;
+  const ms=Math.ceil(clock.remaining());
+  return {...record,clock:{...record.clock,[record.turn+"_ms"]:ms},...(ms===0?{ended:true}:{})};
+}
+function stopTurnClock(){
+  const ms=Math.ceil(clock.pause());
+  if(ms===0){expireClock();return false;}
+  record={...record,clock:{...record.clock,[record.turn+"_ms"]:ms}};return true;
+}
+function pauseClock(){
+  if(clock.running){
+    clock.tick();
+    if(clock.running){
+      if(stopTurnClock())$("clock-status").textContent=w.board_clock_paused;
+    }
+  }
+  refreshClock();
+}
+function renderClockTimes(){
+  const now=snapshot();
+  for(const [id,side] of [["white-time","white"],["black-time","black"]]){
+    const output=$(id),text=now.clock?formatCountdown(Math.ceil(now.clock[side+"_ms"]/1000)):"—";
+    if(output.textContent!==text)output.textContent=text;
+  }
+}
+function refreshClock(){
+  const now=snapshot(),timed=!!now.clock,running=clock.running,ended=!!now.ended;
+  const blocked=ended||(timed&&!running);
+  $("clock-minutes").disabled=busy||timed||ended;
+  $("clock-start").disabled=busy||ended||(!running&&document.hidden);
+  $("clock-start").textContent=running?w.board_clock_pause:timed?w.board_clock_resume:w.board_clock_start;
+  $("finish").disabled=busy||ended;
+  for(const id of ["from","to","move","swap","replace","cancel","turn"])$(id).disabled=busy||blocked;
+  renderClockTimes();
+}
+function startClock(){
+  if(busy||record.ended||document.hidden||!root.open||root.closest("[data-ui-view]")?.hidden)return;
+  if(clock.running){pauseClock();return;}
+  if(!record.clock){
+    const minutes=Number($("clock-minutes").value);
+    if(!Number.isInteger(minutes)||minutes<1||minutes>60){$("clock-status").textContent=w.board_clock_invalid;return;}
+    const ms=minutes*60000;
+    record={...record,clock:{initial_ms:ms,white_ms:ms,black_ms:ms}};
+  }
+  $("clock-status").textContent=w.board_clock_running;clock.start(activeBudget());refreshClock();
+}
+$("clock-start").onclick=startClock;
+$("finish").onclick=()=>{
+  if(busy||record.ended)return;
+  pauseClock();if(record.ended)return;record={...record,ended:true};selected=null;mark();
+  $("clock-status").textContent=w.board_clock_finished;refreshClock();
+};
+document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseClock();else refreshClock();});
+$("turn").addEventListener("keydown",event=>{if(event.repeat&&(event.key==="Enter"||event.key===" "))event.preventDefault();});
+function paint(got){record=got.record;$("view").innerHTML=got.svg;selected=null;repaint();refreshClock();}
+function paintMove(got){
+  clock.tick();
+  if(record.ended){status("");return false;}
+  // The worker's placement result cannot replace the clock state advanced while it ran.
+  paint({...got,record:{...record,board:got.record.board}});
+}
+function paintRestore(got){
+  clock.stop();paint(got);
+  $("clock-status").textContent=record.ended?w.board_clock_finished:record.clock?w.board_clock_paused:"";
+}
+async function ask(fn,args,done,feedback={report:status,pending:w.board_pending,ready:w.board_ready,error:w.board_error}){if(busy)return;const mine=++generation;busy=true;controls.forEach(c=>c.disabled=true);renderCards();feedback.report(feedback.pending);try{room??=pythonRoom({runtime:cfg.pyodide,sources:cfg.sources,module:"makimono_pyodide"});if(!room.ready)await room.boot();if(mine!==generation)return;const got=JSON.parse(await room.call("invoke_json",["board_studio",fn,JSON.stringify({args})]));if(mine!==generation)return;if(done(got)!==false)feedback.report(feedback.ready);}catch(error){if(mine===generation)feedback.report(feedback.error);}finally{if(mine===generation){busy=false;controls.forEach(c=>c.disabled=false);refreshClock();renderCards();feedback.settled?.();}}}
+function leave(){pauseClock();generation++;if(room){room.close();room=undefined;}busy=false;controls.forEach(c=>c.disabled=false);status("");refreshClock();concealCards();}
 for(const event of ["ui-chrome-view","ui-view-loading"])document.addEventListener(event,ev=>{if(ev.detail?.name&&ev.detail.name!=="model-studio")leave();});addEventListener("pagehide",leave);root.addEventListener("toggle",()=>{if(!root.open)leave();});
-function action(op){if(busy||!selected)return;const [r,c]=$("to").value.split(",").map(Number);ask("act",[record,op,selected,r,c,cell(r,c)?.id||null],paint);}
+function action(op){clock.tick();if(busy||record.ended||(record.clock&&!clock.running)||!selected)return;const [r,c]=$("to").value.split(",").map(Number);ask("act",[record,op,selected,r,c,cell(r,c)?.id||null],paintMove);}
 for(let r=0;r<8;r++)for(let c=0;c<8;c++)$("to").add(new Option(`${r+1},${c+1}`,`${r},${c}`));
-$("view").addEventListener("click",event=>{if(busy)return;const hit=event.target.closest("rect[data-grid-row]");if(!hit)return;const r=+hit.dataset.gridRow,c=+hit.dataset.gridColumn,p=cell(r,c);$("to").value=`${r},${c}`;if(!selected){selected=p?.id||null;mark();return;}if(p){if(p.id===selected){selected=null;mark();}else status(w.board_occupied);return;}action("move");});
-$("from").onchange=()=>{selected=$("from").value||null;mark();};
+$("view").addEventListener("click",event=>{clock.tick();if(busy||record.ended||(record.clock&&!clock.running))return;const hit=event.target.closest("rect[data-grid-row]");if(!hit)return;const r=+hit.dataset.gridRow,c=+hit.dataset.gridColumn,p=cell(r,c);$("to").value=`${r},${c}`;if(!selected){selected=p?.id||null;mark();return;}if(p){if(p.id===selected){selected=null;mark();}else status(w.board_occupied);return;}action("move");});
+$("from").onchange=()=>{if(record.ended||(record.clock&&!clock.running))return;selected=$("from").value||null;mark();};
 for(const op of ["move","swap","replace"])$(op).onclick=()=>action(op);
-$("cancel").onclick=()=>{if(busy)return;generation++;selected=null;mark();status("");};$("turn").onclick=()=>{if(busy)return;generation++;record={...record,turn:record.turn==='white'?'black':'white'};selected=null;mark();turn();status("");};
-$("save").onclick=()=>ask("save",[record],text=>downloadText("board.toon",text,"text/plain;charset=utf-8"));
+$("cancel").onclick=()=>{if(busy)return;generation++;selected=null;mark();status("");};$("turn").onclick=event=>{
+  if(busy||record.ended||event.detail>1||(record.clock&&!clock.running))return;
+  // Settle both sides against the one monotonic instant of the explicit press.
+  // The shared clock still owns all deadlines and scheduling.
+  handoffNow=performance.now();
+  try{
+    clock.tick();if(record.ended)return;
+    if(clock.running){
+      // Ignore a second rapid handoff before the new turn has had even one tick.
+      if(activeBudget()-clock.remaining()<250)return;
+      if(!stopTurnClock())return;
+    }
+    generation++;record={...record,turn:record.turn==="white"?"black":"white"};
+    if(record.clock)clock.start(activeBudget());
+    selected=null;mark();turn();status("");refreshClock();
+  }finally{handoffNow=null;}
+};
+$("save").onclick=()=>{clock.tick();ask("save",[snapshot()],text=>downloadText("board.toon",text,"text/plain;charset=utf-8"));};
 $("open").onclick=()=>{if(!busy)$("file").click();};
-$("file").onchange=async()=>{const file=$("file").files[0];$("file").value="";if(!file||busy)return;if(file.size>65536||!file.name.toLowerCase().endsWith(".toon"))return status(w.board_error);const mine=++generation;try{const text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());if(mine===generation&&!busy)ask("restore",[text],paint);}catch(error){if(mine===generation)status(w.board_error);}};
+$("file").onchange=async()=>{const file=$("file").files[0];$("file").value="";if(!file||busy)return;if(file.size>65536||!file.name.toLowerCase().endsWith(".toon"))return status(w.board_error);pauseClock();const mine=++generation;try{const text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());if(mine===generation&&!busy)ask("restore",[text],paintRestore);}catch(error){if(mine===generation)status(w.board_error);}};
 const cardStatus=text=>{cardEl("status").textContent=text;};
 const colorName=color=>w["card_color_"+color];
 const cardName=row=>row.action==="wild"?w.card_action_wild:colorName(row.color)+" "+(row.action?w["card_action_"+row.action.replace("-","_")]:row.number);
@@ -183,7 +285,7 @@ function cardAction(op){
 }
 cardEl("color").onchange=renderCards;
 for(const op of ["new","reveal","hide","discard","draw","pass","cancel"])cardEl(op).onclick=()=>cardAction(op);
-repaint();renderCards();'''
+repaint();refreshClock();renderCards();'''
 
 
 def panel(words):
@@ -212,7 +314,11 @@ def panel(words):
     body = (f'<details id="model-board"><summary>{e("board_title")}</summary><p>{e("board_note")}</p>'
             f'<div id="model-board-view">{shown(record)["svg"]}</div>'
             '<div class="board-controls">'+f'<button type="button" class="ui-button" data-board-control id="model-board-turn">{e("board_white")}</button>'
-            + button('cancel') + button('save') + button('open') + '<input type="file" data-board-control id="model-board-file" accept=".toon" hidden></div>'
+            + button('cancel') + button('finish') + button('save') + button('open') + '<input type="file" data-board-control id="model-board-file" accept=".toon" hidden></div>'
+            '<div class="board-controls">'+f'<label>{e("board_clock_minutes")} <input data-board-control id="model-board-clock-minutes" class="ui-input" type="number" min="1" max="60" step="1" value="5"></label>'
+            + f'<button type="button" class="ui-button" id="model-board-clock-start" data-board-control>{e("board_clock_start")}</button>'+f'<span>{e("board_light")} <output aria-live="off" id="model-board-white-time">—</output></span>'
+            +f'<span>{e("board_dark")} <output aria-live="off" id="model-board-black-time">—</output></span></div>'
+            +'<p id="model-board-clock-status" role="status" aria-live="polite"></p>'
             '<div class="board-controls">'+f'<label>{e("board_from")} <select id="model-board-from" class="ui-input" data-board-control></select></label>'
             +f'<label>{e("board_to")} <select id="model-board-to" class="ui-input" data-board-control></select></label>'
             +button('move')+button('swap')+button('replace')+'</div><p id="model-board-status" role="status" aria-live="polite"></p>'
