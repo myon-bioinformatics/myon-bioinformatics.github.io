@@ -2151,6 +2151,39 @@ console.log(JSON.stringify(tests));""")
     assert got == ["no-pan, invalid file, recall", "intended pan contact, mixed rejection, undo/redo/roundtrip", "unsafe swirl no mutation"]
 
 
+def test_room_pouch_contact_is_only_for_food_and_obeys_slide_and_fit():
+    """The authored tilted kitchen pouch cannot overlap a shaker; ordinary items glide and snap against it."""
+    from scripts import model_studio as model
+    data = PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio")
+    got = workspace_answers("""
+      const box=o=>boxOf(applyPoseToMesh(o.shape,o.pose)),show=state=>JSON.stringify(serializeWorkspace(state));
+      const room=applyWorkspaceOp(start(),{type:"furnish",...value}).state,of=(state,kind)=>state.objects.find(o=>o.kind===kind);
+      const pouch=of(room,"pouch"),salt=of(room,"salt"),tilted=applyWorkspaceOp(room,{type:"rotate",id:pouch.id,rotation:[30,0,0]});
+      const collide=(state,one,other)=>overlap(box(findObj(state,one)),box(findObj(state,other)));
+      const denied=(state,moving,other)=>{
+        const position=findObj(state,other).pose.position,got=applyWorkspaceOp(state,{type:"move",id:moving,position});
+        const file=serializeWorkspace(state);findObj(file,moving).pose.position=position.slice();
+        return [got.ok,got.errorKey,got.state===state,show(got.state)===show(state),!validateWorkspaceData(file,()=>true)];
+      };
+      const reject=[denied(tilted.state,salt.id,pouch.id),denied(tilted.state,pouch.id,salt.id)];
+      // A simple thick pouch makes the swept collision and alternate grid square independently observable.
+      const shape=(r,h)=>({type:"mesh3d",x:[-r,r,r,-r],y:[-r,-r,r,r],z:[0,0,h,h],i:[0],j:[1],k:[2]});
+      const plain=applyWorkspaceOp(start(),{type:"furnish",room:{half:.5,unit:"m"},pieces:[
+        {name:"pouch",kind:"pouch",mesh:shape(.1,.1),x:0,y:0,turn:0},
+        {name:"furniture",mesh:shape(.025,.05),x:.125,y:0,turn:0}]}).state;
+      const [bag,desk]=plain.objects,end=slideTo(plain,desk.id,[-3,0]),slide=applyWorkspaceOp(plain,{type:"move",id:desk.id,position:end,rest:true}),fit=applyWorkspaceOp(plain,{type:"fit",id:desk.id});
+      const food=of(room,"food"),inserted=applyWorkspaceOp(room,{type:"move",id:food.id,position:[-.3,.2,0],rest:true});
+      const closed=applyWorkspaceOp(inserted.state,{type:"zip",to:1}),refuse=applyWorkspaceOp(closed.state,{type:"move",id:food.id,position:[.3,-.3,0],rest:true});
+      const undo=applyWorkspaceOp(closed.state,{type:"undo"}),again=applyWorkspaceOp(undo.state,{type:"redo"});
+      console.log(JSON.stringify({tilted:tilted.ok,reject,slide:[slide.ok,end[0],collide(slide.state,bag.id,desk.id),validRoomLayout(slide.state)],
+        fit:[fit.ok,findObj(fit.state,desk.id).pose.position[0],collide(fit.state,bag.id,desk.id),validRoomLayout(fit.state)],
+        food:[inserted.ok,inPouch(inserted.state,findObj(inserted.state,pouch.id)).some(o=>o.id===food.id),closed.ok,refuse.errorKey,refuse.state===closed.state,show(undo.state)===show(inserted.state),show(again.state)===show(closed.state)]}));
+    """, model.furnished_rooms(data)["kitchen"])
+    assert got["tilted"] and got["reject"] == [[False, "room_space", True, True, True]] * 2
+    assert got["slide"] == [True, .125, False, True] and got["fit"] == [True, .144, False, True]
+    assert got["food"] == [True, True, True, "zip_shut", True, True, True]
+
+
 def test_what_is_in_the_pan_is_cooked_and_nothing_else_is():
     """🍳 The manuscript's kitchen: food thrown over the pan lands in it and never in other food, a carried pan takes it along, the fire reaches only what is inside, stirring
     is quicker and does not burn; each written dish comes of its own food, done, and of no other; ↩️ and a file keep how far it is, and no food is ever lost."""

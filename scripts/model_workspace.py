@@ -260,7 +260,11 @@ const findObj = (state, id) => state.objects.find(o => o.id === (id ?? state.sel
 
 const TOUCH = 0.001;   // closer than positions are rounded: touching, not in each other
 const overlap = (a, b) => a.every(([low, high], axis) => low < b[axis][1] - TOUCH && b[axis][0] < high - TOUCH);
-const standing = (state, but, kind) => state.objects.filter(o => !o.stowed && o.id !== but && o.kind !== "pouch" && (!kind || o.kind !== kind)).map(o => boxOf(applyPoseToMesh(o.shape, o.pose)));
+const standing = (state, but, kind) => {
+  // Food can pass into a pouch; unrelated furniture and tools cannot pass through its occupied space.
+  const food = but !== undefined && findObj(state, but)?.kind === "food";
+  return state.objects.filter(o => !o.stowed && o.id !== but && !(food && o.kind === "pouch") && (!kind || o.kind !== kind)).map(o => boxOf(applyPoseToMesh(o.shape, o.pose)));
+};
 
 /** Room poses stay inside their authored walls and do not interpenetrate.
  * The existing AABB/TOUCH convention is conservative, not a new mesh collision engine. */
@@ -273,7 +277,7 @@ function validRoomLayout(state) {
   const atPan = obj => pan && (obj.kind === "food" || obj.kind === "spoon") &&
     Math.hypot(obj.pose.position[0] - pan.at[0], obj.pose.position[1] - pan.at[1]) <
       (obj.kind === "spoon" ? 1.3 : 1) * pan.r;
-  const cookingContact = (a, b) => a.kind === "pouch" || b.kind === "pouch" || pan && (
+  const cookingContact = (a, b) => a.kind === "pouch" && b.kind === "food" || b.kind === "pouch" && a.kind === "food" || pan && (
     a.id === pan.id && atPan(b) || b.id === pan.id && atPan(a) ||
     atPan(a) && atPan(b) && (a.kind === "food" || b.kind === "food")) ||
     a.kind === "food" && b.kind === "food" && pouches(state).some(pouch => { const kept = inPouch(state, pouch); return kept.includes(a) && kept.includes(b); });
