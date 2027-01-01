@@ -399,6 +399,13 @@ def cmd_pages_clipboard(_args: argparse.Namespace) -> int:
                      " and not (tone_composer_toon or tone_composer_restores_swapped or tone_composer_keeps_whole_draft)")]))
     if "webkit" in browsers:
         selection += " or magsafe_webkit"  # same staged Pages, actual WebKit layout and pointer path
+    shard = os.environ.get("STUDIO_CHROMIUM_SHARD", "all")
+    if shard not in ("all", "model", "rest") or (shard != "all" and browsers != ["chromium"]):
+        raise ValueError("Chromium shard must select model/rest on Chromium only")
+    if shard != "all":
+        # One existing collection split by complementary predicates, not two maintained test lists.
+        predicate = "(molecule or model_studio)"
+        selection = f"({selection}) and {'not ' if shard == 'rest' else ''}{predicate}"
     _run([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", *durations, *workers, "-k", selection])
     return 0
 

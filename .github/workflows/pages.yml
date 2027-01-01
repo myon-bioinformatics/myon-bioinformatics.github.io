@@ -304,8 +304,8 @@ jobs:
         with:
           name: ${{ format('github-pages-{0}', github.run_attempt) }}
 
-  # 📋 tests/studio_routes_browser.py on the staged site (Python Playwright), one job per browser:
-  # Chromium, and Firefox and WebKit on a pull request. Serial in build it was the Pages tail
+  # 📋 tests/studio_routes_browser.py on the staged site (Python Playwright): complementary Chromium groups,
+  # plus unchanged Firefox and WebKit on a pull request. Serial in build it was the Pages tail
   # (median 343s on a pull request, worst 1100s on 2026-12-22). The browser jobs now run side by side after build.
   # 🗂 After a catalog refresh too: deploy publishes only a SHA this job checked (Chromium only, as on a push).
   clipboard:
@@ -315,7 +315,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: ${{ github.event_name == 'pull_request' && fromJSON('["chromium","firefox","webkit"]') || fromJSON('["chromium"]') }}
+        include: ${{ github.event_name == 'pull_request' && fromJSON('[{"browser":"chromium","shard":"model"},{"browser":"chromium","shard":"rest"},{"browser":"firefox","shard":"all"},{"browser":"webkit","shard":"all"}]') || fromJSON('[{"browser":"chromium","shard":"model"},{"browser":"chromium","shard":"rest"}]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -366,9 +366,10 @@ jobs:
         run: python3 -S -m scripts.ci_checks pages-serve --site _site --port 8000
 
       - name: Verify clipboard import and the music editor on the staged site
-        timeout-minutes: 16   # 156 checks on two software-drawn browsers; 10 was met at 150
+        timeout-minutes: 16   # unchanged per Chromium shard / cross-browser test limit
         env:
           STUDIO_BROWSERS: ${{ matrix.browser }}
+          STUDIO_CHROMIUM_SHARD: ${{ matrix.shard }}
           STUDIO_ORIGIN: http://127.0.0.1:8000
           STUDIO_CLIPBOARD_EVIDENCE: build/studio-clipboard
         run: python3 -S -m scripts.ci_checks pages-clipboard
@@ -377,7 +378,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: studio-clipboard-evidence-${{ matrix.browser }}
+          name: studio-clipboard-evidence-${{ matrix.browser == 'chromium' && format('{0}-{1}', matrix.browser, matrix.shard) || matrix.browser }}
           path: build/studio-clipboard/
           if-no-files-found: ignore
           retention-days: 14
