@@ -1928,6 +1928,11 @@ def test_search_shows_four_concepts_and_controls_above_the_door(page, width, the
 def test_workshop_question_searches_only_user_selected_concepts(page, width):
     page.add_init_script(r"""
       window.evidenceTerms = [];
+      window.copiedJudgmentMaterial = [];
+      Object.defineProperty(navigator, 'clipboard', {configurable:true,value:{
+        write: async items => { for (const item of items) window.copiedJudgmentMaterial.push(await (await item.getType('text/plain')).text()); },
+        writeText: async text => { window.copiedJudgmentMaterial.push(text); }
+      }});
       document.addEventListener('ui-workshop-evidence', event => {
         event.preventDefault(); event.stopImmediatePropagation();
         const {term, lang, resolve} = event.detail;
@@ -1975,6 +1980,40 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
         for term in selected:
             expect(candidate_view.get_by_role("button", name=term)).to_have_attribute("aria-pressed", "true")
         assert page.evaluate("window.evidenceTerms") == []
+    # Features are at most ten; explicit selected terms remain editable and
+    # only those four or fewer are sent. The export preserves the whole question.
+    long_question = "温度 圧力 湿度 酸素 二酸化炭素 水素 風速 風向 地磁気 電圧 電流 電力 照度"
+    draft.fill(long_question)
+    page.locator("#search-concept-extract").click()
+    expect(candidate_view.get_by_role("button")).to_have_count(10)
+    assert concepts.input_value().splitlines() == long_question.split()[:4]
+    assert draft.input_value() == long_question and page.evaluate("window.evidenceTerms") == []
+    concepts.fill("温度")
+    page.locator("#search-evidence").click()
+    page.wait_for_function("""() => { const raw=document.querySelector('#search-toon').textContent;
+      return raw && JSON.parse(raw).research?.results.length === 2; }""")
+    record = json.loads(page.locator("#search-toon").text_content())
+    assert record["research"]["question"] == long_question
+    assert record["research"]["candidates"] == long_question.split()[:10]
+    assert record["research"]["terms"] == ["温度"]
+    assert page.evaluate("window.evidenceTerms.splice(0)") == [["温度", "ja"]]
+    draft.fill("2027年1月1日 12時34分 ？🤔")
+    page.locator("#search-concept-extract").click()
+    expect(candidate_view).to_be_hidden()
+    expect(page.locator("#search-evidence-status")).to_contain_text("特徴のキーワードが見つかりません")
+    expect(concepts).to_have_value("")
+    concepts.fill("2027年1月1日\nRFC 9110")
+    page.locator("#search-concept-extract").click()
+    expect(concepts).to_have_value("2027年1月1日\nRFC 9110")
+    assert page.evaluate("window.evidenceTerms") == []
+    page.locator("#search-evidence").click()
+    page.wait_for_function("""() => { const raw=document.querySelector('#search-toon').textContent;
+      return raw && JSON.parse(raw).research?.results.length === 4; }""")
+    record = json.loads(page.locator("#search-toon").text_content())
+    assert record["research"]["question"] == "2027年1月1日 12時34分 ？🤔"
+    assert record["research"]["candidates"] == []
+    assert record["research"]["terms"] == ["2027年1月1日", "RFC 9110"]
+    assert page.evaluate("window.evidenceTerms.splice(0)") == [["2027年1月1日", "ja"], ["RFC 9110", "en"]]
     draft.fill("カメは同じ体重の他の爬虫類より平均寿命が長いのか")
     page.locator("#search-concept-extract").click()
     spare = candidate_view.get_by_role("button", name="同じ")
@@ -2096,6 +2135,18 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
     expect(overview).to_contain_text("✅ 多角的判断工房：根拠検索 · 1 / 1")
     expect(overview.locator("li").filter(has_text="根拠検索")).to_have_count(1)
     expect(overview).not_to_contain_text("別の質問")
+    bell.locator("summary").click()
+    # A keyword cap must never truncate the material or its clipboard source.
+    draft.fill(long_question)
+    page.locator("#search-concept-extract").click()
+    page.locator("#search-place").click()
+    material = page.locator("#search-list li").first
+    expect(material.locator("pre")).to_have_text(long_question)
+    material.get_by_role("button", name="コピー").click()
+    page.wait_for_function("window.copiedJudgmentMaterial.length === 1")
+    assert page.evaluate("window.copiedJudgmentMaterial") == [long_question]
+    page.wait_for_function("JSON.parse(document.querySelector('#search-toon').textContent).entries.length === 1")
+    assert json.loads(page.locator("#search-toon").text_content())["entries"][0]["text"] == long_question
 
 
 def test_judgment_canonical_navigation_agrees_with_the_selector(page):
