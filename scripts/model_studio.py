@@ -763,8 +763,8 @@ function glide(id, end) {
 let over = null, settling;
 const settle = () => { land(); clearTimeout(settling); if (!loose) return; const {id, scale} = loose; loose = held = null; choose(id); paintStage(); drawWorkspace3d(revision).catch(() => {}); say(scale ? "ws_scaled" : "ws_rotated"); };
 // ✋ One way of holding for every surface. A surface says how a point becomes a ray (look), what a rough touch means (near), what lies outside it (out), how it shows
-// that letting go puts the object away (mark), and whether a throw does the same (throws).
-const holding = ({look: seen, near = () => null, out, mark, throws}) => ({
+// that something is held (taken) or that letting go puts it away (mark), and whether a throw does the same (throws).
+const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, throws}) => ({
   took: false,
   grab(point) {
     this.took = false;
@@ -773,6 +773,7 @@ const holding = ({look: seen, near = () => null, out, mark, throws}) => ({
     const look = seen(), got = look && (under(look, point) ?? near(point));
     if (!got) return false;
     held = {...got, look, base: workspace, first: look(point), space: viewRoom(workspace), leaving: false};
+    taken(true);
     return this.took = true;
   },
   move(point) {
@@ -783,7 +784,7 @@ const holding = ({look: seen, near = () => null, out, mark, throws}) => ({
   spread({scale, turn}) { live(resized(held.base, held.id, scale, turn), held.space); },
   drop({vx, vy, tap, ...point}) {
     const last = held, {id, base, leaving} = held; held = null;
-    mark(false);
+    mark(false); taken(false);
     if (tap) { workspace = base; chosen(id); return; }
     if (leaving || !base.room && throws(Math.hypot(vx, vy))) { workspace = base; choose(id); runOp({type: "stow", id}, {syncSource: true}); return; }   // it is kept where it stood
     choose(id);
@@ -793,7 +794,7 @@ const holding = ({look: seen, near = () => null, out, mark, throws}) => ({
     if (now && before) { glide(id, put(slideTo(workspace, id, now.map((n, a) => (n - before[a]) / .05)))); say("ws_slid"); return; }
     live(put(stood)); say("ws_moved");
   },
-  cancel() { const {base} = held; held = null; mark(false); live(base); },
+  cancel() { const {base} = held; held = null; mark(false); taken(false); live(base); },
 });
 const boundHand = bindHand(view, Object.assign(holding({
   look: () => inRoom?.look ?? sight(),
@@ -813,6 +814,7 @@ const padHand = holding({
   near(point) { const at = padAt(point), id = !here && floorHit(...at); return id ? {id, at: [...at, 0]} : null; },
   out(point, position) { const half = floorHalf(workspace); return [...padAt(point), ...workspace.room ? [] : position.slice(0, 2)].some(n => Math.abs(n) > half); },
   mark: on => { stage.dataset.stowArmed = String(on); },
+  taken: on => { if (on) stage.dataset.dragging = "true"; else delete stage.dataset.dragging; },
   throws: () => false,
 });
 bindHand(stage, padHand);
