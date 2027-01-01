@@ -15,9 +15,6 @@ from scripts.model_workspace import (
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "docs/site.md#model-studio"
-SAMPLE = {"type": "mesh3d", "x": [-1, 1, 1, -1, 0], "y": [-1, -1, 1, 1, 0],
-          "z": [0, 0, 0, 0, 1.5], "i": [0, 0, 0, 1, 2, 3], "j": [2, 3, 1, 2, 3, 0],
-          "k": [1, 2, 4, 4, 4, 4]}
 CSS = """
 [data-model-workspace]{gap:var(--ui-model-gap)}
 @media(min-width:901px){[data-ui-design-scope=model-studio][data-ui-design=editing] [data-model-workspace]{grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-model-source))}}
@@ -1564,15 +1561,17 @@ def model_panel(ui):
     values = {key: html.escape(value, quote=True) for key, value in words.items()}
     values["room_icon"] = "data:image/svg+xml," + quote(ROOM_ICON)
     values["apply_attrs"] = psw_theme.design_label_attrs(words["apply"])
-    values.update(title=html.escape(title, quote=True),
-                  specimen=html.escape(json.dumps(SAMPLE, indent=2), quote=False))
-    from scripts.hair_mesh import hair_mesh
     data = rich.app_data(manuscript, "model-studio")
+    sample = data["sample"]  # 📜 the mesh's single TOON original in the app fence
+    # Keep the immediate JSON initial view: no Python room is needed until a TOON read/save.
+    sample_json = json.dumps(sample, indent=2)
+    values.update(title=html.escape(title, quote=True), specimen=html.escape(sample_json, quote=False))
+    from scripts.hair_mesh import hair_mesh
     hair = data["hair"]
     bell = data["bell"]
     tools = [{"name": tool["name"], "dial": tool["dial"], "mesh": tool_mesh([tool[axis] for axis in "xyz"], tool["face"])} for tool in data["tools"]]
     tools.append({"name":words["bell_name"],"kind":"bell","mesh":bell_mesh(bell["profile"], bell["around"])})
-    samples = {"json": json.dumps(SAMPLE, indent=2), "toon": rich._toon().dump_toon(SAMPLE).rstrip("\n"),
+    samples = {"json": sample_json, "toon": rich._toon().dump_toon(sample).rstrip("\n"),
                "hair-original": json.dumps(hair_mesh(hair), indent=2),
                "hair-cut": json.dumps(hair_mesh(hair, cut=True), indent=2)}
     values["picker"] = rich.library_picker(ui, [("json", words["sample"] + "（JSON）"), ("toon", words["sample"] + "（TOON）"),
