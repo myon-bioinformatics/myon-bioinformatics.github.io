@@ -191,8 +191,18 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     illustrations = {}
     for image in images.all():
         geometry = image.evaluate("""svg => ({width: svg.getBoundingClientRect().width, native: svg.viewBox.baseVal.width,
-          card: svg.closest('.ui-montage .ui-card')?.getBoundingClientRect().width ?? null})""")
-        if geometry["card"] is None:   # a figure on its own keeps its native size and scrolls sideways
+          card: svg.closest('.ui-montage .ui-card')?.getBoundingClientRect().width ?? null,
+          figure: svg.closest('figure').clientWidth})""")
+        if geometry["card"] is None:
+            parent = image.locator("..")
+            toggle = parent.locator(":scope > .ui-figure-size > input")
+            if parent.get_attribute("data-figure-display") == "fit":
+                expect(toggle).not_to_be_checked()
+                assert geometry["width"] == pytest.approx(min(geometry["native"], geometry["figure"]), abs=1), geometry
+                assert parent.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+                geometry["fit_width"] = geometry["width"]
+                toggle.check()  # the existing control restores the same readable native drawing
+                geometry["width"] = image.bounding_box()["width"]
             assert geometry["width"] == pytest.approx(geometry["native"], abs=1), geometry
         else:                          # 🗂 a figure in a montage shrinks to its card instead
             assert 0 < geometry["width"] <= min(geometry["native"], geometry["card"]) + 1, geometry
@@ -581,6 +591,16 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
     for figure, labels in zip(figures.all(), expected_labels):
         figure.scroll_into_view_if_needed()
         image = figure.locator("svg")
+        expect(figure).to_have_attribute("data-figure-display", "fit")
+        toggle = figure.locator(":scope > .ui-figure-size > input")
+        expect(toggle).not_to_be_checked()
+        fitted = figure.evaluate("""e => {const svg=e.querySelector('svg');return {
+            shown:svg.getBoundingClientRect().width, native:svg.viewBox.baseVal.width,
+            capacity:e.clientWidth, extent:e.scrollWidth-e.clientWidth}}""")
+        assert fitted["shown"] == pytest.approx(min(fitted["native"], fitted["capacity"]), abs=1), fitted
+        assert fitted["extent"] <= 1, fitted
+        toggle.check()
+        expect(toggle).to_be_checked()
         geometry = figure.evaluate("""e => {
             const svg = e.querySelector('svg'), outer = e.getBoundingClientRect();
             e.scrollLeft = 0;

@@ -2747,7 +2747,7 @@ def grid_figure(overlap: dict) -> dict:
             text=(f"条件の重なり: {n} 集合・{2 ** n} 領域<br>"
                   f"行は {span(1, row_sets)}、列は {span(row_sets + 1, n)} に入る(1)・入らない(0)<br>"
                   "隣のマスは 1 つの集合だけ違う。空の領域も 0 で置く"),
-            **TITLE_LEFT,
+            **deepcopy(TITLE_LEFT),
         ),
         width=max(640, margin["l"] + plot_w + margin["r"]),  # 題が切れない最小幅
         height=margin["t"] + plot_h + margin["b"],
@@ -2831,7 +2831,7 @@ def breakdown_figure(overlap: dict, by: str = "team", keep: tuple = ()) -> dict:
             text=(f"領域ごとの内訳（{by}）<br>棒の長さは件数、左の括弧の数は領域の件数。"
                   f"空の領域 {empty} 個は棒にしない"
                   + (f"。{len(folded)} 個の値は「その他」" if folded else "")),
-            **TITLE_LEFT,
+            **deepcopy(TITLE_LEFT),
         ),
         width=1040,
         height=plot_h + 160,
@@ -4398,7 +4398,7 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
         layout["sliders"] = [dict(active=0, steps=steps, transition=dict(duration=0))]
 
     if title:
-        layout["title"] = {"text": escape(title), **TITLE_LEFT}
+        layout["title"] = {"text": escape(title), **deepcopy(TITLE_LEFT)}
     if margin is not None:
         layout["margin"] = dict(margin)
 

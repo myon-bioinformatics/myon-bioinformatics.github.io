@@ -2,6 +2,7 @@
 
 Pasted content stays in the browser. The vision model, the PDF reader and the line judge load only when asked.
 Every PDF page is prepared the same way: the text layer and the page image are both given to the vision model.
+A page that cannot be drawn keeps its text layer and is marked unread instead of losing the whole document.
 """
 import html
 from pathlib import Path
@@ -491,7 +492,10 @@ if (root) {
     }
     return text.trim();
   };
-  // 📄 Every page yields both its text layer and its page image, including when the layer is empty.
+  // 📄 Every page yields its text layer and, when it can be drawn, its page image, including when
+  // the layer is empty. Decoding or drawing one page may fail (a damaged embedded image, say):
+  // that page keeps its text layer, is marked unread, and the rest still prepare. Only a document
+  // that cannot be opened at all stops the whole preparation, as does a cancellation.
   const preparePdf = async (file, live) => {
     const pdfjs = await import(cfg.pdf.runtime);
     if (!live()) return [];
@@ -502,23 +506,35 @@ if (root) {
     const pages = [];
     try {
       const pdf = await work.task.promise;
+      if (!(pdf.numPages >= 1)) throw new Error("pdf: no pages");   // 🧩 not a document we can partly read
       for (let number = 1; live() && number <= pdf.numPages; number++) {
-        const page = await pdf.getPage(number);
+        let page = null, textLayer = "", failure = null, image = null, width = null, height = null;
+        try { page = await pdf.getPage(number); }
+        catch (error) { if (!live()) break; failure = "page"; }
+        if (page && live()) {
+          try { textLayer = layerText(await page.getTextContent()); }
+          catch (error) { if (live()) failure = "text"; }   // 🖼️ the image below is still read instead
+        }
         if (!live()) break;
-        const textLayer = layerText(await page.getTextContent());
+        if (page) {
+          let canvas = null;
+          try {
+            const viewport = page.getViewport({scale: 1.5});
+            canvas = document.createElement("canvas");
+            canvas.width = width = Math.max(1, Math.round(viewport.width));
+            canvas.height = height = Math.max(1, Math.round(viewport.height));
+            work.render = page.render({canvasContext: canvas.getContext("2d"), viewport});
+            await work.render.promise;
+            work.render = null;
+            if (live()) image = await new Promise((resolve, reject) => canvas.toBlob(png => png ? resolve(png) : reject(new Error("png")), "image/png"));
+          } catch (error) {
+            work.render = null;
+            if (!live()) break;
+            failure = "render";   // 📄 the text layer above survives; this page's image is unread
+          } finally { if (canvas) canvas.width = canvas.height = 0; }
+        }
         if (!live()) break;
-        const viewport = page.getViewport({scale: 1.5});
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(viewport.width)); canvas.height = Math.max(1, Math.round(viewport.height));
-        try {
-          work.render = page.render({canvasContext: canvas.getContext("2d"), viewport});
-          await work.render.promise;
-          work.render = null;
-          if (!live()) break;
-          const image = await new Promise((resolve, reject) => canvas.toBlob(png => png ? resolve(png) : reject(new Error("png")), "image/png"));
-          if (!live()) break;
-          pages.push({page: number, textLayer, image, width: canvas.width, height: canvas.height});
-        } finally { canvas.width = canvas.height = 0; }
+        pages.push({page: number, textLayer, image, width, height, failure});
       }
       return pages;
     } finally { await releasePdf(work); }
@@ -576,16 +592,25 @@ if (root) {
       const pages = entry.kind === "pdf" ? await preparePdf(entry.file, live) : [{page: 1, textLayer: "", image: await pngOf(entry), width: null, height: null}];
       if (!live()) return;
       operation(accuracy, "doing", "0 / " + pages.length);
-      prepared = pages.map(page => ({page: page.page, textLayer: page.textLayer, width: page.width, height: page.height, image: true, read: null}));
-      say(cfg.words.loading);
-      const {Wllama} = await import(cfg.vlm.runtime + "index.js");
-      const {default: wasm} = await import(cfg.vlm.runtime + "wasm-from-cdn.js");
-      if (!live()) return;
-      ownReader = reader = new Wllama(wasm);
-      await ownReader.loadModelFromUrl({url: cfg.vlm.weights, mmprojUrl: cfg.vlm.mmproj}, {n_threads: 1, n_ctx: 4096});
-      if (!live()) return;
+      prepared = pages.map(page => ({page: page.page, textLayer: page.textLayer, width: page.width, height: page.height, image: Boolean(page.image), read: page.image ? null : false, failure: page.failure ?? null}));
+      const unread = pages.filter(page => !page.image);
+      if (pages.some(page => page.image)) {
+        say(cfg.words.loading);
+        const {Wllama} = await import(cfg.vlm.runtime + "index.js");
+        const {default: wasm} = await import(cfg.vlm.runtime + "wasm-from-cdn.js");
+        if (!live()) return;
+        ownReader = reader = new Wllama(wasm);
+        await ownReader.loadModelFromUrl({url: cfg.vlm.weights, mmprojUrl: cfg.vlm.mmproj}, {n_threads: 1, n_ctx: 4096});
+        if (!live()) return;
+      }
       const parts = [];
       for (const [index, page] of pages.entries()) {
+        if (!page.image) {
+          // 📄 An undrawn page contributes its text layer alone; it stays unread in the record.
+          if (page.textLayer) parts.push(page.textLayer);
+          operation(accuracy, "doing", (index+1) + " / " + pages.length);
+          continue;
+        }
         const prompt = entry.kind === "pdf" ? cfg.vlm.pdf_prompt + "\n文字レイヤー:\n" + page.textLayer : cfg.vlm.prompt;
         try {
           const text = await readImage(ownReader, page.image, prompt);
@@ -595,7 +620,7 @@ if (root) {
           operation(accuracy, "doing", (index+1) + " / " + pages.length);
         } catch (error) {
           if (!live()) return;
-          prepared[index].read = false; operation(accuracy, "failed");
+          prepared[index].read = false; prepared[index].failure = "read"; operation(accuracy, "failed");
           // A failed later page must not erase the completed prefix or turn missing scores into judgments.
           markdown = parts.filter(Boolean).join("\n");
           marks = unjudgedRows(markdown);
@@ -610,9 +635,17 @@ if (root) {
       if (reader === ownReader) { reader = null; await releaseReader(ownReader); ownReader = null; }
       const judgmentFailed = await judgeLines(live);
       if (live()) {
-        entry.read = judgmentFailed ? "pending" : "read"; paintRead(entry);
+        const partial = unread.length > 0;
+        entry.read = judgmentFailed || partial ? "pending" : "read"; paintRead(entry);
         paint(); await writeToon();
-        if (live()) { operation(accuracy, judgmentFailed ? "failed" : "done"); say(judgmentFailed ? cfg.words.unjudged : cfg.words.judged); }
+        if (live()) {
+          operation(accuracy, judgmentFailed || partial ? "failed" : "done");
+          const named = rows => rows.map(page => page.page).join("・");
+          const kept = unread.filter(page => page.textLayer), lost = unread.filter(page => !page.textLayer);
+          const notes = [kept.length ? cfg.words.page_unread.replace("{pages}", named(kept)) : "",
+                         lost.length ? cfg.words.page_no_text.replace("{pages}", named(lost)) : ""].filter(Boolean);
+          say(partial ? notes.join(" ") : judgmentFailed ? cfg.words.unjudged : cfg.words.judged);
+        }
       }
     } catch (error) { if (live()) { entry.read = "failed"; paintRead(entry); operation(accuracy, "failed"); say(cfg.words.failed + " " + String(error?.message ?? error)); } }
     finally {

@@ -127,6 +127,7 @@ def test_the_language_switch_covers_every_line_of_the_five_replays(view):
         said = localized_words(fragment)
         assert len(said) > 2 * len(cards_of(fragment))
         assert all(set(row) == {"ja", "en"} and row["ja"] != row["en"] for row in said)
+        assert 'ui-figure-size' not in fragment  # the specialized native replay keeps its own localized controls
         shown = re.sub(r"<span data-texts=.*?</span>|<(style|script|svg)\b.*?</\1>", "", fragment, flags=re.S)
         assert not re.search("[ぁ-んァ-ン一-龥]", shown), name      # 🌐 no Japanese is left outside what the switch changes
     assert {"ja": "1. S から探索を始める", "en": "1. Start the search from S"} in localized_words(section(page, "pyramid-dfs-replay"))
