@@ -1917,12 +1917,17 @@ def test_judgment_feature_keywords_abstain_and_cap_without_probability() -> None
                  "ISO9001 3D H2O", "なぜ亀は長生きするのか", "Pythonのリストと辞書の違いは？",
                  "緑茶とコーヒーのカフェイン量を比べると？", long_japanese, long_english,
                  "同じ 他の " + long_japanese, "9" * 10000,
-                 "2027年度", "2027年1月1日（水）", "令和9年1月1日", "第1回", "3年生の勉強", "3分割の方法", "5月の気温"]
+                 "2027年度", "2027年1月1日（水）", "令和9年1月1日", "第1回", "3年生の勉強", "3分割の方法", "5月の気温",
+                 "比較して詳しく教えてください。おすすめは何ですか？", "C と R の違いは？", "C言語とRを比較したい",
+                 "Monday January 1 2027 at 10:30 AM", "Monday January 1 2027 at 10:30 AM meeting",
+                 "亀について詳しく教えてください", "詳しい説明", "A is a test", "compare C and R", "Ａ と Ｂ の違い", "C R", "C と R を比較して詳しく教えてください", "詳しく説明して"]
     got = node(script, {"questions": questions, "manual": ["2027年1月1日\nRFC 9110", "ISO9001、ISO9001、3D"]})
     expected = [[], [], [], [], [], ["会議資料"], ["ＡＢＣ", "酸素", "空気"], ["ISO9001", "3D", "H2O"],
                 ["亀", "長生き"], ["Python", "リスト", "辞書", "違い"], ["緑茶", "コーヒー", "カフェイン量", "比べる"],
                 long_japanese.split()[:10], long_english.split()[:10], long_japanese.split()[:10], [],
-                [], [], [], [], ["3年生", "勉強"], ["3分割", "方法"], ["気温"]]
+                [], [], [], [], ["3年生", "勉強"], ["3分割", "方法"], ["気温"],
+                [], ["C", "R", "違い"], ["C", "言語", "R", "比較"], [], ["meeting"],
+                ["亀"], ["詳しい", "説明"], ["test"], ["compare", "C", "R"], ["Ａ", "Ｂ", "違い"], [], ["C", "R"], []]
     assert [row[0] for row in got["normal"]] == expected
     assert all(len(row[0]) <= 10 and len(row[1]) <= 4 for row in got["normal"])
     assert got["normal"][9][1] == ["Python", "リスト", "辞書"]

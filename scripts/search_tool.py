@@ -148,10 +148,26 @@ if (root) {
     // Dates/times alone are not concept words. Preserve offsets and the actual
     // question; users may still enter a date or identifier into the search box.
     const text = question.replace(/\p{Nd}{4}[-/]\p{Nd}{1,2}[-/]\p{Nd}{1,2}(?:T\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?Z?)?|(?:令和|平成|昭和|大正|明治)?\p{Nd}{1,4}\s*(?:年度|年|月|日|時|分|秒)(?!\p{L})(?:\s*\p{Nd}{1,4}\s*(?:年度|年|月|日|時|分|秒)(?!\p{L}))*(?:\s*[（(][月火水木金土日](?:曜(?:日)?)?[）)])?|第\s*\p{Nd}{1,4}\s*(?:回|章|節)(?![\p{Script=Han}\p{Script=Katakana}])/gu, part => " ".repeat(part.length));
+    const content = text
+      // Remove complete, conventional request phrases rather than rejecting
+      // their individual kanji (e.g. 詳) in every subject.
+      .replace(/(?:比較して|比べて)?(?:詳しく|具体的に)?(?:教えて|説明して)(?:ください|下さい)?(?=$|[。！？!?、,\s])|おすすめは何ですか/gu, part => " ".repeat(part.length))
+      // A complete English date with a year is structural too; month/day
+      // words outside that bounded phrase can still be feature candidates.
+      .replace(/\b(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+)?(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}(?:st|nd|rd|th)?(?:,\s*|\s+)\d{4}(?:\s+at\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)?\b/giu, part => " ".repeat(part.length));
+    // An isolated Latin letter usually carries no useful search meaning, but
+    // a directly named language or explicitly contrasted pair can be subject.
+    const labels = new Set(), normalized = text.normalize("NFKC");
+    for (const m of normalized.matchAll(/(?<![a-zA-Z0-9])([A-Z])(?=言語|\s+language\b)/gu)) labels.add(m[1]);
+    if (/比較|違い|比べ|対比|\b(?:vs|versus|compare|comparison|difference)\b/iu.test(normalized)) {
+      for (const m of normalized.matchAll(/(?<![a-zA-Z0-9])([A-Z])(?:言語)?\s*(?:と|や|vs\.?|VS\.?|versus|and)\s*([A-Z])(?![a-zA-Z0-9])/gu)) {
+        labels.add(m[1]); labels.add(m[2]);
+      }
+    }
     const native = typeof Intl.Segmenter === "function";
     const rows = native
-      ? [...new Intl.Segmenter(locale, {granularity:"word"}).segment(text)].filter(row => row.isWordLike)
-      : [...text.matchAll(/[\p{L}\p{N}]+/gu)].map(match => ({segment:match[0],index:match.index}));
+      ? [...new Intl.Segmenter(locale, {granularity:"word"}).segment(content)].filter(row => row.isWordLike)
+      : [...content.matchAll(/[\p{L}\p{N}]+/gu)].map(match => ({segment:match[0],index:match.index}));
     // Adjacent ideographs often form a single concept (e.g. a metric or a condition).
     // Never join across particles, spaces or punctuation, or guess a synonym.
     const compound = /^[\p{Script=Han}\p{Script=Katakana}]+$/u, number = /^\p{Nd}+$/u;
@@ -176,10 +192,11 @@ if (root) {
     const seen = new Set(), eligible = [];
     for (const word of words) {
       const key = word.normalize("NFKC").toLowerCase();
-      if (word.length > 80 || !/[\p{L}]/u.test(key) || fillerTerm(key) || seen.has(key)) continue;
+      const explicitLabel = labels.has(word.normalize("NFKC"));
+      if (word.length > 80 || !/[\p{L}]/u.test(key) || (!explicitLabel && fillerTerm(key)) || seen.has(key)) continue;
       if (locale === "ja" && !/[\p{Script=Han}\p{Script=Katakana}a-z]/iu.test(key)) continue;
       if (!native && locale === "ja" && /\p{Script=Hiragana}/u.test(key)) continue; // no dictionary boundary: abstain
-      if (word.length === 1 && !/\p{Script=Han}/u.test(key)) continue;
+      if (word.length === 1 && !/\p{Script=Han}/u.test(key) && !explicitLabel) continue;
       seen.add(key); eligible.push(word);
     }
     // Comparison context can be selected manually, but never displaces a
