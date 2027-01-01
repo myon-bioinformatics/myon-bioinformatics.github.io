@@ -8265,6 +8265,10 @@ def test_the_pocket_panel_shows_each_case_on_the_site():
     from scripts import pocket_lab as lab
     topics = lab.topics()
     assert panel.count('data-sim=') == len(topics) >= 35 and 'plotly.js' in panel and 'async-task.js' in panel
+    assert panel.count('data-pocket-history>') == len(topics)
+    assert panel.count('data-ui-history-input required') == sum(len(topic['spec']['params']) for topic in topics)
+    assert 'js/input.js' in lab.MODULES['history'] and 'js/input.js' in PAGES.ASSETS
+    assert 'type="range" data-ui-history-input' not in panel
     # A canonical anchor belongs to the existing shared estimate card, never another view.
     assert re.findall(r'<section id="simulation-([^" ]+)" class="ui-card" data-sim="([^" ]+)"', panel) == [
         (topic["id"], topic["id"]) for topic in topics]

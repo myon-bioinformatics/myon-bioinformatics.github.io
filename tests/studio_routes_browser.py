@@ -4828,6 +4828,68 @@ def test_model_studio_says_it_cannot_draw_without_webgl(molecule_chromium, failu
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
 @pytest.mark.parametrize("width", [320, 1280])
+def test_workshop_draws_with_scoped_common_input_history(molecule_chromium, width):
+    """The public simulation numbers reuse the header's real history, never a second calculator or persistent store."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 800}, has_touch=width == 320) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#simulation")
+        card = page.locator('[data-sim="heat"]')
+        field = card.locator('input[type=number][data-param="T0"]')
+        slider = card.locator('input[type=range][data-param="T0"]')
+        menu = page.locator('.ui-chrome [data-menu="more"]')
+        control = lambda key: _history_action(page, key)
+        speaker = page.locator('[data-ui-read-start]')
+        expect(speaker).to_have_attribute('aria-pressed','false')
+        expect(speaker.locator('svg[data-ui-chrome-icon="volume"]')).to_have_attribute('stroke','currentColor')
+        expect(speaker.locator('svg[data-ui-chrome-icon="volume"]')).to_have_attribute('aria-hidden','true')
+        hit=speaker.bounding_box();assert hit and hit['width']>=39 and hit['height']>=39
+        initial = field.input_value()
+        expect(control('hold')).to_be_enabled(timeout=30000)
+        expect(control('undo')).to_be_disabled()
+        expect(card.locator('[data-pocket-history]')).to_be_hidden()
+        expect(card.locator('input[type=range][data-ui-history-input]')).to_have_count(0)
+        pin = menu.locator('[data-chrome-operation-panel] [data-ui-operation-pin]')
+        pin.click()
+        expect(pin).to_have_attribute('aria-pressed', 'true')
+        for value in ('150', '180'):
+            field.fill(value); field.blur()
+            expect(slider).to_have_value(value)
+        expect(control('undo-2')).to_be_enabled()
+        control('hold').click()
+        slider.press('ArrowRight')
+        expect(field).to_have_value('190')
+        expect(control('undo')).to_be_enabled()
+        before = page.evaluate('JSON.stringify(localStorage)')
+        control('undo-2').click()
+        expect(field).to_have_value('150'); expect(slider).to_have_value('150')
+        control('redo-2').click()
+        expect(field).to_have_value('190'); expect(slider).to_have_value('190')
+        control('restore').click()
+        expect(field).to_have_value('180'); expect(slider).to_have_value('180')
+        page.wait_for_function("() => document.querySelector('[data-sim=heat] [data-figure]')?.data?.[0]?.zmax === 180", timeout=90000)
+        assert page.evaluate('JSON.stringify(localStorage)') == before
+        card.locator('[data-reset]').click()
+        expect(field).to_have_value(initial)
+        control('undo').click()
+        expect(field).to_have_value('180'); expect(slider).to_have_value('180')
+        control('redo').click()
+        expect(field).to_have_value(initial)
+        choose_library(page, 'simulation-case', 'central-force')
+        expect(control('hold')).to_be_enabled()
+        expect(control('undo')).to_be_disabled(); expect(control('restore')).to_be_disabled()
+        choose_library(page, 'simulation-case', 'heat')
+        expect(field).to_have_value(initial)
+        page.evaluate("location.hash='home'")
+        expect(pin).to_have_attribute('aria-pressed', 'false')
+        expect(control('hold')).to_be_disabled(); expect(control('restore')).to_be_disabled()
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
+@pytest.mark.parametrize("width", [320, 1280])
 def test_the_workshop_draws_and_recalculates_in_the_page(molecule_chromium, width):
     """🪄 tools/#simulation: the build's answers are drawn by MAKIMONO's Plotly with no Python; a moved condition is answered by the page's own
     Python room, the last figure staying dotted under the new one; 🎞️ time is Plotly's slider, 💾 the header saves the lines and the map."""
@@ -8612,6 +8674,137 @@ def test_reviewed_equations_across_three_workshops(staged_chromium, width, theme
         assert page.evaluate("getComputedStyle(document.querySelector('#unit-studio-units .md-unit')).fontWeight") == "700"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors, errors
+
+# Full normalized 21-point poses for the explicitly enabled pen/scroll policy.
+# This is a synthetic local detector answer, not recognition accuracy evidence.
+UNIT_GESTURE_FINDER_JS = r"""export const HandLandmarker={async createFromOptions(files,options){
+ const here=window.finder={files,options,times:[],closed:0};
+ (window.finders??=[]).push(here);
+ if(window.deferHandDetector)await new Promise(resolve=>window.finishHandDetector=resolve);
+ return {close(){here.closed++},detectForVideo(picture,at){
+ here.times.push(at);const poses=window.gestureHands??[];
+ const make=({mode="neutral",finger=8,x=.5,y=.5})=>{
+  const p=Array.from({length:21},()=>({x:.5,y:.8}));
+  p[0]={x:.5,y:.83};p[4]={x:.08,y:.76};
+  for(let j=0;j<4;j++){const k=8+4*j,a=.32+j*.11;p[k-3]={x:a,y:.61};p[k-2]={x:a,y:.48};p[k-1]={x:a,y:.46};p[k]={x:a,y:mode!=="neutral"&&k===finger?.24:.70}}
+  if(mode==="pen")p[4]={x:p[finger].x+.01,y:p[finger].y+.01};
+  const anchor=mode==="neutral"?p[0]:mode==="pen"?{x:(p[4].x+p[finger].x)/2,y:(p[4].y+p[finger].y)/2}:p[finger];
+  return p.map(q=>({x:1-(x+(q.x-anchor.x)*.12),y:y+(q.y-anchor.y)*.12,z:0}))
+ };
+ return{landmarks:poses.map(make),handedness:poses.map(()=>[{categoryName:"Left",score:.97}])}
+ }};
+}};"""
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact and canonical hand modules")
+@pytest.mark.parametrize("width,theme", [(320,"modern"),(320,"github-like"),(1280,"modern"),(1280,"github-like")])
+def test_unit_studio_handwriting_and_pc_candidates_gesture_viewport(staged_chromium, width, theme):
+    """Explicit strict front camera, synthetic hand poses, existing native ink and local target scrolling."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width":width,"height":900},has_touch=width==320) as context:
+        page=context.new_page()
+        requests,errors=[],[]
+        page.on("request",lambda req:requests.append(req.url))
+        page.on("pageerror",lambda error:errors.append(str(error)))
+        page.route("**/vendor/hand-landmarker/vision_bundle.mjs",lambda route:route.fulfill(content_type="text/javascript",body=UNIT_GESTURE_FINDER_JS))
+        page.add_init_script(f"({AIR_JS})()")
+        assert page.goto(f"{origin}/tools/#unit-studio").ok
+        settings=page.locator('#tools-chrome [data-menu="settings"]')
+        field=page.locator("#unit-studio-expr")
+        root=page.locator("[data-unit-handwriting]")
+        expect(root).to_be_hidden()
+        field.fill("1234567890"*10)
+        settings.locator(":scope > summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        mode=settings.locator('[data-chrome-choice="unit-studio-design"]')
+        mode.select_option("reading")
+        settings.locator(":scope > summary").click()
+        expect(root).to_be_visible()
+        press=root.locator("[data-hand-gesture-start]");cursor=root.locator("[data-hand-gesture-cursor]")
+        status=root.locator("[data-hand-gesture-status]");pad=root.locator("[data-hand-pad]");target=root.locator("[data-hand-target]")
+        expect(press).to_be_visible()
+        assert page.evaluate("air.asked.length") == 0
+        assert not any("hand-landmarker" in url for url in requests)
+        # Stable native viewport before camera start: no activation-induced
+        # target-list reflow or automatic document scrolling.
+        root.scroll_into_view_if_needed()
+        target.scroll_into_view_if_needed()
+        pad.scroll_into_view_if_needed()
+        press.scroll_into_view_if_needed()
+        before_scroll=page.evaluate("scrollY")
+        before_height=target.bounding_box()["height"]
+        before_requests=len(requests)
+        press.click()
+        expect(press).to_have_attribute("aria-pressed","true")
+        expect(status).to_have_text("手をかざしてください",timeout=30000)
+        assert page.evaluate("air.asked[0].audio===false&&air.asked[0].video.facingMode.exact==='user'")
+        assert target.bounding_box()["height"]==before_height and page.evaluate("scrollY")==before_scroll
+        assert all(url.startswith(origin) for url in page.evaluate("[...Object.values(finder.files),finder.options.baseOptions.modelAssetPath]"))
+        assert page.evaluate("finder.options.numHands===1")
+        def norm(locator,dx=0,dy=0):
+            box=root.bounding_box();rect=locator.bounding_box()
+            return ((rect["x"]+rect["width"]/2+dx-box["x"])/box["width"],(rect["y"]+rect["height"]/2+dy-box["y"])/box["height"])
+        def pose(kind=None,finger=8,where=None):
+            hands=[] if kind is None else [{"mode":kind,"finger":finger,"x":where[0],"y":where[1]}]
+            at=page.evaluate("finder.times.length")
+            page.evaluate("poses=>window.gestureHands=poses",hands)
+            page.wait_for_function("n=>finder.times.length>=n+4",arg=at,timeout=7000)
+        snap=lambda:pad.evaluate("c=>Array.from(c.getContext('2d').getImageData(0,0,c.width,c.height).data).join(',')")
+        empty=snap();pos=norm(pad)
+        pose("neutral",where=pos);pose("pen",8,where=pos);pose("pen",8,where=norm(pad,8,5))
+        assert snap()!=empty
+        expect(cursor).to_have_attribute("data-tracking-state","pinch")
+        assert cursor.evaluate("el=>getComputedStyle(el).pointerEvents==='none'&&el.querySelector('path').getAttribute('stroke')==='currentColor'")
+        pinch=cursor.locator("path").get_attribute("d")
+        pose("neutral",where=pos)
+        expect(cursor).to_have_attribute("data-tracking-state","release")
+        assert cursor.locator("path").get_attribute("d")!=pinch
+        saved=snap();pose("neutral",where=pos);pose("pen",12,where=norm(pad,-15,0));pose("pen",12,where=norm(pad,-10,10))
+        assert snap()!=saved
+        pose();expect(cursor).to_be_hidden();assert snap()==saved
+        scroll0=page.evaluate("scrollY");target0=target.evaluate("el=>el.scrollTop")
+        assert target.evaluate("el=>el.scrollHeight>el.clientHeight")
+        q=norm(target,0,-10)
+        pose("neutral",where=q);pose("scroll",8,where=q);pose("scroll",8,where=norm(target,0,5))
+        assert target.evaluate("el=>el.scrollTop")>target0
+        assert page.evaluate("scrollY")==scroll0 and snap()==saved
+        expect(cursor).to_have_attribute("data-tracking-state","scroll")
+        press.click();expect(press).to_have_attribute("aria-pressed","false");expect(cursor).to_be_hidden()
+        assert page.evaluate("air.tracks.every(t=>t.readyState==='ended')")
+        box=pad.bounding_box()
+        if width==320:
+            page.touchscreen.tap(box["x"]+10,box["y"]+10)
+        else:
+            page.mouse.click(box["x"]+10,box["y"]+10)
+        assert snap()!=saved and field.input_value()=="1234567890"*10
+        page.evaluate("air.reportedFacing='environment'")
+        press.click()
+        expect(status).to_contain_text("内カメラを使えません",timeout=20000)
+        assert page.evaluate("air.tracks.every(t=>t.readyState==='ended')")
+        # The next physical session starts with an empty synthetic scene, not the previous frame's scroll pose.
+        page.evaluate("delete air.reportedFacing;window.gestureHands=[]")
+        restart_top=target.evaluate("el=>el.scrollTop")
+        press.click();expect(status).to_have_text("手をかざしてください",timeout=30000)
+        expect(cursor).to_be_hidden();assert target.evaluate("el=>el.scrollTop")==restart_top
+        settings.locator(":scope > summary").click();mode.select_option("standard");settings.locator(":scope > summary").click()
+        expect(root).to_be_hidden();assert page.evaluate("air.tracks.every(t=>t.readyState==='ended')")
+        settings.locator(":scope > summary").click();mode.select_option("reading");settings.locator(":scope > summary").click()
+        expect(root).to_be_visible();press.scroll_into_view_if_needed()
+        # A detector that resolves after an actual route change is closed and
+        # never asks to capture. No frame is attached/shown or sent.
+        page.evaluate("window.deferHandDetector=true")
+        asked=page.evaluate("air.asked.length")
+        press.click();page.wait_for_function("Boolean(window.finishHandDetector)",timeout=10000)
+        page.evaluate("location.hash='#pdf-studio'")
+        page.wait_for_function("location.hash==='#pdf-studio'&&(!document.querySelector('[data-hand-gesture-start]')||document.querySelector('[data-hand-gesture-start]').getAttribute('aria-pressed')==='false')")
+        page.evaluate("finishHandDetector()")
+        page.wait_for_function("finder.closed===1")
+        assert page.evaluate("air.asked.length")==asked
+        assert root.locator("video").count()==0
+        assert all(url.startswith(origin) for url in requests[before_requests:] if "hand-landmarker" in url)
+        assert not errors,errors
+
+
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's kana-power-number.mjs")
 @pytest.mark.parametrize("width,theme", [(320,"modern"),(320,"github-like"),(1280,"modern"),(1280,"github-like")])
