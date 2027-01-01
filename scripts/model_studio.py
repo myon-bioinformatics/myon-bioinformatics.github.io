@@ -802,8 +802,11 @@ rotaryApply.addEventListener("click", () => {
   runOp({type: "rotate", rotation: [sel.pose.rotation[0], sel.pose.rotation[1], Number(raw)]});
 });
 // 🗺️ The floor pad is the same desk seen from straight above: a point of it is a ray downwards, for the same hand as the 3D view's (below).
+let padStood = null;   // 📏 how far down the page the pad was when it was taken: words above it that grow or shrink a line do not move what is held
+const padDown = () => stage.getBoundingClientRect().top + scrollY;
 const padAt = ({x, y}) => {
   const {width, height} = stage.getBoundingClientRect();
+  if (padStood !== null) y += padDown() - padStood;
   return [(x / width * 20 - 10) / zoom(), (10 - y / height * 20) / zoom()];
 };
 // The marker and the hand on the pad use the same forgiving floor hit test.
@@ -1022,7 +1025,7 @@ const padHand = holding({
   near(point) { const at = padAt(point), id = !here && floorHit(...at); return id ? {id, at: [...at, 0]} : null; },
   out(point, position) { const half = floorHalf(workspace); return [...padAt(point), ...workspace.room ? [] : position.slice(0, 2)].some(n => Math.abs(n) > half); },
   mark: on => { stage.dataset.stowArmed = String(on); },
-  taken: on => { if (on) stage.dataset.dragging = "true"; else delete stage.dataset.dragging; },
+  taken: on => { padStood = on ? padDown() : null; if (on) stage.dataset.dragging = "true"; else delete stage.dataset.dragging; },
   throws: () => false,
 });
 bindHand(stage, padHand);
