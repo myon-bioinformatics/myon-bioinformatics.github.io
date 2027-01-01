@@ -9036,6 +9036,79 @@ def test_the_source_monitor_distinguishes_unreadable_from_a_missing_quote(monkey
     assert observe(b"%PDF-readable")["state"] == "same"
 
 
+def test_procedure_copy_keeps_source_observation_warnings(guide):
+    """Copied summaries keep the card's applicable source warning, not another region's."""
+    from copy import deepcopy
+    tool, _ = guide
+    words = tool.guide_words()
+    full = tool.tables(ROOT)
+
+    def only(ident):
+        row = deepcopy(next(p for p in full["programs"] if p["id"] == ident))
+        return {**full, "programs": [row]}, row
+
+    def matched(row):
+        seen = {}
+        for source in [*row["sources"], *(s for loc in row.get("places", ()) for s in loc["sources"])]:
+            rec = seen.setdefault(tool.address(source), {"state": "same", "on": "2027-01-01", "found": []})
+            rec["found"] = sorted(set(rec["found"]) | set(source["quotes"]))
+        return seen
+
+    def changed_observation(seen, url, status):
+        observation = deepcopy(seen)
+        if status == "unverified":
+            observation.pop(url)
+        else:
+            record = observation[url]
+            record["state"] = status
+            if status in ("changed", "unmatched"):
+                record["missing"], record["found"] = record["found"], []
+        return observation
+
+    data, row = only("jido-teate")
+    seen = matched(row)
+    state = {**tool.start(), "facts": next(sample["facts"] for sample in row["tests"]
+                                          if sample["truth"] == "true" and (sample.get("amount") or 0) > 0)}
+    baseline_guide = tool.Guide(tool.published(data, seen))
+    baseline = tool.summary(baseline_guide, state, words)
+    baseline_result = tool.results(baseline_guide, state)
+    baseline_card = next(c for c in baseline_result["likely"] + baseline_result["confirm"] if c["id"] == row["id"])
+    assert any(amount["range"] is not None and amount["range"][1] > 0 for amount in baseline_card["amounts"])
+    url = tool.address(row["sources"][0])
+    for status in ("same", "unread", "unmatched", "unverified", "changed"):
+        current = tool.Guide(tool.published(data, changed_observation(seen, url, status)))
+        card_html = tool.view(current, state, words)["cards"]
+        copied = tool.summary(current, state, words)
+        if status in ("unread", "unmatched", "unverified"):
+            assert words[status] in card_html and words[status] in copied
+            assert copied.replace(f"  ❗ {words[status]}\n", "") == baseline
+            assert tool.results(current, state) == baseline_result
+        elif status == "same":
+            assert copied == baseline
+        else:
+            assert words["held"] in copied and words["held"] in card_html
+            assert 'class="guide-amount"' not in card_html
+            result = tool.results(current, state)
+            assert all(not c["amounts"] for c in result["likely"] + result["confirm"])
+
+    data, row = only("kodomo-iryohi")
+    seen = matched(row)
+    local = next(loc for loc in row["places"] if loc["id"] == "yokohama")
+    selected = tool.Guide(tool.published(data, changed_observation(seen, tool.address(local["sources"][0]), "unread")))
+    canary = "PRIVATE-CANARY-DO-NOT-COPY"
+    state = tool.step(selected, tool.start(), {
+        "kind": "consult", "text": f"横浜市で子どもの病院代がかかる {canary}", "events": []})
+    state["facts"]["youngest_age"] = 6
+    assert state["facts"]["city"] == "yokohama"
+    assert words["unread"] in tool.view(selected, state, words)["cards"]
+    copy_selected = tool.summary(selected, state, words)
+    assert words["unread"] in copy_selected and canary not in copy_selected
+    other = {**state, "facts": {**state["facts"], "city": "other"}}
+    assert words["unread"] not in tool.summary(selected, other, words)
+    assert tool.kept(state) == tool.kept(deepcopy(state))
+    assert canary not in tool.kept(state)
+
+
 def test_the_answers_are_kept_only_as_a_file_and_open_again(guide):
     """💾 📂 What was answered comes back as it was; what the tables no longer take is asked again; another file changes nothing."""
     tool, ready = guide
