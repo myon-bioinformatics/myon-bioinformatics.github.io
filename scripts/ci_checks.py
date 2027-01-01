@@ -294,6 +294,29 @@ def cmd_pages_require_slide_studio(_args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_pages_require_table_studio(_args: argparse.Namespace) -> int:
+    """Require the pinned table provider's real staged view before browser jobs."""
+    import re
+    site = ROOT / "_site"
+    receipt = json.loads((site / "media/tools/receipt.json").read_text(encoding="utf-8"))
+    workflow = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+    refs = re.findall(r"repository: myon-bioinformatics/DRAgoWing\n\s+ref: ([0-9a-f]{40})\b", workflow)
+    repository, card = "myon-bioinformatics/DRAgoWing", "simplex-cells"
+    if (len(refs) != 1 or receipt["commits"].get(repository) != refs[0]
+            or card not in receipt["made"] or card in receipt["failed"]):
+        raise SystemExit(f"pinned Table Studio was not generated: {receipt}")
+    view = site / "tools/views/simplex-cells.html"
+    content = view.read_text(encoding="utf-8") if view.is_file() else ""
+    if not all(marker in content for marker in ('id="table-tabs"', 'id="table-pages-storage"', 'id="table-page-view"')):
+        raise SystemExit(f"missing actual Table Studio view: {view}")
+    return 0
+
+
+def cmd_pages_require_built_studios(args: argparse.Namespace) -> int:
+    """One canonical stage gate for the two required built workshop receipts."""
+    return cmd_pages_require_slide_studio(args) or cmd_pages_require_table_studio(args)
+
+
 def cmd_pages_require_rich_markdown(_args: argparse.Namespace) -> int:
     """The published 📝 rich Markdown really carries Shiki's colors and Temml's MathML (not the code-block fallback)."""
     panel = load_module("project_pages", "scripts/project_pages.py").view_markup(ROOT / "_site", "better-than-word")
@@ -365,14 +388,14 @@ def cmd_pages_clipboard(_args: argparse.Namespace) -> int:
     Plotly, MAKIMONO's modules and archify); the clipboard, the world styles, the composer's TOON round trips, ✏️ the etch sketch
     and 🎬 the Video Studio's controls, tracks, annotations and exports run in Chromium on CI's levels lane (studio_origin), so not twice."""
     browsers, environment = _pages_clipboard_environment()
-    selection, workers = "takes_the_clipboard or read_aloud or restore_spell_code or text_art_box_cells or standard_sort_replay", []
+    selection, workers = "takes_the_clipboard or read_aloud or restore_spell_code or text_art_box_cells or standard_sort_replay or table_artifact_tabs", []
     durations = ["--durations=10"]
     if "chromium" in browsers:
         # All per-node setup/call/teardown timings at pytest's log precision, including sub-0.005 s, for shard balancing.
         durations = ["--durations=0", "--durations-min=0"]
         workers = ["-n", "2"]   # 🧵 two processes (pytest-xdist): the 3Dmol, Tone and live ESM checks were one 160 s queue
         others = "takes_the_clipboard and not chromium" if set(browsers) - {"chromium"} else ""
-        selection = " or ".join(filter(None, [others, ("(tone_composer or read_aloud or restore_spell_code or text_art_box_cells or molecule or model_studio or rich_markdown_live_esm or reviewed_equations_across_three_workshops or unit_studio_handwriting_and_pc_candidates or workbench_japanese_handwriting or slide_tab_discards_unconfirmed_japanese or video_japanese_handwriting or video_common_voice_assets_restore_without_resynthesis or pdf_studio_application_assistance or procedure_guide_leads_from_words or line_chart_time or spectral_readouts or video_archify or workshop_draws or magsafe_deep_link or switching_tools or standard_sort_replay)"
+        selection = " or ".join(filter(None, [others, ("(tone_composer or read_aloud or restore_spell_code or text_art_box_cells or molecule or model_studio or rich_markdown_live_esm or reviewed_equations_across_three_workshops or unit_studio_handwriting_and_pc_candidates or workbench_japanese_handwriting or slide_tab_discards_unconfirmed_japanese or video_japanese_handwriting or video_common_voice_assets_restore_without_resynthesis or pdf_studio_application_assistance or procedure_guide_leads_from_words or line_chart_time or spectral_readouts or video_archify or workshop_draws or magsafe_deep_link or switching_tools or standard_sort_replay or table_artifact_tabs)"
                      " and not (tone_composer_toon or tone_composer_restores_swapped or tone_composer_keeps_whole_draft)")]))
     if "webkit" in browsers:
         selection += " or magsafe_webkit"  # same staged Pages, actual WebKit layout and pointer path
@@ -477,7 +500,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("browser-evidence", cmd_browser_evidence, "Stage the site and re-record the README's browser GIF from its receipt's plan."),
         ("pages-record-samples", cmd_pages_record_samples, "Record moving sample GIFs of repository Pages and 🧰 Tools cards."),
         ("pages-record-cards", cmd_pages_record_cards, "Record guide demos and the chat index, and build tools from other repositories."),
-        ("pages-require-slide-studio", cmd_pages_require_slide_studio, "Require Slide Studio in the Pages receipt."),
+        ("pages-require-built-studios", cmd_pages_require_built_studios, "Require the Slide Studio and pinned Table Studio in the Pages artifact."),
         ("pages-require-rich-markdown", cmd_pages_require_rich_markdown, "Require Shiki and Temml output in the published rich Markdown."),
         ("pages-clipboard-install", cmd_pages_clipboard_install, "Install the requested Playwright engines."),
         ("pages-clipboard", cmd_pages_clipboard, "Run staged studio browser pytest (clipboard and related tool checks)."),
