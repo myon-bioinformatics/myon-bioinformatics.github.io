@@ -1486,6 +1486,6 @@ def model_panel(ui):
     page = psw_page.render_document(
         title=title,
         trusted_html=body + chrome + _psw_shared.module_script(entry) + board_script,
-        css=psw_sources.bundled_css() + psw_sources.DIAL_CSS + CSS + WORKSPACE_CSS + design["css"] + rich.LIBRARY_PICKER_CSS + board_studio.CSS,
+        css=psw_sources.bundled_css() + psw_page.tabs_css() + psw_sources.DIAL_CSS + CSS + WORKSPACE_CSS + design["css"] + rich.LIBRARY_PICKER_CSS + board_studio.CSS,
     )
     return {"tools/#model-studio": psw_page.add_part(page, {"js": rich.document_design_js(design, "model-design-panel")}), **board_rooms}   # ⚙️ the shared preference binder

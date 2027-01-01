@@ -61,3 +61,18 @@ def test_manual_board_timed_record_roundtrip_and_strict_validation():
         {**timed['clock'], 'running': True},
     ):
         with pytest.raises(ValueError): board.save({**timed, 'clock': invalid})
+
+
+def test_board_and_card_use_one_native_shared_tab_group():
+    from scripts import model_studio
+    from scripts.cli_support import rich_markdown as rich
+    _, words, _ = rich.app_words(rich.read(model_studio.SOURCE), "model-studio")
+    html, script, rooms = board.panel(words)
+    assert html.count("data-ui-tabs") == 1
+    assert 'id="ui-tabs-model-board-games-0" checked' in html
+    assert 'id="ui-tabs-model-board-games-1"' in html
+    assert html.index('id="model-board-match"') < html.index('id="model-card-match"')
+    assert html.count('class="ui-tab-panel"') == 2
+    assert 'data-card-id=' not in html
+    assert html.count('accept=".toon"') == 1
+    assert rooms and 'tabs.addEventListener("change"' in script
