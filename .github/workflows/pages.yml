@@ -367,7 +367,7 @@ jobs:
         run: python3 -S -m scripts.ci_checks pages-serve --site _site --port 8000
 
       - name: Verify clipboard import and the music editor on the staged site
-        timeout-minutes: 10
+        timeout-minutes: 16   # 156 checks on two software-drawn browsers; 10 was met at 150
         env:
           STUDIO_BROWSERS: ${{ matrix.browser }}
           STUDIO_ORIGIN: http://127.0.0.1:8000

@@ -24,8 +24,11 @@ WORKSPACE_CSS = """
 .ui-model-voice small{flex:1 1 100%;color:var(--ui-muted,inherit)}
 .ui-model-ws-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem;min-width:0}
 .ui-model-ws-title{font-weight:600;font-size:.95rem}
-.ui-model-pose-out{font-family:var(--ui-font-mono);font-size:.82rem;color:var(--ui-muted,inherit);overflow-wrap:anywhere}
+/* 📏 What these lines say changes while the pad below them is held, so they keep their height: a line more or less would move the floor under the finger. */
+.ui-model-pose-out{flex:1 0 100%;min-width:0;min-height:1.6em;font-family:var(--ui-font-mono);font-size:.82rem;color:var(--ui-muted,inherit);white-space:nowrap;overflow-x:auto;scrollbar-width:none}
 .ui-model-ws-actions{display:flex;flex-wrap:wrap;gap:.35rem;min-width:0}
+.ui-model-ws-actions[hidden]{display:none}
+.ui-model-ws-actions output{flex:1 0 100%;min-width:0;min-height:3.2em;font-size:.85rem;overflow-wrap:anywhere}
 .ui-model-ws-actions .ui-button{min-height:36px;padding:.25rem .55rem;font-size:.85rem;white-space:normal;overflow-wrap:anywhere}
 .ui-model-stage-wrap{position:relative;width:100%;max-width:360px;margin-inline:auto;min-width:0}
 #model-stage{display:block;width:100%;height:auto;aspect-ratio:1/1;border:1px solid var(--ui-border,#8888);border-radius:var(--ui-radius,8px);background:var(--ui-bg,transparent);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
@@ -89,14 +92,15 @@ const cloneShape = shape => ({
   k: shape.k.slice(),
 });
 
+const KINDS = ["pan", "food", "spoon", "bag", "bell"];   // 🍳 what a thing is for; only food changes, by the seconds of fire it has had
 const defaultPose = () => ({position: [0, 0, 0], rotation: [0, 0, 0], scale: 1});
 const clonePose = pose => ({
   position: [pose.position[0], pose.position[1], pose.position[2]],
   rotation: [pose.rotation[0], pose.rotation[1], pose.rotation[2]],
   scale: pose.scale,
 });
-// A virtual tool retains its declared capability, never a sound or gesture session. Furniture retains its colour.
-const carried = obj => ({...(obj.kind === "bell" ? {kind:"bell"} : obj.dial ? {dial:obj.dial,value:obj.value ?? ""} : {}), ...obj.paint ? {paint:obj.paint} : {}});
+// ☎️ A virtual tool is an object that carries a dial or a capability of its own, never a sound or gesture session. 🎨 A piece of furniture has a colour of its own.
+const carried = obj => ({...obj.dial && obj.kind !== "bell" ? {dial: obj.dial, value: obj.value ?? ""} : {}, ...obj.paint ? {paint: obj.paint} : {}, ...KINDS.includes(obj.kind) ? {kind: obj.kind, ...obj.kind === "food" ? {heat: obj.heat ?? 0} : {}} : {}});
 // 🏠 What belongs to the whole floor: walls ``half`` a side away from its middle, in ``unit``, and 🧩 whether what is put down settles on the squares.
 const floorOf = state => ({...state.room ? {room: {half: state.room.half, unit: state.room.unit}} : {}, ...state.grid ? {grid: true} : {}});
 const floorHalf = state => state.room?.half ?? WORKSPACE_FLOOR_HALF;
@@ -235,15 +239,25 @@ const findObj = (state, id) => state.objects.find(o => o.id === (id ?? state.sel
 
 const TOUCH = 0.001;   // closer than positions are rounded: touching, not in each other
 const overlap = (a, b) => a.every(([low, high], axis) => low < b[axis][1] - TOUCH && b[axis][0] < high - TOUCH);
-const standing = (state, but) => state.objects.filter(o => !o.stowed && o.id !== but).map(o => boxOf(applyPoseToMesh(o.shape, o.pose)));
+const standing = (state, but, kind) => state.objects.filter(o => !o.stowed && o.id !== but && (!kind || o.kind !== kind)).map(o => boxOf(applyPoseToMesh(o.shape, o.pose)));
 
 /** Room poses stay inside their authored walls and do not interpenetrate.
  * The existing AABB/TOUCH convention is conservative, not a new mesh collision engine. */
 function validRoomLayout(state) {
-  const {half} = state.room, active = standing(state);
-  const all = state.objects.map(obj => boxOf(applyPoseToMesh(obj.shape, obj.pose)));
-  return all.every(box => box.slice(0, 2).every(([lo, hi]) => lo >= -half - TOUCH && hi <= half + TOUCH) &&
-    box[2][0] >= -TOUCH) && active.every((box, i) => active.slice(i + 1).every(other => !overlap(box, other)));
+  const {half} = state.room, pan = panOf(state);
+  const all = state.objects.map(obj => ({obj, box: boxOf(applyPoseToMesh(obj.shape, obj.pose))}));
+  const active = all.filter(({obj}) => !obj.stowed);
+  // Only the active pan and cooking items at that pan may touch. The same
+  // food, spoon or pan elsewhere must obey the ordinary room occupancy rule.
+  const atPan = obj => pan && (obj.kind === "food" || obj.kind === "spoon") &&
+    Math.hypot(obj.pose.position[0] - pan.at[0], obj.pose.position[1] - pan.at[1]) <
+      (obj.kind === "spoon" ? 1.3 : 1) * pan.r;
+  const cookingContact = (a, b) => pan && (
+    a.id === pan.id && atPan(b) || b.id === pan.id && atPan(a) ||
+    atPan(a) && atPan(b) && (a.kind === "food" || b.kind === "food"));
+  return all.every(({box}) => box.slice(0, 2).every(([lo, hi]) => lo >= -half - TOUCH && hi <= half + TOUCH) &&
+    box[2][0] >= -TOUCH) && active.every(({obj, box}, i) => active.slice(i + 1).every(other =>
+      !overlap(box, other.box) || cookingContact(obj, other.obj)));
 }
 function keepInside(state) {
   for (const obj of state.objects) if (!obj.stowed) {
@@ -267,13 +281,80 @@ function freeSpot(state, obj) {
   return obj.pose.position.map((n, a) => roundNum(n + (go[a] ?? 0)));
 }
 
+// 🍳 The pan on the floor: its middle, the radius food has to be within, and the height of its bottom.
+const PAN_R = 0.12, PAN_FLOOR = 0.015, FIRE = {warm: 4, done: 10, burnt: 25};
+function panOf(state) {
+  const pan = state.objects.find(o => o.kind === "pan" && !o.stowed);
+  return pan && {id: pan.id, at: pan.pose.position.slice(0, 2), r: PAN_R * pan.pose.scale, floor: pan.pose.position[2] + PAN_FLOOR * pan.pose.scale};
+}
+const inPan = (state, pan = panOf(state)) => pan ? state.objects.filter(o => o.kind === "food" && !o.stowed && Math.hypot(o.pose.position[0] - pan.at[0], o.pose.position[1] - pan.at[1]) < pan.r) : [];
+/** The place in the pan nearest to where it comes from that is not taken; in a full pan, on top of the rest. */
+function panSpot(state, obj, pan) {
+  const from = obj.pose.position, others = inPan(state, pan).filter(o => o.id !== obj.id), size = o => { const box = boxOf(applyPoseToMesh(o.shape, o.pose)); return Math.max(box[0][1] - box[0][0], box[1][1] - box[1][0]) / 2; };
+  const spots = [[0, 0], ...[0, 1, 2, 3, 4, 5, 6, 7].map(n => [Math.cos(n * Math.PI / 4), Math.sin(n * Math.PI / 4)].map(v => v * .6 * pan.r))].map(([x, y]) => [pan.at[0] + x, pan.at[1] + y])
+    .sort((a, b) => Math.hypot(a[0] - from[0], a[1] - from[1]) - Math.hypot(b[0] - from[0], b[1] - from[1]));
+  const free = spots.find(spot => others.every(o => Math.hypot(o.pose.position[0] - spot[0], o.pose.position[1] - spot[1]) >= size(o) + size(obj) - TOUCH));
+  return [...(free ?? pan.at), pan.floor + (free ? 0 : 0.03)].map(n => roundNum(n));
+}
+/** 🔥 ``seconds`` more of fire for the food in the pan. Stirred food heats twice as fast and does not burn. The same state when there is none. */
+function cookStep(state, seconds, stirred) {
+  const ids = new Set(inPan(state).map(o => o.id));
+  return !ids.size ? state : {...state, objects: state.objects.map(o => !ids.has(o.id) ? o : {...o, heat: roundNum(Math.min(60, stirred ? Math.max(o.heat ?? 0, Math.min(FIRE.burnt - 1, (o.heat ?? 0) + 2 * seconds)) : (o.heat ?? 0) + seconds))})};
+}
+/** 🥄 The food in the pan goes round with the spoon. */
+function swirl(state, degrees) {
+  const pan = panOf(state), ids = new Set(inPan(state, pan).map(o => o.id)), c = Math.cos(degrees * Math.PI / 180), s = Math.sin(degrees * Math.PI / 180);
+  if (!ids.size) return state;
+  const next = {...state, objects: state.objects.map(o => {
+    if (!ids.has(o.id)) return o;
+    const [x, y] = [0, 1].map(a => o.pose.position[a] - pan.at[a]);
+    return {...o, pose: {...o.pose, position: [pan.at[0] + c * x - s * y, pan.at[1] + s * x + c * y, o.pose.position[2]], rotation: [o.pose.rotation[0], o.pose.rotation[1], wrapDeg(o.pose.rotation[2] + degrees)]}};
+  })};
+  return !state.room || validRoomLayout(next) ? next : state;
+}
+const fireStage = heat => heat >= FIRE.burnt ? "burnt" : heat >= FIRE.done ? "done" : heat >= FIRE.warm ? "warm" : "raw";
+const mixPaint = (a, b, part) => "#" + [1, 3, 5].map(at => Math.round(parseInt(a.slice(at, at + 2), 16) * (1 - part) + parseInt(b.slice(at, at + 2), 16) * part).toString(16).padStart(2, "0")).join("");
+/** Its own colour, browner the longer it is on the fire, and dark once it is burnt. */
+const cookedPaint = obj => obj.kind !== "food" || !obj.heat ? obj.paint : obj.heat >= FIRE.burnt ? mixPaint("#8a5a2b", "#241a14", Math.min(1, (obj.heat - FIRE.burnt) / 10)) : mixPaint(obj.paint, "#8a5a2b", .6 * Math.min(1, obj.heat / FIRE.done));
+/** 🍽️ The first of ``recipes`` whose food, and no other, is in the pan and done. */
+function dishOf(state, recipes) {
+  const food = inPan(state), names = food.map(o => o.label.replace(/ \d+$/, "").split(" ").at(-1));
+  return food.length && food.every(o => fireStage(o.heat ?? 0) === "done") ? recipes.find(({foods}) => { const want = foods.split(" "); return want.length === new Set(names).size && want.every(one => names.includes(one)); })?.name ?? null : null;
+}
+
+// 🥊 A bag hanging HANG above its floor swings like any damped pendulum, in both directions of the floor: in closed form, so how often it is drawn changes nothing.
+const HANG = 2, SWING = {turn: Math.sqrt(9.81 / 1.5), fade: 0.6, most: 50, light: 0.05, apart: 150};
+function swingAt({angle, speed}, seconds) {   // degrees, and degrees a second
+  const {turn, fade} = SWING, c = Math.cos(turn * seconds), s = Math.sin(turn * seconds), left = Math.exp(-fade * seconds);
+  const lean = angle.map((a, n) => (speed[n] + fade * a) / turn);
+  return {angle: angle.map((a, n) => left * (a * c + lean[n] * s)), speed: angle.map((a, n) => left * (turn * (lean[n] * c - a * s) - fade * (a * c + lean[n] * s)))};
+}
+/** One blow: ``power`` 0..1 in a direction of the floor. A light touch is none; the bag never leans further than SWING.most. */
+function strike(swing, [x, y], power) {
+  const long = Math.hypot(x, y) || 1, by = Math.min(1, Math.max(0, power));
+  if (by < SWING.light) return {swing, points: 0};
+  const push = [x, y].map(n => n / long * by * SWING.most * SWING.turn), speed = swing.speed.map((v, n) => v + push[n]);
+  const reach = Math.hypot(...swing.angle, ...speed.map(v => v / SWING.turn)), fit = Math.min(1, SWING.most / reach);
+  return {swing: {angle: swing.angle.map(a => a * fit), speed: speed.map(v => v * fit)}, points: Math.round(100 * by)};
+}
+/** The bag as it hangs at that moment: its top stays where it is fastened. */
+function hangPose(pose, [x, y]) {
+  const top = HANG * pose.scale, m = rotationMatrixXYZ(y, -x, 0);
+  return {position: pose.position.map((n, a) => n + (a === 2 ? top : 0) - m[a][2] * top), rotation: [y, -x, 0], scale: pose.scale};
+}
+
 /** 💨 Flicked across the floor: speed fades in proportion to itself, so the way is speed times GLIDE_S, and a wall or what stands in the way ends it. Along a wall it goes on. */
 const GLIDE_S = 0.15;
 function slideTo(state, id, speed) {
   const obj = findObj(state, id), box = boxOf(applyPoseToMesh(obj.shape, obj.pose)), {half} = state.room;
   const go = [0, 1].map(a => clampNum(speed[a] * GLIDE_S, Math.min(0, -half - box[a][0]), Math.max(0, half - box[a][1])));
+  const pan = obj.kind === "food" && panOf(state);
+  if (pan) {   // what is thrown over the pan lands in it
+    const [x, y] = [0, 1].map(a => (box[a][0] + box[a][1]) / 2), long = go[0] ** 2 + go[1] ** 2, along = long && Math.min(1, Math.max(0, ((pan.at[0] - x) * go[0] + (pan.at[1] - y) * go[1]) / long));
+    if (Math.hypot(x + go[0] * along - pan.at[0], y + go[1] * along - pan.at[1]) < pan.r) return panSpot(state, obj, pan);
+  }
   let part = 1, wall = null;
-  for (const other of standing(state, id)) {
+  for (const other of standing(state, id, pan ? "pan" : undefined)) {
     if (!(box[2][0] < other[2][1] - TOUCH && other[2][0] < box[2][1] - TOUCH)) continue;   // above or below it
     const gaps = [0, 1].map(a => [other[a][0] - box[a][1], other[a][1] - box[a][0]]), spans = gaps.map(([near, far], a) =>
       go[a] ? [(near + TOUCH) / go[a], (far - TOUCH) / go[a]].sort((x, y) => x - y) : near < -TOUCH && far > TOUCH ? [-Infinity, Infinity] : [Infinity, -Infinity]);
@@ -304,7 +385,12 @@ function applyWorkspaceOp(state, op, options) {
   const refuseRoom = () => ({ok: false, state, errorKey: "room_space"});
   // Direct movement meets a wall; an exchange must preserve the two exact positions.
   if (check && (op.type !== "swap" && !keepInside(got.state) || !validRoomLayout(got.state))) return refuseRoom();
-  if (op.rest && got.state.grid) {
+  const put = op.rest && findObj(got.state, op.id);
+  if (put?.kind === "food") {   // 🍳 in the pan it stands on its bottom, beside it on the table again
+    const pan = panOf(got.state);
+    if (inPan(got.state, pan).includes(put)) put.pose.position = panSpot(got.state, put, pan); else if (put.pose.position[2] < .1) put.pose.position[2] = 0;
+    if (room && !validRoomLayout(got.state)) return refuseRoom();
+  } else if (put && got.state.grid) {
     const fit = operate(got.state, {type: "fit", id: op.id}, {recordHistory: false});
     if (fit.ok && (!room || validRoomLayout(fit.state))) got.state = fit.state;
   }
@@ -347,7 +433,7 @@ function operate(state, op, {recordHistory = true} = {}) {
   if (op.type === "furnish") {   // 🏠 a room with its furniture in place of what stood there; ↩️ brings that back
     if (!validRoom(op.room) || !Array.isArray(op.pieces) || !op.pieces.length || op.pieces.length > WORKSPACE_MAX_ROOM_OBJECTS) return {ok: false, state, errorKey: "room_space"};
     next.room = {half: op.room.half, unit: op.room.unit};
-    next.objects = op.pieces.map(({name, paint, mesh, x, y, turn}, n) => ({id: `obj-${next.nextId + n}`, label: name, shape: cloneShape(mesh), pose: {position: [x, y, 0], rotation: [0, 0, turn], scale: 1}, stowed: false, paint}));
+    next.objects = op.pieces.map(({name, paint, mesh, x, y, turn, kind}, n) => ({id: `obj-${next.nextId + n}`, label: name, shape: cloneShape(mesh), pose: {position: [x, y, 0], rotation: [0, 0, turn], scale: 1}, stowed: false, ...carried({paint, kind})}));
     next.nextId += op.pieces.length;
     next.selected = next.objects[0].id;
     return {ok: true, state: next, messageKey: "furnished", detail: {count: op.pieces.length}};
@@ -411,6 +497,7 @@ function operate(state, op, {recordHistory = true} = {}) {
     if (!obj || !Array.isArray(op.position) || op.position.length < 2) return {ok: false, state, errorKey: "bad_op"};
     const [dx, dy, dz = op.relative ? 0 : obj.pose.position[2]] = op.position;
     if (![dx, dy, dz].every(Number.isFinite)) return {ok: false, state, errorKey: "bad_op"};
+    const inside = obj.kind === "pan" && obj.id === panOf(next)?.id ? inPan(next) : [], was = obj.pose.position;
     obj.pose.position = op.relative
       ? [
           clampNum(roundNum(obj.pose.position[0] + dx), -WORKSPACE_POS_LIMIT, WORKSPACE_POS_LIMIT),
@@ -422,6 +509,7 @@ function operate(state, op, {recordHistory = true} = {}) {
           clampNum(roundNum(dy), -WORKSPACE_POS_LIMIT, WORKSPACE_POS_LIMIT),
           clampNum(roundNum(dz), -WORKSPACE_POS_LIMIT, WORKSPACE_POS_LIMIT),
         ];
+    if (inside.length && next.room) { keepInside({...next, objects: [obj]}); for (const food of inside) food.pose.position = food.pose.position.map((n, a) => roundNum(n + obj.pose.position[a] - was[a])); }   // 🍳 what is in the pan goes with it
     return {ok: true, state: next, messageKey: "moved", detail: {id: obj.id, position: obj.pose.position}};
   }
   if (op.type === "rotate") {
@@ -533,7 +621,7 @@ function plainCommand(text, state, say, right) {
   if (spots.length && !/度|軸/.test(rest)) return op({type: "move", relative: false, position: obj.pose.position.map((v, axis) => spots.findLast(([at]) => at === axis)?.[1] ?? v)});
   const kind = say.find(row => row.words.split(" ").some(word => rest.includes(word)))?.op;
   if (kind === "undo" || kind === "redo" || kind === "hush") return {ok: true, op: {type: kind}};
-  if (kind === "furnish") return {ok: true, op: {type: kind}};
+  if (["furnish", "cook", "fire", "stir", "gym", "punch"].includes(kind)) return {ok: true, op: {type: kind, on: !/止め|消|オフ/.test(rest)}};
   if (kind === "grid") return {ok: true, op: {type: kind, on: !/やめ|なし|オフ|外/.test(rest)}};
   if (kind === "swap") return {ok: true, op: {type: kind, id: id ?? state.selected, other: second?.[1].id ?? (id === state.selected ? undefined : state.selected)}};
   if (kind === "reset") return op({type: "reset_pose"});
@@ -707,6 +795,13 @@ function roomSight(first, right) {
   };
 }
 
+/** 🎚️ A place that trembles less. ``steady`` 0 follows at once; nearer 0.9 a small movement (under a twentieth of the picture) counts less the smaller it is, a large one in full. */
+function calmPlace(last, now, steady) {
+  if (!last) return now;
+  const follow = Math.max(1 - steady, Math.min(1, Math.hypot(now.x - last.x, now.y - last.y) / 0.05));
+  return {...now, x: last.x + (now.x - last.x) * follow, y: last.y + (now.y - last.y) * follow};
+}
+
 function serializeWorkspace(state) {
   return {
     schema: WORKSPACE_SCHEMA,
@@ -735,9 +830,10 @@ function validateWorkspaceData(data, isValidMeshObj) {
     if (typeof obj.label !== "string" || !obj.label.trim()) return false;
     if (typeof obj.stowed !== "boolean") return false;
     if (!isValidMeshObj(obj.shape)) return false;
-    if (Object.hasOwn(obj,"kind") && (obj.kind !== "bell" || Object.hasOwn(obj,"dial") || Object.hasOwn(obj,"value"))) return false;
+    if (obj.kind === "bell" && (Object.hasOwn(obj,"dial") || Object.hasOwn(obj,"value"))) return false;
     if ((Object.hasOwn(obj, "dial") || Object.hasOwn(obj, "value")) && !(typeof obj.dial === "string" && obj.dial.length >= 2 && obj.dial.length <= 12 && enters(obj.dial, obj.value))) return false;
     if (Object.hasOwn(obj, "paint") && !(typeof obj.paint === "string" && /^#[0-9a-f]{6}$/i.test(obj.paint))) return false;
+    if (Object.hasOwn(obj, "kind") && !KINDS.includes(obj.kind) || Object.hasOwn(obj, "heat") && !(obj.kind === "food" && Number.isFinite(obj.heat) && obj.heat >= 0 && obj.heat <= 60)) return false;
     const pose = obj.pose;
     if (!pose || typeof pose !== "object") return false;
     if (!Array.isArray(pose.position) || pose.position.length !== 3 || !pose.position.every(Number.isFinite)) return false;
@@ -840,9 +936,19 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         '</div>' + bell +
         f'<div class="ui-model-ws-actions" role="group" aria-label="{esc["ws_arrange"]}">'
         f'<button type="button" class="ui-button" id="model-furnish">{esc["ws_furnish"]}</button>'
+        f'<button type="button" class="ui-button" id="model-kitchen-set">{esc["ws_cook"]}</button>'
+        f'<button type="button" class="ui-button" id="model-gym-set">{esc["ws_gym"]}</button>'
         f'<button type="button" class="ui-button" id="model-here" aria-pressed="false">{esc["ws_here"]}</button>'
         f'<button type="button" class="ui-button" id="model-grid" aria-pressed="false">{esc["ws_grid"]}</button>'
         '</div>'
+        f'<div class="ui-model-ws-actions" id="model-kitchen" role="group" aria-label="{esc["ws_cook"]}" hidden>'
+        f'<button type="button" class="ui-button" id="model-fire" aria-pressed="false">{esc["cook_fire"]}</button>'
+        f'<button type="button" class="ui-button" id="model-stir">{esc["cook_stir"]}</button>'
+        '<output id="model-cook" aria-live="polite"></output></div>'
+        f'<div class="ui-model-ws-actions" id="model-gym" role="group" aria-label="{esc["ws_gym"]}" hidden>'
+        f'<button type="button" class="ui-button" id="model-punch">{esc["gym_punch"]}</button>'
+        f'<button type="button" class="ui-button" id="model-round" aria-pressed="false">{esc["gym_round"]}</button>'
+        '<output id="model-blows" aria-live="polite"></output></div>'
         '<div class="ui-model-stage-wrap">'
         f'<svg id="model-stage" viewBox="-10 -10 20 20" role="group" aria-label="{esc["ws_stage_label"]}">'
         '<rect class="ui-model-stow-rim" x="-9.6" y="-9.6" width="19.2" height="19.2" rx="1.2"></rect>'

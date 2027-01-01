@@ -2039,8 +2039,9 @@ def test_a_furnished_room_keeps_everything_inside_its_walls():
     squares, copies and tools find free floor; ↩️ brings back the desk that was there, and a file opens as it was."""
     import random
     from scripts import model_studio as model
-    made = model.furniture(PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio"))
-    for piece in made["pieces"]:
+    rooms = model.furnished_rooms(PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio"))
+    made = rooms["home"]
+    for piece in [piece for room in rooms.values() for piece in room["pieces"]]:
         mesh = piece["mesh"]
         edges = [(face[n], face[(n + 1) % 3]) for face in zip(mesh["i"], mesh["j"], mesh["k"]) for n in range(3)]
         assert len(set(edges)) == len(edges) and {(b, a) for a, b in edges} == set(edges), piece["name"]
@@ -2083,13 +2084,129 @@ const square=at.slice(0,2).every(v=>Math.abs(v/step-Math.round(v/step))<.01);if(
     assert got["swapped"] == [[[*chair[:2], 0], [*desk[:2], 0]]] * 2 and got["alone"] == ["swap_two"] * 2
     assert got["many"] == [16, True, 0, "too_many_objects"] and got["tool"] == [.1, True, 0]
     assert got["back"] and got["again"] and got["opened"] and got["refused"] == [True] * 5 and got["pushed"] == [False, True]
-    assert got["words"] == [{"type": "furnish"}] * 2 + [{"type": "grid", "on": True}, {"type": "grid", "on": False}]
+    assert got["words"] == [{"type": "furnish", "on": True}] * 2 + [{"type": "grid", "on": True}, {"type": "grid", "on": False}]
+
+
+def test_room_cooking_contact_does_not_exempt_other_objects():
+    """Only objects actually at the active pan can use cooking contact."""
+    got = workspace_answers("""
+const shape=(r,h)=>({type:"mesh3d",x:[-r,r,r,-r],y:[-r,-r,r,r],z:[0,0,h,h],i:[0],j:[1],k:[2]});
+const piece=(id,kind,x,y,z,r,h,stowed=false)=>({id,label:id,...kind?{kind}: {},...(kind==="food"?{heat:0}:{}),shape:shape(r,h),pose:{position:[x,y,z],rotation:[0,0,0],scale:1},stowed,paint:"#ffffff"});
+const create=objects=>({...createWorkspace(shape(.025,.02)),selected:objects[0].id,nextId:objects.length+1,room:{half:2.8,unit:"m"},objects});
+const assert=(b,m)=>{if(!b)throw Error(m)},reject=(s,op)=>{const before=JSON.stringify(s),got=applyWorkspaceOp(s,op);return !got.ok&&got.errorKey==="room_space"&&got.state===s&&JSON.stringify(s)===before};
+const valid=s=>validateWorkspaceData(serializeWorkspace(s),()=>true);
+let tests=[];
+let s=create([piece("table",null,-1,0,0,.5,1),piece("food","food",1,0,0,.025,.02),piece("spoon","spoon",1,1,0,.02,.02)]);
+assert(valid(s),"base pure valid");
+assert(reject(s,{type:"move",id:"food",position:[-1,0,0]}),"food onto table rejected");
+assert(reject(s,{type:"move",id:"spoon",position:[-1,0,0]}),"spoon onto table rejected");
+assert(reject(s,{type:"move",id:"food",position:[1,1,0]}),"food onto spoon outside pan");
+let stow=applyWorkspaceOp(s,{type:"stow",id:"food"}).state;
+let off=applyWorkspaceOp(stow,{type:"move",id:"spoon",position:[1,0,0]}).state;
+assert(reject(off,{type:"recall",id:"food"}),"recall collision rejects atomically");
+let bad=structuredClone(s);bad.objects[1].pose.position=[-1,0,0];assert(!valid(bad),"invalid mixed file");
+tests.push("no-pan, invalid file, recall");
+let kitchen=create([piece("table",null,-1,0,0,.3,.4),piece("pan","pan",0,0,0,.12,.015),piece("food","food",1,0,0,.025,.02),piece("spoon","spoon",1,1,0,.015,.02),piece("food2","food",1,-1,0,.025,.02)]);
+assert(valid(kitchen),"kitchen valid");
+let got=applyWorkspaceOp(kitchen,{type:"move",id:"food",position:[0,0,.015],rest:true});assert(got.ok,"food placement");let inside=got.state;assert(inPan(inside).length===1&&valid(inside),"contained food valid");
+got=applyWorkspaceOp(inside,{type:"move",id:"spoon",position:[0,0,.015]});assert(got.ok&&valid(got.state),"spoon contact allowed");inside=got.state;
+assert(reject(inside,{type:"move",id:"pan",position:[-1,0,0]}),"pan into table rejected");
+assert(reject(inside,{type:"move",id:"food2",position:[-1,0,0]}),"mixed ordinary reject even with pan");
+assert(applyWorkspaceOp(inside,{type:"move",id:"food2",position:[1,1,0],rest:true}).ok,"former spoon place clear");
+let undo=applyWorkspaceOp(inside,{type:"undo"}).state;assert(valid(undo)&&valid(applyWorkspaceOp(undo,{type:"redo"}).state),"undo redo valid");
+assert(JSON.stringify(serializeWorkspace(hydrateWorkspace(serializeWorkspace(inside))))===JSON.stringify(serializeWorkspace(inside)),"hydrate exact");
+tests.push("intended pan contact, mixed rejection, undo/redo/roundtrip");
+let swirlRoom=create([piece("pan","pan",0,0,0,.12,.015),piece("food","food",.09,0,.06,.02,.02),piece("other",null,0,.09,.06,.02,.02)]);assert(valid(swirlRoom),"swirl initial");assert(swirl(swirlRoom,90)===swirlRoom,"unsafe swirl atomic refusal");
+tests.push("unsafe swirl no mutation");
+console.log(JSON.stringify(tests));""")
+    assert got == ["no-pan, invalid file, recall", "intended pan contact, mixed rejection, undo/redo/roundtrip", "unsafe swirl no mutation"]
+
+
+def test_what_is_in_the_pan_is_cooked_and_nothing_else_is():
+    """🍳 The manuscript's kitchen: food thrown over the pan lands in it and never in other food, a carried pan takes it along, the fire reaches only what is inside, stirring
+    is quicker and does not burn; each written dish comes of its own food, done, and of no other; ↩️ and a file keep how far it is, and no food is ever lost."""
+    import itertools
+    import random
+    from scripts import model_studio as model
+    data = PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio")
+    kitchen, recipes = model.furnished_rooms(data)["kitchen"], data["recipes"]
+    foods = [piece["name"].split(" ", 1)[1] for piece in kitchen["pieces"] if piece.get("kind") == "food"]
+    assert all(set(recipe["foods"].split(" ")) <= set(foods) for recipe in recipes)
+    seed = random.Random(20270104)
+    fires = [[round(seed.uniform(1, 9) * 10 ** -seed.randint(0, 2), 4), seed.random() < .5] for _ in range(300)]
+    sets = [list(one) for size in range(1, len(foods) + 1) for one in itertools.combinations(foods, size)]
+    got = workspace_answers("""
+      const {kitchen,recipes,fires,sets}=value,mesh=()=>true,show=state=>JSON.stringify(serializeWorkspace(state)),room=applyWorkspaceOp(start(),{type:"furnish",...kitchen}).state;
+      const byName=(state,name)=>state.objects.find(o=>o.label.endsWith(name)),heats=state=>state.objects.filter(o=>o.kind==="food").map(o=>o.heat);
+      const aim=(state,name,over=1.4)=>{const o=byName(state,name),pan=panOf(state);return [o.id,[0,1].map(a=>(pan.at[a]-o.pose.position[a])*over/GLIDE_S)]};
+      const toss=(state,name)=>{const [id,speed]=aim(state,name);return applyWorkspaceOp(state,{type:"move",id,position:slideTo(state,id,speed),rest:true}).state};
+      const full=value.foods.reduce(toss,room),within=inPan(full).length,apart=inPan(full).map(o=>boxOf(applyPoseToMesh(o.shape,o.pose))),ring=([[a,b],[c,d]])=>[(a+b)/2,(c+d)/2,Math.max(b-a,d-c)/2],clash=apart.map(ring).some(([x,y,r],n,all)=>all.slice(n+1).some(([a,b,q])=>Math.hypot(a-x,b-y)<r+q-.002));
+      const pan=panOf(full).id,moved=applyWorkspaceOp(full,{type:"move",id:pan,position:[-9,9]}).state,taken=inPan(moved).length,far=moved.objects.find(o=>o.id===pan).pose.position;
+      let state=toss(room,value.foods[0]),seconds=0,fair=true;const other=heats(state).slice(1);
+      for(const [dt,stirred] of fires){const was=state;state=cookStep(state,dt,stirred);const [a]=heats(was),[b]=heats(state);fair&&=b>=a&&b-a<=dt*(stirred?2:1)+.001&&(!stirred||a>=FIRE.burnt||b<FIRE.burnt)&&JSON.stringify(heats(state).slice(1))===JSON.stringify(other)}
+      const done=state=>cookStep(state,FIRE.done),dishes=sets.map(names=>dishOf(done(names.reduce(toss,room)),recipes)),raw=sets.map(names=>dishOf(names.reduce(toss,room),recipes)).filter(Boolean).length;
+      const whirled=swirl(full,90),kept=value.foods.every(name=>byName(whirled,name)),burnt=cookStep(full,40),out=applyWorkspaceOp(full,{type:"move",id:byName(full,value.foods[0]).id,position:[-.3,-.3],rest:true}).state;
+      const file=JSON.parse(show(burnt)),refused=change=>{const data=structuredClone(file);Object.assign(data.objects.find(o=>o.kind==="food"),change);return !validateWorkspaceData(data,mesh)};
+      console.log(JSON.stringify({start:inPan(room).length,within,clash,taken,far,fair,same:cookStep(room,5)===room,dishes,raw,round:inPan(whirled).length,kept,
+        stages:[0,4,10,25].map(fireStage),paints:[0,5,10,40].map(heat=>cookedPaint({kind:"food",paint:"#d8432f",heat})),plain:cookedPaint({paint:"#123456"}),
+        burnt:[...new Set(heats(burnt))],opened:validateWorkspaceData(file,mesh)&&show(hydrateWorkspace(file))===show(burnt),refused:[{heat:-1},{heat:"1"},{kind:"knife"},{heat:61}].map(refused),
+        out:[byName(out,value.foods[0]).pose.position,inPan(out).length],back:heats(applyWorkspaceOp(applyWorkspaceOp(done(full),{type:"stow_all"}).state,{type:"undo"}).state),
+        missed:inPan(applyWorkspaceOp(room,{type:"move",id:aim(room,value.foods[0])[0],position:slideTo(room,aim(room,value.foods[0])[0],[-9,0]),rest:true}).state).length,
+        words:["料理をする","火をつけて","火を消して","火を止めて","まぜて"].map(text=>parseWorkspaceCommand(text,room,say).op)}));""",
+        {"kitchen": kitchen, "recipes": recipes, "fires": fires, "sets": sets, "foods": foods})
+    assert (got["start"], got["within"], got["clash"], got["taken"], got["round"], got["kept"], got["missed"]) == (0, len(foods), False, len(foods), len(foods), True, 0)
+    assert got["far"][0] < 0 < got["far"][1] and max(map(abs, got["far"][:2])) < .5 and got["fair"] and got["same"]
+    assert dict(zip(map(tuple, sets), got["dishes"])) == {tuple(one): next((recipe["name"] for recipe in recipes if set(recipe["foods"].split(" ")) == set(one)), None) for one in sets} and got["raw"] == 0
+    assert got["stages"] == ["raw", "warm", "done", "burnt"] and len(set(got["paints"])) == 4 and got["paints"][0] == "#d8432f" and got["plain"] == "#123456"
+    assert got["burnt"] == [40] and got["opened"] and got["refused"] == [True] * 4 and got["out"] == [[-.3, -.3, 0], len(foods) - 1] and got["back"] == [10] * len(foods)
+    assert got["words"] == [{"type": "cook", "on": True}, {"type": "fire", "on": True}, {"type": "fire", "on": False}, {"type": "fire", "on": False}, {"type": "stir", "on": True}]
+
+
+def test_a_struck_bag_swings_by_its_closed_form_and_comes_to_rest():
+    """🥊 The swing solves the damped pendulum (checked against finite differences), hands over its own state at any moment, and is stronger for a stronger blow; a light touch
+    is none, no series of blows leans it past its limit, and the point it hangs from never moves."""
+    import random
+    seed = random.Random(20270105)
+    cases = [{"angle": [seed.uniform(-50, 50), seed.uniform(-50, 50)], "speed": [seed.choice((-1, 1)) * seed.uniform(1, 9) * 10 ** -seed.randint(-1, 2) for _ in range(2)],
+              "t": seed.uniform(0, 8), "u": seed.uniform(0, 4), "blows": [[seed.uniform(-1, 1), seed.uniform(-1, 1), seed.uniform(0, 1.5), seed.uniform(.15, 1)] for _ in range(30)]} for _ in range(200)]
+    law, same, lean, top, light, grows, rest = workspace_answers("""let law=0,same=0,lean=0,top=0,light=true;const still={angle:[0,0],speed:[0,0]},far=(a,b)=>Math.max(...a.map((n,i)=>Math.abs(n-b[i])));
+      for(const {angle,speed,t,u,blows} of value){
+        const at=s=>swingAt({angle,speed},s),h=1e-3,[a,b,c]=[at(t-h),at(t),at(t+h)];
+        for(const n of [0,1]){const v=(c.angle[n]-a.angle[n])/(2*h),w=(c.angle[n]-2*b.angle[n]+a.angle[n])/h**2;
+          law=Math.max(law,Math.abs(v-b.speed[n]),Math.abs(w+2*SWING.fade*b.speed[n]+(SWING.turn**2+SWING.fade**2)*b.angle[n]))}
+        const two=swingAt(at(t),u),one=at(t+u);same=Math.max(same,far(two.angle,one.angle),far(two.speed,one.speed));
+        let swing=still;for(const [x,y,power,wait] of blows){const got=strike(swing,[x,y],power);if(power<SWING.light)light&&=got.points===0&&got.swing===swing;
+          for(let s=0;s<3;s+=.05)lean=Math.max(lean,Math.hypot(...swingAt(got.swing,s).angle));swing=swingAt(got.swing,wait)}
+        const pose={position:[1,-2,0],rotation:[0,0,0],scale:1.3},hung=hangPose(pose,at(t).angle),m=rotationMatrixXYZ(...hung.rotation);
+        top=Math.max(top,far([0,1,2].map(r=>hung.position[r]+m[r][2]*HANG*1.3),[1,-2,HANG*1.3]));
+      }
+      const peak=power=>{const {swing}=strike(still,[1,0],power);let most=0;for(let s=0;s<3;s+=.01)most=Math.max(most,swingAt(swing,s).angle[0]);return most},peaks=[.05,.1,.3,.6,1].map(peak);
+      const after=swingAt(strike(still,[0,1],1).swing,8);
+      console.log(JSON.stringify([law,same,lean,top,light,peaks.every((p,n)=>!n||p>peaks[n-1])&&peaks[4]>30,Math.hypot(...after.angle)]));""", cases)
+    assert law < .02 and same < 1e-9 and lean <= 50.001 and top < 1e-9 and light and grows and rest < 1
+
+
+def test_a_trembling_hand_is_calmed_and_a_moving_one_is_not_held_back():
+    """🎚️ Trembling of a chance size shrinks as ``steady`` grows, a movement of a twentieth of the picture or more arrives at once, and nothing ever passes the hand."""
+    import random
+    seed = random.Random(20270103)
+    cases = [{"steady": seed.uniform(0, .9), "size": seed.uniform(1, 9) * 10 ** -seed.randint(3, 5), "noise": [[seed.uniform(-1, 1), seed.uniform(-1, 1)] for _ in range(200)],
+              "far": [seed.uniform(.04, .5), seed.uniform(.04, .5)]} for _ in range(100)]
+    shrunk, late, passed = workspace_answers("""let shrunk=true,late=0,passed=0;
+      for(const {steady,size,noise,far} of value){
+        const spread=steady=>{let at=null,sum=0;for(const [x,y] of noise){const now={x:.5+x*size,y:.5+y*size};const next=calmPlace(at,now,steady);
+          if(at)passed=Math.max(passed,Math.hypot(next.x-at.x,next.y-at.y)-Math.hypot(now.x-at.x,now.y-at.y));at=next;sum+=(at.x-.5)**2+(at.y-.5)**2}return Math.sqrt(sum/noise.length)};
+        const plain=spread(0),calm=spread(steady);shrunk&&=calm<=plain*(1+1e-9)&&(steady<.3||size>.005||calm<plain*.95);
+        const to={x:.5+far[0],y:.5+far[1]},got=calmPlace({x:.5,y:.5},to,steady);late=Math.max(late,Math.hypot(got.x-to.x,got.y-to.y));
+      }
+      console.log(JSON.stringify([shrunk,late,passed]));""", cases)
+    assert shrunk and late < 1e-12 and passed < 1e-12
 
 
 def test_room_operations_reject_impossible_geometry_without_changing_the_last_pose():
     """Room occupancy, dimensions, restore and normal workspace cap stay distinct."""
     from scripts import model_studio as model
-    made = model.furniture(PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio"))
+    made = model.furnished_rooms(PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio"))["home"]
     got = workspace_answers("""
       const normal=start(),room=applyWorkspaceOp(normal,{type:"furnish",...value}).state;
       const [desk,chair,bed,shelf,sofa]=room.objects,show=s=>JSON.stringify(s);
@@ -9045,7 +9162,7 @@ def test_a_source_that_loses_its_sentence_holds_the_estimate(guide):
     assert public_program["amount_owner"] == "application-assistance" and public_program["amounts"] == []
     assert [source["observation"] for source in public_program["sources"]] == ["same", "unmatched"]
     assert tool.results(tool.Guide(published), state)["likely"][0]["amounts"] == []
-    cards = tool.view(tool.Guide(published), state, tool.guide_words())["cards"]
+    cards = tool.view(tool.Guide(published), state, tool.guide_words(), today=__import__("datetime").date(2027, 1, 1))["cards"]
     assert "data-guide-detail" in cards and "data-guide-source-state=\"unmatched\"" in cards
     assert "ページの基準日: 基準日未確認（最新とは限りません）" in cards   # 🧭 an empty as_of is shown unverified, never silently current (#1100)
     assert "200,000" not in cards and "20万円" not in cards
@@ -9069,7 +9186,7 @@ def test_the_source_monitor_keeps_previous_evidence_when_pdf_crypto_is_unavailab
     monkeypatch.setitem(sys.modules, "pypdf", SimpleNamespace(PdfReader=inaccessible))
     result = tool.observe(data, previous, lambda _: tool.page_text(b"%PDF-encrypted fixture"), "2027-01-08")
     evidence = result[source["url"]]
-    assert evidence == {"state": "unread", "on": "2027-01-08", "found": ["対象条件"], "missing": [], "error": "ModuleNotFoundError"}
+    assert evidence == {"state": "unread", "on": "2027-01-08", "found": ["対象条件"], "missing": [], "error": "ModuleNotFoundError", "matched_on": "2026-12-30"}
     public = tool.published(data, result)["programs"][0]["sources"][0]
     assert public["seen"] == "" and public["observation"] == "unread"
     monkeypatch.setitem(sys.modules, "pypdf", SimpleNamespace(PdfReader=lambda _: SimpleNamespace(pages=[SimpleNamespace(extract_text=lambda: "Ո଒ͷհޢΛ")])))
@@ -9097,7 +9214,7 @@ def test_the_source_monitor_distinguishes_unreadable_from_a_missing_quote(monkey
     for raw, kind in ((maintenance, "SourceMaintenanceError"), (b"<script>document.write('x')</script><!-- hidden -->", "SourceUnreadableTextError"),
                       ("<p>&nbsp;�</p>".encode(), "SourceUnreadableTextError")):
         unread = observe(raw)
-        assert unread == {"state": "unread", "on": "2027-01-08", "found": [quote], "missing": [], "error": kind}
+        assert unread == {"state": "unread", "on": "2027-01-08", "found": [quote], "missing": [], "error": kind, "matched_on": "2026-12-30"}
         public = tool.published(data, {url: unread})["programs"][0]
         assert public["sources"][0]["seen"] == "" and not public["held"]
         assert observe(raw, {})["state"] == "unread"
@@ -9117,10 +9234,12 @@ def test_the_source_monitor_distinguishes_unreadable_from_a_missing_quote(monkey
     assert observe(b"%PDF-readable")["state"] == "same"
 
 
-def test_procedure_copy_keeps_source_observation_warnings(guide):
+def test_procedure_copy_keeps_source_observation_warnings(guide, monkeypatch):
     """Copied summaries keep the card's applicable source warning, not another region's."""
     from copy import deepcopy
+    from datetime import date
     tool, _ = guide
+    monkeypatch.setattr(tool, "jst_day", lambda: date(2027, 1, 1))
     words = tool.guide_words()
     full = tool.tables(ROOT)
 
@@ -9188,6 +9307,108 @@ def test_procedure_copy_keeps_source_observation_warnings(guide):
     assert words["unread"] not in tool.summary(selected, other, words)
     assert tool.kept(state) == tool.kept(deepcopy(state))
     assert canary not in tool.kept(state)
+
+
+def test_frozen_source_receipt_ages_in_existing_guide_room(guide, monkeypatch):
+    """Fake official receipts and dates, not real law or financial changes."""
+    import datetime
+    p, _ = guide
+    words = p.guide_words()
+    src=lambda i: {'url':f'https://example.test/{i}', 'title':f'Source {i}', 'as_of':'', 'checked':'2026-12-30','quotes':[f'条件{i}']}
+    main,local,other=map(src,('main','local','other'))
+    form=lambda tag:{'url':f'https://example.test/form/{tag}','label':'Form'}
+    place=lambda ident, source:{'id':ident,'sources':[source],'until':'','copay':'','limit':'','apply':'','change':'','form':form(ident)}
+    program=lambda ident,sources,places=[]:{'id':ident,'name':ident,'emoji':'🧭','kind':'money','plain':'example','needs':['event = yes'],'amounts':[{'expr':'123','unit':'円','label':'amount','note':'test'}],'sources':sources,'places':places,'relations':[],'deadline':'date','form':form(ident),'docs':['doc'],'where':'office','check':['check'],'words':['example']}
+    data={'events':[{'id':'event','emoji':'🧭','label':'demo'},{'id':'unused','emoji':'','label':'unused'}],'facts':[{'id':'city','kind':'choice','choices':'local:Local|other:Other','cuts':'','ask':'City','note':'','unit':'','cost':1}],'says':[],
+    'programs':[program('localized',[main],[place('local',local),place('other',other)]),program('national',[main])]}
+    unused=program('unrelated',[src(i) for i in range(337)]);unused['needs']=['unused = yes'];data['programs'].append(unused)
+    all_sources={one['url']:one for p in data['programs'] for one in [*p['sources'],*(one for a in p['places'] for one in a['sources'])]}
+    assert len(all_sources)==340
+    receipt=lambda one,day:{'state':'same','on':day,'found':one['quotes'],'missing':[]}
+    before={url:receipt(one,'2026-12-30') for url,one in all_sources.items()}
+    before[main['url']]=receipt(main,'2027-01-09');before[other['url']]=receipt(other,'2027-01-09')
+    state={'facts':{'event':'yes','city':'local'},'skipped':[],'asked':None}
+    select=lambda got,id:next(r for list_ in (got['likely'],got['confirm']) for r in list_ if r['id']==id)
+    card=lambda got,id:got['shown']['cards'].split('data-program="'+id+'"',1)[1].split('</article>',1)[0]
+    date=datetime.date.fromisoformat
+    monkeypatch.setitem(p._GUIDES, 'guide', p.Guide(p.published(data,before)))
+    assert p._GUIDES['guide'].freshness_days==10
+    a=p.act(state,None,words,today=date('2027-01-09'))
+    b=p.act(state,None,words,today=date('2027-01-10'))
+    assert '123円' in card(a,'localized') and words['stale'] not in card(a,'localized')
+    assert '123円' not in card(b,'localized') and words['stale'] in card(b,'localized') and words['held_stale'] in card(b,'localized')
+    assert words['stale'] in b['summary'] and words['held_stale'] in b['summary'] and 'form/local' in b['summary']
+    assert '123円' in card(b,'national') and words['stale'] not in card(b,'national')
+    assert b['review_day']=='2027-01-10'
+    assert '123円' in card(p.act(state,{'kind':'answer','fact':'city','value':'other'},words,today=date('2027-01-10')),'localized')
+    assert p._GUIDES['guide'].programs['localized']['places'][0]['sources'][0]['matched_on']=='2026-12-30'
+    # Retry after prior matched: attempt is newer but does not reset last successful match.
+    def fetch_fail(url):raise TimeoutError()
+    failed=p.observe(data,before,fetch_fail,'2027-01-09',limit=340)
+    assert failed[local['url']]['state']=='unread' and failed[local['url']]['matched_on']=='2026-12-30'
+    p._GUIDES['guide']=p.Guide(p.published(data,failed))
+    unread=p.act(state,None,words,today=date('2027-01-10'))
+    assert words['stale'] in card(unread,'localized') and words['unread'] in card(unread,'localized') and '2026-12-30' in card(unread,'localized') and '2027-01-09' in card(unread,'localized')
+    assert words['unread'] in unread['summary'] and words['stale'] in unread['summary']
+    changed={**before,local['url']:{'state':'changed','on':'2027-01-08','found':[],'missing':local['quotes']}}
+    sticky=p.observe(data,changed,fetch_fail,'2027-01-09',limit=340)
+    assert sticky[local['url']]['state']=='changed'
+    p._GUIDES['guide']=p.Guide(p.published(data,sticky))
+    assert words['held'] in card(p.act(state,None,words,today=date('2027-01-10')),'localized')
+    # Unknown last match is not fabricated.
+    unseen={**before,local['url']:{'state':'unread','on':'2027-01-09','found':local['quotes'],'missing':[]}}
+    p._GUIDES['guide']=p.Guide(p.published(data,unseen))
+    u=p.act(state,None,words,today=date('2027-01-10'))
+    assert words['unread'] in card(u,'localized') and words['stale'] not in card(u,'localized') and '123円' in card(u,'localized')
+    # At most 150 per day. Simulate 313 synchronized matches, 27 fresh, one missed round.
+    urls=list(all_sources); queue={url:receipt(all_sources[url],'2026-12-30' if i<313 else '2027-01-05') for i,url in enumerate(urls)}
+    for day,n in [('2027-01-06',150),('2027-01-07',150),('2027-01-08',13)]:
+     after=p.observe(data,queue,lambda url:p.plain(all_sources[url]['quotes'][0]),day)
+     assert sum(after[u]!=queue[u] for u in queue)==n
+     pub=p.published(data,after);assert pub['source_freshness_days']==10
+     assert not any(p.source_is_stale(one,10,date(day)) for row in pub['programs'] for one in [*row['sources'],*(one for place in row.get('places',[]) for one in place['sources'])])
+     queue=after
+
+    for bad in ("", "not-a-date", "2027-02-31","2026-12-3","2027-02-01"):
+     corrupt={**before,local['url']:{**before[local['url']],"on":bad}}
+     p._GUIDES['guide']=p.Guide(p.published(data,corrupt))
+     u=p.act(state,None,words,today=date('2027-01-10'))
+     assert words['receipt_date_unknown'] in card(u,'localized') and words['receipt_date_unknown'] in u['summary'], bad
+     assert words['stale'] not in card(u,'localized') and '123円' in card(u,'localized'), bad
+     assert words['matched'] not in card(u,'localized') and words['observed'] not in card(u,'localized'), bad
+     en={k:v for k,v in words.items() if k not in p.FRESHNESS_WORD_FALLBACK}
+     u=p.act(state,None,en,today=date('2027-01-10'))
+     assert p.FRESHNESS_WORD_FALLBACK['receipt_date_unknown'] in card(u,'localized'), bad
+
+
+    # Invalid attempt dates are immediately due; they neither abort the scheduled
+    # pass nor postpone a real observation indefinitely. A known change stays held.
+    valid = {url: receipt(one, '2027-01-09') for url, one in all_sources.items()}
+    local_url = local['url']
+    for bad in ("", "not-a-date", "2027-02-31", "2026-12-3", "2027-02-01"):
+        malformed = {**valid, local_url: {**valid[local_url], "on": bad}}
+        calls = []
+        def match(url):
+            calls.append(url)
+            return p.plain(all_sources[url]["quotes"][0])
+        got = p.observe(data, malformed, match, "2027-01-10")
+        assert calls == [local_url]
+        assert got[local_url] == receipt(local, "2027-01-10")
+        assert all(got[url] == valid[url] for url in valid if url != local_url)
+        got = p.observe(data, malformed, fetch_fail, "2027-01-10")
+        assert got[local_url]["state"] == "unread" and "matched_on" not in got[local_url]
+        malformed[local_url] = {"state": "changed", "on": bad, "found": [], "missing": local["quotes"]}
+        got = p.observe(data, malformed, fetch_fail, "2027-01-10")
+        assert got[local_url]["state"] == "changed"
+        # A prior valid complete match survives a malformed attempt date, while
+        # a malformed last-match date is never promoted to a successful receipt.
+        malformed[local_url] = {"state": "unread", "on": bad, "matched_on": "2027-01-08",
+                                "found": local["quotes"], "missing": []}
+        got = p.observe(data, malformed, fetch_fail, "2027-01-10")
+        assert got[local_url]["matched_on"] == "2027-01-08"
+        malformed[local_url] = {**malformed[local_url], "on": "2027-01-10", "matched_on": bad}
+        got = p.observe(data, malformed, fetch_fail, "2027-01-10")
+        assert "matched_on" not in got[local_url]
 
 
 def test_the_answers_are_kept_only_as_a_file_and_open_again(guide):
