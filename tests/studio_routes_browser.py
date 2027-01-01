@@ -9394,3 +9394,88 @@ def test_tone_composer_vocal_wav_restores_selected_pad_on_one_audio_clock(staged
         assert not external_posts, external_posts
         assert not failures, failures
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with the pinned Python runtime")
+@pytest.mark.parametrize("width", [320, 390, 1280])
+@pytest.mark.parametrize("theme", ["github-like", "terminal"])
+def test_model_studio_manual_board_uses_provider_and_keeps_mesh(molecule_chromium, width, theme):
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 848},
+                                       has_touch=width < 500, is_mobile=width < 500, accept_downloads=True) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#model-studio")
+        expect(page.locator("#model-status")).to_have_text("✅ 描画しました。", timeout=30000)
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        settings.locator("> summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        settings.locator("> summary").click()
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        mesh = page.locator("#model-source").input_value()
+        pose = page.locator("#model-pose-summary").inner_text()
+        page.locator("#model-board summary").click()
+        board = page.locator("#model-board-view")
+        status = page.locator("#model-board-status")
+        turn = page.locator("#model-board-turn")
+        cell = lambda r,c: board.locator(f'rect[data-grid-row="{r}"][data-grid-column="{c}"]')
+        click = lambda r,c: cell(r,c).tap() if width < 500 else cell(r,c).click()
+        expect(board.locator("rect")).to_have_count(64)
+        expect(board.locator("text[data-grid-cell-glyph]")).to_have_count(32)
+        click(6,0); click(4,0)
+        expect(status).to_have_text("✅ 盤面を更新しました。", timeout=180000)
+        expect(cell(4,0)).to_have_attribute("data-grid-value", "7")
+        expect(turn).to_contain_text("白の手番")
+        click(4,0); click(1,0)
+        expect(status).to_contain_text("駒があります")
+        page.locator("#model-board-move").click()
+        expect(status).to_contain_text("元の配置は維持", timeout=30000)
+        expect(board.locator("text[data-grid-cell-glyph]")).to_have_count(32)
+        page.locator("#model-board-replace").click()
+        expect(status).to_have_text("✅ 盤面を更新しました。")
+        expect(board.locator("text[data-grid-cell-glyph]")).to_have_count(31)
+        if width < 500:
+            turn.tap()
+        else:
+            turn.focus(); page.keyboard.press("Space")
+        expect(turn).to_contain_text("黒の手番")
+        if width == 1280:
+            origin_pick = page.locator("#model-board-from")
+            origin_pick.focus(); origin_pick.press("Home"); origin_pick.press("ArrowDown")
+            expect(origin_pick).to_have_value("black-0-0")
+            target_pick = page.locator("#model-board-to")
+            target_pick.focus(); target_pick.press("Home"); target_pick.press("ArrowDown")
+            expect(target_pick).to_have_value("0,1")
+            page.locator("#model-board-swap").focus(); page.keyboard.press("Enter")
+            expect(status).to_have_text("✅ 盤面を更新しました。")
+            expect(cell(0,1)).to_have_attribute("data-grid-value", "8")
+        with page.expect_download() as download:
+            page.locator("#model-board-save").click()
+        saved = Path(download.value.path()).read_bytes()
+        assert b'turn: black' in saved
+        turn.click(); expect(turn).to_contain_text("白の手番")
+        file_open = page.locator("#model-board-open")
+        with page.expect_file_chooser() as chooser:
+            if width < 500:
+                file_open.tap()
+            else:
+                file_open.focus(); page.keyboard.press("Enter")
+        chooser.value.set_files({"name":"board.toon","mimeType":"text/plain","buffer":saved})
+        expect(turn).to_contain_text("黒の手番", timeout=30000)
+        page.locator("#model-board-file").set_input_files({"name":"bad.toon","mimeType":"text/plain","buffer":b'schema: invalid'})
+        expect(status).to_contain_text("元の配置は維持")
+        expect(board.locator("text[data-grid-cell-glyph]")).to_have_count(31)
+        page.locator("#model-board-cancel").click()
+        page.locator("#model-board-file").set_input_files({"name":"bad-encoding.toon","mimeType":"text/plain","buffer":b"\xff"})
+        expect(status).to_contain_text("元の配置は維持")
+        page.evaluate("location.hash='home'")
+        page.wait_for_function("uiViews.current==='home'")
+        page.evaluate("location.hash='model-studio'")
+        page.wait_for_function("uiViews.current==='model-studio'")
+        expect(turn).to_contain_text("黒の手番")
+        expect(board.locator("text[data-grid-cell-glyph]")).to_have_count(31)
+        assert page.locator("#model-source").input_value() == mesh
+        assert page.locator("#model-pose-summary").inner_text() == pose
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert not errors
