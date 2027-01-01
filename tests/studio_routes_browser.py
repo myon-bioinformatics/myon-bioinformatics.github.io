@@ -2943,6 +2943,7 @@ def test_model_studio_replays_recorded_marker_samples(molecule_chromium, width):
       }, stop(){if(state!=="idle"){state="idle";changed(state)}},dispose(){this.stop()}};
     }
     export const handCamera = markerCamera;   // the page takes both; this one is never pressed here
+    export async function localHandDetector() { throw Error("Recorded marker replay must not start hand detection"); }
     """
     with molecule_chromium.new_context(viewport={"width":width,"height":848},accept_downloads=True) as context:
         page=context.new_page()
@@ -3369,10 +3370,17 @@ def test_model_studio_virtual_bell_held_touch_mouse_and_camera(molecule_chromium
             page.evaluate("hands=>{palm=hands}",[{"x":(at[0]-.5)*.7+.5,"y":(at[1]-.5)*.7+.5,"side":"Left","shut":shut}])
             count=page.evaluate("finder.times.length")
             page.wait_for_function("n=>finder.times.length>=n+3",arg=count)
-        palm(start,False);palm(start,True);palm(goal,True);palm(start,True)
+        palm(start,False);palm(start,True)
+        expect(page.locator("#model-bell-ring")).to_be_disabled()
+        palm(goal,True);palm(start,True)
         assert page.evaluate("bellTest.tones.length")==6
         palm(goal,False);assert page.evaluate("bellTest.tones.length")==6
-        page.evaluate("palm=[]");page.wait_for_timeout(350)
+        # Loss during a new held one-way excursion cancels; nothing rings on loss.
+        palm(start,False);palm(start,True);palm(goal,True)
+        expect(page.locator("#model-bell-ring")).to_be_disabled()
+        page.evaluate("palm=[]");page.wait_for_timeout(600)
+        assert page.evaluate("bellTest.tones.length")==6
+        expect(page.locator("#model-bell-ring")).to_be_enabled()
         press.click();expect(press).to_have_attribute("aria-pressed","false")
         assert page.evaluate("air.tracks.every(t=>t.readyState==='ended')")
         bell_sound.click();expect(bell_sound).to_have_attribute("aria-pressed","false")
@@ -3397,6 +3405,82 @@ def test_model_studio_virtual_bell_held_touch_mouse_and_camera(molecule_chromium
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with the actual 3D view")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_virtual_bell_rings_once_without_gesture(molecule_chromium, width):
+    """Native keyboard and tap/click alternative. No camera, drag, held object, or new audio clock."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch) as context:
+        page = context.new_page()
+        errors, camera_requests = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: camera_requests.append(request.url) if "hand-landmarker" in request.url else None)
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.add_init_script(f"({AIR_JS})()")
+        page.goto(f"{origin}/tools/#model-studio")
+        status = page.locator("#model-status")
+        sound, ring, out = (page.locator("#model-" + name) for name in ("bell-sound", "bell-ring", "bell-status"))
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        page.evaluate("""async()=>{const {Sfx}=await import('./vendor/pswb/js/sfx.js');
+          window.bellTest={ready:0,tones:[],disposed:0,unavailable:false};
+          Sfx.prototype.ready=async function(){this.bellTestOn=true;bellTest.ready++;return true};
+          Object.defineProperty(Sfx.prototype,'live',{configurable:true,get(){return !!this.bellTestOn&&!bellTest.unavailable}});
+          Sfx.prototype.tone=function(opts){if(this.bellTestOn&&!bellTest.unavailable)bellTest.tones.push(opts)};
+          Sfx.prototype.dispose=async function(){if(this.bellTestOn)bellTest.disposed++;this.bellTestOn=false};
+        }""")
+        expect(ring).to_have_text("🔔 鈴を一度鳴らす")
+        expect(ring).to_be_disabled()
+        def force_ring():
+            ring.evaluate("el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true}))")
+        def counts(tones, ready):
+            assert page.evaluate("[bellTest.tones.length,bellTest.ready,air.asked.length]") == [tones,ready,0]
+            assert not camera_requests
+        force_ring(); counts(0,0)
+        # Explicit enable alone cannot ring, including when no bell exists.
+        sound.focus(); page.keyboard.press("Enter")
+        expect(sound).to_have_attribute("aria-pressed", "true")
+        expect(ring).to_be_disabled(); force_ring(); counts(0,1)
+        sound.focus(); page.keyboard.press("Space")
+        expect(sound).to_have_attribute("aria-pressed", "false")
+        page.locator('#model-workspace-box [data-tool="2"]').click()
+        expect(status).to_contain_text("鈴を置きました")
+        expect(ring).to_be_disabled(); force_ring(); counts(0,1)
+        sound.focus(); page.keyboard.press("Enter")
+        expect(sound).to_have_attribute("aria-pressed", "true")
+        expect(ring).to_be_enabled()
+        original = workspace_record(page)
+        page.keyboard.press("Tab"); expect(ring).to_be_focused()
+        page.keyboard.press("Enter"); counts(3,2)
+        expect(out).to_have_text("🔔 鳴りました。")
+        page.keyboard.press("Space"); counts(6,2)
+        (ring.tap if touch else ring.click)(); counts(9,2)
+        assert workspace_record(page) == original
+        assert page.evaluate("bellTest.tones.map(x=>[x.f,x.dur,x.vol])") == [[710,.52,.08],[1180,.36,.055],[1775,.23,.03]] * 3
+        # Parking the only bell disables the manual ring, even though sound remains armed.
+        page.locator("#model-stow").click()
+        expect(ring).to_be_disabled(); force_ring(); counts(9,2)
+        page.locator("#model-recall").click()
+        expect(ring).to_be_enabled(); assert workspace_record(page)["objects"] == original["objects"]
+        # A lost sound context cannot issue a later tone or silently rearm.
+        page.evaluate("bellTest.unavailable=true")
+        force_ring(); expect(ring).to_be_disabled(); counts(9,2)
+        page.evaluate("bellTest.unavailable=false")
+        sound.click(); expect(sound).to_have_attribute("aria-pressed","false")
+        sound.click(); expect(ring).to_be_enabled(); counts(9,3)
+        page.evaluate("Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))")
+        expect(ring).to_be_disabled(); force_ring(); counts(9,3)
+        page.evaluate("delete document.hidden")
+        expect(ring).to_be_disabled()
+        sound.click(); expect(ring).to_be_enabled(); counts(9,4)
+        page.evaluate("location.hash='molecule'")
+        page.wait_for_function("uiViews.current==='molecule'")
+        page.evaluate("location.hash='model-studio'")
+        page.wait_for_function("uiViews.current==='model-studio'")
+        expect(ring).to_be_disabled()
+        force_ring(); counts(9,4)
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with the actual 3D view")
 def test_model_studio_virtual_bell_audio_unavailable_is_safe(molecule_chromium):
     origin=os.environ["STUDIO_ORIGIN"]
     with molecule_chromium.new_context(viewport={"width":390,"height":844}) as context:
@@ -3407,9 +3491,11 @@ def test_model_studio_virtual_bell_audio_unavailable_is_safe(molecule_chromium):
         page.route("**/pyodide*",lambda route:route.abort())
         page.goto(f"{origin}/tools/#model-studio")
         expect(page.locator("#model-status")).to_have_text("✅ 描画しました。",timeout=30000)
+        page.locator('#model-workspace-box [data-tool="2"]').click()
         page.locator("#model-bell-sound").click()
         expect(page.locator("#model-bell-sound")).to_have_attribute("aria-pressed","false")
         expect(page.locator("#model-bell-status")).to_have_text("音声出力を開始できませんでした。")
+        expect(page.locator("#model-bell-ring")).to_be_disabled()
         page.locator('#model-workspace-box [data-tool="2"]').click()
         assert any(o.get("kind")=="bell" for o in workspace_record(page)["objects"])
         assert not errors,errors
@@ -4483,6 +4569,42 @@ def test_magsafe_webkit(playwright, width):
         if width != 390:
             _magsafe_controlled_pose(browser, width, cdp_touch=False, check_scroll=True)
         assert not browser.contexts, "a MagSafe WebKit context leaked"
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_workshop_draws_dome_continuous_ring_tension(molecule_chromium, width):
+    """The existing dome's two charts remain; its exact-source SSIS scalar updates in Pyodide."""
+    import math
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=width < 1000) as context:
+        page = context.new_page()
+        errors, asked = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: asked.append(request.url.rpartition("/")[2]))
+        assert page.goto(f"{origin}/tools/#simulation-brunelleschi-dome").ok
+        card = page.locator('[data-sim="brunelleschi-dome"]')
+        expect(card).to_be_visible()
+        expect(page.locator("#simulation-case")).to_have_value("brunelleschi-dome")
+        plots = card.locator("[data-figure].js-plotly-plot")
+        expect(plots).to_have_count(2, timeout=60000)
+        ring = card.get_by_role("row").filter(has_text="連続リング張力（膜理論）")
+        expect(ring).to_have_count(1)
+        expect(ring.locator(".md-unit")).to_have_text("kN")
+        field = card.locator('input[type=number][data-param="φ"]')
+        for angle in (0, 60):
+            field.fill(str(angle))
+            page.wait_for_function(
+                """angle => document.querySelector('[data-sim="brunelleschi-dome"]').pocket?.shown?.["φ"] === angle""",
+                arg=angle, timeout=150000)
+            expect(card.locator("[role=status]")).to_contain_text("✅", timeout=150000)
+            phi = math.radians(angle)
+            expected = 8*21**2*math.sin(phi)*math.cos(phi)/(1+math.cos(phi))
+            assert float(ring.locator("strong").inner_text().replace(",", "")) == pytest.approx(expected, abs=.5)
+            expect(plots).to_have_count(2)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert "pyodide.mjs" in asked and "python.json" in asked
+        assert not errors, errors
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")

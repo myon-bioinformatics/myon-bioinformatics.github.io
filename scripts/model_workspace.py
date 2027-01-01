@@ -683,6 +683,7 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
     carriers = "".join(f'<button type="button" class="ui-button" data-tool="{n}">{html.escape(tool["name"])}</button>' for n, tool in enumerate(tools))
     bell = (f'<div class="ui-model-ws-actions" role="group" aria-label="{esc["bell_name"]}">'
             f'<button type="button" class="ui-button" id="model-bell-sound" aria-pressed="false">{esc["bell_sound"]}</button>'
+            f'<button type="button" class="ui-button" id="model-bell-ring" disabled>{esc["bell_ring"]}</button>'
             f'<output id="model-bell-status" aria-live="polite">{esc["bell_off"]}</output></div>'
             f'<small>{esc["bell_note"]}</small>') if any(tool.get("kind") == "bell" for tool in tools) else ""
     grid_lines = "".join(

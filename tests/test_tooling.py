@@ -802,10 +802,11 @@ def test_molecule_spin_never_queues_a_frame_before_the_last_is_drawn():
     if not shutil.which("node"):
         pytest.skip("node is not installed")
     start = assets.MOLECULE_SCRIPT.index("let turning = 0;")
-    script = assets.MOLECULE_SCRIPT[start:assets.MOLECULE_SCRIPT.index('$("png")', start)]
-    done = subprocess.run(["node", "-e", r"""
-const assert = require("node:assert/strict");
-let press, spinning = false, frame = null, seen = true, busy = false, turned = [], open = 0;
+    script = assets.MOLECULE_SCRIPT[start:assets.MOLECULE_SCRIPT.index("// Hand tracking changes", start)]
+    done = subprocess.run(["node", "--input-type=module", "-e", r"""
+import assert from "node:assert/strict";
+let press, spinning = false, frame = null, seen = true, busy = false, turned = [], open = 0, airStops = 0;
+const stopAir = () => { airStops++; };
 const requestAnimationFrame = fn => { frame = fn; return 7; };
 const cancelAnimationFrame = id => { assert.equal(id, 7); frame = null; };
 const gl = {TIMEOUT_EXPIRED: 1, SYNC_GPU_COMMANDS_COMPLETE: 2, clientWaitSync: () => busy ? 1 : 0, flush() {},
@@ -815,6 +816,7 @@ const view = {checkVisibility: () => seen}, $ = () => ({addEventListener: (_, fn
 """ + script + r"""
 const at = ms => frame(ms);
 press(); at(0); at(100);
+assert.equal(airStops, 1);
 assert.deepEqual(turned, [0, 4]);                                     // 40 degrees a second
 busy = true; at(200); at(300); at(400);
 assert.deepEqual(turned, [0, 4]); assert.equal(open, 1);              // the last frame is still being drawn
@@ -824,7 +826,7 @@ seen = false; at(700); at(800); seen = true; at(900);
 assert.deepEqual(turned, [0, 4, 20, 4]); assert.equal(open, 1);
 gl.fenceSync = undefined; at(1000); at(1100);                         // WebGL 1 has no fence
 assert.equal(turned.length, 6); assert.equal(open, 0);
-press(); assert.equal(frame, null); assert.equal(spinning, false);
+press(); assert.equal(frame, null); assert.equal(spinning, false); assert.equal(airStops, 1);
 """], capture_output=True, text=True, timeout=10)
     assert done.returncode == 0, done.stderr
 
@@ -991,7 +993,8 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/fleet_check.py',                                                          # 🔍 the parent's check_imports: which errlib modules the chat's room needs
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py',   # 🎧 the listen card's maker and what it loads
         'scripts/motion_lab.py', 'scripts/handwriting_text.py', 'scripts/model_studio.py', 'scripts/board_studio.py', 'scripts/model_workspace.py', 'scripts/hair_mesh.py', 'scripts/pocket_lab.py', 'scripts/sort_wave_lab.py',                                                               # 🎬 the video & GIF workshop panel
-        'vendor/ssislib/math_primitives.py', 'vendor/ssislib/vacuum_validation.py',  # 🧮 the workshop's exact divided differences
+        'vendor/ssislib/math_primitives.py', 'vendor/ssislib/vacuum_validation.py',
+        'vendor/ssislib/spherical_dome_membrane_reference.py',  # 🧮 the workshop's exact divided differences and continuous ring force
         'vendor/speech/openjtalk-wasm-wrapper.source', 'vendor/speech/openjtalk-wasm.wasm', 'vendor/speech/open_jtalk_dic_utf_8-1.11.tar.gz',
         'vendor/speech/mei_normal.htsvoice', 'vendor/speech/LICENSE.openjtalkjs', 'vendor/speech/LICENSE.hts_engine',
         'vendor/speech/LICENSE.mei_normal.htsvoice', 'vendor/speech/COPYING.open_jtalk_dic', 'vendor/speech/NOTICE',                         # 🗣️ narration audio the workshop publishes

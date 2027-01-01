@@ -248,6 +248,7 @@ function outline(obj) {   // seen from above
 function paintStage() {
   if (!workspace || !stageObjects) return;
   leaveRoom();
+  refreshBellRing();
   const active = workspace.objects.filter(o => !o.stowed);
   const stowed = workspace.objects.filter(o => o.stowed);
   const groups = [], was = past(), trace = was && outline(was)[0];
@@ -467,6 +468,7 @@ async function enterRoom(shown) {
   const close = () => {
     if (!inRoom) return;
     boundHand.hand.cancel(); settle(); inRoom = null;
+    refreshBellRing();
     for (const back of lent) back();
     over.hidden = true; again.onclick = leave.onclick = over.onbeforexrselect = null;
     renderer?.setAnimationLoop(null); renderer?.dispose();
@@ -475,6 +477,7 @@ async function enterRoom(shown) {
   try {
     session = await navigator.xr.requestSession("immersive-ar", {optionalFeatures: ["hit-test", "dom-overlay"], domOverlay: {root: over}});
     inRoom = {look: null, right: () => [1, 0]};
+    refreshBellRing();
     session.addEventListener("end", close);
     for (const node of [status, voiceBar, $("actions")]) { const mark = document.createComment(""); node.before(mark); over.append(node); lent.push(() => mark.replaceWith(node)); }   // the page's own words, voice and buttons come along
     over.hidden = false;
@@ -739,6 +742,7 @@ const finishDrag = event => {
   if (!drag || event.pointerId !== drag.pointerId || !workspace) return;
   const done = drag;
   drag = null;
+  refreshBellRing();
   delete stage.dataset.dragging;
   delete stage.dataset.stowArmed;
   const obj = workspace.objects.find(o => o.id === done.id);
@@ -814,14 +818,18 @@ function choose(id) {   // the held object becomes the selected one, and its sha
 let over = null, settling;
 const settle = () => { clearTimeout(settling); if (!loose) return; const {id, scale} = loose; loose = held = null; choose(id); paintStage(); drawWorkspace3d(revision).catch(() => {}); say(scale ? "ws_scaled" : "ws_rotated"); };
 // The bell is a procedural sound effect, not a physical simulation. A tap explicitly arms the existing Sfx engine.
-// Only the current held bell may contribute motion; nothing is armed or restored with a workspace.
-const bellButton = $("bell-sound"), bellStatus = $("bell-status"), bellAudio = new Sfx(), bellMotion = shakeMotion();
+// The held bell may contribute motion; the native button also rings once without a gesture or camera.
+const bellButton = $("bell-sound"), bellRing = $("bell-ring"), bellStatus = $("bell-status"), bellAudio = new Sfx(), bellMotion = shakeMotion();
 let bellArmed = false, bellEpoch = 0;
 const bellActive = () => home.isConnected && !home.closest("[hidden]") && !document.hidden;
+const bellReady = () => bellArmed && bellActive() && bellAudio.live && !inRoom && !held?.leaving &&
+  workspace?.objects.some(obj => obj.kind === "bell" && !obj.stowed);
+function refreshBellRing() { bellRing.disabled = !(bellReady() && !held && !drag); }
 function stopBell() {
   bellEpoch++; bellArmed = false; bellMotion.reset();
   bellButton.disabled = false; bellButton.setAttribute("aria-pressed","false");
   bellStatus.textContent = words.bell_off;
+  refreshBellRing();
   void bellAudio.dispose();
 }
 bellButton.addEventListener("click", async () => {
@@ -836,14 +844,20 @@ bellButton.addEventListener("click", async () => {
   bellButton.setAttribute("aria-pressed", String(ready));
   bellStatus.textContent = words[ready ? "bell_on" : "bell_unavailable"];
   if (!ready) void bellAudio.dispose();
+  refreshBellRing();
+});
+bellRing.addEventListener("click", () => {
+  refreshBellRing();
+  if (!bellRing.disabled) ringBell();
 });
 for (const name of ["ui-view-loading","ui-chrome-view"]) document.addEventListener(name, event => {
   if (event.detail?.name !== "model-studio" || !bellActive()) stopBell();
+  else refreshBellRing();
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) stopBell(); });
 window.addEventListener("pagehide", stopBell);
 function ringBell() {
-  if (!bellArmed || !bellActive() || !bellAudio.live) return;
+  if (!bellReady()) return;
   for (const {frequency_hz,duration_s,volume} of input.bellTones)
     bellAudio.tone({f:frequency_hz,dur:duration_s,vol:volume,a:.004,wet:.12});
   bellStatus.textContent = words.bell_rung;
@@ -856,6 +870,7 @@ const boundHand = bindHand(view, {
     const look = inRoom?.look ?? sight(), got = under(look, point);
     if (!got) return false;
     held = {...got, look, base: workspace, first: look(point), space: viewRoom(workspace), leaving: false};
+    refreshBellRing();
     return true;
   },
   move(point) {
@@ -874,6 +889,7 @@ const boundHand = bindHand(view, {
   drop({vx, vy, tap}) {
     bellMotion.reset();
     const {id, base, leaving} = held; held = null;
+    refreshBellRing();
     view.removeAttribute("data-leaving");
     if (tap) { workspace = base; runOp({type: "select", id}); return; }
     if (leaving || Math.hypot(vx, vy) > Math.max(1000, 2.5 * view.clientWidth)) { workspace = base; choose(id); runOp({type: "stow", id}, {syncSource: true}); return; }   // it is kept where it stood
