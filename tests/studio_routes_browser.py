@@ -9716,6 +9716,109 @@ def test_tone_composer_vocal_wav_restores_selected_pad_on_one_audio_clock(staged
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with the pinned Python runtime")
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["github-like", "terminal"])
+def test_model_studio_color_number_cards_keep_handoff_private(molecule_chromium, width, theme):
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width":width,"height":848}, has_touch=width<500, is_mobile=width<500) as context:
+        page = context.new_page()
+        errors, posts = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda sent: posts.append(sent.url) if sent.method != "GET" and not sent.url.startswith(origin+"/") else None)
+        page.add_init_script("""window.cardCameraCalls=0;
+        if(navigator.mediaDevices?.getUserMedia){
+          const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+          navigator.mediaDevices.getUserMedia=(...args)=>{cardCameraCalls++;return get(...args);};
+        }""")
+        page.goto(f"{origin}/tools/#model-studio")
+        expect(page.locator("#model-status")).to_have_text("✅ 描画しました。", timeout=30000)
+        page.locator("[data-ui-theme-switch]").first.evaluate("(e,t)=>{e.value=t;e.dispatchEvent(new Event('change',{bubbles:true}));}", theme)
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        mesh=page.locator("#model-source").input_value()
+        page.locator("#model-board summary").click()
+        panel=page.locator("#model-card-match")
+        hand=panel.locator("[data-card-id]")
+        control=lambda name:panel.locator("#model-card-"+name)
+        click=lambda locator:locator.tap() if width<500 else locator.click()
+        click(control("new"))
+        expect(control("status")).to_have_text("✅ カードを更新しました。", timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        expect(control("counts")).to_contain_text("1人目 5 枚、2人目 5 枚、山札 29 枚")
+        expect(control("turn")).to_contain_text("1人目へ")
+        expect(hand).to_have_count(0)
+        expect(control("new")).to_be_disabled()
+        expect(control("discard")).to_be_disabled()
+        if width>=500: control("reveal").press("Enter")
+        else: click(control("reveal"))
+        expect(hand).to_have_count(5, timeout=WARM_PYODIDE_TIMEOUT_MS)
+        initial=hand.evaluate_all("rows=>rows.map(row=>row.dataset.cardId)")
+        for entry in hand.all():
+            assert entry.inner_text().split()[0] in ("赤","青","緑","琥珀色")
+        if width>=500:
+            expect(hand.first).to_be_focused()
+            hand.first.press("Space");expect(hand.first).to_have_attribute("aria-pressed","true")
+            expect(hand.first).to_be_focused()
+            hand.first.press("Enter");expect(hand.first).to_have_attribute("aria-pressed","false")
+            expect(hand.first).to_be_focused()
+            page.keyboard.press("Space");expect(hand.first).to_have_attribute("aria-pressed","true")
+            expect(hand.first).to_be_focused()
+            control("cancel").press("Enter");expect(hand.first).to_be_focused()
+        else:
+            click(hand.first);expect(hand.first).to_have_attribute("aria-pressed","true")
+            click(control("cancel"))
+        expect(panel.locator("[aria-pressed=true]")).to_have_count(0)
+        expect(control("discard")).to_be_disabled()
+        if width>=500: control("hide").press("Enter")
+        else: click(control("hide"))
+        expect(hand).to_have_count(0)
+        if width>=500:
+            expect(control("reveal")).to_be_focused();page.keyboard.press("Enter")
+        else: click(control("reveal"))
+        expect(hand).to_have_count(5, timeout=WARM_PYODIDE_TIMEOUT_MS)
+        if width>=500: expect(hand.first).to_be_focused()
+        assert hand.evaluate_all("rows=>rows.map(row=>row.dataset.cardId)")==initial
+        playable=panel.locator("[data-card-id][data-playable=true]")
+        if playable.count():
+            if width>=500:
+                playable.first.press("Space");expect(playable.first).to_be_focused()
+                control("discard").press("Enter")
+            else: click(playable.first);click(control("discard"))
+            expect(control("counts")).to_contain_text("1人目 4 枚、2人目 5 枚")
+        else:
+            click(hand.first);expect(control("discard")).to_be_disabled()
+            if width>=500: control("draw").press("Enter")
+            else: click(control("draw"))
+            expect(control("counts")).to_contain_text("1人目 6 枚、2人目 5 枚")
+        expect(control("turn")).to_contain_text("2人目へ")
+        expect(hand).to_have_count(0)
+        if width>=500:
+            expect(control("reveal")).to_be_focused();page.keyboard.press("Enter")
+        else: click(control("reveal"))
+        expect(hand).to_have_count(5,timeout=WARM_PYODIDE_TIMEOUT_MS)
+        if width>=500: expect(hand.first).to_be_focused()
+        second=hand.evaluate_all("rows=>rows.map(row=>row.dataset.cardId)")
+        assert not set(initial)&set(second)
+        if width>=500: control("draw").press("Enter")
+        else: click(control("draw"))
+        expect(control("counts")).to_contain_text("2人目 6 枚")
+        expect(hand).to_have_count(0)
+        if width>=500: expect(control("reveal")).to_be_focused()
+        if width>=500:
+            control("reveal").press("Enter")
+            page.locator("#model-board summary").focus()
+        else: click(control("reveal"))
+        expect(hand.first).to_be_visible(timeout=WARM_PYODIDE_TIMEOUT_MS)
+        if width>=500: expect(page.locator("#model-board summary")).to_be_focused()
+        page.evaluate("location.hash='home'");page.wait_for_function("uiViews.current==='home'")
+        page.evaluate("location.hash='model-studio'");page.wait_for_function("uiViews.current==='model-studio'")
+        if page.locator("#model-board").get_attribute("open") is None: page.locator("#model-board summary").click()
+        expect(hand).to_have_count(0)
+        expect(control("turn")).to_contain_text("1人目へ")
+        assert page.locator("#model-source").input_value()==mesh
+        assert page.evaluate("cardCameraCalls")==0 and not errors and not posts
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with the pinned Python runtime")
 @pytest.mark.parametrize("width", [320, 390, 1280])
 @pytest.mark.parametrize("theme", ["github-like", "terminal"])
 def test_model_studio_manual_board_uses_provider_and_keeps_mesh(molecule_chromium, width, theme):
