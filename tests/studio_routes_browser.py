@@ -3180,6 +3180,167 @@ def test_model_studio_places_the_floor_in_the_room(molecule_chromium, width, vie
         assert not errors, errors
 
 
+# 🕶️ A stand-in for the system's AR: a phone held over a table. The page's own code, Three.js and WebGL run as they are; only the device is made up, and no camera exists.
+AR_JS = """() => {
+    const look = (from, to) => {   // a pose at ``from`` whose -Z points to ``to``
+        const unit = v => v.map(n => n / Math.hypot(...v)), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+        const z = unit(from.map((n, a) => n - to[a])), x = unit(cross([0, 1, 0], z)), y = cross(z, x);
+        return new Float32Array([...x, 0, ...y, 0, ...z, 0, ...from, 1]);
+    };
+    const table = [0, .7, -.8], flat = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...table, 1]), fingers = {};
+    const at = matrix => ({transform: {matrix}}), near = .1, far = 1000, f = 1 / Math.tan(.5);
+    window.ar = {asked: [], cameras: 0, eye: look([0, 1.4, 0], table), table, session: null,
+        stand(from) { this.eye = look(from, table); },
+        press(name, to) { const source = fingers[name] = {targetRayMode: "screen", handedness: "none", profiles: [], targetRaySpace: {matrix: null}}; this.point(name, to); this.tell("selectstart", source); },
+        point(name, to) { fingers[name].targetRaySpace.matrix = look([...this.eye.slice(12, 15)], to); },
+        release(name) { this.tell("select", fingers[name]); this.tell("selectend", fingers[name]); delete fingers[name]; },
+        lose(name) { this.session.dispatchEvent(Object.assign(new Event("inputsourceschange"), {added: [], removed: [fingers[name]]})); delete fingers[name]; },
+        tell(kind, inputSource) { this.session.dispatchEvent(Object.assign(new Event(kind), {frame, inputSource})); }};
+    const frame = {getViewerPose: () => ({...at(ar.eye), views: [{eye: "none", ...at(ar.eye), projectionMatrix: new Float32Array([f * innerHeight / innerWidth, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0])}]}),
+        getPose: space => at(space.matrix), getHitTestResults: () => [{getPose: () => at(flat)}]};
+    const begin = async (mode, options) => {
+        ar.asked.push([mode, options.optionalFeatures, Object.keys(options).sort()]);
+        const box = options.domOverlay.root;
+        box.style.cssText = "position:fixed;inset:0;z-index:2147483647;pointer-events:none"; for (const part of box.children) part.style.pointerEvents = "auto";
+        new MutationObserver(() => { for (const part of box.children) part.style.pointerEvents = "auto"; }).observe(box, {childList: true});
+        return ar.session = Object.assign(new EventTarget(), {enabledFeatures: options.optionalFeatures, environmentBlendMode: "alpha-blend", visibilityState: "visible", renderState: {}, inputSources: [],
+            updateRenderState(state) { Object.assign(this.renderState, state); }, requestReferenceSpace: async kind => ({kind}), requestHitTestSource: async () => ({}),
+            requestAnimationFrame: run => requestAnimationFrame(time => run(time, frame)), cancelAnimationFrame: id => cancelAnimationFrame(id),
+            async end() { box.style.cssText = ""; document.querySelector("#ar-canvas")?.remove(); this.dispatchEvent(new Event("end")); }});
+    };
+    Object.defineProperty(navigator, "xr", {configurable: true, value: {isSessionSupported: async mode => mode === "immersive-ar", requestSession: begin}});
+    window.XRWebGLBinding = undefined;
+    WebGL2RenderingContext.prototype.makeXRCompatible = async () => {};
+    window.XRWebGLLayer = class {   // what the device would show: the page's own drawing, over nothing
+        constructor(session, gl) { Object.assign(this, {framebuffer: null, framebufferWidth: innerWidth, framebufferHeight: innerHeight}); gl.canvas.id = "ar-canvas";
+            gl.canvas.style.cssText = "position:fixed;inset:0;z-index:2147483646;background:#8a9a8c;pointer-events:none"; document.body.append(gl.canvas); }
+        getViewport() { return {x: 0, y: 0, width: this.framebufferWidth, height: this.framebufferHeight}; }
+    };
+    if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => { ar.cameras++; throw Error("camera"); };
+}"""
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM and Three.js")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
+    """🕶️ The workspace on a table in front of the viewer (a made-up AR device): placed with a tap, held, resized, put away past the edge and called back with the
+    page's own buttons, a lost finger puts it back, and what was done is there on the page afterwards. Three.js comes with the press; no camera is asked for.
+    Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-room-<width>-<UTC>.gif."""
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=width == 390, is_mobile=width == 390) as context:
+        page = context.new_page()
+        errors, modules = [], []
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/three.mjs") else None)
+        page.add_init_script(f"({AR_JS})()")
+        page.goto(f"{os.environ['STUDIO_ORIGIN']}/tools/#model-studio")
+        status, over, press = page.locator("#model-status"), page.locator("#model-room-over"), page.locator("#model-room")
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        expect(press).to_have_text("🕶️ 部屋に置く")
+        expect(page.locator("#model-room-note")).to_contain_text("そのままつかんで動かします")
+        shape = page.locator("#model-source").input_value()
+        assert not modules
+        cam = gif_recorder.GifCamera(page)
+
+        def pose(n=0):
+            return workspace_record(page)["objects"][n]["pose"]
+
+        def frames():
+            page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))))")
+            cam.snap()
+
+        def slide(name, start, end):
+            """A finger on the glass over ``start``, moved in steps until it is over ``end`` (points of the room)."""
+            page.evaluate("([name, at]) => ar.press(name, at)", [name, start])
+            for n in range(1, 7):
+                page.evaluate("([name, at]) => ar.point(name, at)", [name, [a + (b - a) * n / 6 for a, b in zip(start, end)]])
+                frames()
+
+        def release(name):
+            page.evaluate("name => ar.release(name)", name)
+            frames()
+
+        press.click()
+        expect(status).to_have_text("📍 端末をゆっくり動かし、床や机に白い輪が出たら、画面を軽く押してください。", timeout=30000)
+        assert len(modules) == 1
+        assert page.evaluate("ar.asked") == [["immersive-ar", ["hit-test", "dom-overlay"], ["domOverlay", "optionalFeatures"]]]   # no camera-access, nothing else
+        expect(over.locator("#model-status")).to_be_visible()
+        expect(over.locator("#model-voice")).to_be_attached()
+        frames()
+        page.evaluate("ar.press('tap', ar.table)")
+        release("tap")
+        expect(status).to_contain_text("✅ 置きました。")
+        assert pose() == {"position": [0, 0, 0], "rotation": [0, 0, 0], "scale": 1}   # placing it is not moving it
+
+        # 40 cm for 2 units: 20 cm along the table is one unit to the right, 10 cm away is half a unit back
+        body = [0, .76, -.68]
+        slide("one", body, [.2, .76, -.78])
+        release("one")
+        expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
+        moved = pose()
+        assert moved["position"] == pytest.approx([1, .5, 0], abs=.12) and moved["scale"] == 1
+        over.locator("#model-undo").click()
+        assert pose()["position"] == [0, 0, 0]
+        over.locator("#model-redo").click()
+        assert pose() == moved
+
+        # ✌️ two fingers that part make it larger; one step back for both
+        there = [.2, .76, -.78]
+        page.evaluate("at => ar.press('one', at)", there)
+        page.evaluate("at => ar.press('two', at)", [.3, .76, -.78])
+        for n in range(1, 5):
+            page.evaluate("([a, b]) => { ar.point('one', a); ar.point('two', b); }", [[.2 - .025 * n, .76, -.78], [.3 + .025 * n, .76, -.78]])
+            frames()
+        release("one")
+        release("two")
+        assert pose()["scale"] == pytest.approx(3, abs=.35) and pose()["position"] == moved["position"]
+        over.locator("#model-undo").click()
+        assert pose() == moved
+
+        # 🫥 a finger that is lost puts it back; past the edge of the floor it is put away and comes back where it stood
+        slide("one", there, [.1, .76, -.7])
+        page.evaluate("ar.lose('one')")
+        frames()
+        assert pose() == moved
+        slide("one", there, [.75, .76, -.78])
+        expect(status).to_have_text("📤 ここで放すと退避します。")
+        release("one")
+        expect(status).to_contain_text("✅ 退避しました")
+        assert workspace_record(page)["objects"][0]["stowed"] is True
+        over.locator("#model-recall").click()
+        expect(status).to_contain_text("呼び戻しました")
+        assert pose() == moved
+
+        # 💬 right is the viewer's right, wherever they stand around the table
+        def tell(text):
+            page.evaluate("text => { const box = document.querySelector('#model-cmd'); box.value = text; box.form.requestSubmit(); }", text)
+            frames()
+        tell("右に1")
+        assert pose()["position"] == pytest.approx([moved["position"][0] + 1, *moved["position"][1:]], abs=.002)
+        page.evaluate("ar.stand([.8, 1.4, -.8])")
+        frames()
+        tell("右に1")
+        assert pose()["position"] == pytest.approx([moved["position"][0] + 1, moved["position"][1] + 1, 0], abs=.002)
+        cam.hold(300)
+
+        kept = workspace_record(page)
+        over.locator("#model-room-leave").click()
+        expect(status).to_have_text("✅ 部屋から戻りました。動かした結果はそのままです。")
+        expect(over).to_be_hidden()
+        assert page.locator("#model-view + #model-status, #model-voice, #model-workspace-box #model-actions").count() == 3   # all back in their places
+        assert workspace_record(page) == kept and page.locator("#model-source").input_value() == shape
+        page.wait_for_function("x => Math.abs(document.querySelector('#model-view').data[0].x[4] - x) < .01", arg=kept["objects"][0]["pose"]["position"][0])   # the page draws it where it was left
+        press.click()   # and once more: nothing was used up
+        expect(status).to_contain_text("📍 端末をゆっくり動かし", timeout=30000)
+        over.locator("#model-room-leave").click()
+        expect(over).to_be_hidden()
+        assert page.evaluate("ar.cameras") == 0 and not errors, errors
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
+        name = f"model-room-{width}"
+        gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+
+
 # 🎙️ A stand-in for the browser's recogniser: no microphone is opened, and the test says what was "heard".
 HEARD_JS = """({device}) => {
   const made = window.recognisers = [];

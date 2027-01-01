@@ -4,7 +4,7 @@ Separates four responsibilities:
 1. Local object shape (immutable ``mesh3d`` coordinates).
 2. Workspace state (pose, stowed/recall preservation, undo history, single source of truth).
 3. Input adapters (a hand on the 3D view through PSWB ``hand.js``, pointer drag on the floor pad, PSWB ``dial_html`` knobs and ``rotary_dial_html``,
-   text/voice-precursor commands). A hand is a ray into the workspace (``pickObject`` / ``followRay``), so a tracked AR hand fits the same place.
+   text/voice-precursor commands). A hand is a ray into the workspace (``pickObject`` / ``followRay``), on the page's 3D view and in a real room (``roomFrame`` / ``roomSight``) alike.
 4. Presentation (SVG floor pad, stowed tray, Plotly ``mesh3d`` host in ``scripts/model_studio.py``).
 
 ``WORKSPACE_JS`` keeps its state/math functions pure so
@@ -38,6 +38,10 @@ WORKSPACE_CSS = """
 .ui-model-marker-controls .ui-button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .ui-model-marker-controls output{flex:1 1 100%;overflow-wrap:anywhere}
 .ui-model-marker-note{display:block;margin-block:.35rem;color:var(--ui-muted,inherit)}
+#model-room-over{display:grid;align-content:end;gap:.5rem;padding:.75rem;box-sizing:border-box}
+#model-room-over[hidden]{display:none}
+#model-room-over>*{background:var(--ui-bg,Canvas);color:var(--ui-fg,CanvasText);border-radius:var(--ui-radius,8px);padding:.5rem;margin:0}
+#model-room-over .ui-button{min-height:44px}
 .ui-model-grid{stroke:color-mix(in srgb,var(--ui-border,#888) 45%,transparent);stroke-width:.06}
 .ui-model-axis{stroke:color-mix(in srgb,var(--ui-muted,#888) 70%,transparent);stroke-width:.09}
 .ui-model-rim-label{font-size:.72px;fill:var(--ui-muted,#666);text-anchor:middle;pointer-events:none}
@@ -550,6 +554,29 @@ function followRay(state, {id, at}, {from, way}, first) {
   return {position: go.map((n, a) => obj.pose.position[a] + n), leaving: Math.max(...off) > 0.45 * space.side};
 }
 
+/** 🕶️ The workspace standing in a real room: an XR session's metres and upright y. ``at`` is the point of a surface the middle of the floor stands on, ``heading``
+ * turns the workspace's front (-y) toward the viewer, ``metres`` is one unit's length. ``matrix`` is column-major; ``ray`` brings a ray of the room back into the workspace. */
+function roomFrame(state, {at, heading, metres}) {
+  const [mx, my, mz] = viewRoom(state).mid, c = Math.cos(heading), s = Math.sin(heading), k = metres;
+  const spin = ([x, y, z]) => [c * x - s * z, -(s * x + c * z), y];   // a direction of the room, in the workspace
+  const point = ([x, y, z]) => { const [a, b, up] = [(x - mx) * k, (y - my) * k, (z - mz) * k]; return [at[0] + c * a - s * b, at[1] + up, at[2] - s * a - c * b]; };
+  const [ox, oy, oz] = point([0, 0, 0]);
+  return {point, spin, matrix: [c * k, 0, -s * k, 0, -s * k, 0, -c * k, 0, 0, k, 0, 0, ox, oy, oz, 1],
+    ray: ({from, way}) => ({from: spin(from.map((n, a) => n - at[a])).map((n, a) => n / k + [mx, my, mz][a]), way: spin(way)})};
+}
+
+/** A finger on the phone, or a pinch in the air, as the points a hand works with: where a direction of the room stands on a plane that faces the first one.
+ * 400 px are about one radian. ``right`` is the viewer's own right, so a turn on the screen stays a turn. */
+function roomSight(first, right) {
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = v => { const long = Math.hypot(...v); return v.map(n => n / long); };
+  const ahead = unit(first), side = unit(right.map((n, a) => n - dot(right, ahead) * ahead[a]));
+  const up = [side[1] * ahead[2] - side[2] * ahead[1], side[2] * ahead[0] - side[0] * ahead[2], side[0] * ahead[1] - side[1] * ahead[0]];
+  return {
+    point(way) { const deep = dot(way, ahead); return deep > 0.05 ? {x: 400 * dot(way, side) / deep, y: -400 * dot(way, up) / deep} : null; },
+    way: ({x, y}) => unit(ahead.map((n, a) => n + side[a] * x / 400 - up[a] * y / 400)),
+  };
+}
+
 function serializeWorkspace(state) {
   return {
     schema: WORKSPACE_SCHEMA,
@@ -662,7 +689,7 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         f'<span class="ui-model-ws-title">{esc["ws_title"]}</span>'
         '<output id="model-pose-summary" class="ui-model-pose-out"></output>'
         '</div>'
-        '<div class="ui-model-ws-actions">'
+        '<div class="ui-model-ws-actions" id="model-actions">'
         f'<button type="button" class="ui-button" id="model-add-obj">{esc["ws_add"]}</button>'
         f'<button type="button" class="ui-button" id="model-stow">{esc["ws_stow"]}</button>'
         f'<button type="button" class="ui-button" id="model-recall" disabled>{esc["ws_recall"]}</button>'
