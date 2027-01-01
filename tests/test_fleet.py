@@ -545,7 +545,7 @@ def test_pages_studio_install_and_tests_share_one_locked_environment():
     from scripts import ci_checks
 
     environment = ["uv", "run", "--locked", "--only-group", "browser", "python", "-m"]
-    with patch.dict(ci_checks.os.environ, {"STUDIO_BROWSERS": "chromium,firefox,webkit"}), \
+    with patch.dict(ci_checks.os.environ, {"STUDIO_BROWSERS": "chromium,firefox,webkit", "STUDIO_CHROMIUM_SHARD": "all"}), \
          patch.object(ci_checks, "_run") as run:
         assert ci_checks.cmd_pages_clipboard_install(None) == 0
         assert ci_checks.cmd_pages_clipboard(None) == 0
@@ -587,7 +587,7 @@ def test_pages_non_chromium_lanes_run_only_cross_browser_clipboard():
     environment = ["uv", "run", "--locked", "--only-group", "browser", "python", "-m"]
     base = "takes_the_clipboard or read_aloud or restore_spell_code or text_art_box_cells or standard_sort_replay or table_artifact_tabs"
     for engine, selection in (("firefox", base), ("webkit", base + " or magsafe_webkit")):
-        with patch.dict(ci_checks.os.environ, {"STUDIO_BROWSERS": engine}), \
+        with patch.dict(ci_checks.os.environ, {"STUDIO_BROWSERS": engine, "STUDIO_CHROMIUM_SHARD": "all"}), \
              patch.object(ci_checks, "_run") as run:
             assert ci_checks.cmd_pages_clipboard_install(None) == 0
             assert ci_checks.cmd_pages_clipboard(None) == 0
@@ -641,10 +641,46 @@ def test_pages_require_table_studio_rejects_missing_wrong_or_failed_provider(tmp
         ci_checks.cmd_pages_require_built_studios(None)
 
 
+def test_pages_chromium_shards_partition_the_same_selection():
+    from unittest.mock import patch
+    from scripts import ci_checks
+
+    env = ci_checks.os.environ
+    with patch.object(ci_checks, "_run") as run:
+        def command(shard, browsers="chromium"):
+            with patch.dict(env, {"STUDIO_BROWSERS": browsers, "STUDIO_CHROMIUM_SHARD": shard}):
+                assert ci_checks.cmd_pages_clipboard(None) == 0
+            return run.call_args.args[0]
+
+        baseline = command("all")
+        assert baseline[-2] == "-k"
+        model, rest = command("model"), command("rest")
+        assert model[:-1] == rest[:-1] == baseline[:-1]
+        assert model[-1] == f"({baseline[-1]}) and (molecule or model_studio)"
+        assert rest[-1] == f"({baseline[-1]}) and not (molecule or model_studio)"
+        before = run.call_count
+        for shard, browsers in (("bad", "chromium"), ("", "chromium"), ("model", "firefox"),
+                                ("rest", "webkit"), ("model", "chromium,firefox")):
+            with patch.dict(env, {"STUDIO_BROWSERS": browsers, "STUDIO_CHROMIUM_SHARD": shard}):
+                with unittest.TestCase().assertRaises(ValueError):
+                    ci_checks.cmd_pages_clipboard(None)
+        assert run.call_count == before
+
+
 def test_pages_clipboard_reuses_build_attempt_artifacts_and_checkout():
     build = fleet.workflow_job(ROOT, "build", "pages.yml")
     clipboard = fleet.workflow_job(ROOT, "clipboard", "pages.yml")
     assert "needs: build" in clipboard
+    matrix = clipboard.split("    matrix:", 1)[1].split("    steps:", 1)[0]
+    assert "include:" in matrix and "github.event_name == 'pull_request'" in matrix
+    preview, production = [json.loads(value) for value in re.findall(r"fromJSON\('([^']+)'\)", matrix)]
+    assert production == [{"browser": "chromium", "shard": "model"}, {"browser": "chromium", "shard": "rest"}]
+    assert preview == production + [{"browser": "firefox", "shard": "all"}, {"browser": "webkit", "shard": "all"}]
+    assert "STUDIO_CHROMIUM_SHARD: ${{ matrix.shard }}" in clipboard
+    assert "studio-clipboard-evidence-${{ matrix.browser == 'chromium' && format('{0}-{1}', matrix.browser, matrix.shard) || matrix.browser }}" in clipboard
+    assert "fail-fast: false" in clipboard
+    deploy = fleet.workflow_job(ROOT, "deploy", "pages.yml")
+    assert "needs: [build, clipboard]" in deploy and "needs.clipboard.result == 'success'" in deploy
     assert 'staged_checkout: ${{ steps.checkout.outputs.commit }}' in build
     assert 'ref: ${{ needs.build.outputs.staged_checkout }}' in clipboard
     # The verified heatmap source is required in the PR stage, not just deployment.

@@ -235,6 +235,23 @@ function pushHistory(state) {
   return next;
 }
 
+// One domain stack is the authority for native and common controls. A two-step request is atomic.
+function stepWorkspaceHistory(state, type, count = 1) {
+  if (!["undo", "redo"].includes(type) || ![1, 2].includes(count)) return {ok: false, state, errorKey: "bad_op"};
+  const available = type === "undo" ? state.history.length : (state.future?.length ?? 0);
+  if (available < count) return {ok: false, state, errorKey: type === "undo" ? "no_undo" : "no_redo"};
+  let result = {state};
+  for (let n = 0; n < count; n++) result = applyWorkspaceOp(result.state, {type});
+  return result;
+}
+
+// The caller owns a single RAM-only checkpoint from snapshotWorkspace, never an imported or saved record.
+function restoreWorkspaceSnapshot(state, held) {
+  const snap = snapshotWorkspace(held);
+  if (JSON.stringify(snap) === JSON.stringify(snapshotWorkspace(state))) return {ok: true, state, messageKey: "restored", detail: {}};
+  return {ok: true, state: {schema: WORKSPACE_SCHEMA, ...snap, history: pushHistory(state)}, messageKey: "restored", detail: {}};
+}
+
 const findObj = (state, id) => state.objects.find(o => o.id === (id ?? state.selected));
 
 const TOUCH = 0.001;   // closer than positions are rounded: touching, not in each other
@@ -940,8 +957,12 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         f'<button type="button" class="ui-button" id="model-add-obj">{esc["ws_add"]}</button>'
         f'<button type="button" class="ui-button" id="model-stow">{esc["ws_stow"]}</button>'
         f'<button type="button" class="ui-button" id="model-recall" disabled>{esc["ws_recall"]}</button>'
-        f'<button type="button" class="ui-button" id="model-undo" disabled>{esc["ws_undo"]}</button>'
-        f'<button type="button" class="ui-button" id="model-redo" disabled>{esc["ws_redo"]}</button>'
+        f'<button type="button" class="ui-button" id="model-undo" data-chrome-history="undo" disabled>{esc["ws_undo"]}</button>'
+        f'<button type="button" class="ui-button" id="model-undo-2" data-chrome-history="undo-2" disabled>{esc["ws_undo_2"]}</button>'
+        f'<button type="button" class="ui-button" id="model-redo" data-chrome-history="redo" disabled>{esc["ws_redo"]}</button>'
+        f'<button type="button" class="ui-button" id="model-redo-2" data-chrome-history="redo-2" disabled>{esc["ws_redo_2"]}</button>'
+        f'<button type="button" class="ui-button" id="model-hold" data-chrome-history="hold" disabled>{esc["ws_hold"]}</button>'
+        f'<button type="button" class="ui-button" id="model-restore" data-chrome-history="restore" disabled>{esc["ws_restore"]}</button>'
         f'<button type="button" class="ui-button" id="model-reset-pose">{esc["ws_reset"]}</button>{carriers}'
         '</div>' + bell +
         f'<div class="ui-model-ws-actions" role="group" aria-label="{esc["ws_arrange"]}">'
