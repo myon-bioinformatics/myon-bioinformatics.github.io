@@ -216,6 +216,7 @@ const caption = $("video-caption");
 const ctx = canvas.getContext("2d", {alpha: false});
 
 const state = {visuals: [], sfx: [], playing: null, turn: null, source: null, story: null, job: null};
+let sfxImportEpoch=0;
 
 const estimateSpeechMs = text => Math.min(20000, Math.max(700, Math.round([...text].length * 90)));
 
@@ -305,7 +306,8 @@ const voicedPlan = plan => {
 const sfxPlan = () => state.sfx.map((item, index) => {
   const start_s = Math.max(0, Number(item.start?.value) || 0);
   const duration_ms = Math.max(40, Math.round((item.duration || 0.5) * 1000));
-  return {id: "sfx-" + index, label: item.name || ("sfx-" + (index + 1)), start_us: Math.round(start_s * 1e6), duration_us: duration_ms * 1000, url: item.url, file: item.file};
+  return {id: "sfx-" + index, label: item.name || ("sfx-" + (index + 1)), start_us: Math.round(start_s * 1e6), duration_us: duration_ms * 1000,
+    ...(item.packed?{packed:item.packed}:{url:item.url,file:item.file})};
 });
 
 // 🎨 One appearance per track (🗣️ 💿 🎞), its own fields over the plan's (🌐) over the defaults: the manuscript's ``video:``
@@ -661,9 +663,9 @@ const stopPlayback = (position_us = null) => {
 // A preview is local to this workshop. Deliberate recording retains its existing background
 // operation until completion/explicit stop, but an actual page departure cancels it as well.
 for(const name of ["ui-view-loading","ui-chrome-view"])document.addEventListener(name,event=>{
-  if(event.detail?.name!=="motion"&&state.turn&&!state.turn.record){stopPlayback();say(words.studio_stopped);}
+  if(event.detail?.name!=="motion"){sfxImportEpoch++;if(state.turn&&!state.turn.record){stopPlayback();say(words.studio_stopped);}}
 });
-window.addEventListener("pagehide",()=>stopPlayback());
+window.addEventListener("pagehide",()=>{sfxImportEpoch++;stopPlayback();});
 
 const renderTimeline = plan => {
   if (!timeline) return;
@@ -726,8 +728,24 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
   const sounded = new Set();
   const sources = [];
   let stream, recorder, chunks = [], audioCtx = null;
-  const horizon=2_000_000, initialVoices=[];let cursor=0;
-  if (narration.length) {
+  const horizon=2_000_000, initialVoices=[];let cursor=0,scheduled=[];
+  const pending=()=>state.turn===turn;
+  // The receipt is held only in the existing clip. Decode the original WAV on the same audio clock as narration.
+  const bufferBytes=buffer=>buffer.length*buffer.numberOfChannels*4;
+  const restoreScheduled=async(clip,active,already=0)=>{
+    if(clip.packed){
+      const used=sources.reduce((total,source)=>total+(source.buffer?bufferBytes(source.buffer):0),already);
+      const estimate=Math.ceil(clip.packed.meta.frames*audioCtx.sampleRate/clip.packed.meta.sample_rate)*clip.packed.meta.channels*4;
+      if(!Number.isSafeInteger(estimate)||estimate+used>SFX_DECODE_LIMIT)throw Error(words.speech_voice_budget);
+      const buffer=await restoreImportedWav(clip.packed,audioCtx,active);
+      if(bufferBytes(buffer)+used>SFX_DECODE_LIMIT)throw Error(words.speech_voice_budget);
+      return buffer;
+    }
+    const pcm=await narrationAssets.restore(clip._asset,{active});
+    if(!active())throw new DOMException("Speech playback stopped","AbortError");
+    return speechPcmBuffer(audioCtx,pcm,clip._asset.sampleRate,clip._asset.sampleFormat);
+  };
+  if (narration.length || plan.sfx.some(clip=>clip.packed)) {
     say(words.preparing_speech);
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -744,12 +762,15 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
       }
       if (state.turn !== turn) return await audioCtx.close();
       plan = voicedPlan(written);
-      narration = narrationOf(plan).map(clip => ({...clip, _asset: assets.get(voiceAssetKey(clip.recipe))})).sort((a,b)=>a.start_us-b.start_us);
+      narration = narrationOf(plan).map(clip => ({...clip, _asset: assets.get(voiceAssetKey(clip.recipe))}));
+      scheduled=[...narration,...plan.sfx.filter(clip=>clip.packed)].sort((a,b)=>a.start_us-b.start_us);
       renderTimeline(plan);
       // Prepare only the initial horizon before recording starts, so no decode delay enters the export.
-      while(cursor<narration.length&&narration[cursor].start_us<=horizon){
-        const clip=narration[cursor++],pcm=await narrationAssets.restore(clip._asset,{active:()=>state.turn===turn});
-        initialVoices.push({clip,buffer:speechPcmBuffer(audioCtx,pcm,clip._asset.sampleRate,clip._asset.sampleFormat)});
+      while(cursor<scheduled.length&&scheduled[cursor].start_us<=horizon){
+        const clip=scheduled[cursor++];
+        const buffer=await restoreScheduled(clip,pending,initialVoices.reduce((n,row)=>n+bufferBytes(row.buffer),0));
+        if(!pending())return;
+        initialVoices.push({clip,buffer});
       }
     } catch (error) {
       try { await audioCtx?.close(); } catch {}
@@ -773,6 +794,7 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
         if (audioCtx.state === "suspended") await audioCtx.resume();
         dest = audioCtx.createMediaStreamDestination();
         for (const clip of plan.sfx) {
+          if(clip.packed)continue;
           try {
             clip._buffer = await audioCtx.decodeAudioData(await (await fetch(clip.url)).arrayBuffer());
           } catch (error) {
@@ -824,16 +846,15 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
   }
 
   const active = state.playing;
-  // Restore only the upcoming phrases, on the existing audio clock. No independent playback timer.
+  // Restore only upcoming phrases and imported WAV clips, on the existing audio clock. No independent playback timer.
   let sounds=null,started=null;
   const isActive=()=>state.playing===active&&state.turn===turn;
   const queueVoice=async(position,initial=false)=>{
     const ready=initial?initialVoices.splice(0):[];
-    while(!initial&&cursor<narration.length&&narration[cursor].start_us<=position+horizon){
-      const clip=narration[cursor++];
-      const pcm=await narrationAssets.restore(clip._asset,{active:isActive});
+    while(!initial&&cursor<scheduled.length&&scheduled[cursor].start_us<=position+horizon){
+      const clip=scheduled[cursor++];
+      const buffer=await restoreScheduled(clip,isActive,ready.reduce((n,row)=>n+bufferBytes(row.buffer),0));
       if(!isActive())throw new DOMException("Speech playback stopped","AbortError");
-      const buffer=speechPcmBuffer(audioCtx,pcm,clip._asset.sampleRate,clip._asset.sampleFormat);
       ready.push({clip,buffer});
     }
     if(initial){started=performance.now();sounds=audioCtx?.currentTime;}
@@ -855,7 +876,7 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
     try {
       const elapsed = Math.max(0, now - started);  // The first frame timestamp can precede the click timestamp.
       const position_us = secondsToMediaUs(elapsed / 1000);
-      if(cursor<narration.length){await queueVoice(secondsToMediaUs(Math.max(0,audioCtx.currentTime-sounds)));if(!isActive())return;}
+      if(cursor<scheduled.length){await queueVoice(secondsToMediaUs(Math.max(0,audioCtx.currentTime-sounds)));if(!isActive())return;}
       if (record) exportStatus("doing", Math.min(100, Math.floor(position_us / plan.duration_us * 100)) + "%");
       if (position_us >= plan.duration_us) {
         timeline?.position(plan.duration_us);
@@ -889,7 +910,7 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
       if (!audioOnly) await paint(plan, position_us, {toCanvas: record});
       if (state.playing !== active) return;
       for (const clip of plan.sfx) {
-        if (sounded.has(clip.id) || position_us < clip.start_us) continue;
+        if (clip.packed || sounded.has(clip.id) || position_us < clip.start_us) continue;
         sounded.add(clip.id);
         if (record && state.playing.audioCtx && clip._buffer) {
           const source = state.playing.audioCtx.createBufferSource();
@@ -952,7 +973,9 @@ const addVisuals = (files, holds = []) => {
 };
 
 const addSfx = async files => {
+  const mine=sfxImportEpoch,current=()=>mine===sfxImportEpoch&&home.isConnected&&!home.closest?.("[data-ui-view]")?.hidden;
   for (const file of files) {
+    if(!current())break;
     if (!file.type.startsWith("audio/")) continue;
     const url = URL.createObjectURL(file);
     let duration = 0.5;
@@ -965,6 +988,10 @@ const addSfx = async files => {
         audio.src = url;
       });
     } catch { duration = 0.5; }
+    if(!current()){URL.revokeObjectURL(url);break;}
+    let packed=await packImportedWav(file,duration,current);
+    if(!current()){URL.revokeObjectURL(url);break;}
+    if(packed&&state.sfx.reduce((n,item)=>n+(item.packed?.storedBytes??0),0)+packed.storedBytes>SFX_STORE_LIMIT)packed=null;
     const li = document.createElement("li");
     const name = document.createElement("span");
     name.textContent = file.name;
@@ -979,9 +1006,11 @@ const addSfx = async files => {
     remove.className = "ui-button";
     remove.type = "button";
     remove.textContent = "⌫";
-    const item = {name: file.name, file, url, start, duration, row: li};
+    const item = {name: file.name, start, duration, row: li,...(packed?{packed}:{file,url})};
+    if(packed)URL.revokeObjectURL(url); // the compressed item no longer keeps the original File or its URL
     remove.onclick = () => {
-      URL.revokeObjectURL(url);
+      if(item.url)URL.revokeObjectURL(item.url);
+      if(item.packed&&state.turn&&!state.turn.record)stopPlayback();
       state.sfx = state.sfx.filter(row => row !== item);
       li.remove();
       refreshPreview();
@@ -1033,6 +1062,42 @@ const inRoom = async ([module, name], ...args) => {
 const voiceMeta=meta=>({frames:meta.frames,sampleRate:meta.sample_rate,channels:meta.channels,sampleWidth:meta.sample_width,signed:meta.signed,sampleFormat:"pcm16"});
 const floatMeta=source=>({frames:source.frames,sampleRate:source.sampleRate,channels:source.channels,sampleWidth:4,signed:null,sampleFormat:"float32-scaled"});
 const voiceCodec=waveformCodec(inRoom);
+// Selected integer WAV only, with the same bounded typed TalkCompress receipt as vocals.
+// Unsupported, over-budget or not actually smaller files keep the existing raw clip path.
+const SFX_SOURCE_LIMIT=8*1024*1024,SFX_DECODE_LIMIT=32*1024*1024,SFX_STORE_LIMIT=32*1024*1024;
+const sfxWavMeta=meta=>meta?.format==="wav"&&[1,2].includes(meta.channels)&&[1,2,3,4].includes(meta.sample_width)&&
+  Number.isSafeInteger(meta.frames)&&meta.frames>0&&Number.isSafeInteger(meta.sample_rate)&&meta.sample_rate>=8000&&meta.sample_rate<=192000&&
+  Math.ceil(meta.frames*192000/meta.sample_rate)*meta.channels*4<=SFX_DECODE_LIMIT&&typeof meta.signed==="boolean"&&meta.period_frames===null;
+async function packImportedWav(file,duration,current){
+  if(!/\.wav$/i.test(file.name)||file.size<44||file.size>SFX_SOURCE_LIMIT||!current())return null;
+  try{
+    const header=new Uint8Array(await file.slice(0,12).arrayBuffer());
+    if(!current()||String.fromCharCode(...header.slice(0,4))!=="RIFF"||String.fromCharCode(...header.slice(8,12))!=="WAVE")return null;
+    const raw=new Uint8Array(await file.arrayBuffer());
+    if(!current()||raw.byteLength!==file.size)return null;
+    const packed=await voiceCodec.pack(raw);
+    if(!current()||!sfxWavMeta(packed.meta)||!packed.sourceSha256Verified||packed.sourceBytes!==raw.byteLength||
+      !/^[0-9a-f]{64}$/.test(packed.sourceSha256)||!Number.isSafeInteger(packed.storedBytes)||packed.storedBytes<=0||packed.storedBytes>=file.size||
+      Math.abs(duration-packed.meta.frames/packed.meta.sample_rate)>1/packed.meta.sample_rate)return null;
+    return {storage:packed.storage,sourceSha256:packed.sourceSha256,sourceBytes:packed.sourceBytes,storedBytes:packed.storedBytes,meta:packed.meta};
+  }catch{return null;}
+}
+async function restoreImportedWav(asset,context,active){
+  if(!active())throw new DOMException("Audio playback stopped","AbortError");
+  const restored=await voiceCodec.restore(asset.storage,{expected_source_sha256:asset.sourceSha256});
+  if(!active())throw new DOMException("Audio playback stopped","AbortError");
+  if(restored.source_sha256_verified!==true||restored.encoded_sha256_verified!==true||restored.source_sha256!==asset.sourceSha256||
+    restored.raw.byteLength!==asset.sourceBytes||!sfxWavMeta(restored.meta)||
+    !["frames","channels","sample_rate","sample_width","signed"].every(key=>restored.meta[key]===asset.meta[key]))throw Error("invalid WAV receipt");
+  const raw=restored.raw,original=raw.byteOffset===0&&raw.byteLength===raw.buffer.byteLength?raw.buffer:
+    raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength);
+  // Browser decoding uses original WAV bytes, not a re-encoded AudioBuffer.
+  const buffer=await context.decodeAudioData(original);
+  if(!active())throw new DOMException("Audio playback stopped","AbortError");
+  if(buffer.numberOfChannels!==asset.meta.channels||!Number.isFinite(buffer.duration)||
+    Math.abs(buffer.duration-asset.meta.frames/asset.meta.sample_rate)>1/context.sampleRate+1/asset.meta.sample_rate)throw Error("invalid WAV duration");
+  return buffer;
+}
 const narrationAssets=createSpeechAssets({
   async pack(source){
     const options=source.format==="pcm"?{sample_width:source.sampleWidth,channels:source.channels,sample_rate:source.sampleRate,signed:source.signed}:{};

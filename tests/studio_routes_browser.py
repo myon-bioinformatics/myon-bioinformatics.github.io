@@ -7034,7 +7034,7 @@ def test_motion_webm_uses_only_present_tracks(staged_chromium, request, width):
                 speech.fill("Caption|1000")
             if has_audio and not page.locator("#video-sfx-list li").count():
                 audio.set_input_files({"name":"tone.wav", "mimeType":"audio/wav", "buffer":samples.getvalue()})
-                expect(page.locator("#video-sfx-list li")).to_have_count(1)
+                expect(page.locator("#video-sfx-list li")).to_have_count(1, timeout=PYODIDE_BOOT_TIMEOUT_MS)
                 page.locator("#video-sfx-list li input[type=number]").fill("0.25")
             elif not has_audio:
                 page.locator("#video-sfx-list li button").click()
@@ -8916,6 +8916,94 @@ def test_video_common_voice_assets_restore_without_resynthesis(staged_chromium, 
         assert page.evaluate("voiceCalls.streams") == [["audio", "video"]]
         assert not errors, errors
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with the canonical waveform codec")
+@pytest.mark.parametrize("width,theme", [(320,"modern"),(320,"github-like"),(1280,"modern"),(1280,"github-like")])
+def test_motion_imported_wav_is_restored_on_demand(staged_chromium, width, theme):
+    """Original synthetic WAV bytes are kept only as a smaller verified asset; raw fallback is unchanged."""
+    import base64
+    import hashlib
+    import io
+    import wave
+    out = io.BytesIO()
+    with wave.open(out, "wb") as wav:
+        wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+        wav.writeframes(b"".join(struct.pack("<h", ((i % 40) - 20) * 300) for i in range(16000)))
+    original = out.getvalue()
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width": width, "height": 960}) as context:
+        page = context.new_page()
+        errors, external_posts = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda sent: external_posts.append(sent.url) if sent.method != "GET" and not sent.url.startswith(origin + "/") else None)
+        page.add_init_script("""(() => {
+          window.wavObs={packed:[],decoded:[],restore:0,starts:[],urls:[],revoked:[],cancelledReply:0};window.wavSources=[];
+          window.holdRestore=false;window.releaseRestore=null;
+          const post=Worker.prototype.postMessage;
+          Worker.prototype.postMessage=function(m,...args){
+            if(m?.[1]==='invoke_json'&&m?.[2]?.[0]==='talkcompress'){
+              if(m[2][1]==='pack_waveform_json')wavObs.packed.push(JSON.parse(m[2][2]).args[0]);
+              if(m[2][1]==='restore_waveform_json'){
+                wavObs.restore++;
+                if(holdRestore){holdRestore=false;const id=m[0],watch=e=>{if(e.data?.[0]===id){this.removeEventListener("message",watch);wavObs.cancelledReply++}};this.addEventListener("message",watch);releaseRestore=()=>{releaseRestore=null;return post.call(this,m,...args)};return}
+              }
+            }return post.call(this,m,...args)
+          };
+          const decode=AudioContext.prototype.decodeAudioData;
+          AudioContext.prototype.decodeAudioData=function(bytes,...args){
+            let s='';const view=new Uint8Array(bytes);for(let i=0;i<view.length;i+=16384)s+=String.fromCharCode(...view.slice(i,i+16384));
+            wavObs.decoded.push(btoa(s));return decode.call(this,bytes,...args)
+          };
+          const start=AudioBufferSourceNode.prototype.start;
+          AudioBufferSourceNode.prototype.start=function(...args){
+            if(this.buffer){wavObs.starts.push([args[0],this.playbackRate.value]);wavSources.push(this)}
+            return start.apply(this,args)
+          };
+          const make=URL.createObjectURL,revoke=URL.revokeObjectURL;
+          URL.createObjectURL=function(blob){const url=make.call(this,blob);if(blob.type==='audio/wav')wavObs.urls.push(url);return url};
+          URL.revokeObjectURL=function(url){if(wavObs.urls.includes(url))wavObs.revoked.push(url);return revoke.call(this,url)};
+        })()""")
+        page.goto(origin + "/tools/#motion")
+        page.wait_for_function("uiViews.current === 'motion'")
+        page.locator('[data-ui-theme-switch]').first.evaluate("(s,v)=>{s.value=v;s.dispatchEvent(new Event('change'))}", theme)
+        motion_fold(page, "#video-speech")
+        page.locator("#video-speech").fill("")
+        audio = page.locator("#video-sfx-files")
+        audio.set_input_files([{"name": name, "mimeType": "audio/wav", "buffer": original} for name in ("one.wav", "later.wav")])
+        rows = page.locator("#video-sfx-list li")
+        expect(rows).to_have_count(2, timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        rows.nth(1).locator("input[type=number]").fill("5")
+        expected = hashlib.sha256(original).hexdigest()
+        obs = page.evaluate("wavObs")
+        assert len(obs["packed"]) == 2 and all(hashlib.sha256(base64.b64decode(raw)).hexdigest() == expected for raw in obs["packed"])
+        assert obs["restore"] == 0 and not obs["decoded"] and not obs["starts"]
+        assert len(obs["urls"]) == 2 and set(obs["urls"]) == set(obs["revoked"])
+        page.locator("#video-play").click()
+        page.wait_for_function("wavObs.starts.length === 1", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        assert page.evaluate("wavObs.restore") == 1  # the clip at 5 s is outside the initial horizon
+        assert page.evaluate("wavObs.starts[0][1]") == 1
+        assert hashlib.sha256(base64.b64decode(page.evaluate("wavObs.decoded[0]"))).hexdigest() == expected
+        page.locator("#video-stop").click()
+        assert page.evaluate("wavSources.every(source=>source.onended===null)")
+        page.evaluate("holdRestore=true")
+        page.locator("#video-play").click()
+        page.wait_for_function("releaseRestore !== null", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        page.evaluate("location.hash='home'")
+        page.wait_for_function("uiViews.current==='home'")
+        page.evaluate("releaseRestore()")
+        page.evaluate("location.hash='motion'")
+        page.wait_for_function("uiViews.current==='motion'")
+        page.wait_for_function("wavObs.cancelledReply===1", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        assert page.evaluate("wavObs.starts.length") == 1
+        assert len(page.evaluate("wavObs.packed")) == 2
+        # A malformed WAV keeps the existing raw file path; no codec call for an invalid header.
+        audio.set_input_files({"name":"bad.wav","mimeType":"audio/wav","buffer":b"invalid"})
+        expect(rows).to_have_count(3)
+        assert page.evaluate("wavObs.packed.length") == 2
+        rows.nth(2).locator("button").click()
+        assert not errors and not external_posts
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with the licensed Tone.js build")
 @pytest.mark.parametrize("width", [320, 1280])
