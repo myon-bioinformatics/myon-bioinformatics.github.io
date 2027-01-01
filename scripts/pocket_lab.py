@@ -114,7 +114,7 @@ READINGS = {"peak": "{0}の最大", "trough": "{0}の最小", "when_peak": "{0}�
             "crossing": "{0}が {1} になる時", "gap": "{0}と {1} の差の最大", "result": "{0}"}
 SPOKEN = {"sqrt": "√", "log10": "log₁₀", "exp": "e^", "floor": "切り捨て", "ceil": "切り上げ",
           "exp_diff_ratio": "指数差商（連続）", "log_ratio_over_diff": "対数差商（連続）",
-          "dome_ring_tension": "連続リング張力（SSIS）"}
+          "dome_ring_tension": "連続リング張力"}
 
 
 class _Units(ast.NodeTransformer):
