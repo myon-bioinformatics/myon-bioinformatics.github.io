@@ -26,6 +26,9 @@ if (ROOT / "vendor/ssislib/math_primitives.py").is_file() and str(ROOT / "vendor
     sys.path.insert(0, str(ROOT / "vendor"))
 from ssislib.math_primitives import exp_diff_ratio, log_ratio_over_diff
 from ssislib.spherical_dome_membrane_reference import spherical_dome_membrane_from_surface_load
+from ssislib.central_force_effective_potential_reference import central_force_effective_potential_curve
+
+AUXILIARY_MODELS = {"central_force_effective_potential_curve": central_force_effective_potential_curve}
 
 TOOL = "simulation"
 ROOM = "tools/simulation/python.json"   # 🐍 fetched when a condition is moved (the first figures are drawn from the build's answers)
@@ -356,6 +359,31 @@ def line_figures(spec, names, run, before=None):
             layout = figures[-1]["figure"]["layout"]
             layout["xaxis"]["constrain"] = "domain"
             layout["yaxis"].update(scaleanchor="x", scaleratio=1, constrain="domain")
+    if "auxiliary" in spec:
+        auxiliary = spec["auxiliary"]
+        provider = AUXILIARY_MODELS.get(auxiliary["provider"])
+        lines, markers = auxiliary["series"], auxiliary.get("markers", [])
+        if provider is None or not lines:
+            raise ValueError("📈 auxiliary needs a registered provider and series")
+        x, y = (auxiliary[key] for key in ("x", "y"))
+        series = []
+        for had, one, prefix, dash in reversed(runs):
+            args = {key: number(value[1:], had, one) if type(value) is str and value.startswith("=") else value
+                    for key, value in auxiliary.get("args", {}).items()}
+            answer = provider(**args)
+            rows = Run(x["key"], answer["samples"], answer)
+            for index, row in enumerate(lines):
+                series.append({"x": _short(rows.column(x["key"], had)), "y": _short(rows.column(row["key"], had)),
+                               "name": prefix + row["label"], "color": colors[index % len(colors)], "dash": dash})
+            for index, marker in enumerate(markers, len(lines)):
+                positions, level = answer[marker["x"]], answer[marker["y"]]
+                if (not isinstance(positions, list) or not all(type(v) in (int, float) and math.isfinite(v) for v in positions)
+                        or type(level) not in (int, float) or not math.isfinite(level)):
+                    raise ValueError("📈 auxiliary marker needs finite positions and level")
+                if positions:
+                    series.append({"x": positions, "y": [level] * len(positions), "mode": "markers",
+                                   "name": prefix + marker["label"], "color": colors[index % len(colors)], "dash": dash})
+        add(f"{x['label']}と{y['label']}", axis(x["label"], x.get("unit")), axis(y["label"], y.get("unit")), series)
     return figures
 
 
@@ -895,7 +923,7 @@ def python_sources():
             **{name: Path(path).read_text(encoding="utf-8") for name, path in drawing.items()},
             **{f"ssislib/{name}": (ROOT / "vendor/ssislib" / name).read_text(encoding="utf-8")
                for name in ("__init__.py", "math_primitives.py", "vacuum_validation.py",
-                            "spherical_dome_membrane_reference.py")},
+                            "spherical_dome_membrane_reference.py", "central_force_effective_potential_reference.py")},
             **{name: path.read_text(encoding="utf-8") for name, path in models.items()}}
 
 
