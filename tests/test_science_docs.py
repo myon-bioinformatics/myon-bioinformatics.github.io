@@ -458,13 +458,21 @@ def test_the_workshops_steps_have_the_units_and_values_aoi_calculates() -> None:
     assert len(original_topics) == 35 and sum(len(specs[k]["values"]) for k in original_topics) == 138
     assert len(old_finished) == 118 and len(old_required) == 17 and old_required <= old_finished
     assert len({k for k, _ in old_finished}) == 33 and len(old_remaining) == 20
-    assert new_topics <= set(specs) and sum(len(specs[k]["values"]) for k in new_topics) == 12
+    assert new_topics <= set(specs) and sum(len(specs[k]["values"]) for k in new_topics) == 14
     new_finished = {row for row in finished if row[0] in new_topics}
     new_remaining = {row: reason for row, reason in remaining.items() if row[0] in new_topics}
-    assert len(new_finished) == 9, (new_finished, new_remaining)
+    assert len(new_finished) == 5, (new_finished, new_remaining)
+    # The overlay readings (gap/result) belong to the FFS simulators,
+    # not to Aoi arithmetic; central-force is now wholly simulator-read.
     assert new_remaining == {("magsafe", "θ_w"): "literal definition",
+                             ("central-force", "誤差"): "gap",
+                             ("central-force", "収束比"): "result",
+                             ("central-force", "エネルギー誤差"): "result",
+                             ("central-force", "角運動量誤差"): "result",
                              ("brunelleschi-dome", "反転角"): "literal definition",
-                             ("brunelleschi-dome", "推力"): "abs"}
+                             ("brunelleschi-dome", "推力"): "abs",
+                             ("brunelleschi-dome", "誤差"): "gap",
+                             ("brunelleschi-dome", "収束比"): "result"}
     assert frame_topics <= set(specs) and len(specs["frame-queue-overflow"]["values"]) == 3
     assert {row for row in finished if row[0] in frame_topics} == {
         ("frame-queue-overflow", "margin"), ("frame-queue-overflow", "t")}
@@ -476,7 +484,75 @@ def test_the_workshops_steps_have_the_units_and_values_aoi_calculates() -> None:
     # These rows are not claimed to be Aoi-validated: the result fields belong
     # to the simulator; the other three calls are not Aoi calculator functions.
     assert set(remaining.values()) <= {"empirical medical model", "affine temperature", "financial convention",
-                                      "literal definition", "result", "abs", "max", "floor"}, remaining
+                                      "literal definition", "result", "gap", "abs", "max", "floor"}, remaining
+
+
+def test_error_overlays_match_closed_form_and_provider_observations() -> None:
+    """Use the pinned FFSS samples, independently evaluated closed forms and the existing UI projection."""
+    import csv
+    from io import StringIO
+    from fluidlib.central_force_error_sim import simulate_central_force_error
+    from fluidlib.dome_membrane_error_sim import simulate_dome_membrane_error
+
+    lab, specs = _estimates()
+    central = specs["central-force"]
+    for n in (2, 3):
+        for speed in range(7, 19):
+            v = speed / 20
+            names, run = lab.worked(central, {"n": n, "v": v})
+            provider = simulate_central_force_error(duration_s=1, steps=1000,
+                                                    exponent=n, v_perp0_mps=v, sample_count=41)
+            assert run.rows == provider["samples"]
+            assert run.results["outcome"] == "completed" and run.results["exact_undefined_sample_count"] == 0
+            assert run.rows[0]["numeric_radius_m"] == run.rows[0]["exact_radius_m"] == 1
+            previous = -1
+            for row in run.rows:
+                theta = math.radians(row["theta_deg"])
+                assert theta > previous
+                previous = theta
+                u = (1/v**2 + (1 - 1/v**2)*math.cos(theta) if n == 2
+                     else math.cosh(math.sqrt(1/v**2 - 1)*theta))
+                assert row["exact_radius_m"] == pytest.approx(1/u, rel=1e-12)
+            assert names["誤差"] == provider["max_radius_error_m"] < 1e-5
+            assert 3.9 < names["収束比"] == provider["convergence_ratio"] < 4.1
+            assert names["エネルギー誤差"] == provider["max_energy_error_j_per_kg"] < 2e-4
+            assert names["角運動量誤差"] == provider["max_angular_momentum_error_m2_s"] < 1e-12
+
+    dome = specs["brunelleschi-dome"]
+    for radius in (5, 21, 40):
+        for angle in (0, 51.8, 90):
+            names, run = lab.worked(dome, {"R": radius, "φ": angle, "w": 8})
+            provider = simulate_dome_membrane_error(rings=24, radius_m=radius, springing_angle_deg=90)
+            assert run.rows == provider["samples"]
+            assert len(run.rows) == 25 and provider["hoop_bracket_contains_exact"] is True
+            for row in run.rows:
+                phi = math.radians(row["angle_deg"])
+                assert row["exact_cap_weight_normalised"] == pytest.approx(radius*(1-math.cos(phi)), abs=1e-12)
+            assert names["誤差"] == provider["max_cap_weight_error"] < .011
+            assert 3.9 < names["収束比"] == provider["convergence_ratio"] < 4.1
+            phi = math.radians(angle)
+            assert names["推力"] == pytest.approx(radius*8*math.cos(phi)/(1+math.cos(phi)))
+            if angle == 90:
+                assert abs(names["推力"]) < 1e-12
+
+    for spec, given, before, expected_traces in (
+        (central, {"n": 2}, {"n": 3}, (4,)),
+        (dome, {"φ": 90}, {"φ": 51.8}, (4, 4)),
+    ):
+        names, run = lab.worked(spec, given)
+        result = lab.evaluate(spec, given, before)
+        assert "—" not in result["html"]
+        json.dumps(result, allow_nan=False)
+        assert tuple(len(item["figure"]["data"]) for item in result["figures"]) == expected_traces
+        for item in result["figures"]:
+            traces = item["figure"]["data"]
+            assert sum(trace["line"]["dash"] == "dot" for trace in traces) == len(traces)//2
+            for trace in traces:
+                assert len(trace["x"]) == len(trace["y"]) and all(x is not None for x in trace["y"])
+        rows = list(csv.reader(StringIO(lab.csv_text(spec, given))))
+        assert len(rows) == len(run.rows) + 1
+        assert [[float(cell) for cell in row] for row in rows[1:]] == [
+            list(row) for row in zip(*(run.column(column["key"], names) for column in [spec["x"], *spec["lines"]]), strict=True)]
 
 
 def test_new_angle_topics_assumptions_and_remaining_values() -> None:
@@ -502,9 +578,9 @@ def test_new_angle_topics_assumptions_and_remaining_values() -> None:
     # cos φ solves c²+c-1=0. The manuscript states the rounded angle.
     reversal = math.degrees(math.acos((math.sqrt(5) - 1) / 2))
     assert names["反転角"] == pytest.approx(reversal, abs=.01)
-    thrust = _aoi(f"sqrt(({names['Nφ']} kN/m)^2)*sin({names['φ']} °) -> kN/m")
+    thrust = _aoi(f"sqrt(({names['Nφ']} kN/m)^2)*cos({names['φ']} °) -> kN/m")
     assert names["推力"] == pytest.approx(thrust, rel=1e-9)
-    for topic, tolerance in (("magsafe", 1e-12), ("central-force", 1e-12), ("brunelleschi-dome", .011)):
+    for topic, tolerance in (("magsafe", 1e-12), ("central-force", 1e-5), ("brunelleschi-dome", .011)):
         spec = specs[topic]
         names, run = lab.worked(spec)
         assert abs(lab.number(spec["check"]["formula"], names, run)) <= tolerance
@@ -913,7 +989,9 @@ def test_workshop_room_ships_the_exact_locked_ssis_primitives(tmp_path) -> None:
         target.write_text(source, encoding="utf-8")
     # Fresh interpreter with only the shipped room sources, not the checkout or installed FFSS/SSIS.
     for topic, given in (("decay-chain", {"T_A": 6, "T_B": 6}), ("oral-dose", {"T": 1, "k_a": math.log(2)}),
-                         ("resonance", {"m": 2, "c": .7, "k": 25, "ω": 3.5, "F": 3})):
+                         ("resonance", {"m": 2, "c": .7, "k": 25, "ω": 3.5, "F": 3}),
+                         ("central-force", {"n": 2, "v": .35}),
+                         ("brunelleschi-dome", {"R": 40, "φ": 90})):
         spec = specs[topic]
         code = ("import sys; sys.path.insert(0, sys.argv[1]); "
                 "from makimono_pyodide import invoke_json; "
