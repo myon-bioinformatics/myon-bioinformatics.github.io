@@ -838,7 +838,7 @@ function sight() {
   return ({x, y}, dx = 0, dy = 0) => viewRay(matrix, (x + dx + own.left - box.left) / box.width * 2 - 1, 1 - (y + dy + own.top - box.top) / box.height * 2);
 }
 const ring = [[0, 0], ...[0, 1, 2, 3, 4, 5, 6, 7].map(n => [16 * Math.cos(n * Math.PI / 4), 16 * Math.sin(n * Math.PI / 4)])];
-const under = (look, point) => workspace && look && pickObject(workspace, ring.map(([dx, dy]) => look(point, dx, dy)));
+const under = (look, point) => workspace && look && pickObject({...workspace, objects: workspace.objects.map(seenAs)}, ring.map(([dx, dy]) => look(point, dx, dy)));
 const above = () => inRoom || (lens()?.getCamera().eye.z ?? 1) >= 0 ? -1 : 1;   // clockwise on the screen, seen from above, is a turn below zero
 const rightward = () => {   // the axis and sign that points right on the screen
   if (inRoom) { const [x, y] = inRoom.right(); return Math.abs(x) >= Math.abs(y) ? [0, Math.sign(x) || 1] : [1, Math.sign(y)]; }
