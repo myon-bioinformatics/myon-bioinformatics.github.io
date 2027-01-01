@@ -1795,15 +1795,23 @@ def test_header_csv_save_never_writes_a_formula():
     assert json.loads(run.stdout) == "'=1+1,-5,'@x\r\n'+cmd,\"a,\"\"b\",'-2+3\r\n.5,plain,'\t=x\r\n"
 
 
+def model_sample():
+    return PAGES._rich().app_data(SITE_READ("docs/site.md#model-studio"), "model-studio")["sample"]
+
+
 def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
     import shutil
     if not shutil.which("node"):
         pytest.skip("node is not installed")
     from scripts import model_studio as model
     from scripts.hair_mesh import hair_mesh
-    spec = PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio")["hair"]
+    data = PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio")
+    spec = data["hair"]
     hair = [hair_mesh(spec), hair_mesh(spec, cut=True)]
-    good = model.SAMPLE
+    good = data["sample"]
+    # 📜 The one TOON manuscript is the canonical mesh; both generated representations round-trip exactly.
+    from scripts.cli_support import toon
+    assert toon.parse_toon(toon.dump_toon(good)) == good
     bad = [
         {**good, "x": [1]}, {**good, "x": ["1"] * len(good["x"])},
         {**good, "k": good["i"]}, {**good, "i": [99] * len(good["i"])},
@@ -1830,6 +1838,13 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
     run = subprocess.run(["node", "-e", js], text=True, capture_output=True, check=True)
     assert json.loads(run.stdout) == [good, words["invalid"], *(f'{words["toon_unavailable"]} ⚠️ {why}' for why in ("no runtime", "no TOON host"))]
     panel = shell_panel("model-studio")
+    initial = re.search(r'<textarea[^>]*\bid="model-source"[^>]*>(.*?)</textarea>', panel, re.S)[1]
+    assert json.loads(html.unescape(initial)) == good
+    # Both library projections come from that same sample, without a second authored mesh.
+    modules = [json.loads(json.loads(raw)) for raw in re.findall(r'^const input = JSON.parse\((.+)\);$', panel, re.M)]
+    sample_inputs = [item["samples"] for item in modules if isinstance(item, dict) and "samples" in item]
+    assert len(sample_inputs) == 1 and json.loads(sample_inputs[0]["json"]) == good
+    assert toon.parse_toon(sample_inputs[0]["toon"]) == good
     assert 'plotly.js' in panel and 'type="file" id="model-file"' in panel
     # 📚 the existing pyramid and generated hair pair share the existing library picker.
     picker = panel.index('<p class="library-picker"><label for="model-case">📚 ライブラリから選択</label>')
@@ -1878,19 +1893,20 @@ assert(JSON.stringify(calls[1])===JSON.stringify(["aoi_mesh3d","mesh3d_export_pa
         saved_mod = sys.modules.pop("aoi_mesh3d", None)
         try:
             invoke_json = runpy.run_path(str(Path(room) / "makimono_pyodide.py"))["invoke_json"]
-            info = json.loads(invoke_json("aoi_mesh3d", "inspect_mesh3d", json.dumps({"args": [model.SAMPLE, "mm"]})))
+            sample = model_sample()
+            info = json.loads(invoke_json("aoi_mesh3d", "inspect_mesh3d", json.dumps({"args": [sample, "mm"]})))
             assert info["bounds"]["size"] == [2.0, 2.0, 1.5]
             assert info["printable_watertight"] is True and info["ar_ready"] is True
-            glb = json.loads(invoke_json("aoi_mesh3d", "mesh3d_export_payload", json.dumps({"args": [model.SAMPLE, "glb", "mm", True]})))
+            glb = json.loads(invoke_json("aoi_mesh3d", "mesh3d_export_payload", json.dumps({"args": [sample, "glb", "mm", True]})))
             assert glb["filename"] == "mesh3d.glb" and base64.b64decode(glb["base64"]).startswith(b"glTF")
-            stl = json.loads(invoke_json("aoi_mesh3d", "mesh3d_export_payload", json.dumps({"args": [model.SAMPLE, "stl", "mm", True]})))
-            away = {**model.SAMPLE, "x": [x + 6 for x in model.SAMPLE["x"]]}   # 🕶️ two objects as they stand, for the AR viewer
+            stl = json.loads(invoke_json("aoi_mesh3d", "mesh3d_export_payload", json.dumps({"args": [sample, "stl", "mm", True]})))
+            away = {**sample, "x": [x + 6 for x in sample["x"]]}   # 🕶️ two objects as they stand, for the AR viewer
             room_file = json.loads(invoke_json("aoi_mesh3d", "mesh3d_export_payload", json.dumps({"args": [
-                [{"mesh": model.SAMPLE, "color_rgba": [0, 0.5, 1, 1]}, {"mesh": away}], "usdz", "cm", True, "workspace", 0.4]})))
+                [{"mesh": sample, "color_rgba": [0, 0.5, 1, 1]}, {"mesh": away}], "usdz", "cm", True, "workspace", 0.4]})))
             assert (room_file["filename"], room_file["type"]) == ("workspace.usdz", "model/vnd.usdz+zip")
             assert base64.b64decode(room_file["base64"]).count(b'def Mesh "object_') == 2
             assert room_file["inspection"]["bounds"]["size"] == [8.0, 2.0, 1.5]
-            assert stl["filename"] == "mesh3d.stl" and len(base64.b64decode(stl["base64"])) == 84 + 50 * len(model.SAMPLE["i"])
+            assert stl["filename"] == "mesh3d.stl" and len(base64.b64decode(stl["base64"])) == 84 + 50 * len(sample["i"])
         finally:
             sys.path.remove(room)
             sys.modules.pop("aoi_mesh3d", None)
@@ -1904,8 +1920,8 @@ def workspace_answers(script, value=None):
         pytest.skip("workspace JS check needs Node")
     from scripts import model_studio as model
     from scripts import model_workspace as ws
-    say = PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio")["say"]
-    head = ("const say=" + json.dumps(say) + ",sample=" + json.dumps(model.SAMPLE) + ";" + ws.WORKSPACE_JS +
+    data = PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio")
+    head = ("const say=" + json.dumps(data["say"]) + ",sample=" + json.dumps(data["sample"]) + ";" + ws.WORKSPACE_JS +
             "const value=JSON.parse(require('node:fs').readFileSync(0,'utf8')),start=()=>createWorkspace(sample),"
             "tell=(state,text,right)=>{const got=parseWorkspaceCommand(text,state,say,right);return got.ok?applyWorkspaceOp(state,got.op):got},"
             "at=(state,n=0)=>{const {pose,stowed}=state.objects[n];return [pose.position,pose.rotation,pose.scale,stowed]};")
@@ -2352,7 +2368,8 @@ def test_model_studio_workspace_state_and_commands():
         pytest.skip("workspace JS check needs Node")
 
     aoi = runpy.run_path(str(ROOT / "vendor/aoi_mesh3d.py"))
-    sample_json = json.dumps(model.SAMPLE)
+    sample = model_sample()
+    sample_json = json.dumps(sample)
     js = ws.WORKSPACE_JS + f"""
 const assert = (ok, msg) => {{ if (!ok) throw Error(msg); }};
 const sample = {sample_json};
@@ -2417,7 +2434,7 @@ console.log(JSON.stringify({{transformed, serialized}}));
 """
     out = json.loads(subprocess.check_output(["node", "-e", js], text=True))
     expected_mesh = aoi["transform_mesh3d"](
-        model.SAMPLE,
+        sample,
         scale=1.5,
         translate=(2.0, -1.0, 0.5),
         rotate_xyz_deg=(15.0, -20.0, 45.0),
