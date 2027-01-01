@@ -3705,7 +3705,7 @@ def waveform_room_bundle() -> str:
     existing = waveform_shared_paths()
     aliases = {
         "vendor/cli_args.py": ("cli_args.py", "33060cc21f4e9ab959da532ae6f5ad3c8c6d73fe95cecafbdc9ef6cdca9460cb"),
-        "vendor/makimonolib/_cacherecycle.py": ("pswlib/cacherecycle.py", "39180474b70981cbe960c972029a3914711ced78a77a35501861717ebdfcc3f5"),
+        "vendor/makimonolib/_cacherecycle.py": ("pswlib/cacherecycle.py", "29452f35fed2d61872111dc9b596c9cbe1b1bf4de7ebcf63b5fed5dac77468e8"),
     }
     for destination, (target, digest) in aliases.items():
         if hashlib.sha256(Path(existing[target]).read_bytes()).hexdigest() != digest:
