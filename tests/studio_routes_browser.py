@@ -4790,23 +4790,34 @@ def test_the_workshop_draws_and_recalculates_in_the_page(molecule_chromium, widt
         choose_library(page, "simulation-case", "central-force")
         central = page.locator('[data-sim="central-force"]')
         central_plots = central.locator("[data-figure].js-plotly-plot")
-        expect(central_plots).to_have_count(3, timeout=30000)
+        expect(central_plots).to_have_count(4, timeout=30000)
         central_tabs = central.locator("[data-pocket-figure-nav] [data-ui-artifact-tab]")
-        expect(central_tabs).to_have_count(3)
-        central_tabs.last.click()
-        expect(central_tabs.last).to_have_attribute("aria-current", "page")
-        orbit = central_plots.last
+        expect(central_tabs).to_have_count(4)
+        central_tabs.nth(2).click()
+        expect(central_tabs.nth(2)).to_have_attribute("aria-current", "page")
+        orbit = central_plots.nth(2)
         initial = orbit.evaluate("g=>g.data.map(t=>[t.x,t.y])")
         assert len(initial) == 2 and all(x[0] == 1 and y[0] == 0 for x, y in initial)
         assert orbit.evaluate("g=>g.layout.yaxis.scaleanchor === 'x' && g.layout.yaxis.scaleratio === 1")
         assert central_plots.nth(1).evaluate("g=>g.data[0].y[0] === 0 && g.layout.yaxis.title.text.includes('µm')")
+        central_tabs.last.click()
+        expect(central_tabs.last).to_have_attribute("aria-current", "page")
+        potential = central_plots.last
+        initial_energy = potential.evaluate("g=>g.data.map(t=>[t.x,t.y])")
+        assert len(initial_energy) == 3 and initial_energy[2][0] == [1] and initial_energy[2][1] == [pytest.approx(-.375)]
+        assert potential.evaluate("g=>g.data[2].mode==='markers' && g.data[1].y.every(v=>v===-.375)")
         answered(central, "n", "2")
         page.wait_for_function("()=>document.querySelectorAll('[data-sim=central-force] [data-figure]')[2]?.data?.length===4")
+        page.wait_for_function("()=>document.querySelectorAll('[data-sim=central-force] [data-figure]')[3]?.data?.length===6")
+        assert potential.evaluate("g=>g.data.slice(0,3).map(t=>[t.x,t.y])") == initial_energy
+        markers = potential.evaluate("g=>g.data[5]")
+        assert markers["mode"] == "markers" and markers["x"] == pytest.approx([1/7, 1]) and markers["y"] == pytest.approx([-.875, -.875])
+        central_tabs.nth(2).click()
         assert orbit.evaluate("g=>g.data.map(t=>t.line.dash)") == ["dot", "dot", "solid", "solid"]
         assert orbit.evaluate("g=>g.data.slice(0,2).map(t=>[t.x,t.y])") == initial
         assert orbit.evaluate("g=>g.data.slice(2).every(t=>t.x[0]===1 && t.y[0]===0)")
         assert orbit.evaluate("g=>g.data[2].x.at(-1)!==g.data[0].x.at(-1)")
-        expect(central_tabs).to_have_count(3)
+        expect(central_tabs).to_have_count(4)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
         choose_library(page, "simulation-case", "dilution")

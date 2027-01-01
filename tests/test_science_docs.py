@@ -537,7 +537,7 @@ def test_error_overlays_match_closed_form_and_provider_observations() -> None:
                 assert abs(names["推力"]) < 1e-12
 
     for spec, given, before, expected_traces in (
-        (central, {"n": 2}, {"n": 3}, (4, 2, 4)),
+        (central, {"n": 2}, {"n": 3}, (4, 2, 4, 6)),
         (dome, {"φ": 90}, {"φ": 51.8}, (4, 4)),
     ):
         names, run = lab.worked(spec, given)
@@ -551,7 +551,7 @@ def test_error_overlays_match_closed_form_and_provider_observations() -> None:
             for trace in traces:
                 assert len(trace["x"]) == len(trace["y"]) and all(x is not None for x in trace["y"])
         if spec is central:
-            gap_figure, orbit_figure = (item["figure"] for item in result["figures"][1:])
+            gap_figure, orbit_figure = (item["figure"] for item in result["figures"][1:3])
             assert gap_figure["data"][-1]["y"] == lab._short(run.column("radius_error_m*1000000", names))
             assert _aoi("1 m -> µm") == pytest.approx(1_000_000)
             assert orbit_figure["layout"]["yaxis"]["scaleanchor"] == "x"
@@ -569,6 +569,51 @@ def test_error_overlays_match_closed_form_and_provider_observations() -> None:
             list(row) for row in zip(*(run.column(column["key"], names) for column in [spec["x"], *spec["lines"]]), strict=True)]
 
 
+def test_central_force_auxiliary_uses_canonical_energy_and_turning_points() -> None:
+    """A second sample grid feeds one existing figure, not the primary orbit CSV."""
+    from ssislib.central_force_effective_potential_reference import (
+        central_force_effective_potential, central_force_effective_potential_curve,
+    )
+    lab, specs = _estimates()
+    spec = specs["central-force"]
+    aux = spec["auxiliary"]
+    original = {key: value for key, value in spec.items() if key != "auxiliary"}
+    for n in (2, 3):
+        for speed in range(7, 19):
+            given = {"n": n, "v": speed / 20}
+            names, run = lab.worked(spec, given)
+            result = lab.evaluate(spec, given)
+            legacy = lab.evaluate(original, given)
+            assert result["figures"][:3] == legacy["figures"]
+            assert result["html"] == legacy["html"]
+            assert lab.csv_text(spec, given) == lab.csv_text(original, given)
+            assert len(result["figures"]) == 4
+            args = {key: lab.number(value[1:], names, run) if isinstance(value, str) and value.startswith("=") else value
+                    for key, value in aux["args"].items()}
+            expected = central_force_effective_potential_curve(**args)
+            potential, energy, markers = result["figures"][-1]["figure"]["data"]
+            assert potential["x"] == energy["x"] == lab._short([row["r_m"] for row in expected["samples"]])
+            assert potential["y"] == lab._short([row["effective_potential_j_per_kg"] for row in expected["samples"]])
+            assert energy["y"] == lab._short([row["energy_j_per_kg"] for row in expected["samples"]])
+            assert markers["mode"] == "markers" and markers["x"] == expected["turning_radii_m"]
+            assert len(markers["x"]) == (2 if n == 2 else 1)
+            assert markers["y"] == [run.results["initial_energy_j_per_kg"]] * len(markers["x"])
+            assert all(args["r_min_m"] <= r <= args["r_max_m"] for r in markers["x"])
+            for r, e in zip(markers["x"], markers["y"], strict=True):
+                assert central_force_effective_potential(r, exponent=n, h_m2_s=names["v"])["effective_potential_j_per_kg"] == pytest.approx(e, abs=1e-12)
+    given, before = {"n": 2, "v": .35}, {"n": 3, "v": .9}
+    traces = lab.evaluate(spec, given, before)["figures"][-1]["figure"]["data"]
+    previous = lab.evaluate(spec, before)["figures"][-1]["figure"]["data"]
+    current = lab.evaluate(spec, given)["figures"][-1]["figure"]["data"]
+    assert [row["line"]["dash"] for row in traces] == ["dot"] * 3 + ["solid"] * 3
+    for actual, expected in zip(traces, previous + current, strict=True):
+        assert (actual["x"], actual["y"], actual["mode"]) == (expected["x"], expected["y"], expected["mode"])
+    names, run = lab.worked(spec)
+    for bad in ({**aux, "provider": "not_registered"}, {**aux, "series": []}):
+        with pytest.raises(ValueError, match="auxiliary needs"):
+            lab.line_figures({**spec, "auxiliary": bad}, names, run)
+
+
 def test_grouped_phase_axes_keep_coordinates_and_reject_incompatible_scale() -> None:
     lab, specs = _estimates()
     spec = specs["central-force"]
@@ -580,7 +625,7 @@ def test_grouped_phase_axes_keep_coordinates_and_reject_incompatible_scale() -> 
     # The same generic grouping accepts different units when not asked to force equal spacing.
     phase = {**spec["phase"], "equal": False, "y": {"label": "時間", "unit": "s"}}
     phase["series"] = [{"across": "numeric_x_m", "up": "time_s", "label": "位置と時刻"}]
-    figure = lab.line_figures({**spec, "phase": phase}, names, run)[-1]["figure"]
+    figure = lab.line_figures({**spec, "phase": phase}, names, run)[2]["figure"]
     assert "scaleanchor" not in figure["layout"]["yaxis"]
     assert figure["data"][0]["x"] == lab._short(run.column("numeric_x_m", names))
     assert figure["data"][0]["y"] == lab._short(run.column("time_s", names))
