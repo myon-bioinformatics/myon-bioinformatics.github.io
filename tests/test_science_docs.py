@@ -458,7 +458,7 @@ def test_the_workshops_steps_have_the_units_and_values_aoi_calculates() -> None:
     assert len(original_topics) == 35 and sum(len(specs[k]["values"]) for k in original_topics) == 138
     assert len(old_finished) == 118 and len(old_required) == 17 and old_required <= old_finished
     assert len({k for k, _ in old_finished}) == 33 and len(old_remaining) == 20
-    assert new_topics <= set(specs) and sum(len(specs[k]["values"]) for k in new_topics) == 14
+    assert new_topics <= set(specs) and sum(len(specs[k]["values"]) for k in new_topics) == 15
     new_finished = {row for row in finished if row[0] in new_topics}
     new_remaining = {row: reason for row, reason in remaining.items() if row[0] in new_topics}
     assert len(new_finished) == 5, (new_finished, new_remaining)
@@ -471,6 +471,7 @@ def test_the_workshops_steps_have_the_units_and_values_aoi_calculates() -> None:
                              ("central-force", "角運動量誤差"): "result",
                              ("brunelleschi-dome", "反転角"): "literal definition",
                              ("brunelleschi-dome", "推力"): "abs",
+                             ("brunelleschi-dome", "T"): "dome_ring_tension",
                              ("brunelleschi-dome", "誤差"): "gap",
                              ("brunelleschi-dome", "収束比"): "result"}
     assert frame_topics <= set(specs) and len(specs["frame-queue-overflow"]["values"]) == 3
@@ -484,7 +485,7 @@ def test_the_workshops_steps_have_the_units_and_values_aoi_calculates() -> None:
     # These rows are not claimed to be Aoi-validated: the result fields belong
     # to the simulator; the other three calls are not Aoi calculator functions.
     assert set(remaining.values()) <= {"empirical medical model", "affine temperature", "financial convention",
-                                      "literal definition", "result", "gap", "abs", "max", "floor"}, remaining
+                                      "literal definition", "result", "gap", "abs", "max", "floor", "dome_ring_tension"}, remaining
 
 
 def test_error_overlays_match_closed_form_and_provider_observations() -> None:
@@ -614,6 +615,37 @@ def test_new_angle_topics_assumptions_and_remaining_values() -> None:
         spec = specs[topic]
         names, run = lab.worked(spec)
         assert abs(lab.number(spec["check"]["formula"], names, run)) <= tolerance
+
+
+def test_dome_continuous_ring_tension_uses_ssis_and_preserves_cap_overlays() -> None:
+    """The continuous ring's force is neither a fitted discrete H nor measured chain capacity."""
+    from ssislib.spherical_dome_membrane_reference import spherical_dome_membrane_from_surface_load
+
+    lab, specs = _estimates()
+    spec = specs["brunelleschi-dome"]
+    prior = {**spec, "values": [row for row in spec["values"] if row["name"] != "T"]}
+    assert next(row["unit"] for row in spec["values"] if row["name"] == "T") == "kN"
+    for radius in (5, 21, 40):
+        for load in (1, 8, 20):
+            for angle in (0, 30, 51.8, 60, 80, 90):
+                given = {"R": radius, "w": load, "φ": angle}
+                names, run = lab.worked(spec, given)
+                old_names, old_run = lab.worked(prior, given)
+                canonical = spherical_dome_membrane_from_surface_load(
+                    math.radians(angle), radius_m=radius,
+                    surface_load_newtons_per_square_meter=load*1000)
+                expected = _aoi(f"-({names['Nφ']} kN/m)*cos({angle} °)*{radius} m*sin({angle} °) -> kN")
+                assert names["T"] == pytest.approx(canonical["ring_tension_n"]/1000, rel=1e-12, abs=1e-10)
+                assert names["T"] == pytest.approx(expected, rel=1e-9, abs=1e-10)
+                if angle in (0, 90):
+                    assert abs(names["T"]) < 1e-10
+                assert {key: val for key, val in names.items() if key != "T"} == old_names
+                assert run.rows == old_run.rows
+                assert lab.csv_text(spec, given) == lab.csv_text(prior, given)
+                assert lab.evaluate(spec, given)["figures"] == lab.evaluate(prior, given)["figures"]
+    assert "連続リング張力（膜理論）" in lab.evaluate(spec)["html"]
+    source = lab.python_sources()["ssislib/spherical_dome_membrane_reference.py"]
+    assert source == (ROOT / "vendor/ssislib/spherical_dome_membrane_reference.py").read_text(encoding="utf-8")
 
 
 def test_frame_queue_arithmetic_keeps_every_authored_observation() -> None:

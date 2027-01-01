@@ -4308,6 +4308,42 @@ def test_magsafe_webkit(playwright, width):
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
 @pytest.mark.parametrize("width", [320, 1280])
+def test_workshop_draws_dome_continuous_ring_tension(molecule_chromium, width):
+    """The existing dome's two charts remain; its exact-source SSIS scalar updates in Pyodide."""
+    import math
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=width < 1000) as context:
+        page = context.new_page()
+        errors, asked = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: asked.append(request.url.rpartition("/")[2]))
+        assert page.goto(f"{origin}/tools/#simulation-brunelleschi-dome").ok
+        card = page.locator('[data-sim="brunelleschi-dome"]')
+        expect(card).to_be_visible()
+        expect(page.locator("#simulation-case")).to_have_value("brunelleschi-dome")
+        plots = card.locator("[data-figure].js-plotly-plot")
+        expect(plots).to_have_count(2, timeout=60000)
+        ring = card.get_by_role("row").filter(has_text="連続リング張力（膜理論）")
+        expect(ring).to_have_count(1)
+        expect(ring.locator(".md-unit")).to_have_text("kN")
+        field = card.locator('input[type=number][data-param="φ"]')
+        for angle in (0, 60):
+            field.fill(str(angle))
+            page.wait_for_function(
+                """angle => document.querySelector('[data-sim="brunelleschi-dome"]').pocket?.shown?.["φ"] === angle""",
+                arg=angle, timeout=150000)
+            expect(card.locator("[role=status]")).to_contain_text("✅", timeout=150000)
+            phi = math.radians(angle)
+            expected = 8*21**2*math.sin(phi)*math.cos(phi)/(1+math.cos(phi))
+            assert float(ring.locator("strong").inner_text().replace(",", "")) == pytest.approx(expected, abs=.5)
+            expect(plots).to_have_count(2)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert "pyodide.mjs" in asked and "python.json" in asked
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
+@pytest.mark.parametrize("width", [320, 1280])
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_the_workshop_draws_serial_transfer_equal_and_near_rates(molecule_chromium, width, scheme):
     """Actual Python-room recomputation and DRAW/Plotly traces, not merely the generated build JSON."""
@@ -9464,31 +9500,67 @@ def test_model_studio_color_number_cards_keep_handoff_private(molecule_chromium,
         expect(hand).to_have_count(0)
         expect(control("new")).to_be_disabled()
         expect(control("discard")).to_be_disabled()
-        click(control("reveal"))
+        if width>=500: control("reveal").press("Enter")
+        else: click(control("reveal"))
         expect(hand).to_have_count(5, timeout=WARM_PYODIDE_TIMEOUT_MS)
         initial=hand.evaluate_all("rows=>rows.map(row=>row.dataset.cardId)")
         for entry in hand.all():
             assert entry.inner_text().split()[0] in ("赤","青","緑","琥珀色")
-        click(hand.first); expect(hand.first).to_have_attribute("aria-pressed","true")
-        click(control("cancel")); expect(panel.locator("[aria-pressed=true]")).to_have_count(0)
+        if width>=500:
+            expect(hand.first).to_be_focused()
+            hand.first.press("Space");expect(hand.first).to_have_attribute("aria-pressed","true")
+            expect(hand.first).to_be_focused()
+            hand.first.press("Enter");expect(hand.first).to_have_attribute("aria-pressed","false")
+            expect(hand.first).to_be_focused()
+            page.keyboard.press("Space");expect(hand.first).to_have_attribute("aria-pressed","true")
+            expect(hand.first).to_be_focused()
+            control("cancel").press("Enter");expect(hand.first).to_be_focused()
+        else:
+            click(hand.first);expect(hand.first).to_have_attribute("aria-pressed","true")
+            click(control("cancel"))
+        expect(panel.locator("[aria-pressed=true]")).to_have_count(0)
         expect(control("discard")).to_be_disabled()
-        click(control("hide")); expect(hand).to_have_count(0)
-        click(control("reveal")); expect(hand).to_have_count(5, timeout=WARM_PYODIDE_TIMEOUT_MS)
+        if width>=500: control("hide").press("Enter")
+        else: click(control("hide"))
+        expect(hand).to_have_count(0)
+        if width>=500:
+            expect(control("reveal")).to_be_focused();page.keyboard.press("Enter")
+        else: click(control("reveal"))
+        expect(hand).to_have_count(5, timeout=WARM_PYODIDE_TIMEOUT_MS)
+        if width>=500: expect(hand.first).to_be_focused()
         assert hand.evaluate_all("rows=>rows.map(row=>row.dataset.cardId)")==initial
         playable=panel.locator("[data-card-id][data-playable=true]")
         if playable.count():
-            click(playable.first);click(control("discard")); expect(control("counts")).to_contain_text("1人目 4 枚、2人目 5 枚")
+            if width>=500:
+                playable.first.press("Space");expect(playable.first).to_be_focused()
+                control("discard").press("Enter")
+            else: click(playable.first);click(control("discard"))
+            expect(control("counts")).to_contain_text("1人目 4 枚、2人目 5 枚")
         else:
             click(hand.first);expect(control("discard")).to_be_disabled()
-            click(control("draw"));expect(control("counts")).to_contain_text("1人目 6 枚、2人目 5 枚")
+            if width>=500: control("draw").press("Enter")
+            else: click(control("draw"))
+            expect(control("counts")).to_contain_text("1人目 6 枚、2人目 5 枚")
         expect(control("turn")).to_contain_text("2人目へ")
         expect(hand).to_have_count(0)
-        click(control("reveal"));expect(hand).to_have_count(5,timeout=WARM_PYODIDE_TIMEOUT_MS)
+        if width>=500:
+            expect(control("reveal")).to_be_focused();page.keyboard.press("Enter")
+        else: click(control("reveal"))
+        expect(hand).to_have_count(5,timeout=WARM_PYODIDE_TIMEOUT_MS)
+        if width>=500: expect(hand.first).to_be_focused()
         second=hand.evaluate_all("rows=>rows.map(row=>row.dataset.cardId)")
         assert not set(initial)&set(second)
-        click(control("draw"));expect(control("counts")).to_contain_text("2人目 6 枚")
+        if width>=500: control("draw").press("Enter")
+        else: click(control("draw"))
+        expect(control("counts")).to_contain_text("2人目 6 枚")
         expect(hand).to_have_count(0)
-        click(control("reveal"));expect(hand.first).to_be_visible(timeout=WARM_PYODIDE_TIMEOUT_MS)
+        if width>=500: expect(control("reveal")).to_be_focused()
+        if width>=500:
+            control("reveal").press("Enter")
+            page.locator("#model-board summary").focus()
+        else: click(control("reveal"))
+        expect(hand.first).to_be_visible(timeout=WARM_PYODIDE_TIMEOUT_MS)
+        if width>=500: expect(page.locator("#model-board summary")).to_be_focused()
         page.evaluate("location.hash='home'");page.wait_for_function("uiViews.current==='home'")
         page.evaluate("location.hash='model-studio'");page.wait_for_function("uiViews.current==='model-studio'")
         if page.locator("#model-board").get_attribute("open") is None: page.locator("#model-board summary").click()

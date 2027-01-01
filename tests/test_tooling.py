@@ -991,7 +991,8 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/fleet_check.py',                                                          # 🔍 the parent's check_imports: which errlib modules the chat's room needs
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py',   # 🎧 the listen card's maker and what it loads
         'scripts/motion_lab.py', 'scripts/handwriting_text.py', 'scripts/model_studio.py', 'scripts/board_studio.py', 'scripts/model_workspace.py', 'scripts/hair_mesh.py', 'scripts/pocket_lab.py', 'scripts/sort_wave_lab.py',                                                               # 🎬 the video & GIF workshop panel
-        'vendor/ssislib/math_primitives.py', 'vendor/ssislib/vacuum_validation.py',  # 🧮 the workshop's exact divided differences
+        'vendor/ssislib/math_primitives.py', 'vendor/ssislib/vacuum_validation.py',
+        'vendor/ssislib/spherical_dome_membrane_reference.py',  # 🧮 the workshop's exact divided differences and continuous ring force
         'vendor/speech/openjtalk-wasm-wrapper.source', 'vendor/speech/openjtalk-wasm.wasm', 'vendor/speech/open_jtalk_dic_utf_8-1.11.tar.gz',
         'vendor/speech/mei_normal.htsvoice', 'vendor/speech/LICENSE.openjtalkjs', 'vendor/speech/LICENSE.hts_engine',
         'vendor/speech/LICENSE.mei_normal.htsvoice', 'vendor/speech/COPYING.open_jtalk_dic', 'vendor/speech/NOTICE',                         # 🗣️ narration audio the workshop publishes

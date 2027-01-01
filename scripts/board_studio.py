@@ -116,7 +116,7 @@ const turn=()=>{$("turn").textContent=record.turn==="white"?w.board_white:w.boar
 const repaint=()=>{$("from").replaceChildren(new Option(w.board_select,""),...record.board.placements.map(p=>new Option(`${p.variant==='white'?w.board_light:w.board_dark} ${cfg.glyphs[p.template]} ${p.row+1},${p.column+1}`,p.id)));mark();turn();};
 const status=s=>{$("status").textContent=s;};
 function paint(got){record=got.record;$("view").innerHTML=got.svg;selected=null;repaint();}
-async function ask(fn,args,done,feedback={report:status,pending:w.board_pending,ready:w.board_ready,error:w.board_error}){if(busy)return;const mine=++generation;busy=true;controls.forEach(c=>c.disabled=true);renderCards();feedback.report(feedback.pending);try{room??=pythonRoom({runtime:cfg.pyodide,sources:cfg.sources,module:"makimono_pyodide"});if(!room.ready)await room.boot();if(mine!==generation)return;const got=JSON.parse(await room.call("invoke_json",["board_studio",fn,JSON.stringify({args})]));if(mine!==generation)return;done(got);feedback.report(feedback.ready);}catch(error){if(mine===generation)feedback.report(feedback.error);}finally{if(mine===generation){busy=false;controls.forEach(c=>c.disabled=false);renderCards();}}}
+async function ask(fn,args,done,feedback={report:status,pending:w.board_pending,ready:w.board_ready,error:w.board_error}){if(busy)return;const mine=++generation;busy=true;controls.forEach(c=>c.disabled=true);renderCards();feedback.report(feedback.pending);try{room??=pythonRoom({runtime:cfg.pyodide,sources:cfg.sources,module:"makimono_pyodide"});if(!room.ready)await room.boot();if(mine!==generation)return;const got=JSON.parse(await room.call("invoke_json",["board_studio",fn,JSON.stringify({args})]));if(mine!==generation)return;done(got);feedback.report(feedback.ready);}catch(error){if(mine===generation)feedback.report(feedback.error);}finally{if(mine===generation){busy=false;controls.forEach(c=>c.disabled=false);renderCards();feedback.settled?.();}}}
 function leave(){generation++;if(room){room.close();room=undefined;}busy=false;controls.forEach(c=>c.disabled=false);status("");concealCards();}
 for(const event of ["ui-chrome-view","ui-view-loading"])document.addEventListener(event,ev=>{if(ev.detail?.name&&ev.detail.name!=="model-studio")leave();});addEventListener("pagehide",leave);root.addEventListener("toggle",()=>{if(!root.open)leave();});
 function action(op){if(busy||!selected)return;const [r,c]=$("to").value.split(",").map(Number);ask("act",[record,op,selected,r,c,cell(r,c)?.id||null],paint);}
@@ -133,7 +133,8 @@ const cardName=row=>w["card_color_"+row.color]+" "+row.number;
 const gameText=(text,values)=>Object.entries(values).reduce((out,[key,val])=>out.replace("{"+key+"}",val),text);
 function renderCards(){
   const view=cardView,shown=!!view&&cardRevealed&&view.phase==="play"&&root.open;
-  cardEl("hand").replaceChildren();
+  const hand=cardEl("hand"),focused=hand.contains(document.activeElement)?document.activeElement.dataset.cardId:null;
+  hand.replaceChildren();
   cardEl("top").textContent=view?gameText(w.card_top_label,{card:cardName(view.discard)}):w.card_not_started;
   cardEl("counts").textContent=view?gameText(w.card_counts,{first:view.counts[0],second:view.counts[1],draw:view.draw_count}):"";
   cardEl("turn").textContent=!view?"":view.phase==="finished"?gameText(view.winner===null?w.card_blocked:w.card_won,{player:(view.winner??0)+1}):gameText(shown?w.card_playing:w.card_handoff,{player:view.turn+1});
@@ -141,23 +142,36 @@ function renderCards(){
     const button=document.createElement("button");button.type="button";button.className="ui-button";
     button.textContent=cardName(card);button.dataset.cardId=card.id;button.dataset.cardColor=card.color;
     button.dataset.playable=String(card.playable);button.setAttribute("aria-pressed",String(cardSelected===card.id));
-    button.disabled=busy;button.onclick=()=>{if(!busy){cardSelected=cardSelected===card.id?null:card.id;renderCards();}};cardEl("hand").append(button);
+    button.disabled=busy;button.onclick=()=>{if(!busy){cardSelected=cardSelected===card.id?null:card.id;renderCards();}};hand.append(button);
   }
   const able={new:!view||view.phase==="finished",reveal:!!view&&view.phase!=="finished"&&!shown,hide:shown,
     discard:shown&&view.hand.some(row=>row.id===cardSelected&&row.playable),draw:shown&&view.can_draw,
     pass:shown&&view.can_pass,cancel:shown&&cardSelected!==null};
   for(const [id,allowed] of Object.entries(able))cardEl(id).disabled=busy||!allowed;
+  if(shown&&!busy&&focused)focusCard(focused);
+}
+function focusCard(id){
+  [...cardEl("hand").querySelectorAll("[data-card-id]")].find(button=>button.dataset.cardId===String(id)&&!button.disabled)?.focus({preventScroll:true});
+}
+function focusPublic(){
+  const button=cardEl(cardView?.phase==="finished"?"new":"reveal");if(!button.disabled)button.focus({preventScroll:true});
 }
 function concealCards(){++cardEpoch;cardSelected=null;cardRevealed=false;cardStatus("");renderCards();}
 function cardAction(op){
   if(busy||cardEl(op).disabled)return;
-  if(op==="cancel"){cardSelected=null;renderCards();return;}
-  if(op==="hide"){concealCards();return;}
+  const source=cardEl(op),hadFocus=document.activeElement===source;
+  if(op==="cancel"){const previous=cardSelected;cardSelected=null;renderCards();if(hadFocus)focusCard(previous);return;}
+  if(op==="hide"){concealCards();if(hadFocus)focusPublic();return;}
   const mine=++cardEpoch,report=text=>{if(mine===cardEpoch&&root.open)cardStatus(text);};
+  let committed=false;
   ask("card_game",[cardRecord,op,op==="discard"?cardSelected:null],got=>{
     if(mine!==cardEpoch||!root.open)return;
-    cardRecord=got.record;cardView=got.view;cardSelected=null;cardRevealed=got.view.phase==="play";renderCards();
-  },{report,pending:w.card_pending,ready:w.card_ready,error:w.card_error});
+    cardRecord=got.record;cardView=got.view;cardSelected=null;cardRevealed=got.view.phase==="play";committed=true;renderCards();
+  },{report,pending:w.card_pending,ready:w.card_ready,error:w.card_error,settled:()=>{
+    if(!hadFocus||mine!==cardEpoch||!root.open||!root.isConnected||root.closest("[data-ui-view]")?.hidden||![source,document.body].includes(document.activeElement))return;
+    if(!committed){if(!source.disabled)source.focus({preventScroll:true});return;}
+    if(cardRevealed)focusCard(cardView.hand[0]?.id);else focusPublic();
+  }});
 }
 for(const op of ["new","reveal","hide","discard","draw","pass","cancel"])cardEl(op).onclick=()=>cardAction(op);
 repaint();renderCards();'''
