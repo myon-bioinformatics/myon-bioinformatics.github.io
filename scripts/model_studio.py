@@ -94,8 +94,9 @@ async function mesh(text) {
 SCRIPT = r"""
 import {downloadText} from "./vendor/pswb/js/records.js";
 import {bindDial, dialAngle} from "./vendor/pswb/js/dial.js";
-import {bindHand, trackedHand} from "./vendor/pswb/js/hand.js";
-import {handCamera, markerCamera} from "./vendor/pswb/js/marker-camera.js";
+import {bindHand, trackedHand, shakeMotion} from "./vendor/pswb/js/hand.js";
+import {Sfx} from "./vendor/pswb/js/sfx.js";
+import {handCamera, markerCamera, localHandDetector} from "./vendor/pswb/js/marker-camera.js";
 import {voiceSession} from "./vendor/pswb/js/voice.js";
 import {keeper} from "./vendor/pswb/js/ui.js";
 const home = document.getElementById("model-source").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
@@ -652,7 +653,11 @@ for (const kind of ["ui-rotary-dial", "input", "click", "pointerup"]) rotaryPane
   runOp({type: "enter", id: sel.id, value: field.value});
 });
 for (const button of home.querySelectorAll("#model-workspace-box [data-tool]")) button.addEventListener("click", () => bringTool(input.tools[button.dataset.tool]));
-const bringTool = ({name, dial, mesh}) => runOp({type: "add_tool", label: name, dial, shape: mesh}, {syncSource: true});
+const bringTool = ({name, dial, kind, mesh}) => {
+  const result = runOp({type:"add_tool",label:name,dial,kind,shape:mesh},{syncSource:true});
+  if (result?.ok && kind === "bell") say("bell_added");
+  return result;
+};
 rotaryApply.addEventListener("click", () => {
   if (!workspace) return;
   const raw = dials[0].querySelector("[data-rotary-value]").value;
@@ -808,8 +813,45 @@ function choose(id) {   // the held object becomes the selected one, and its sha
 }
 let over = null, settling;
 const settle = () => { clearTimeout(settling); if (!loose) return; const {id, scale} = loose; loose = held = null; choose(id); paintStage(); drawWorkspace3d(revision).catch(() => {}); say(scale ? "ws_scaled" : "ws_rotated"); };
+// The bell is a procedural sound effect, not a physical simulation. A tap explicitly arms the existing Sfx engine.
+// Only the current held bell may contribute motion; nothing is armed or restored with a workspace.
+const bellButton = $("bell-sound"), bellStatus = $("bell-status"), bellAudio = new Sfx(), bellMotion = shakeMotion();
+let bellArmed = false, bellEpoch = 0;
+const bellActive = () => home.isConnected && !home.closest("[hidden]") && !document.hidden;
+function stopBell() {
+  bellEpoch++; bellArmed = false; bellMotion.reset();
+  bellButton.disabled = false; bellButton.setAttribute("aria-pressed","false");
+  bellStatus.textContent = words.bell_off;
+  void bellAudio.dispose();
+}
+bellButton.addEventListener("click", async () => {
+  if (bellArmed) return stopBell();
+  const epoch = ++bellEpoch;
+  bellButton.disabled = true;
+  let ready = false;
+  try { ready = await bellAudio.ready(); } catch {}
+  if (epoch !== bellEpoch) return;
+  if (!bellActive()) return stopBell();
+  bellButton.disabled = false; bellArmed = ready;
+  bellButton.setAttribute("aria-pressed", String(ready));
+  bellStatus.textContent = words[ready ? "bell_on" : "bell_unavailable"];
+  if (!ready) void bellAudio.dispose();
+});
+for (const name of ["ui-view-loading","ui-chrome-view"]) document.addEventListener(name, event => {
+  if (event.detail?.name !== "model-studio" || !bellActive()) stopBell();
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopBell(); });
+window.addEventListener("pagehide", stopBell);
+function ringBell() {
+  if (!bellArmed || !bellActive() || !bellAudio.live) return;
+  for (const {frequency_hz,duration_s,volume} of input.bellTones)
+    bellAudio.tone({f:frequency_hz,dur:duration_s,vol:volume,a:.004,wet:.12});
+  bellStatus.textContent = words.bell_rung;
+}
+
 const boundHand = bindHand(view, {
   grab(point) {
+    bellMotion.reset();
     settle();
     const look = inRoom?.look ?? sight(), got = under(look, point);
     if (!got) return false;
@@ -822,15 +864,22 @@ const boundHand = bindHand(view, {
     if (view.hasAttribute("data-leaving") !== held.leaving) { view.toggleAttribute("data-leaving", held.leaving); say(held.leaving ? "ws_let_go" : "ws_held"); }
     if (position) live(applyWorkspaceOp(held.base, {type: "move", id: held.id, position}).state, held.space);
   },
-  spread({scale, turn}) { live(resized(held.base, held.id, scale, turn), held.space); },
+  motion(point,timestamp) {
+    if (!bellArmed || !bellActive() || inRoom || held?.leaving || held?.base?.objects.find(o => o.id === held.id)?.kind !== "bell") { bellMotion.reset(); return; }
+    const {width,height} = view.getBoundingClientRect(), size = Math.min(width,height);
+    if (!(size > 0)) { bellMotion.reset(); return; }
+    if (bellMotion.sample({x:point.x/size,y:point.y/size},timestamp)) ringBell();
+  },
+  spread({scale, turn}) { bellMotion.reset(); live(resized(held.base, held.id, scale, turn), held.space); },
   drop({vx, vy, tap}) {
+    bellMotion.reset();
     const {id, base, leaving} = held; held = null;
     view.removeAttribute("data-leaving");
     if (tap) { workspace = base; runOp({type: "select", id}); return; }
     if (leaving || Math.hypot(vx, vy) > Math.max(1000, 2.5 * view.clientWidth)) { workspace = base; choose(id); runOp({type: "stow", id}, {syncSource: true}); return; }   // it is kept where it stood
     choose(id); live(workspace); say("ws_moved");
   },
-  cancel() { const {base} = held; held = null; view.removeAttribute("data-leaving"); live(base); },
+  cancel() { bellMotion.reset(); const {base} = held; held = null; view.removeAttribute("data-leaving"); live(base); },
   over(point) { const got = !held?.look && under(sight(), point); if (got && got.id !== over) { settle(); over = got.id; } return Boolean(got); },
   nudge({scale, turn}) {   // one turn of the wheel is one step back
     loose ??= {id: over, base: workspace, scale: 1, turn: 0}; held = {}; loose.scale *= scale; loose.turn += turn;
@@ -940,10 +989,10 @@ markerUI("marker_idle");
 // finger: apart is larger, round is a turn. The detector is this site's own
 // copy and comes with the press; the picture is read on the device, and neither shown, kept nor sent.
 const airBar = $("air"), airPress = $("air-press"), airOut = $("air-out"), airDots = [$("air-dot"), $("air-dot-2")];
-let airWanted = false, finder;
+let airWanted = false, finder, airEpoch=0, airController;
 function showAir(state) {
   const on = ["loading", "requesting", "live"].includes(state);
-  if (!on) { airWanted = false; for (const dot of airDots) dot.hidden = true; }
+  if (!on) { airWanted = false; airController?.abort(); airController=null; finder=null; for (const dot of airDots) dot.hidden = true; }
   airBar.toggleAttribute("data-on", on); airPress.setAttribute("aria-pressed", String(on));
   airPress.textContent = words["air_" + (on ? state : "start")];
   airOut.textContent = words["air_" + {live: "how", unavailable: "unavailable", failed: "failed"}[state]] ?? "";
@@ -953,7 +1002,7 @@ const airAt = p => {   // the middle of the picture reaches every edge, so no ar
   return {x: wide(p.x) * width, y: wide(p.y) * height};
 };
 const airCamera = handCamera({
-  root: airBar, view: "model-studio", tracker: airDots.map(() => trackedHand(boundHand.hand, {project: airAt, joins: true})),
+  root: airBar, view: "model-studio", active: () => airWanted, tracker: airDots.map(() => trackedHand(boundHand.hand, {project: airAt, joins: true})),
   detect: (picture, at) => finder.detectForVideo(picture, at),
   seen(p, n) {
     const airDot = airDots[n];
@@ -965,18 +1014,22 @@ const airCamera = handCamera({
   },
   changed: showAir,
 });
-async function findHands() {
-  const at = name => new URL("./vendor/hand-landmarker/" + name, import.meta.url).href, {HandLandmarker} = await import("./vendor/hand-landmarker/vision_bundle.mjs");
-  return HandLandmarker.createFromOptions({wasmLoaderPath: at("vision_wasm_internal.js"), wasmBinaryPath: at("vision_wasm_internal.wasm")},
-    {baseOptions: {modelAssetPath: at("hand_landmarker.task"), delegate: "CPU"}, runningMode: "VIDEO", numHands: 2});
-}
+function stopAir(){ ++airEpoch; airWanted=false; airCamera.stop(); showAir("idle"); }
 airPress.addEventListener("click", async () => {
-  if (airWanted) { airCamera.stop(); return showAir("idle"); }
-  airWanted = true; showAir("loading");
-  try { finder ??= await findHands(); } catch { if (airWanted) showAir("failed"); return; }
-  if (airWanted && !await airCamera.start() && airWanted) showAir("unavailable");
+  if (airWanted) { stopAir(); return; }
+  const mine=++airEpoch,controller=new AbortController();airController=controller;airWanted=true;showAir("loading");
+  let next;
+  try { next=await localHandDetector(new URL("./vendor/hand-landmarker/",import.meta.url),{numHands:2,signal:controller.signal}); }
+  catch { if(mine===airEpoch&&airWanted)showAir("failed"); return; }
+  if(mine!==airEpoch||!airWanted||!airBar.isConnected||airBar.closest("[hidden]")||document.hidden){controller.abort();if(mine===airEpoch)stopAir();return;}
+  finder=next;
+  if(!await airCamera.start()&&mine===airEpoch&&airWanted)showAir("unavailable");
 });
-for (const name of ["ui-view-loading", "ui-chrome-view"]) document.addEventListener(name, () => { if (airWanted && (!airBar.isConnected || airBar.closest("[hidden]"))) { airCamera.stop(); showAir("idle"); } });   // also while it is still loading
+for(const name of ["ui-view-loading","ui-chrome-view"])document.addEventListener(name,event=>{
+  if(airWanted&&((event.detail?.name&&event.detail.name!=="model-studio")||!airBar.isConnected||airBar.closest("[hidden]")))stopAir();
+});   // also while it is still loading
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&airWanted)stopAir();});
+window.addEventListener("pagehide",()=>{if(airWanted)stopAir();});
 showAir("idle");
 
 source.addEventListener("input", () => {
@@ -1115,6 +1168,30 @@ def tool_mesh(size, face, around=16):
     return {"type": "mesh3d", **{axis: [round(point[n], 4) for point in points] for n, axis in enumerate("xyz")}, **{key: [one[n] for one in faces] for n, key in enumerate("ijk")}}
 
 
+def bell_mesh(profile, around=16):
+    """Closed schematic bell silhouette using the existing mesh3d representation."""
+    if type(around) is not int or not 8 <= around <= 64 or not 3 <= len(profile) <= 32:
+        raise ValueError("invalid bell profile")
+    rings = [(row["r"], row["z"]) for row in profile]
+    if any(not all(math.isfinite(value) for value in pair) or pair[0] <= 0 for pair in rings) or any(
+        previous[1] >= current[1] for previous, current in zip(rings, rings[1:])
+    ):
+        raise ValueError("invalid bell rings")
+    points = [(radius * math.cos(math.tau * n / around), radius * math.sin(math.tau * n / around), height)
+              for radius, height in rings for n in range(around)]
+    faces = []
+    for level in range(len(rings) - 1):
+        low, high = level * around, (level + 1) * around
+        for n in range(around):
+            following = (n + 1) % around
+            faces.extend(((low + n, low + following, high + following), (low + n, high + following, high + n)))
+    high = (len(rings) - 1) * around
+    for n in range(1, around - 1):
+        faces.extend(((0, n + 1, n), (high, high + n, high + n + 1)))
+    return {"type":"mesh3d", **{axis:[round(point[n],4) for point in points] for n,axis in enumerate("xyz")},
+            **{axis:[face[n] for face in faces] for n,axis in enumerate("ijk")}}
+
+
 def model_panel(ui):
     """One joined panel: the manuscript orders real regions; Plotly and the editor keep their existing behavior."""
     from pswlib import shared as _psw_shared
@@ -1135,6 +1212,9 @@ def model_panel(ui):
     from scripts.hair_mesh import hair_mesh
     data = rich.app_data(manuscript, "model-studio")
     hair = data["hair"]
+    bell = data["bell"]
+    tools = [{"name": tool["name"], "dial": tool["dial"], "mesh": tool_mesh([tool[axis] for axis in "xyz"], tool["face"])} for tool in data["tools"]]
+    tools.append({"name":words["bell_name"],"kind":"bell","mesh":bell_mesh(bell["profile"], bell["around"])})
     samples = {"json": json.dumps(SAMPLE, indent=2), "toon": rich._toon().dump_toon(SAMPLE).rstrip("\n"),
                "hair-original": json.dumps(hair_mesh(hair), indent=2),
                "hair-cut": json.dumps(hair_mesh(hair, cut=True), indent=2)}
@@ -1153,7 +1233,7 @@ def model_panel(ui):
 <a id="model-room-link" class="ui-button" rel="ar" hidden><img src="{room_icon}" alt="{room_again}" width="40" height="40" decoding="async"></a>
 <small id="model-room-note"></small>
 </div>
-<div id="model-room-over" hidden><div class="ui-model-ws-actions"><button type="button" class="ui-button" id="model-room-again">{room_move}</button><button type="button" class="ui-button" id="model-room-leave">{room_leave}</button></div></div>""".format_map(values) + workspace_stage_html(words, data["phrases"], data["tools"]) + '</section>'
+<div id="model-room-over" hidden><div class="ui-model-ws-actions"><button type="button" class="ui-button" id="model-room-again">{room_move}</button><button type="button" class="ui-button" id="model-room-leave">{room_leave}</button></div></div>""".format_map(values) + workspace_stage_html(words, data["phrases"], tools) + '</section>'
     editor = """<section data-ui-design-region="source" data-ui-design-live aria-label="{source}">
 <label for="model-source">{source} <output id="model-format" class="ui-tag" for="model-source"></output>
 <textarea class="ui-input" id="model-source" data-ui-draft="myon-portable-model" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>
@@ -1183,7 +1263,7 @@ def model_panel(ui):
     }) + board + '<noscript><p>{noscript}</p></noscript></main>'.format_map(values)
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
         "./vendor/plotly.js", SCRIPT, data={"words": words, "samples": samples, "say": data["say"],
-              "tools": [{"name": tool["name"], "dial": tool["dial"], "mesh": tool_mesh([tool[axis] for axis in "xyz"], tool["face"])} for tool in data["tools"]]})
+              "tools": tools, "bellTones": bell["partials"]})
     chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
     page = psw_page.render_document(
         title=title,

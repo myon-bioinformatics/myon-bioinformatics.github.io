@@ -877,7 +877,7 @@ MOLECULE_LABELS = tuple((row['id'], row['label'], row['color'] or None) for row 
 MOLECULE_SCRIPT = """
 const home = document.getElementById("molecule-view").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
 const $ = id => home.querySelector("#molecule-" + id);
-const view = $("view"), status = $("status");
+const view = $("view"), status = $("status"), airBar = $("air"), airPress = $("air-press"), airOut = $("air-out");
 const official = $("official-source"), officialLinks = $("official-links");
 let viewer = null, spinning = false, shown = null, room = null, links = [], linked = false, glow = [];
 let bin = null, kind = null, kinds = [];
@@ -1096,6 +1096,7 @@ const pick = mark => {                    // pressing the chosen bar again lets 
   light();
 };
 async function show(text, format, name, pdbId = null) {
+  stopAir(); airPress.disabled = true;
   say("⏳ " + name);
   recordSource(name, pdbId);   // 📄 the 原本 is what was read or fetched, even when 3D cannot draw it (#808)
   if (!viewer) {   // 🧊 3Dmol needs WebGL and throws a raw TypeError without it: ask the browser once and say so in the page's words
@@ -1133,6 +1134,7 @@ async function show(text, format, name, pdbId = null) {
   composition(atoms, getColorFromStyle);
   say(word("loaded", {name, atoms: atoms.length, chains: new Set(atoms.map(a => a.chain)).size}));
   shown = {text, format, name, pdbId};
+  airPress.disabled = false;
   $("deposited").hidden = true;
   $("deposited").open = false;
   $("deposited-count").textContent = words.deposited;
@@ -1282,9 +1284,87 @@ const turn = () => {
 $("spin").addEventListener("click", () => {
   if (!viewer) return;
   spinning = !spinning;
-  if (spinning) turn(); else cancelAnimationFrame(turning);
+  if (spinning) { stopAir(); turn(); } else cancelAnimationFrame(turning);
   $("spin").setAttribute("aria-pressed", String(spinning));
 });
+// Hand tracking changes the viewer's camera only. Atom coordinates, bonds,
+// source SHA, measurements and selection remain the existing molecule's.
+let airWanted=false, airEpoch=0, airCamera, airParts, airController, finder, grip;
+const airLive = () => airWanted && !!shown && home.isConnected && !home.closest("[hidden]") && !document.hidden;
+function airUI(state) {
+  const on=["loading","requesting","live"].includes(state);
+  if (!on) { airWanted=false; airController?.abort(); airController=null; finder=null; }
+  airPress.setAttribute("aria-pressed",String(on));
+  airPress.textContent=words["air_"+(on?state:"start")];
+  airOut.textContent=words["air_"+({live:"how",unavailable:"unavailable",failed:"failed"}[state]??"note")];
+}
+function stopAir() {
+  ++airEpoch; airWanted=false; airCamera?.stop(); airUI("idle");
+}
+function stopSpin() {
+  if (!spinning) return;
+  spinning=false; cancelAnimationFrame(turning); $("spin").setAttribute("aria-pressed","false");
+}
+const viewPoint = p => { const box=view.getBoundingClientRect(); return {x:p.x*box.width,y:p.y*box.height}; };
+const cameraTool = {
+  grab(p) {
+    if (!airLive() || !viewer) return false;
+    stopSpin(); grip={model:shown,pose:viewer.getView(),last:p,scale:1,turn:0};
+    return true;
+  },
+  move(p) {
+    if (!grip || grip.model!==shown) return;
+    const box=view.getBoundingClientRect(), dx=(p.x-grip.last.x)/Math.max(1,box.width),dy=(p.y-grip.last.y)/Math.max(1,box.height), length=Math.hypot(dx,dy);
+    grip.last=p;
+    if(length) viewer.rotate(length*180,{vx:dy/length,vy:dx/length,vz:0});
+  },
+  spread({scale,turn}) {
+    if (!grip || grip.model!==shown) return;
+    const zoom=Math.max(.4,Math.min(2.5,scale));
+    if(zoom!==grip.scale) viewer.zoom(zoom/grip.scale);
+    if(turn!==grip.turn) viewer.rotate(turn-grip.turn,"vz");
+    grip.scale=zoom;grip.turn=turn;
+  },
+  drop() { grip=null; },
+  cancel() { if(grip?.model===shown) viewer.setView(grip.pose); grip=null; }
+};
+async function prepareAir(signal) {
+  const [camera,handAPI]=await (airParts??=Promise.all([import(input.modules+"/js/marker-camera.js"),import(input.modules+"/js/hand.js")]).catch(error=>{airParts=undefined;throw error;}));
+  if(signal.aborted)throw new DOMException("Camera stopped","AbortError");
+  if(!airCamera){
+    const transaction=handAPI.hand(cameraTool);
+    airCamera=camera.handCamera({root:airBar,view:"molecule",active:airLive,
+      tracker:[0,1].map(()=>handAPI.trackedHand(transaction,{project:viewPoint,joins:true})),
+      detect:(picture,at)=>finder.detectForVideo(picture,at),changed:airUI});
+  }
+  return camera.localHandDetector(new URL("./vendor/hand-landmarker/",import.meta.url),{numHands:2,signal});
+}
+airPress.addEventListener("click",async()=>{
+  if(airWanted){stopAir();return;}
+  if(!shown||!viewer)return;
+  const mine=++airEpoch,controller=new AbortController();airController=controller;airWanted=true;stopSpin();airUI("loading");
+  let next;
+  try{next=await prepareAir(controller.signal);}catch{if(mine===airEpoch&&airWanted)airUI("failed");return;}
+  if(mine!==airEpoch||!airLive()){controller.abort();if(mine===airEpoch)stopAir();return;}
+  finder=next;
+  if(!await airCamera.start()&&mine===airEpoch&&airWanted)airUI("unavailable");
+});
+for(const name of ["ui-view-loading","ui-chrome-view"])document.addEventListener(name,event=>{
+  if(airWanted&&((event.detail?.name&&event.detail.name!=="molecule")||!airLive()))stopAir();
+});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&airWanted)stopAir();});
+window.addEventListener("pagehide",()=>{if(airWanted)stopAir();});
+// Ordinary native 3Dmol pointer/touch remains the owner when the person touches the view.
+view.addEventListener("pointerdown",()=>{if(airWanted)stopAir();},{capture:true});
+view.addEventListener("keydown",event=>{
+  if(!viewer||!shown)return;
+  const actions={ArrowLeft:()=>viewer.rotate(-12,"vy"),ArrowRight:()=>viewer.rotate(12,"vy"),
+    ArrowUp:()=>viewer.rotate(-12,"vx"),ArrowDown:()=>viewer.rotate(12,"vx"),
+    "+":()=>viewer.zoom(1.1),"=":()=>viewer.zoom(1.1),"-":()=>viewer.zoom(1/1.1)};
+  if(!Object.hasOwn(actions,event.key))return;const action=actions[event.key];
+  event.preventDefault();stopAir();stopSpin();action();
+});
+airUI("idle");
 $("png").addEventListener("click", () => {
   if (!viewer) return;
   const href = viewer.pngURI();
@@ -1367,8 +1447,10 @@ def molecule_panel(ui) -> dict[str, str]:
             '<button type="button" class="ui-button" id="molecule-png" data-chrome-io="📷 PNG">📷 PNG</button>'
             '<button type="button" class="ui-button" id="molecule-measure" disabled{measure_attrs}>{measure}</button>'
             '<button type="button" class="ui-button" id="molecule-links" aria-pressed="false" disabled'
-            ' aria-label="{links}">🔗</button></div><p id="molecule-status" class="ui-muted" role="status">{status}</p>'
-            '<div class="ui-grid" data-molecule-workspace data-ui-design-workspace><div data-ui-design-region="viewer" data-ui-design-live id="molecule-view" data-state="idle" role="img" aria-label="{view}">{preview_idle}</div>'
+            ' aria-label="{links}">🔗</button></div><div id="molecule-air" class="ui-studio-row" role="group" aria-label="{air_start}">'
+            '<button type="button" class="ui-button" id="molecule-air-press" aria-pressed="false" disabled>{air_start}</button><output id="molecule-air-out" aria-live="polite">{air_note}</output></div>'
+            '<p id="molecule-status" class="ui-muted" role="status">{status}</p>'
+            '<div class="ui-grid" data-molecule-workspace data-ui-design-workspace><div data-ui-design-region="viewer" data-ui-design-live id="molecule-view" data-state="idle" tabindex="0" role="img" aria-label="{view}">{preview_idle}</div>'
             '<section data-molecule-summary data-ui-design-region="summary" data-ui-design-live aria-label="{summary}">'
             '<section id="molecule-composition" aria-label="{composition}" hidden><h2{composition_title_attrs}>{composition_title}</h2>'
             '<p id="molecule-element-total" class="ui-muted"></p>'

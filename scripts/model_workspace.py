@@ -93,8 +93,8 @@ const clonePose = pose => ({
   rotation: [pose.rotation[0], pose.rotation[1], pose.rotation[2]],
   scale: pose.scale,
 });
-// ☎️ A virtual tool is an object that carries a dial: its symbols, and what was entered on it.
-const carried = obj => obj.dial ? {dial: obj.dial, value: obj.value ?? ""} : {};
+// A virtual tool carries its declared capability, never a sound or gesture session.
+const carried = obj => obj.kind === "bell" ? {kind:"bell"} : obj.dial ? {dial: obj.dial, value: obj.value ?? ""} : {};
 const enters = (dial, value) => typeof value === "string" && value.length <= 40 && [...value].every(symbol => dial.includes(symbol));
 const normZero = v => v === 0 ? 0 : v;
 const clampNum = (v, lo, hi) => normZero(Math.min(hi, Math.max(lo, v)));
@@ -259,15 +259,16 @@ function applyWorkspaceOp(state, op, {recordHistory = true} = {}) {
     if (next.objects.length >= WORKSPACE_MAX_OBJECTS) return {ok: false, state, errorKey: "too_many_objects"};
     const src = target() ?? next.objects[0];
     const id = `obj-${next.nextId}`;
-    const label = src.dial ? `${src.label.replace(/ \d+$/, "")} ${next.nextId}` : `物体 ${next.nextId}`;
+    const label = src.dial || src.kind ? `${src.label.replace(/ \d+$/, "")} ${next.nextId}` : `物体 ${next.nextId}`;
     next.nextId += 1;
     const pose = clonePose(src.pose);
     pose.position[0] = clampNum(roundNum(pose.position[0] + 2.5), -WORKSPACE_POS_LIMIT, WORKSPACE_POS_LIMIT);
-    next.objects.push({id, label, shape: cloneShape(src.shape), pose, stowed: false, ...carried({dial: src.dial})});
+    next.objects.push({id, label, shape: cloneShape(src.shape), pose, stowed: false, ...carried({dial: src.dial, kind: src.kind})});
     next.selected = id;
     return {ok: true, state: next, messageKey: "copied", detail: {id, label}};
   }
   if (op.type === "add_tool") {   // to the right of what stands there
+    if (op.kind !== undefined && (op.kind !== "bell" || op.dial !== undefined)) return {ok:false,state,errorKey:"bad_op"};
     if (next.objects.length >= WORKSPACE_MAX_OBJECTS) return {ok: false, state, errorKey: "too_many_objects"};
     const id = `obj-${next.nextId}`, label = next.objects.some(o => o.label === op.label) ? `${op.label} ${next.nextId}` : op.label, [low] = boxOf(op.shape)[0];
     const edge = Math.max(...next.objects.filter(o => !o.stowed).map(o => boxOf(applyPoseToMesh(o.shape, o.pose))[0][1])), pose = defaultPose();
@@ -603,6 +604,7 @@ function validateWorkspaceData(data, isValidMeshObj) {
     if (typeof obj.label !== "string" || !obj.label.trim()) return false;
     if (typeof obj.stowed !== "boolean") return false;
     if (!isValidMeshObj(obj.shape)) return false;
+    if (Object.hasOwn(obj,"kind") && (obj.kind !== "bell" || Object.hasOwn(obj,"dial") || Object.hasOwn(obj,"value"))) return false;
     if ((Object.hasOwn(obj, "dial") || Object.hasOwn(obj, "value")) && !(typeof obj.dial === "string" && obj.dial.length >= 2 && obj.dial.length <= 12 && enters(obj.dial, obj.value))) return false;
     const pose = obj.pose;
     if (!pose || typeof pose !== "object") return false;
@@ -676,9 +678,13 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
     rotary = "".join(
         f'<div data-dial="{html.escape(symbols, quote=True)}"{" hidden" if symbols != DIGITS else ""}>'
         + rotary_dial_html(element_id=f"model-rotary-{n}", symbols=symbols, words={**said, "label": words["rotary_summary"]}, include_style=n == 0) + "</div>"
-        for n, symbols in enumerate(dict.fromkeys([DIGITS, *(tool["dial"] for tool in tools)]))
+        for n, symbols in enumerate(dict.fromkeys([DIGITS, *(tool["dial"] for tool in tools if tool.get("dial"))]))
     ) + f'<button type="button" class="ui-button" id="model-rotary-apply">{esc["rotary_apply"]}</button>'
     carriers = "".join(f'<button type="button" class="ui-button" data-tool="{n}">{html.escape(tool["name"])}</button>' for n, tool in enumerate(tools))
+    bell = (f'<div class="ui-model-ws-actions" role="group" aria-label="{esc["bell_name"]}">'
+            f'<button type="button" class="ui-button" id="model-bell-sound" aria-pressed="false">{esc["bell_sound"]}</button>'
+            f'<output id="model-bell-status" aria-live="polite">{esc["bell_off"]}</output></div>'
+            f'<small>{esc["bell_note"]}</small>') if any(tool.get("kind") == "bell" for tool in tools) else ""
     grid_lines = "".join(
         f'<line class="ui-model-grid" x1="{v}" y1="-7" x2="{v}" y2="7"></line>'
         f'<line class="ui-model-grid" x1="-7" y1="{v}" x2="7" y2="{v}"></line>'
@@ -697,7 +703,7 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         f'<button type="button" class="ui-button" id="model-undo" disabled>{esc["ws_undo"]}</button>'
         f'<button type="button" class="ui-button" id="model-redo" disabled>{esc["ws_redo"]}</button>'
         f'<button type="button" class="ui-button" id="model-reset-pose">{esc["ws_reset"]}</button>{carriers}'
-        '</div>'
+        '</div>' + bell +
         '<div class="ui-model-stage-wrap">'
         f'<svg id="model-stage" viewBox="-10 -10 20 20" role="group" aria-label="{esc["ws_stage_label"]}">'
         '<rect class="ui-model-stow-rim" x="-9.6" y="-9.6" width="19.2" height="19.2" rx="1.2"></rect>'

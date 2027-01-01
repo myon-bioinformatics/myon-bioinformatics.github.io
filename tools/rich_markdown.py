@@ -4908,7 +4908,8 @@ def around_app(ui, page, source, tool):
             if where == "top":
                 fragment = app_intro_topics(shown, fragment, tool)
             section = (f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
-                       f'data-at="{where}">{edit_link(source) if where == "top" else ""}<article>{fragment}</article></section>')
+                       f'data-at="{where}">{edit_link(source) if where == "top" else ""}'
+                       + ('<article data-ui-read-source="">' if where == "top" else '<article>') + fragment + '</article></section>')
             headed = where == "top" and re.search(r"<main\b(?:(?!<script|<article|</main>).)*?</h1>", page, re.S)   # 🏷️ the title, then what the tool is
             if headed:
                 page = page[:headed.end()] + section + page[headed.end():]
