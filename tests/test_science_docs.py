@@ -43,6 +43,33 @@ def test_every_preset_note_draws_its_figures_without_scripts_and_its_links_resol
             assert (ROOT / target).is_file(), (path, target)
 
 
+def test_not_found_page_reads_the_same_manuscript_and_canonical_services(tmp_path):
+    from scripts import project_pages
+    from pswlib import page
+
+    site = project_pages._site_url().rstrip('/') + '/'
+    expected = page.render_document(
+        title='404 · myon-bioinformatics', stylesheets=(site + 'tools/vendor/pswb/css/core.css',),
+        trusted_html=f'<main class="ui-page"><h1>🧭 404</h1><p><a class="ui-button" href="{site}">🏠 Home</a> '
+                     f'<a class="ui-button" href="{site}tools/">🧰 Tools</a></p></main>').encode('utf-8')
+    assert project_pages.not_found_page() == expected
+
+    (tmp_path / 'docs').mkdir()
+    manuscript = (ROOT / 'docs/site.md').read_text(encoding='utf-8')
+    source = tmp_path / 'docs/site.md'
+    changed = manuscript.replace('🏠 Home,pages', '"戻る <Home>",pages', 1)
+    source.write_text(changed, encoding='utf-8')
+    (tmp_path / 'services.json').write_bytes((ROOT / 'services.json').read_bytes())
+    output = project_pages.not_found_page(tmp_path)
+    assert '戻る &lt;Home&gt;'.encode() in output
+    assert f'href="{site}"'.encode() in output
+    assert f'href="{site}tools/"'.encode() in output
+    for bad in ('tools', 'https://example.net/', '../'):
+        source.write_text(changed.replace('"戻る <Home>",pages', '"戻る <Home>",' + bad, 1), encoding='utf-8')
+        with pytest.raises(ValueError, match='not_found links'):
+            project_pages.not_found_page(tmp_path)
+
+
 def test_site_pages_reuses_only_identical_small_fence_classifications_within_one_request(monkeypatch):
     from collections import Counter
     rich = rich_markdown
