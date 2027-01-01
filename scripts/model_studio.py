@@ -36,6 +36,8 @@ CSS = """
 #model-air[data-on]{top:72px;bottom:136px}
 .ui-model-air-dot{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;box-sizing:border-box;border:4px solid var(--ui-accent,#c2410c);border-radius:50%;pointer-events:none;z-index:2}
 .ui-model-air-dot[data-holding]{background:var(--ui-accent,#c2410c);scale:.7}
+.ui-model-air-dot[data-pinch]{border-style:dotted}
+.ui-model-air-dot[data-pinch]::after{content:"🧂";position:absolute;inset:-4px;display:grid;place-items:center;font-size:16px}
 .ui-model-air-dot[hidden]{display:none}
 #model-source{width:100%;box-sizing:border-box;resize:vertical;font-family:var(--ui-font-mono)}
 /* Observation desk: the existing input, toolbar and status form one card.
@@ -225,7 +227,8 @@ const sayWsMessage = key => {
     redone: "ws_redone", restored: "ws_restored", selected: "ws_selected", shape_updated: "ws_shape_updated",
     no_undo: "ws_err_no_undo", no_redo: "ws_err_no_redo", none_stowed: "ws_err_none_stowed",
     already_stowed: "ws_err_already_stowed", too_many_objects: "ws_err_too_many", room_space: "ws_err_room_space",
-    none_active: "ws_err_none_active", furnished: "ws_furnished", swapped: "ws_swapped", swap_two: "ws_err_swap", grid_on: "ws_grid_on", grid_off: "ws_grid_off",
+    none_active: "ws_err_none_active", furnished: "ws_furnished", swapped: "ws_swapped", swap_two: "ws_err_swap", salted: "cook_salted", oiled: "cook_oiled", flame_1: "cook_flame_1", flame_2: "cook_flame_2", flame_3: "cook_flame_3", zip_closed: "zip_closed", zip_open: "zip_opened", zip_part: "zip_part",
+    no_pan: "ws_err_no_pan", salt_none: "cook_salt_none", salt_full: "cook_salt_full", oil_done: "cook_oil_done", no_pouch: "ws_err_no_pouch", zip_shut: "zip_shut", grid_on: "ws_grid_on", grid_off: "ws_grid_off",
   };
   if (map[key]) say(map[key]);
 };
@@ -273,13 +276,18 @@ function outline(obj) {   // seen from above
   line && line.setAttribute("points", hull.map(([x, y]) => `${roundNum(x * zoom(), 3)},${roundNum(-y * zoom(), 3)}`).join(" "));
   return [line, center.map(n => n * zoom())];
 }
+const trimLine = ({shape, paint, opacity}) => {   // ✨ what is to be seen on a thing
+  const [line] = outline({shape, pose: defaultPose()});
+  line.setAttribute("class", "ui-model-trim"); line.style.fill = paint; line.style.stroke = "none"; line.style.opacity = opacity;
+  return line;
+};
 function paintStage() {
   if (!workspace || !stageObjects) return;
   leaveRoom();
   refreshBellRing();
   const active = workspace.objects.filter(o => !o.stowed);
   const stowed = workspace.objects.filter(o => o.stowed);
-  const groups = [], was = past(), trace = was && outline(was)[0];
+  const groups = [], trims = trimmings(workspace).filter(one => one.flat), was = past(), trace = was && outline(was)[0];
   if (trace) { trace.setAttribute("class", "ui-model-was"); groups.push(trace); }
   for (const obj of active) {
     const [line, center] = outline(obj);
@@ -296,7 +304,7 @@ function paintStage() {
     label.setAttribute("y", String(roundNum(-center[1], 3)));
     label.textContent = /^\p{Extended_Pictographic}/u.test(obj.label) ? obj.label.split(" ")[0] : obj.id.replace("obj-", "#");   // 🛋️ its own sign where it has one
     g.appendChild(label);
-    groups.push(g);
+    groups.push(g, ...trims.filter(({of}) => of === obj.id).map(trimLine));
   }
   stageObjects.replaceChildren(...groups);
   stowedTray.hidden = stowed.length === 0;
@@ -391,6 +399,7 @@ async function drawOnce(startedAt, space) {
     color: paintOf(obj),
     flatshading: true,
   }));
+  for (const {shape, paint, opacity, name} of trimmings(workspace)) traces.push({...shape, name, color: paint, opacity, flatshading: true, hoverinfo: "skip"});
   const {mid, side, low, high} = space ?? viewRoom(workspace), half = side * .45, axis = range => ({range, showspikes: false});
   const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]];   // 🟩 the edge of the floor: beyond it a held object is put away
   traces.push({type: "scatter3d", mode: "lines", x: corners.map(([a]) => mid[0] + a * half), y: corners.map(([, b]) => mid[1] + b * half), z: corners.map(() => low),
@@ -546,11 +555,13 @@ async function enterRoom(shown) {
       drawnState = workspace; drawnSpace = drawing;
       for (const old of desk.children.splice(0)) { old.geometry.dispose(); old.material.dispose(); }
       const solid = points => new three.BufferGeometry().setAttribute("position", new three.Float32BufferAttribute(points, 3));
+      const put = ({x, y, z, i, j, k}, color, opacity, depthWrite) => desk.add(new three.Mesh(solid(x.flatMap((n, at) => [n, y[at], z[at]])).setIndex(i.flatMap((n, at) => [n, j[at], k[at]])),
+        new three.MeshLambertMaterial({color, flatShading: true, side: three.DoubleSide, transparent: opacity < 1, opacity, depthWrite})));
       for (const obj of [...workspace.objects.map(seenAs), ...was ? [was] : []]) if (!obj.stowed) {
-        const {x, y, z, i, j, k} = applyPoseToMesh(obj.shape, obj.pose), faint = obj === was ? .25 : leaving && obj.id === held.id ? .5 : 1;
-        desk.add(new three.Mesh(solid(x.flatMap((n, at) => [n, y[at], z[at]])).setIndex(i.flatMap((n, at) => [n, j[at], k[at]])),
-          new three.MeshLambertMaterial({color: paintOf(obj), flatShading: true, side: three.DoubleSide, transparent: faint < 1, opacity: faint, depthWrite: obj !== was})));
+        const faint = obj === was ? .25 : leaving && obj.id === held.id ? .5 : 1;
+        put(applyPoseToMesh(obj.shape, obj.pose), paintOf(obj), faint, obj !== was);
       }
+      for (const {shape, paint, opacity} of trimmings(workspace)) put(shape, paint, opacity, opacity === 1);
       const half = floor.side * .45, [mx, my] = floor.mid;
       desk.add(new three.LineLoop(solid([[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [mx + a * half, my + b * half, floor.low])), new three.LineBasicMaterial({color: "#cccccc"})));
     };
@@ -678,7 +689,7 @@ function showGym() {
   if (gym.hidden) { if(swinging||blows){round30(false);clearTimeout(swinging?.timer);swinging=null;}restOnReturn=false; }
 }
 // 🍳 The kitchen: a fire that is on only while it is pressed on and seen, a spoon that goes round, and the food's own colour for how far it is.
-const kitchen = $("kitchen"), fireBtn = $("fire"), cookOut = $("cook");
+const kitchen = $("kitchen"), fireBtn = $("fire"), cookOut = $("cook"), oilBtn = $("oil"), zipBtn = $("zip"), flameInput = $("flame"), flameOut = $("flame-out");
 let burning = null, stirredAt = -Infinity, round = null, dish = null;
 const aside = change => {   // ⏳ what time does, in the state and in the one a held object is laid over; no step of its own for ↩️
   for (const one of [held, loose]) if (one?.base) one.base = change(one.base);
@@ -698,15 +709,37 @@ function fire(on) {
   }
   fireBtn.setAttribute("aria-pressed", String(Boolean(burning)));
   fireBtn.textContent = words[burning ? "cook_fire_on" : "cook_fire"];
+  showFlame();
 }
+// 🎚️ The knob of the stove: off at its left stop, and how strong the fire is beyond it. The level is the pan's; whether it burns is this page's alone.
+function showFlame() {
+  const level = burning && workspace && panOf(workspace) ? findObj(workspace, panOf(workspace).id).flame ?? 2 : 0;
+  if (flameInput.value !== String(level)) flameInput.value = String(level);
+  flameInput.closest("[data-ui-dial]")?.style.setProperty("--ui-dial-angle", dialAngle(level, 0, 3) + "deg");
+  flameInput.setAttribute("aria-valuetext", flameOut.textContent = words["flame_" + level]);
+}
+function setFlame(level) {
+  if (!level) { fire(false); return {ok: true}; }
+  const got = runOp({type: "flame", level}, firstTurn());
+  if (got?.ok) fire(true);
+  return got;
+}
+flameInput.addEventListener("input", () => { if (workspace) setFlame(Number(flameInput.value)); });
+oilBtn.addEventListener("click", () => runOp({type: "oil"}));
+$("salt").addEventListener("click", () => runOp({type: "salt"}));
+zipBtn.addEventListener("click", () => { const pouch = workspace && pouches(workspace).find(o => !o.stowed); runOp({type: "zip", to: pouch?.zip === 1 ? 0 : 1}); });
 const stir = degrees => { stirredAt = performance.now(); aside(state => swirl(state, degrees)); };
 fireBtn.addEventListener("click", () => fire(!burning));
 $("stir").addEventListener("click", () => { settle(); stir(60); paintStage(); drawWorkspace3d(revision).catch(() => {}); });
 function showKitchen() {
   kitchen.hidden = !panOf(workspace);
   if (kitchen.hidden) { if (burning) fire(false); dish = null; return; }
-  const food = inPan(workspace), made = dishOf(workspace, input.recipes), text = made ? words.cook_made.replace("{dish}", () => made)
-    : food.length ? food.map(o => `${o.label} ${words["cook_" + fireStage(o.heat ?? 0)]}`).join("　") : words.cook_empty;
+  const food = inPan(workspace), made = dishOf(workspace, input.recipes), pouch = pouches(workspace).find(o => !o.stowed);
+  const text = made ? words.cook_made.replace("{dish}", () => made).replace("{taste}", () => words["taste_" + tasteOf(workspace)])
+    : food.length ? food.map(o => `${o.label} ${words["cook_" + fireStage(o.heat ?? 0)]}${o.salt ? ` 🧂${o.salt}` : ""}`).join("　") : words.cook_empty;
+  oilBtn.setAttribute("aria-pressed", String(Boolean(findObj(workspace, panOf(workspace).id).oil)));
+  zipBtn.hidden = !pouch; zipBtn.setAttribute("aria-pressed", String(pouch?.zip === 1)); zipBtn.textContent = words[pouch?.zip === 1 ? "zip_release" : "zip_close"];
+  showFlame();
   if (cookOut.textContent !== text) cookOut.textContent = text;
   if (made && made !== dish) fire(false);   // 🍽️ it is ready: the fire goes out by itself
   dish = made;
@@ -798,6 +831,7 @@ function tell(text) {
   if (op.type === "cook") return furnish("kitchen");
   if (op.type === "gym") return furnish("gym");
   if (op.type === "punch") { if (bagOf(workspace)) punch(); else say("ws_err_no_bag"); return {ok: Boolean(bagOf(workspace))}; }
+  if (op.type === "flame") return setFlame(op.level) ?? null;
   if (op.type === "fire" || op.type === "stir") {
     if (!panOf(workspace)) { say("ws_err_no_pan"); return {ok: false}; }
     if (op.type === "fire") fire(op.on); else $("stir").click();
@@ -994,6 +1028,29 @@ function ringBell() {
   bellStatus.textContent = words.bell_rung;
 }
 
+// 🧂 🫗 A shaker or a bottle is held above everything. Over the pan it tips: oil runs at once, salt falls when it is shaken. One hold is one step for ↩️, and it stands where it stood again.
+const pours = kind => kind === "salt" || kind === "oil", overPan = ([x, y], reach) => { const pan = workspace && panOf(workspace); return Boolean(pan) && Math.hypot(x - pan.at[0], y - pan.at[1]) < reach * pan.r; };
+const floorUnder = ({from, way}) => { const t = -from[2] / way[2]; return t > 0 && Number.isFinite(t) ? [from[0] + way[0] * t, from[1] + way[1] * t] : null; };
+function season(type, first = true) {   // by whichever hand: laid under what is held, or a step of its own
+  if (!held?.base) return runOp({type}, {recordHistory: first});
+  const got = applyWorkspaceOp(held.base, {type}, {recordHistory: !held.used});
+  sayWsMessage(got.ok ? got.messageKey : got.errorKey);
+  if (!got.ok) return got;
+  held.base = got.state; held.used = true;
+  const laid = applyWorkspaceOp(workspace, {type}, {recordHistory: false});
+  if (laid.ok) live(laid.state, held.space);
+  return got;
+}
+function pour([x, y, z]) {
+  const over = overPan([x, y], 1.5), first = over && !held.over;
+  const up = applyWorkspaceOp(held.base, {type: "move", id: held.id, position: [x, y, z + LIFT]}, {recordHistory: !held.used});
+  held.over = over; held.blocked = up.ok ? null : up.errorKey;
+  if (!up.ok) return sayWsMessage(up.errorKey);
+  const tipped = over ? applyWorkspaceOp(up.state, {type: "rotate", id: held.id, rotation: [0, 120, 0]}, {recordHistory: false}) : up;
+  live((tipped.ok ? tipped : up).state, held.space);
+  if (first && held.kind === "oil") season("oil"); else if (first) say("cook_shake");
+}
+
 // ✋ One way of holding for every surface. A surface says how a point becomes a ray (look), what a rough touch means (near), what lies outside it (out), how it shows
 // that something is held (taken) or that letting go puts it away (mark), and whether a throw does the same (throws).
 const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, throws, surface}) => ({
@@ -1005,7 +1062,10 @@ const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, th
     const look = seen(), got = look && (under(look, point) ?? near(point));
     if (!got) return false;
     bellMotion.reset();
-    held = {...got, look, base: workspace, first: look(point), space: viewRoom(workspace), leaving: false, kind: workspace.objects.find(o => o.id === got.id).kind};
+    const pouch = closedPouch(workspace, got.id) ?? findObj(workspace, got.id), first = look(point), spot = floorUnder(first);   // 🤐 what is in a closed pouch is held by the pouch
+    held = {...got, id: pouch.id, look, base: workspace, first, space: viewRoom(workspace), leaving: false, kind: pouch.kind};
+    const pull = pouch.kind === "pouch" && spot && alongTrack(zipTrack(pouch), spot);
+    if (pull && pull.off < ZIP.near * pouch.pose.scale && pull.part > -.1 && pull.part < 1.1) held.zip = {from: pouch.zip, part: pull.part, to: pouch.zip};
     refreshBellRing();
     refreshHistoryButtons();
     taken(true);
@@ -1013,27 +1073,37 @@ const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, th
   },
   move(point) {
     if (held.kind === "bag") return;   // it hangs where it hangs: only how fast it is let go counts
+    if (held.zip) {   // 🤐 only along its track, as far as the finger has come
+      const spot = floorUnder(held.look(point));
+      if (!spot) return;
+      held.zip.to = clampNum(held.zip.from + alongTrack(zipTrack(findObj(held.base, held.id)), spot).part - held.zip.part, 0, 1);
+      const got = applyWorkspaceOp(held.base, {type: "zip", id: held.id, to: held.zip.to});
+      if (got.ok) { live(got.state, held.space); sayWsMessage(got.messageKey); }
+      return;
+    }
     const {position, leaving} = followRay(held.base, held, held.look(point), held.first), away = out(point, position, leaving);
     if (held.leaving !== away) { held.leaving = away; mark(away); say(away ? "ws_let_go" : "ws_held"); }
-    if (position) {
+    if (position && pours(held.kind)) pour(position);
+    else if (position) {
       if (held.kind === "spoon") goRound(held.at.map((n, a) => n + position[a] - held.base.objects.find(o => o.id === held.id).pose.position[a]));
-      const got = applyWorkspaceOp(held.base, {type: "move", id: held.id, position});
+      const got = applyWorkspaceOp(held.base, {type: "move", id: held.id, position, passing: true});
       held.blocked = got.ok ? null : got.errorKey;
       if (got.ok) live(got.state, held.space); else sayWsMessage(got.errorKey);
     }
   },
   spread({scale, turn}) {
-    if (held.kind === "bag") return;
+    if (held.kind === "bag" || held.zip || pours(held.kind)) return;
     bellMotion.reset();
     const got = resized(held.base, held.id, scale, turn);
     held.blocked = got.ok ? null : got.errorKey;
     if (got.ok) live(got.state, held.space); else sayWsMessage(got.errorKey);
   },
   motion(point,timestamp) {
-    if (!this.took || held?.blocked || !bellReady() || held.kind !== "bell") { bellMotion.reset(); return; }
+    const salting = held?.kind === "salt" && held.over;
+    if (!this.took || held?.blocked || !salting && (!bellReady() || held.kind !== "bell")) { bellMotion.reset(); return; }
     const {width,height} = surface.getBoundingClientRect(), size = Math.min(width,height);
     if (!(size > 0)) { bellMotion.reset(); return; }
-    if (bellMotion.sample({x:point.x/size,y:point.y/size},timestamp)) ringBell();
+    if (bellMotion.sample({x:point.x/size,y:point.y/size},timestamp)) salting ? season("salt") : ringBell();
   },
   drop({vx, vy, tap, ...point}) {
     bellMotion.reset();
@@ -1048,6 +1118,17 @@ const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, th
       return;
     }
     if (tap) { workspace = base; chosen(id); return; }
+    if (last.zip) {   // nearly shut is shut, nearly open is open
+      const to = last.zip.to > .9 ? 1 : last.zip.to < .1 ? 0 : last.zip.to, got = applyWorkspaceOp(base, {type: "zip", id, to});
+      workspace = base; choose(id); live(got.ok && to !== last.zip.from ? got.state : base);
+      return sayWsMessage(got.ok ? got.messageKey : got.errorKey);
+    }
+    if (pours(last.kind) && !leaving) {   // put down beside the pan it stays there; over the pan it goes back to its place
+      const {position} = followRay(base, last, last.look(point), last.first), back = last.over || !position;
+      const got = back ? {ok: true, state: base} : applyWorkspaceOp(base, {type: "move", id, position, rest: true}, {recordHistory: !last.used});
+      workspace = base; choose(id); live(got.ok ? got.state : base);
+      return got.ok ? back || say("ws_moved") : sayWsMessage(got.errorKey);
+    }
     if (leaving || !base.room && throws(Math.hypot(vx, vy))) { workspace = base; choose(id); runOp({type: "stow", id}, {syncSource: true}); return; }   // it is kept where it stood
     // 🔀 Pinched or flicked onto another piece and let go there: the two change places, each keeping its shape,
     // direction, size and height. A pair that cannot fit in each other's place stays as it stood, with the reason.
@@ -1059,20 +1140,20 @@ const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, th
     }
     choose(id);
     const at = back => followRay(base, last, last.look({...point, x: point.x - vx * back, y: point.y - vy * back}), last.first).position;
-    const [now, before] = base.room && Math.hypot(vx, vy) > 200 ? [at(0), at(.05)] : [], put = (position, rest = true) => applyWorkspaceOp(workspace, {type: "move", id, position, rest}, {recordHistory: false});
+    const [now, before] = base.room && Math.hypot(vx, vy) > 200 ? [at(0), at(.05)] : [], put = (position, rest = true) => applyWorkspaceOp(workspace, {type: "move", id, position, rest}, {recordHistory: false, since: base});
     const stood = workspace.objects.find(o => o.id === id).pose.position;
     if (now && before) {
       // Keep the collision-tested sweep, then fit to a free square only at rest.
       // Interpolating directly to a snapped endpoint can pass through another piece.
       const speed = now.map((n, a) => (n - before[a]) / .05), got = put(slideTo(workspace, id, speed), last.kind === "food");   // what lands in the pan is settled there
       if (got.ok) { glide(id, got.state, settleFlick(got.state, id, stood, speed)); say("ws_slid"); }
-      else { live(workspace); sayWsMessage(got.errorKey); }
+      else { live(got.errorKey === "zip_shut" ? base : workspace); sayWsMessage(got.errorKey); }
       return;
     }
     if (last.blocked) { live(workspace); sayWsMessage(last.blocked); return; }
     const got = put(stood);
     if (got.ok) { live(got.state); say("ws_moved"); }
-    else { live(workspace); sayWsMessage(got.errorKey); }
+    else { live(got.errorKey === "zip_shut" ? base : workspace); sayWsMessage(got.errorKey); }
   },
   cancel() { bellMotion.reset(); const {base} = held; held = null; mark(false); taken(false); live(base); },
 });
@@ -1216,8 +1297,16 @@ function showAir(state) {
   airOut.textContent = words["air_" + {live: "how", unavailable: "unavailable", failed: "failed"}[state]] ?? "";
 }
 // 🎚️ The reader's own fit, kept with the page's other fields: how much of the picture reaches the edges, how much trembling is taken out, and which camera looks.
-const airTune = Object.fromEntries(["reach", "steady", "side"].map(key => [key, $("air-" + key)])), airCalm = airDots.map(() => null);
-function resetAir(){airCalm.fill(null);for(const dot of airDots){dot.hidden=true;dot.removeAttribute("data-holding");}}
+const airTune = Object.fromEntries(["reach", "steady", "side"].map(key => [key, $("air-" + key)])), airCalm = airDots.map(() => null), airShakes = airDots.map(() => ({motion: shakeMotion(), used: false}));
+function resetAir(){airCalm.fill(null);for(const shake of airShakes){shake.motion.reset();shake.used=false;}for(const dot of airDots){dot.hidden=true;dot.removeAttribute("data-holding");dot.removeAttribute("data-pinch");}}
+// 👌 The thumb on the middle or ring finger holds nothing: it is a pinch of salt. Shaken over the pan it falls, whatever the other hand holds; one 👌 is one step for ↩️.
+function airSalt(shake, p, at) {
+  if (!p?.other || !workspace || !panOf(workspace) || kitchen.hidden) { shake.motion.reset(); shake.used = false; return; }
+  if (!shake.motion.sample({x: p.x, y: p.y}, performance.now())) return;
+  const look = inRoom?.look ?? sight(), spot = look && floorUnder(look(at));
+  if (!spot || !overPan(spot, 2)) return say("cook_salt_where");
+  if (season("salt", !shake.used)?.ok) shake.used = true;
+}
 const airAt = p => {   // the middle of the picture reaches every edge, so no arm has to
   const {width, height} = view.getBoundingClientRect(), wide = n => (n - .5) / airTune.reach.value + .5;
   return {x: wide(p.x) * width, y: wide(p.y) * height};
@@ -1233,6 +1322,8 @@ function chosenAir(side,detector,mine){
     const airDot = airDots[n];
     airDot.hidden = !p;
     airCalm[n] = p && calmPlace(airCalm[n], p, Number(airTune.steady.value));
+    airDot.toggleAttribute("data-pinch", Boolean(p?.other));
+    airSalt(airShakes[n], p, p && airAt(airCalm[n]));
     if (!p) return;
     const {x, y} = airAt(airCalm[n]);
     airDot.style.left = view.offsetLeft + Math.min(view.clientWidth, Math.max(0, x)) + "px"; airDot.style.top = view.offsetTop + Math.min(view.clientHeight, Math.max(0, y)) + "px";

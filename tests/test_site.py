@@ -2170,7 +2170,7 @@ def test_what_is_in_the_pan_is_cooked_and_nothing_else_is():
       const aim=(state,name,over=1.4)=>{const o=byName(state,name),pan=panOf(state);return [o.id,[0,1].map(a=>(pan.at[a]-o.pose.position[a])*over/GLIDE_S)]};
       const toss=(state,name)=>{const [id,speed]=aim(state,name);return applyWorkspaceOp(state,{type:"move",id,position:slideTo(state,id,speed),rest:true}).state};
       const full=value.foods.reduce(toss,room),within=inPan(full).length,apart=inPan(full).map(o=>boxOf(applyPoseToMesh(o.shape,o.pose))),ring=([[a,b],[c,d]])=>[(a+b)/2,(c+d)/2,Math.max(b-a,d-c)/2],clash=apart.map(ring).some(([x,y,r],n,all)=>all.slice(n+1).some(([a,b,q])=>Math.hypot(a-x,b-y)<r+q-.002));
-      const pan=panOf(full).id,moved=applyWorkspaceOp(full,{type:"move",id:pan,position:[-9,9]}).state,taken=inPan(moved).length,far=moved.objects.find(o=>o.id===pan).pose.position;
+      const pan=panOf(full).id,moved=applyWorkspaceOp(full,{type:"move",id:pan,position:[-9,-9]}).state,taken=inPan(moved).length,far=moved.objects.find(o=>o.id===pan).pose.position;
       let state=toss(room,value.foods[0]),seconds=0,fair=true;const other=heats(state).slice(1);
       for(const [dt,stirred] of fires){const was=state;state=cookStep(state,dt,stirred);const [a]=heats(was),[b]=heats(state);fair&&=b>=a&&b-a<=dt*(stirred?2:1)+.001&&(!stirred||a>=FIRE.burnt||b<FIRE.burnt)&&JSON.stringify(heats(state).slice(1))===JSON.stringify(other)}
       const done=state=>cookStep(state,FIRE.done),dishes=sets.map(names=>dishOf(done(names.reduce(toss,room)),recipes)),raw=sets.map(names=>dishOf(names.reduce(toss,room),recipes)).filter(Boolean).length;
@@ -2184,11 +2184,55 @@ def test_what_is_in_the_pan_is_cooked_and_nothing_else_is():
         words:["料理をする","火をつけて","火を消して","火を止めて","まぜて"].map(text=>parseWorkspaceCommand(text,room,say).op)}));""",
         {"kitchen": kitchen, "recipes": recipes, "fires": fires, "sets": sets, "foods": foods})
     assert (got["start"], got["within"], got["clash"], got["taken"], got["round"], got["kept"], got["missed"]) == (0, len(foods), False, len(foods), len(foods), True, 0)
-    assert got["far"][0] < 0 < got["far"][1] and max(map(abs, got["far"][:2])) < .5 and got["fair"] and got["same"]
+    assert max(got["far"][:2]) < 0 and max(map(abs, got["far"][:2])) < .5 and got["fair"] and got["same"]
     assert dict(zip(map(tuple, sets), got["dishes"])) == {tuple(one): next((recipe["name"] for recipe in recipes if set(recipe["foods"].split(" ")) == set(one)), None) for one in sets} and got["raw"] == 0
     assert got["stages"] == ["raw", "warm", "done", "burnt"] and len(set(got["paints"])) == 4 and got["paints"][0] == "#d8432f" and got["plain"] == "#123456"
     assert got["burnt"] == [40] and got["opened"] and got["refused"] == [True] * 4 and got["out"] == [[-.3, -.3, 0], len(foods) - 1] and got["back"] == [10] * len(foods)
     assert got["words"] == [{"type": "cook", "on": True}, {"type": "fire", "on": True}, {"type": "fire", "on": False}, {"type": "fire", "on": False}, {"type": "stir", "on": True}]
+
+
+def test_salt_oil_flame_and_a_closed_pouch_keep_their_own_rules():
+    """🧂 Salt falls on what is in the pan and nowhere else, one pinch a shake, to a most; the flame's level sets the pace and oil slows only the burning; what is in a closed 🤐 pouch
+    stays in it and goes wherever it goes, and nothing gets in; each is one step for ↩️, is said in words, and comes back from a file."""
+    import random
+    from scripts import model_studio as model
+    data = PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio")
+    seed = random.Random(20270102)
+    ways = [[seed.uniform(-.06, .06), seed.uniform(-.06, .06), seed.uniform(-170, 170), seed.uniform(.8, 1.05)] for _ in range(60)]
+    got = workspace_answers("""
+      const {kitchen,ways}=value,mesh=()=>true,room=applyWorkspaceOp(start(),{type:"furnish",...kitchen}).state,of=(state,name)=>state.objects.find(o=>o.label.endsWith(name)),show=state=>JSON.stringify(serializeWorkspace(state));
+      const run=(state,...ops)=>ops.reduce((state,op)=>{const got=applyWorkspaceOp(state,op);if(!got.ok)throw Error(op.type+" "+got.errorKey);return got.state},state),pan=panOf(room),bag=of(room,"保存袋"),into=(state,name,at)=>run(state,{type:"move",id:of(state,name).id,position:[...at,0],rest:true});
+      const cooking=into(into(room,"トマト",pan.at),"卵",pan.at),salts=state=>state.objects.filter(o=>o.kind==="food").map(o=>o.salt??0),salted=run(cooking,{type:"salt"},{type:"salt"}),most=run(cooking,...Array(9).fill({type:"salt"}));
+      const heat=(state,level,seconds,stirred)=>of(cookStep(level?run(state,{type:"flame",level}):state,seconds,stirred),"トマト").heat,oiled=run(cooking,{type:"oil"});
+      // 🤐
+      const kept=into(into(room,"トマト",[-.3,.2]),"きのこ",[-.3,.2]),names=state=>inPouch(state,of(state,"保存袋")).map(o=>o.label.split(" ")[1]).sort(),closed=run(kept,{type:"zip",to:1}),key=(state,op)=>applyWorkspaceOp(state,op).errorKey;
+      const inside=state=>inPouch(state,of(state,"保存袋")).map(o=>ontoSheet(of(state,"保存袋").pose,o.pose.position)),far=(a,b)=>Math.max(...a.map((at,n)=>Math.hypot(at[0]-b[n][0],at[1]-b[n][1])));
+      const clear={...closed,objects:closed.objects.filter(o=>o.kind==="pouch"||inPouch(closed,bag).some(k=>k.id===o.id))};let loose=0,gone=0;
+      for(const [x,y,turn,scale] of ways){const got=applyWorkspaceOp(applyWorkspaceOp(applyWorkspaceOp(clear,{type:"move",id:bag.id,position:[x,y,0]}).state,{type:"rotate",id:bag.id,rotation:[0,0,turn]}).state,{type:"scale",id:bag.id,scale});if(!got.ok)throw Error(got.errorKey);loose=Math.max(loose,far(inside(got.state),inside(clear)));gone+=inside(got.state).length!==2}
+      const tomato=of(closed,"トマト").id,egg=of(closed,"卵").id,away=run(closed,{type:"stow",id:bag.id}),back=run(away,{type:"recall",id:bag.id}),track=zipTrack(bag),file=JSON.parse(show(run(most,{type:"oil"},{type:"flame",level:3},{type:"zip",to:.25})));
+      const refused=(kind,change)=>{const data=structuredClone(file);Object.assign(data.objects.find(o=>o.kind===kind),change);return !validateWorkspaceData(data,mesh)};
+      const passing=applyWorkspaceOp(closed,{type:"move",id:egg,position:[-.3,.2,0],passing:true}),trims=state=>trimmings(state).map(one=>one.name+(one.flat?"":"-")).join("");
+      console.log(JSON.stringify({salts:salts(salted),taste:[cooking,run(cooking,{type:"salt"}),salted,run(salted,{type:"salt"},{type:"salt"})].map(tasteOf),full:key(most,{type:"salt"}),none:key(room,{type:"salt"}),noPan:[{type:"salt"},{type:"oil"},{type:"flame",level:1},{type:"zip",to:1}].map(op=>key(start(),op)),
+        unsalted:salts(run(salted,{type:"undo"})),heats:[heat(cooking,0,3),heat(cooking,1,3),heat(cooking,2,3),heat(cooking,3,3),heat(cooking,1,3,true)],oil:[heat(oiled,0,10),heat(oiled,0,20),heat(cooking,0,20),heat(oiled,0,40)],again:key(oiled,{type:"oil"}),level:key(cooking,{type:"flame",level:4}),
+        names:names(closed),apart:(([a,b])=>Math.hypot(a[0]-b[0],a[1]-b[1]))(inside(closed)),loose,gone,out:[{type:"move",id:tomato,position:[.3,-.3,0]},{type:"stow",id:tomato},{type:"move",id:egg,position:[-.3,.2,0],rest:true}].map(op=>key(closed,op)),
+        passing:[passing.ok,applyWorkspaceOp(passing.state,{type:"move",id:egg,position:[-.3,.2,0],rest:true},{since:closed}).errorKey,applyWorkspaceOp(passing.state,{type:"move",id:egg,position:[-.15,-.25,0],rest:true},{since:closed}).ok],
+        opened:names(run(closed,{type:"zip",to:0},{type:"move",id:tomato,position:[.3,-.3,0],rest:true})),together:away.objects.filter(o=>o.stowed).map(o=>o.label.split(" ")[1]).sort(),back:show(run(back,{type:"select",id:closed.selected}))===show(closed),
+        pull:[track[0],track[1],[(track[0][0]+track[1][0])/2,track[0][1]+.02]].map(at=>{const {part,off}=alongTrack(track,at);return [part,off].map(n=>+n.toFixed(4))}),trims:[room,run(cooking,{type:"salt"},{type:"oil"}),closed].map(trims),
+        file:validateWorkspaceData(file,mesh)&&show(hydrateWorkspace(file))===JSON.stringify(file)&&[of(file,"フライパン").flame,of(file,"フライパン").oil,of(file,"保存袋").zip],
+        refused:[["food",{salt:10}],["food",{salt:1.5}],["pan",{flame:0}],["pan",{oil:1}],["pouch",{zip:1.1}],["food",{zip:1}],["pan",{salt:1}]].map(one=>refused(...one)),copy:salts(run(salted,{type:"add_copy",id:tomato})).at(-1),
+        words:["塩をふって","塩を振って","油をひいて","弱火にして","中火","強火で","火を強くして","火を止めて","強火を止めて","チャックを閉めて","保存袋を閉じて","チャックを開けて","塩入れを右に0.1"].map(text=>parseWorkspaceCommand(text,room,say).op)}));""",
+        {"kitchen": model.furnished_rooms(data)["kitchen"], "ways": ways})
+    assert got["salts"] == [2, 2, 0, 0] and got["unsalted"] == [1, 1, 0, 0] and got["taste"] == ["none", "good", "good", "much"]
+    assert (got["full"], got["none"], got["again"], got["level"]) == ("salt_full", "salt_none", "oil_done", "bad_op") and got["noPan"] == ["no_pan"] * 3 + ["no_pouch"]
+    assert got["heats"] == [3, 1.5, 3, 6, 3] and got["oil"] == [10, 15, 20, 25]
+    assert got["names"] == ["きのこ", "トマト"] and got["apart"] > .05 and got["loose"] < .003 and got["gone"] == 0 and got["out"] == ["zip_shut"] * 3
+    assert got["passing"] == [True, "zip_shut", True] and got["opened"] == ["きのこ"] and got["together"] == ["きのこ", "トマト", "保存袋"] and got["back"]
+    assert got["pull"] == [[0, 0], [1, 0], [.5, .02]] and got["file"] == [3, True, .25] and got["refused"] == [True] * 7 and got["copy"] == 0
+    assert got["trims"] == ["🤐🤐", "🫗🤐🤐🧂-🧂-", "🤐🤐🤐🤐-"]
+    assert got["words"][:9] == [{"type": "salt"}, {"type": "salt"}, {"type": "oil"}, {"type": "flame", "level": 1}, {"type": "flame", "level": 2}, {"type": "flame", "level": 3}, {"type": "flame", "level": 3},
+                                {"type": "fire", "on": False}, {"type": "fire", "on": False}]
+    pouch = got["words"][10]["id"]
+    assert got["words"][9:12] == [{"type": "zip", "to": 1}, {"type": "zip", "to": 1, "id": pouch}, {"type": "zip", "to": 0}] and got["words"][12]["type"] == "move" and got["words"][12]["id"] != pouch
 
 
 def test_a_struck_bag_swings_by_its_closed_form_and_comes_to_rest():
