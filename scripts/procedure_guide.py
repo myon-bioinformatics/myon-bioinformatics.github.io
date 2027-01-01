@@ -342,6 +342,11 @@ def results(guide: Guide, state: dict) -> dict:
             "waiting": sum(said == "unknown" for said in truth.values()) - sum(truth[row["id"]] == "unknown" for row in confirm)}
 
 
+def source_warning_states(source_rows):
+    """Unverified observations shown beside a candidate, not a detected amendment."""
+    return sorted({source.get("observation", "unverified") for source in source_rows} - {"same", "changed"})
+
+
 def view(guide: Guide, state: dict, words: dict, *, preview: str | None = None) -> dict:
     """The page's pieces by element: the question, the cards, what was taken away and what was understood."""
     e = lambda value: html.escape(str(value), quote=True)
@@ -371,7 +376,7 @@ def view(guide: Guide, state: dict, words: dict, *, preview: str | None = None) 
                 f'<h3>{e(program["emoji"])} {e(program["name"])}</h3><p>{KINDS[program["kind"]]} {e(program["plain"])}</p>'
                  + "".join(f'<p class="guide-exception">❗ {e(one)}</p>' for one in row["exceptions"]) + f'{there}{money}'
                 + ("".join(f'<p class="guide-mark" data-guide-source-state="{e(status)}">{e(words[status])}</p>'
-                           for status in sorted({source.get("observation", "unverified") for source in source_rows} - {"same", "changed"})))
+                           for status in source_warning_states(source_rows)))
                 + (f'<p class="guide-mark">{e(program["estimate_review"])}</p>' if program.get("estimate_review") else "")
                 + (f'<button type="button" class="ui-button" data-guide-detail>{e(words["medical_detail"])}</button>'
                    if program.get("amount_owner") == "application-assistance" and not row["held"] else "")
@@ -481,6 +486,8 @@ def summary(guide: Guide, state: dict, words: dict) -> str:
             program = guide.programs[row["id"]]
             place = next((one for one in program.get("places", ()) if one["id"] == state["facts"].get("city")), None)
             details = [program["estimate_review"]] if program.get("estimate_review") else []
+            source_rows = [*program["sources"], *(place["sources"] if place else [])]
+            details.extend(words[status] for status in source_warning_states(source_rows))
             if program.get("places"):
                 details.append(words["local_confirm"])
             if place:
