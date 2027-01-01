@@ -6609,6 +6609,78 @@ def test_molecule_viewer_reports_no_webgl_without_raw_exception(molecule_chromiu
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_molecule_keeps_latest_early_file_without_loading_after_route_exit(molecule_chromium, width, theme):
+    """Real staged 3Dmol: choose while the shared tabs import is pending, then release it."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    pattern = "**/vendor/pswb/js/artifact-tabs.js"
+
+    def xyz(count):
+        return (f"{count}\nSynthetic molecule\n" + "\n".join(f"C {i} 0 0" for i in range(count)) + "\n").encode()
+
+    for away in (False, True):
+        with molecule_chromium.new_context(viewport={"width": width, "height": 844},
+                                            has_touch=width < 500, is_mobile=width < 500, color_scheme=theme) as context:
+            page = context.new_page()
+            pending, errors, requested = [], [], []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.on("request", lambda request: requested.append(request.url))
+            page.route(pattern, lambda route: pending.append(route))
+            with page.expect_request(pattern):
+                page.goto(f"{origin}/tools/#molecule", wait_until="domcontentloaded")
+            file, view = page.locator("#molecule-file"), page.locator("#molecule-view")
+            expect(file).to_be_attached()
+            assert len(pending) == 1
+            page.evaluate("""() => {
+                window.moleculeAtomWrites=[]; window.earlyView=document.getElementById('molecule-view');
+                new MutationObserver(ms=>moleculeAtomWrites.push(...ms.map(m=>m.target.dataset.atoms)))
+                    .observe(earlyView,{attributes:true,attributeFilter:['data-atoms']});
+            }""")
+            def select(name, count):
+                file.set_input_files({"name": name, "mimeType": "chemical/x-xyz", "buffer": xyz(count)})
+            select("first.xyz", 2)
+            select("latest.xyz", 3)
+            assert file.evaluate("el=>el.files[0].name") == "latest.xyz"
+            expect(view).to_have_attribute("data-state", "idle")
+            assert not any(url.endswith("/vendor/3dmol.mjs") for url in requested)
+            if away:
+                page.evaluate("location.hash='unit-studio'")
+                page.wait_for_function("uiViews.current==='unit-studio' && !document.getElementById('molecule-view')")
+            pending.pop().continue_()
+            page.unroute(pattern)
+            expect(page.locator("#molecule")).to_have_attribute("data-ui-view-ran", "")
+            if away:
+                assert not any(url.endswith("/vendor/3dmol.mjs") for url in requested)
+                assert page.evaluate("earlyView.dataset.atoms===undefined && moleculeAtomWrites.length===0")
+                page.evaluate("location.hash='molecule'")
+                page.wait_for_function("uiViews.current==='molecule' && !!document.getElementById('molecule-view')")
+                assert file.evaluate("el=>el.files.length") == 0
+                select("reselected.xyz", 3)
+            expect(view).to_have_attribute("data-atoms", "3")
+            expect(page.locator("#molecule-air-press")).to_be_enabled()
+            assert page.evaluate("moleculeAtomWrites") == ["3"]
+            if not away:
+                # A newer choice must also win while the previous File.text() is pending.
+                page.evaluate("""() => {
+                    const read = File.prototype.text;
+                    File.prototype.text = function () {
+                        if (this.name !== 'slow.xyz') return read.call(this);
+                        return new Promise(resolve => window.releaseMoleculeRead = () => {
+                            const finished = read.call(this); finished.then(resolve); return finished;
+                        });
+                    };
+                }""")
+                select("slow.xyz", 2)
+                page.wait_for_function("typeof releaseMoleculeRead==='function'")
+                select("newer.xyz", 4)
+                expect(view).to_have_attribute("data-atoms", "4")
+                page.evaluate("async ()=>{await releaseMoleculeRead(); await new Promise(requestAnimationFrame)}")
+                assert page.evaluate("moleculeAtomWrites") == ["3", "4"]
+            assert not any("hand-landmarker" in url for url in requested) and not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")
 @pytest.mark.parametrize("width", [390, 1280])
 def test_molecule_camera_turns_view_without_changing_model(molecule_chromium, width):
     """Real 3Dmol and camera session; only the camera stream and detector answers are synthetic."""
