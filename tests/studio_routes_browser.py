@@ -10061,8 +10061,10 @@ def test_model_studio_color_number_cards_keep_handoff_private(molecule_chromium,
         hand=panel.locator("[data-card-id]")
         control=lambda name:panel.locator("#model-card-"+name)
         click=lambda locator:locator.tap() if width<500 else locator.click()
+        expect(control("mode")).to_have_value("basic")
         click(control("new"))
         expect(control("status")).to_have_text("✅ カードを更新しました。", timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        expect(control("mode")).to_be_disabled()
         expect(control("counts")).to_contain_text("1人目 5 枚、2人目 5 枚、山札 29 枚")
         expect(control("turn")).to_contain_text("1人目へ")
         expect(hand).to_have_count(0)
@@ -10136,6 +10138,86 @@ def test_model_studio_color_number_cards_keep_handoff_private(molecule_chromium,
         expect(control("turn")).to_contain_text("1人目へ")
         assert page.locator("#model-source").input_value()==mesh
         assert page.evaluate("cardCameraCalls")==0 and not errors and not posts
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with the pinned Python runtime")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_optional_action_cards_choose_wild_explicitly(molecule_chromium, width):
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width":width,"height":848}, has_touch=width<500, is_mobile=width<500) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#model-studio")
+        expect(page.locator("#model-status")).to_have_text("✅ 描画しました。", timeout=30000)
+        page.locator("#model-board summary").click()
+        panel = page.locator("#model-card-match")
+        control=lambda key:panel.locator("#model-card-"+key)
+        hand=control("hand").locator("[data-card-id]")
+        click=lambda loc:loc.tap() if width<500 else loc.press("Enter")
+        expect(control("mode")).to_have_value("basic")
+        control("mode").select_option("actions")
+        click(control("new"))
+        expect(control("counts")).to_contain_text("1人目 5 枚、2人目 5 枚、山札 45 枚", timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        expect(control("mode")).to_be_disabled()
+        expect(hand).to_have_count(0)
+        click(control("reveal"))
+        expect(hand).to_have_count(5, timeout=WARM_PYODIDE_TIMEOUT_MS)
+        # Numeric start, four wilds in a finite local deck: drawing every turn
+        # must expose at least one wild without depending on random initial hands.
+        wild=panel.locator("[data-card-action=wild]")
+        for _ in range(46):
+            if wild.count(): break
+            before=control("counts").inner_text()
+            click(control("draw"))
+            expect(control("counts")).not_to_have_text(before, timeout=WARM_PYODIDE_TIMEOUT_MS)
+            expect(hand).to_have_count(0)
+            click(control("reveal"))
+            expect(hand.first).to_be_visible(timeout=WARM_PYODIDE_TIMEOUT_MS)
+        else: pytest.fail("finite action deck did not expose a wild")
+        card_id=wild.first.get_attribute("data-card-id")
+        current=hand.evaluate_all("rows=>rows.map(row=>row.dataset.cardId)")
+        turn=control("turn").inner_text()
+        if width>=500:
+            wild.first.press("Space");expect(wild.first).to_be_focused()
+        else: wild.first.tap()
+        expect(wild.first).to_have_attribute("aria-pressed","true")
+        expect(control("color-label")).to_be_visible()
+        expect(control("color")).to_have_value("")
+        expect(control("discard")).to_be_disabled()
+        control("color").select_option("blue")
+        expect(control("discard")).to_be_enabled()
+        click(control("cancel"))
+        if width>=500: expect(panel.locator(f'[data-card-id="{card_id}"]')).to_be_focused()
+        expect(control("color-label")).to_be_hidden()
+        expect(control("color")).to_have_value("")
+        expect(control("discard")).to_be_disabled()
+        click(panel.locator(f'[data-card-id="{card_id}"]'))
+        expect(control("color")).to_have_value("")
+        control("color").select_option("green")
+        click(control("hide"))
+        expect(hand).to_have_count(0)
+        expect(control("color-label")).to_be_hidden()
+        click(control("reveal"))
+        expect(hand.first).to_be_visible(timeout=WARM_PYODIDE_TIMEOUT_MS)
+        assert hand.evaluate_all("rows=>rows.map(row=>row.dataset.cardId)")==current
+        assert control("turn").inner_text()==turn
+        click(panel.locator(f'[data-card-id="{card_id}"]'))
+        expect(control("color")).to_have_value("")
+        control("color").select_option("amber")
+        click(control("discard"))
+        expect(control("top")).to_contain_text("ワイルド", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        expect(control("top")).to_contain_text("指定色：琥珀色")
+        expect(hand).to_have_count(0)
+        expect(control("color-label")).to_be_hidden()
+        if width>=500: expect(control("reveal")).to_be_focused()
+        click(control("reveal"))
+        expect(hand.first).to_be_visible(timeout=WARM_PYODIDE_TIMEOUT_MS)
+        assert not set(current)&set(hand.evaluate_all("rows=>rows.map(row=>row.dataset.cardId)"))
+        assert all(row["playable"]==("true" if row.get("color")=="amber" or row.get("action")=="wild" else "false")
+                   for row in hand.evaluate_all("rows=>rows.map(row=>({playable:row.dataset.playable,color:row.dataset.cardColor,action:row.dataset.cardAction}))"))
+        assert not errors
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
 
 
