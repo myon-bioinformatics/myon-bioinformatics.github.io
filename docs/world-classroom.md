@@ -20,7 +20,7 @@ open("school.html", "w").write(world.world_document(spec))
 | --- | --- | --- |
 | `tile` | floor | Tile size in map units: 16..128, a multiple of 8, dividing `width` and `height` |
 | `props` | floor | Up to 512 `{kind, x, y, w, h}` rectangles, all on tiles and inside the floor |
-| `kind` | prop | `desk`, `board`, `wall`, `shelf`, `plant`, `lab`, `book`, `pc` are **solid**; `chair`, `rug`, `mat` can be walked over (sit on a chair) |
+| `kind` | prop | The prop catalogue in Lands below specifies whether a kind is **solid**, opens tiles or may be walked over |
 | `avatars` | world | Up to 24 different labels offered first (emoji, short text such as `先生` or `A`, or both; 1..16 characters); the choice replaces every floor's player label |
 | `classroom` | floor | `{rows, groups, per_group, tile}` (all optional) in place of `width`/`height`/`tile`/`props`: the floor is `classroom_floor(...)`. `id`, `label` and `spots`/`actors`/`player` may sit beside it and replace the generated ones |
 
@@ -223,15 +223,37 @@ floors[2]:
 
 The representation changes by swapping objects, not code: the prop kinds of any floor can be mixed.
 
-| Kind | Walk | Looks like |
-|---|---|---|
-| `grass` `sand` `road` `bridge` (ground) | yes, and they **open** the tiles under them (a road through trees, a bridge over water) | a colour |
-| `water` `tree` `cactus` `mountain` `house` `castle` | blocked | 🌊 🌲 🌵 ⛰️ 🏠 🏰, one per tile (the castle once across its prop) |
-| `fire` `shadow` | free (decoration) | 🔥 👤, one per tile |
-| `desk` `board` `wall` `shelf` `plant` `lab` `book` `pc` / `chair` `rug` `mat` | blocked / free, as before | the classroom's theme-coloured shapes |
+The one catalogue below is the authored definition of `WORLD_PROPS` (blocks walking), `WORLD_GROUND` (opens tiles under the prop)
+and `WORLD_LOOK` (colour, glyph, once). The classroom's theme-coloured shapes have no extra look (`once` is empty);
+a true `once` draws the glyph across the whole prop rather than one per tile. Python reads the table with the existing TOON reader,
+and writes CSS only for the kinds a world uses. Add a kind by writing one row here.
 
-`WORLD_PROPS` (blocks walking), `WORLD_GROUND` (opens) and `WORLD_LOOK` (colour, emoji, once) are the whole table; the CSS is written only for the kinds a
-world uses. A new kind is one line in each.
+```toon
+props[23]{kind,blocks,opens,colour,glyph,once}:
+  desk,true,false,"","",""
+  board,true,false,"","",""
+  wall,true,false,"","",""
+  shelf,true,false,"","",""
+  chair,false,false,"","",""
+  rug,false,false,"","",""
+  fire,false,false,"",🔥,false
+  shadow,false,false,"",👤,false
+  grass,false,true,"#8fd694","",false
+  sand,false,true,"#efd9a0","",false
+  road,false,true,"#d2b48c","",false
+  bridge,false,true,"#a9784a","",false
+  water,true,false,"#5aaae0",🌊,false
+  tree,true,false,"",🌲,false
+  cactus,true,false,"",🌵,false
+  mountain,true,false,"#b8a58f",⛰️,false
+  house,true,false,"",🏠,false
+  castle,true,false,"",🏰,true
+  plant,true,false,"",🪴,false
+  lab,true,false,"#bdd9df",🧪,false
+  book,true,false,"#dac8a2",📚,false
+  pc,true,false,"#c8d7eb",💻,false
+  mat,false,false,"#aec2dc","",false
+```
 
 ## Places: real space in miniature
 
