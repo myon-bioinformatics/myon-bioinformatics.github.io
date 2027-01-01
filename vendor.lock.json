@@ -85,20 +85,20 @@
     {
       "repository": "myon-bioinformatics/DRAgoWing",
       "ref": "main",
-      "commit": "9de08f90f4b01b2ab22eaefc10df28cb16749f91",
+      "commit": "efa31d6171549617f2cdf774a453c781e57ab84c",
       "source": "dragowing.py",
       "destination": "vendor/dragowing/dragowing.py",
-      "blob_sha": "238a04cd9381133ceb08e34f228c68226d8db132",
-      "sha256": "d49cd83cf29087a6ae1e5288d1c89e52538297f0709a6dd42f7cfa2f348051a2"
+      "blob_sha": "8c46c267586d5f0076c90a6798aa61e3c3f75eb4",
+      "sha256": "e02737e58739caedc1c236f7a17f8c54f925c84f845efaf45e8e3447925b663b"
     },
     {
       "repository": "myon-bioinformatics/DRAgoWing",
       "ref": "main",
-      "commit": "9de08f90f4b01b2ab22eaefc10df28cb16749f91",
+      "commit": "efa31d6171549617f2cdf774a453c781e57ab84c",
       "source": "dragolib/static_svg.py",
       "destination": "vendor/dragowing/dragolib/static_svg.py",
-      "blob_sha": "d1cb71b7b371d0271eeaa042227d11135702dfc6",
-      "sha256": "19d0094db60dc439458706a734d1175868cca0a9665ebb3b3a28913c1697c5f9"
+      "blob_sha": "d60ec77fd4f93a5a6e76774a3d86229001948a38",
+      "sha256": "139233df46d8ad8d539c4777fec86fe19d9d9e38b4629c5b59cc6208e5a2aa4a"
     },
     {
       "repository": "myon-bioinformatics/DRAgoWing",

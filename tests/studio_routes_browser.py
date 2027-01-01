@@ -7221,6 +7221,71 @@ def test_mathematics_and_statistical_physics_crosslinks(staged_chromium, request
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width", [320, 390, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_workshop_draws_stick_plan_at_native_phone_and_desktop_sizes(staged_chromium, width, scheme):
+    """The rehearsal itself fits initially at readable native type sizes; detail may pan locally."""
+    touch = width < 500
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme,
+                                     has_touch=touch, is_mobile=touch) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#stick-studio").ok
+        scene = page.locator("#stick-studio-scene")
+        expect(scene).to_be_visible()
+        theme = "github-like" if scheme == "light" else "terminal"
+        page.locator("[data-ui-theme-switch]").first.evaluate(
+            "(e,t)=>{e.value=t;e.dispatchEvent(new Event('change',{bubbles:true}));}", theme)
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        region = scene.locator("xpath=..")
+        detail = page.locator("#stick-plan-detail")
+        visible = scene.locator("[data-stick-drawing]:visible svg")
+        expect(visible).to_have_count(1)
+
+        def measured():
+            return visible.evaluate("""svg=>{
+              const s=svg.getBoundingClientRect(),region=svg.closest('[role=region]'),r=region.getBoundingClientRect();
+              const scale=Math.abs(svg.getScreenCTM().a);
+              const labels=[...svg.querySelectorAll('text')].map(t=>{
+                const b=t.getBoundingClientRect();
+                return {text:t.textContent,size:parseFloat(getComputedStyle(t).fontSize)*scale,
+                        fits:b.left>=s.left-1 && b.right<=s.right+1 && b.top>=s.top-1 && b.bottom<=s.bottom+1};
+              });
+              return {labels,scale,native:+svg.getAttribute('width'),within:s.left>=r.left-1&&s.right<=r.right+1,
+                      scroll:region.scrollWidth-region.clientWidth,scrollLeft:region.scrollLeft,
+                      bodyFits:document.documentElement.scrollWidth<=innerWidth+1};
+            }""")
+
+        initial = measured()
+        assert initial["native"] == (280 if touch else 480), initial
+        assert initial["within"] and initial["scroll"] <= 1 and initial["scrollLeft"] == 0 and initial["bodyFits"], initial
+        assert all(x["fits"] and x["size"] >= 11.5 for x in initial["labels"]), initial
+        names = {x["text"] for x in initial["labels"]}
+        assert {"観客の立場 — 舞台の段取り", "会場の横 [m]", "会場の奥行 [m]", "会場",
+                "演者", "観客（自分）", "進行係", "選択人物の仮定した視野"} <= names, names
+        assert any(label.startswith("音の距離 ") for label in names)
+        expect(page.locator("#stick-studio-role")).to_have_value("audience")
+        expect(page.locator("#stick-studio-step")).to_have_value("0")
+        expect(page.locator("#stick-studio-left")).to_be_enabled()
+        if touch:
+            expect(detail).not_to_be_checked()
+            detail.check()
+            expect(scene.locator("[data-stick-drawing=detail] svg")).to_be_visible()
+            large = measured()
+            assert large["native"] == 480 and large["scroll"] > 0 and large["bodyFits"], large
+            assert large["scale"] >= .99 and all(x["fits"] and x["size"] >= 12 for x in large["labels"]), large
+            region.evaluate("el=>{el.scrollLeft=el.scrollWidth}")
+            assert region.evaluate("el=>el.scrollLeft") > 0
+            detail.uncheck()
+            expect(scene.locator("[data-stick-drawing=fit] svg")).to_be_visible()
+            again = measured()
+            assert again["within"] and again["scroll"] <= 1 and again["scrollLeft"] == 0 and again["bodyFits"], again
+            assert {x["text"] for x in again["labels"]} == names
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
 @pytest.mark.parametrize("width", [320, 1280])
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_stick_scene_uses_native_preview_and_readable_local_scroll(staged_chromium, width, scheme):
@@ -7361,7 +7426,7 @@ def test_estimate_transition_projection_scrolls(staged_chromium, width, scheme):
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages artifact")
-@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("width", [320, 390, 1280])
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
     """Actual Python room, role selection, gaze and cues at different positions."""
@@ -7377,17 +7442,30 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
         expect(pick("sound")).to_contain_text("56.9 dB")
         # 🌗 The scene stands in the page on no paper of its own, and its words are the page's own ink: readable in light and dark,
         # at first paint and after the Python room drew it again.
-        def follows_page():
-            assert pick("scene").evaluate("""e => {
-              const svg = e.querySelector("svg"), clear = n => getComputedStyle(n).backgroundColor === "rgba(0, 0, 0, 0)";
-              return e.children.length === 1 && svg.getBoundingClientRect().width > 0 && clear(e) && clear(svg)
-                && getComputedStyle(svg.querySelector("text")).fill === getComputedStyle(e).color;
+        def follows_page(expected_label=None):
+            receipt = pick("scene").evaluate("""e => {
+              const box = e.parentElement, clear = n => getComputedStyle(n).backgroundColor === "rgba(0, 0, 0, 0)";
+              const visible = [...e.querySelectorAll("svg")].filter(svg => svg.getBoundingClientRect().width > 0);
+              if (visible.length !== 1) return {visible: visible.length};
+              const svg = visible[0], rect = svg.getBoundingClientRect(), region = box.getBoundingClientRect();
+              const scale = Math.abs(svg.getScreenCTM().a);
+              return {visible: visible.length, variants: e.children.length,
+                      kind: svg.parentElement.dataset.stickDrawing, native: +svg.getAttribute("width"),
+                      clear: clear(e) && clear(svg), ink: getComputedStyle(svg.querySelector("text")).fill === getComputedStyle(e).color,
+                      fit: rect.left >= region.left - 1 && rect.right <= region.right + 1 && box.scrollWidth <= box.clientWidth + 1,
+                      labels: [...svg.querySelectorAll("text")].map(t => {
+                        const b = t.getBoundingClientRect();
+                        return {text: t.textContent, size: parseFloat(getComputedStyle(t).fontSize) * scale,
+                                inside: b.left >= rect.left - 1 && b.right <= rect.right + 1 &&
+                                        b.top >= rect.top - 1 && b.bottom <= rect.bottom + 1};
+                      })};
             }""")
-            # ↔️ On a narrow screen the plan keeps its size and moves sideways in its own box.
-            assert pick("scene").evaluate("""e => {
-              const box = e.parentElement, svg = e.querySelector("svg");
-              return svg.getBoundingClientRect().width >= 700 && (innerWidth > 900 || box.scrollWidth > box.clientWidth);
-            }""")
+            assert receipt["visible"] == 1 and receipt["variants"] == 2 and receipt["clear"] and receipt["ink"], receipt
+            assert receipt["kind"] == ("fit" if width < 521 else "detail"), receipt
+            assert receipt["native"] == (280 if width < 521 else 480) and receipt["fit"], receipt
+            assert all(t["inside"] and t["size"] >= 11.5 for t in receipt["labels"]), receipt
+            if expected_label:
+                assert any(expected_label in t["text"] for t in receipt["labels"]), receipt
         follows_page()
         def press(name):
             pick(name).click()
@@ -7395,6 +7473,7 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
         pick("role").select_option("performer")
         expect(studio).to_have_attribute("data-selected","performer",timeout=PYODIDE_BOOT_TIMEOUT_MS)
         expect(pick("sound")).to_contain_text("59.0 dB")
+        follows_page("演者の立場")
         pick("role").select_option("audience")
         expect(studio).to_have_attribute("data-selected","audience",timeout=30000)
         press("left"); press("left"); press("forward")
@@ -7403,6 +7482,7 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
         pick("step").select_option("1")
         expect(studio).to_have_attribute("data-step","1",timeout=30000)
         expect(pick("sound")).to_have_attribute("data-status","no_source")
+        follows_page("スポットライト（模式）")
         press("focus")
         expect(studio.locator('[data-actor="performer"]')).to_have_attribute("data-visible","true")
         expect(pick("scene")).to_be_visible()
@@ -7410,6 +7490,7 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
         press("reset")
         expect(studio).to_have_attribute("data-step","0")
         expect(pick("sound")).to_contain_text("56.9 dB")
+        follows_page("観客の立場")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors, errors
 
@@ -7931,6 +8012,87 @@ def test_pdf_studio_application_assistance_manuscript_editor(staged_chromium, re
         expect(state).to_contain_text("⚠️",timeout=120000)
         expect(frame.locator("svg text").filter(has_text=label+"（編集）")).to_have_count(1)
         assert page.evaluate("Object.values(localStorage).every(value => !value.includes('DEMO-PDF') && !value.includes('文化財資料：編集後の台帳'))")
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width", [320, 390, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_rich_markdown_live_esm_first_static_figure_fits_with_native_detail(staged_chromium, width, scheme):
+    from btklib.platform_adapter import horizontal_scroll_checkpoint
+
+    with staged_chromium.new_context(viewport={"width": width, "height": 848}, color_scheme=scheme) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#better-than-word").ok
+        page.locator("#rich-markdown-workspace details > summary").first.click()
+        box = page.locator("#rich-markdown-source")
+        frame = page.frame_locator("#rich-markdown-live")
+        box.fill("# 図なしの原稿\n\n初めて入力する図。\n")
+        expect(frame.locator("h1", has_text="図なしの原稿")).to_be_visible(timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        assert frame.locator("figure.dragowing-figure").count() == 0
+        source = ("# 初めての図\n\n" + "\x60\x60\x60toon\nbar:\n"
+                  "  title: 注目の比較\n"
+                  "  labels[2]: 観客,演者\n"
+                  "  values[2]: 20,40\n"
+                  "  x_title: 人物\n  y_title: 数値\n  spacing: wide\n"
+                  + "\x60\x60\x60\n")
+        root = Path(__file__).resolve().parents[1]
+        spec = importlib.util.spec_from_file_location("rich_markdown_fit_parity", root / "tools/rich_markdown.py")
+        rich = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(rich)
+        built_fit = rich.render_fragment(source, build_time={})
+        built_native = rich.render_fragment(source, build_time={}, figure_display="native")
+        assert 'data-figure-display="fit"' in built_fit and 'ui-figure-size' in built_fit
+        assert 'ui-figure-size' not in built_native
+        get_svg = lambda text: re.search(r"<svg\b.*?</svg>", text, re.S).group(0)
+        assert get_svg(built_fit) == get_svg(built_native)
+        box.fill(source)
+        figure = frame.locator('figure.dragowing-figure[data-figure-display="fit"]')
+        expect(figure).to_be_visible(timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        expect(figure).to_have_attribute("data-figure-spacing", "wide")
+        expect(figure).to_have_attribute("data-figure-spacing-explicit", "true")
+        toggle = figure.locator(":scope > .ui-figure-size > input")
+        expect(toggle).not_to_be_checked()
+        svg = figure.locator(":scope > svg")
+        markup = svg.evaluate("e=>e.outerHTML")
+        assert svg.evaluate("""(node, source) => {const t=node.ownerDocument.createElement("template");
+            t.innerHTML=source; return node.isEqualNode(t.content.firstElementChild);}""", get_svg(built_fit))
+        labels = svg.locator("text").all_text_contents()
+        assert all(t in labels for t in ("観客", "演者", "人物", "数値"))
+        measure = """e=>{const f=e.parentElement,r=e.getBoundingClientRect(),b=f.getBoundingClientRect();
+            const scale=Math.abs(e.getScreenCTM().a);
+            return {scale, native:e.viewBox.baseVal.width, drawn:r.width,
+                client:f.clientWidth, scroll:f.scrollWidth, inside:r.left>=b.left-1&&r.right<=b.right+1,
+                font:[...e.querySelectorAll('text')].map(t=>parseFloat(getComputedStyle(t).fontSize)*scale)};}"""
+        fitted = svg.evaluate(measure)
+        assert fitted["inside"] and fitted["scroll"] <= fitted["client"] + 1, fitted
+        assert fitted["font"] and min(fitted["font"])>0
+        assert fitted["native"] >= 600
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        toggle.focus()
+        toggle.press("Space")
+        expect(toggle).to_be_checked()
+        native = svg.evaluate(measure)
+        assert abs(native["drawn"]-native["native"])<=1, native
+        assert native["scale"] >= .99
+        if width < 400:
+            assert fitted["drawn"] < native["drawn"], (fitted, native)
+            result = horizontal_scroll_checkpoint(figure, require_scroll=True)
+            assert result["ok"] and result["restored"], result
+        assert svg.evaluate("e=>e.outerHTML") == markup
+        assert svg.locator("text").all_text_contents()==labels
+        toggle.press("Space")
+        expect(toggle).not_to_be_checked()
+        expect(figure).to_be_visible()
+        restored = svg.evaluate(measure)
+        assert abs(restored["drawn"]-fitted["drawn"])<=1 and restored["inside"], restored
+        page.emulate_media(media="print")
+        expect(figure.locator(":scope > .ui-figure-size")).to_be_hidden()
+        assert svg.evaluate("e=>e.outerHTML") == markup
+        page.emulate_media(media="screen")
+        assert box.input_value()==source
+        assert not errors, errors
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged MAKIMONO modules")

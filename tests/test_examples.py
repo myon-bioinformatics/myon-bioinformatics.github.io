@@ -2173,6 +2173,39 @@ def test_the_rehearsal_shows_what_its_roles_and_steps_say():
         assert row["shows"] == (f'{role} / {sound["distance_m"]:.2f} m / {sound["level_db"]:.1f} dB' if sound["status"] == "estimated" else said[sound["status"]])
 
 
+def test_rehearsal_native_plan_variants_preserve_labels_and_state():
+    from xml.etree import ElementTree as ET
+
+    state = stick_studio.initial_result()["state"]
+    model = rich_markdown._module("stick_layout", ROOT / "vendor/stick_layout.py")
+    for actor in state["actors"]:
+        for index in range(len(state["steps"])):
+            chosen = model.apply_experience(state, {"kind": "select", "id": actor["id"]})
+            chosen = model.apply_experience(chosen, {"kind": "step", "index": index})
+            original = model.project_experience(chosen)
+            got = stick_studio.initial_result(chosen)
+            assert {key: value for key, value in got.items() if key != "svg"} == original
+            views = ET.fromstring("<root>" + got["svg"] + "</root>")
+            assert [v.get("data-stick-drawing") for v in views] == ["fit", "detail"]
+            for wrapper, (width, height) in zip(views, ((280, 400), (480, 460)), strict=True):
+                assert "data-stick-pan" not in wrapper.attrib
+                svg, = wrapper
+                assert (int(svg.get("width")), int(svg.get("height"))) == (width, height)
+                names = {"".join(text.itertext()) for text in svg.iter("text")}
+                assert {e["name"] for e in got["spatial"]["elements"]} <= names
+                assert {got["spatial"]["title"], got["spatial"]["x_title"], got["spatial"]["y_title"]} <= names
+                assert all(float(text.get("font-size")) >= 12 for text in svg.iter("text"))
+    # A valid longer authored role keeps the whole label in a native, locally pannable fallback.
+    long = {**state, "actors": [{**a, "role": "長い役割名" * 10} if a["id"] == state["selected"] else a for a in state["actors"]]}
+    custom = stick_studio.initial_result(long)
+    views = ET.fromstring("<root>" + custom["svg"] + "</root>")
+    assert any("data-stick-pan" in wrapper.attrib for wrapper in views)
+    for wrapper in views:
+        svg, = wrapper
+        names = {"".join(text.itertext()) for text in svg.iter("text")}
+        assert {e["name"] for e in custom["spatial"]["elements"]} <= names
+
+
 def test_a_seed_opens_the_scene_its_remainder_names():
     scenes = [row["shows"] for row in field_rows("stick-studio", "[data-choice]").values()]
     refused = 0

@@ -23741,6 +23741,7 @@ words:
   ready: 計算・図の更新完了
   original: 📄 場面のデータ
   plan: 🗺️ 会場の見取図
+  plan_detail: 🔍 図を原寸で拡大（横へ移動）
   poses: 🖼️ 姿勢と五感の模式図
 ```
 

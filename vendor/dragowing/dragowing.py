@@ -1626,7 +1626,7 @@ def _equal_series_axes(spec, equal_axes):
     layout["yaxis"].update(scaleanchor="x", scaleratio=1)
 
 
-def _series_native_layout(spec, width, height, font_size):
+def _native_cartesian_layout(spec, width, height, font_size, *, spacing="normal"):
     """Opt-in native dimensions and typography, with unchanged unqualified figures."""
     layout = spec["layout"]
     for key, value, lower, upper in (("width", width, 240, 4096),
@@ -1639,12 +1639,12 @@ def _series_native_layout(spec, width, height, font_size):
         if key != "font_size":
             layout[key] = value
     if font_size is not None:
-        layout["font"]["size"] = font_size
-        for title in (layout["title"], layout["xaxis"]["title"], layout["yaxis"]["title"]):
-            title.setdefault("font", {})["size"] = font_size
-    if any(value is not None for value in (width, height, font_size)):
-        return static_svg().apply_spacing(spec, require_plot_area=True)
-    return spec
+        layout.setdefault("font", {"family": FONT})["size"] = font_size
+        for title in (layout.get("title"), layout["xaxis"].get("title"), layout["yaxis"].get("title")):
+            if title is not None:
+                title.setdefault("font", {})["size"] = font_size
+    sized = any(value is not None for value in (width, height, font_size))
+    return static_svg().apply_spacing(spec, spacing, require_plot_area=sized) if sized or spacing != "normal" else spec
 
 
 def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="lines+markers",
@@ -1705,7 +1705,7 @@ def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="line
     _apply_axes(spec, axes)
     _equal_series_axes(spec, equal_axes)
     _apply_annotations(spec, annotations)
-    spec = _series_native_layout(spec, width, height, font_size)
+    spec = _native_cartesian_layout(spec, width, height, font_size)
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -1754,7 +1754,7 @@ def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None
     _apply_axes(spec, axes)
     _equal_series_axes(spec, equal_axes)
     _apply_annotations(spec, annotations)
-    spec = _series_native_layout(spec, width, height, font_size)
+    spec = _native_cartesian_layout(spec, width, height, font_size)
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -4221,16 +4221,30 @@ def _spatial_geometry():
         "vendor/ssislib/spatial_paths.py", "dragolib/_ssis_backend/spatial_paths.py"))
 
 
+_SPATIAL_SPACING_DEFAULT = object()
+
+
 def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y_title="",
                    z_title="", show_anchors=True, anchor_labels=True, margin=None, timeline=None,
-                   aspect=None, legend_orientation=None):
+                   aspect=None, legend_orientation=None, width=None, height=None,
+                   font_size=None, spacing=_SPATIAL_SPACING_DEFAULT):
     """📐 基準点（anchors）と図形要素（elements）から 2D / 3D の空間図を描く。
 
     基準点・制御点・半径から SSIS の spatial_paths が生成した座標を、
     Plotly の scatter / scatter3d に展開する。
     aspect（dims=3 のみ）は 3D 箱の辺の比 {"x":1,"y":1,"z":1.6}。省くとデータの実寸比（aspectmode "data"）。
     legend_orientation は凡例の並び "h"（横）/ "v"（縦）。省くと Plotly の既定。
+    2D の width/height (240..4096 px), font_size (8..48 px) は既存系列図と同じ
+    native 寸法。指定時は描画領域を検証し、spacing で余白を選ぶ。座標・等縮尺・
+    指定済 margin は変えない。3D は従来の Plotly host に任せる。
     """
+    explicit_spacing = spacing is not _SPATIAL_SPACING_DEFAULT
+    if not explicit_spacing:
+        spacing = "normal"
+    if dims != 2 and any(v is not None for v in (width, height, font_size)):
+        raise ValueError("native dimensions and typography require dims=2")
+    if spacing != "normal":
+        static_svg().spacing_margin(spacing)
     if type(show_anchors) is not bool or type(anchor_labels) is not bool:
         raise ValueError("show_anchors and anchor_labels must be boolean")
     if aspect is not None and (
@@ -4276,8 +4290,8 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
         dash = el.get("dash", "solid")
         if not isinstance(dash, str) or dash not in dashes:
             raise ValueError("unsupported dash style")
-        width = num(el.get("width", 2), "width")
-        if width <= 0:
+        stroke_width = num(el.get("width", 2), "width")
+        if stroke_width <= 0:
             raise ValueError("width must be positive")
         fill = el.get("fill", kind == "polygon" and dims == 2)
         if type(fill) is not bool:
@@ -4296,7 +4310,7 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
             "type": "scatter" if dims == 2 else "scatter3d",
             "mode": "lines",
             "name": escape(name),
-            "line": {"color": color, "width": width, "dash": dash},
+            "line": {"color": color, "width": stroke_width, "dash": dash},
             **{axis: [p[i] for p in pts] for i, axis in enumerate(axes)},
         }
         if fill:
@@ -4389,6 +4403,12 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
         layout["margin"] = dict(margin)
 
     spec = {"data": traces, "layout": _clear(layout)}
+    if dims == 2:
+        spec = _native_cartesian_layout(spec, width, height, font_size, spacing=spacing)
+        # Preserve the historically authored normal fence, which measured
+        # labels, while omission retains the ordinary default byte-for-byte.
+        if explicit_spacing and spacing == "normal" and all(v is None for v in (width, height, font_size)):
+            spec = static_svg().apply_spacing(spec, spacing)
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -4486,7 +4506,12 @@ def _figure_spec(record: dict, spacing: str) -> dict:
                                 or not re.fullmatch(r",?(?:\.(?:[0-9]|1[0-2]))?[fFeEgGd%]?", fmt)):
             raise ValueError(f"figure fence {key} supports grouping and precision 0..12 only")
     kind = record["kind"]
-    if kind == "graph":
+    # A spatial figure with a native size resolves its selected preset once
+    # inside the constructor, rather than reserving normal margins first.
+    owns_spacing = kind == "graph" or (kind == "spatial" and (selected != "normal" or
+                        "spacing" in record["args"] or
+                        any(args.get(key) is not None for key in ("width", "height", "font_size"))))
+    if owns_spacing:
         args["spacing"] = selected
     try:
         spec = builders[kind](**args)
@@ -4496,7 +4521,7 @@ def _figure_spec(record: dict, spacing: str) -> dict:
     # may own geometry. For ordinary charts the preset may adjust an internal
     # builder default, but never a supplied numeric margin.
     regular = kind in {"series", "multi-series", "bar", "stacked-bar", "matrix", "pie", "sankey", "waterfall"}
-    if kind != "graph" and (selected != "normal" or "spacing" in record["args"]):
+    if not owns_spacing and (selected != "normal" or "spacing" in record["args"]):
         spec = static_svg().apply_spacing(spec, selected,
                     preserve_margin=("margin" in args or not regular),
                     require_plot_area=(kind in {"series", "multi-series"} and
