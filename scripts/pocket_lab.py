@@ -25,6 +25,7 @@ SOURCE = "docs/site.md#simulation"
 if (ROOT / "vendor/ssislib/math_primitives.py").is_file() and str(ROOT / "vendor") not in sys.path:
     sys.path.insert(0, str(ROOT / "vendor"))
 from ssislib.math_primitives import exp_diff_ratio, log_ratio_over_diff
+from ssislib.spherical_dome_membrane_reference import spherical_dome_membrane_from_surface_load
 
 TOOL = "simulation"
 ROOM = "tools/simulation/python.json"   # 🐍 fetched when a condition is moved (the first figures are drawn from the build's answers)
@@ -95,16 +96,25 @@ def _power(base, exponent):
     return math.nan if isinstance(value, complex) else value
 
 
+def _dome_ring_tension(phi_rad, radius_m, surface_load_newtons_per_square_meter):
+    """Read the canonical SSIS continuous ring tension, not a second force model."""
+    return spherical_dome_membrane_from_surface_load(
+        phi_rad, radius_m=radius_m,
+        surface_load_newtons_per_square_meter=surface_load_newtons_per_square_meter)["ring_tension_n"]
+
+
 # 🧮 The formulas a manuscript writes: arithmetic, these functions, and readings of the model's run (READINGS).
 FUNCTIONS = {"sqrt": math.sqrt, "ln": math.log, "log10": math.log10, "exp": math.exp, "sin": math.sin, "cos": math.cos,
              "abs": abs, "min": min, "max": max, "floor": math.floor, "ceil": math.ceil,
-             "exp_diff_ratio": exp_diff_ratio, "log_ratio_over_diff": log_ratio_over_diff}
+             "exp_diff_ratio": exp_diff_ratio, "log_ratio_over_diff": log_ratio_over_diff,
+             "dome_ring_tension": _dome_ring_tension}
 OPERATORS = {ast.Add: (1, "+", lambda a, b: a + b), ast.Sub: (1, "−", lambda a, b: a - b), ast.Mult: (2, "×", lambda a, b: a * b),
              ast.Div: (2, "÷", lambda a, b: a / b if b else math.nan), ast.Pow: (4, "^", _power)}
 READINGS = {"peak": "{0}の最大", "trough": "{0}の最小", "when_peak": "{0}が最大になる時", "first": "{0}の最初の値", "last": "{0}の最後の値", "at": "{1} のときの{0}",
             "crossing": "{0}が {1} になる時", "gap": "{0}と {1} の差の最大", "result": "{0}"}
 SPOKEN = {"sqrt": "√", "log10": "log₁₀", "exp": "e^", "floor": "切り捨て", "ceil": "切り上げ",
-          "exp_diff_ratio": "指数差商（連続）", "log_ratio_over_diff": "対数差商（連続）"}
+          "exp_diff_ratio": "指数差商（連続）", "log_ratio_over_diff": "対数差商（連続）",
+          "dome_ring_tension": "連続リング張力（SSIS）"}
 
 
 class _Units(ast.NodeTransformer):
@@ -870,7 +880,8 @@ def python_sources():
             **makimono_room_source(),
             **{name: Path(path).read_text(encoding="utf-8") for name, path in drawing.items()},
             **{f"ssislib/{name}": (ROOT / "vendor/ssislib" / name).read_text(encoding="utf-8")
-               for name in ("__init__.py", "math_primitives.py", "vacuum_validation.py")},
+               for name in ("__init__.py", "math_primitives.py", "vacuum_validation.py",
+                            "spherical_dome_membrane_reference.py")},
             **{name: path.read_text(encoding="utf-8") for name, path in models.items()}}
 
 

@@ -4067,6 +4067,42 @@ def test_magsafe_webkit(playwright, width):
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
 @pytest.mark.parametrize("width", [320, 1280])
+def test_workshop_draws_dome_continuous_ring_tension(molecule_chromium, width):
+    """The existing dome's two charts remain; its exact-source SSIS scalar updates in Pyodide."""
+    import math
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=width < 1000) as context:
+        page = context.new_page()
+        errors, asked = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: asked.append(request.url.rpartition("/")[2]))
+        assert page.goto(f"{origin}/tools/#simulation-brunelleschi-dome").ok
+        card = page.locator('[data-sim="brunelleschi-dome"]')
+        expect(card).to_be_visible()
+        expect(page.locator("#simulation-case")).to_have_value("brunelleschi-dome")
+        plots = card.locator("[data-figure].js-plotly-plot")
+        expect(plots).to_have_count(2, timeout=60000)
+        ring = card.get_by_role("row").filter(has_text="連続リング張力（膜理論）")
+        expect(ring).to_have_count(1)
+        expect(ring.locator(".md-unit")).to_have_text("kN")
+        field = card.locator('input[type=number][data-param="φ"]')
+        for angle in (0, 60):
+            field.fill(str(angle))
+            page.wait_for_function(
+                """angle => document.querySelector('[data-sim="brunelleschi-dome"]').pocket?.shown?.["φ"] === angle""",
+                arg=angle, timeout=150000)
+            expect(card.locator("[role=status]")).to_contain_text("✅", timeout=150000)
+            phi = math.radians(angle)
+            expected = 8*21**2*math.sin(phi)*math.cos(phi)/(1+math.cos(phi))
+            assert float(ring.locator("strong").inner_text().replace(",", "")) == pytest.approx(expected, abs=.5)
+            expect(plots).to_have_count(2)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert "pyodide.mjs" in asked and "python.json" in asked
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
+@pytest.mark.parametrize("width", [320, 1280])
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_the_workshop_draws_serial_transfer_equal_and_near_rates(molecule_chromium, width, scheme):
     """Actual Python-room recomputation and DRAW/Plotly traces, not merely the generated build JSON."""
