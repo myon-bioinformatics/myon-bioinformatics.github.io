@@ -3171,6 +3171,154 @@ def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chrom
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
 @pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
+    """🏠 The same desk with walls and furniture: a finger (390, real touches) or a mouse (1280, where motion is reduced) pushes a piece against a wall, flicks another across
+    the floor, and without dragging two taps or the arrow keys place and exchange; squares are kept, ↩️ goes back, a reload and a file have the same room.
+    Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-room-kit-<width>-<UTC>.gif."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch, reduced_motion="no-preference" if touch else "reduce") as context:
+        page = context.new_page()
+        errors = []
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#model-studio")
+        status, view, stage, pose = (page.locator("#model-" + name) for name in ("status", "view", "stage", "pose-summary"))
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        before = workspace_record(page)
+        cam, cdp = gif_recorder.GifCamera(page), context.new_cdp_session(page) if touch else None
+
+        def pieces():
+            return {row["label"].split(" ", 1)[1]: row for row in workspace_record(page)["objects"]}
+
+        def place(name):
+            return pieces()[name]["pose"]["position"]
+
+        def boxes():
+            """What is drawn, as boxes of the floor, from the 3D view's own data."""
+            page.wait_for_timeout(200)
+            return view.evaluate("""el => el.data.filter(d => d.type === "mesh3d").map(d => [d.x, d.y, d.z].map(a => [a.reduce((x, y) => Math.min(x, y)), a.reduce((x, y) => Math.max(x, y))]))""")
+
+        def tidy():
+            drawn, half = boxes(), 2.8
+            assert all(-half - .002 <= low and high <= half + .002 for box in drawn for low, high in box[:2])
+            return [(a, b) for n, a in enumerate(drawn) for b in drawn[n + 1:] if all(p[0] < q[1] - .002 and q[0] < p[1] - .002 for p, q in zip(a, b))]
+
+        def on_pad(x, y):
+            stage.scroll_into_view_if_needed()
+            box = stage.bounding_box()
+            return box["x"] + (x * 2.5 + 10) / 20 * box["width"], box["y"] + (10 - y * 2.5) / 20 * box["height"]
+
+        def press(path):
+            kinds = ["touchStart", *["touchMove"] * (len(path) - 1)]
+            for kind, (x, y) in zip(kinds, path):
+                if touch:
+                    cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y, "id": 0}]})
+                else:
+                    page.mouse.move(x, y)
+                    if kind == "touchStart":
+                        page.mouse.down()
+                cam.snap()
+            page.wait_for_timeout(200)
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}) if touch else page.mouse.up()
+
+        def line(start, end, steps=8):
+            return [tuple(a + (b - a) * n / steps for a, b in zip(start, end)) for n in range(steps + 1)]
+
+        def tap(at):
+            page.touchscreen.tap(*at) if touch else page.mouse.click(*at)
+
+        page.locator("#model-furnish").click()
+        expect(status).to_contain_text("家具を並べました")
+        assert len(pieces()) == 8 and workspace_record(page)["room"] == {"half": 2.8, "unit": "m"} and page.locator("#model-unit").input_value() == "m"
+        expect(stage.locator("[data-model-obj]")).to_have_count(8)
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 8")
+        assert tidy() == [] and len(set(view.evaluate("el => el.data.filter(d => d.type === 'mesh3d').map(d => d.color)"))) == 8
+        cam.hold(300)
+        # 🧱 pushed at the wall on the pad: it stands against it and is not put away
+        press(line(on_pad(*place("座卓")[:2]), on_pad(2.7, -1.6)))
+        expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
+        x, y, z = place("座卓")
+        assert (x, z) == (pytest.approx(2.8 - .45, abs=.002), 0) and y == pytest.approx(-1.6, abs=.05)
+        tidy()
+        page.locator("#model-undo").click()
+        assert place("座卓") == [-.2, -1.2, 0]
+        # 💨 flicked away from the viewer in the 3D view
+        view.scroll_into_view_if_needed()
+        page.wait_for_timeout(200)
+        x, y = view.evaluate("""el => { const s = el._fullLayout.scene._scene, c = s.glplot.cameraParams, b = s.container.getBoundingClientRect(), d = el.data[5], mean = a => a.reduce((x, y) => x + y) / a.length;
+            let p = [mean(d.x), mean(d.y), Math.max(...d.z)].map((n, a) => n * s.dataScale[a]).concat(1);
+            for (const m of [c.model, c.view, c.projection]) p = [0, 1, 2, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r] * p[3]);
+            return [b.x + (p[0] / p[3] + 1) / 2 * b.width, b.y + (1 - p[1] / p[3]) / 2 * b.height]; }""")
+        # A flick lasts less than one drawing of this software-rendered view, so it is made in one go; its speed comes from the events' own times.
+        view.evaluate("""(el, [x, y, kind]) => { const at = n => ({bubbles: true, cancelable: true, pointerId: 7, pointerType: kind, isPrimary: true, button: 0, clientX: x, clientY: y - 10 * n});
+            const wait = ms => { const end = performance.now() + ms; while (performance.now() < end); };
+            el.dispatchEvent(new PointerEvent("pointerdown", at(0)));
+            for (let n = 1; n <= 4; n++) { wait(8); el.dispatchEvent(new PointerEvent("pointermove", at(n))); }
+            wait(4); el.dispatchEvent(new PointerEvent("pointerup", at(4))); }""", [x, y, "touch" if touch else "mouse"])
+        expect(status).to_have_text("💨 滑って止まりました。")
+        cam.hold(600)
+        page.wait_for_timeout(1200)   # it has come to rest
+        assert place("座卓")[1] > -.6 and tidy() == []
+        page.locator("#model-undo").click()
+        assert place("座卓") == [-.2, -1.2, 0]   # one flick, one step back
+        # 👆 two taps and no dragging: another object changes places, an empty spot takes it
+        tap(on_pad(*place("ベッド")[:2]))
+        expect(pose).to_contain_text("ベッド")
+        here, bed, sofa = page.locator("#model-here"), place("ベッド"), place("ソファ")
+        here.click()
+        expect(here).to_have_attribute("aria-pressed", "true")
+        tap(on_pad(sofa[0], sofa[1]))
+        expect(status).to_have_text("🔀 2つの場所を入れ替えました。")
+        expect(here).to_have_attribute("aria-pressed", "false")
+        assert place("ソファ")[:2] == [pytest.approx(n, abs=.5) for n in bed[:2]] and place("ベッド")[:2] == [pytest.approx(n, abs=.7) for n in sofa[:2]]   # as far as the walls let them
+        cam.hold(300)
+        page.locator("#model-undo").click()
+        assert place("ベッド") == bed
+        tap(on_pad(*place("椅子")[:2]))
+        here.click()
+        tap(on_pad(.4, .3))
+        expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
+        assert place("椅子")[:2] == [pytest.approx(.4, abs=.05), pytest.approx(.3, abs=.05)]
+        # 🧩 squares, and ⌨️ one square at a time with the piece still in focus
+        page.locator("#model-grid").click()
+        expect(page.locator("#model-grid")).to_have_attribute("aria-pressed", "true")
+        press(line(on_pad(*place("椅子")[:2]), on_pad(1.33, .47)))
+        assert place("椅子")[:2] == [1.4, .4]
+        chair = stage.locator(f"[data-model-obj='{pieces()['椅子']['id']}']")
+        chair.focus()
+        page.keyboard.press("ArrowLeft")
+        page.keyboard.press("ArrowUp")
+        assert place("椅子")[:2] == [1.2, .6]
+        expect(chair).to_be_focused()
+        # 💬 and the words do the same
+        page.locator("#model-cmd").fill("机と椅子を入れ替えて")
+        page.locator("#model-cmd-run").click()
+        expect(status).to_have_text("🔀 2つの場所を入れ替えました。")
+        assert place("机")[:2] == [1.2, .6]
+        kept = workspace_record(page)
+        page.reload()
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        assert workspace_record(page) == kept and page.locator("#model-unit").input_value() == "m"
+        expect(page.locator("#model-grid")).to_have_attribute("aria-pressed", "true")
+        # ↩️ out of the room again: the desk that was there
+        page.evaluate("localStorage.removeItem('pswb-drafts:myon-portable-model-desk')")
+        page.reload()
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        page.locator("#model-cmd").fill("模様替え")
+        page.locator("#model-cmd-run").click()
+        expect(status).to_contain_text("家具を並べました")
+        page.locator("#model-undo").click()
+        expect(stage.locator("[data-model-obj]")).to_have_count(1)
+        assert workspace_record(page)["objects"][0]["pose"] == before["objects"][0]["pose"] and page.locator("#model-unit").input_value() == "mm"
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
+        name = f"model-room-kit-{width}"
+        gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width", [390, 1280])
 def test_model_studio_tools_are_dialled_and_remember(molecule_chromium, width):
     """☎️ The phone and the safe are solids that carry the shared rotary dial: a hole turned to the stopper and let go enters its symbol in the object
     (a finger at 390, a mouse at 1280; the 0 travels 270°), let go early it enters nothing, and ↩️, a reload and the other tool keep each its own.
