@@ -1069,7 +1069,8 @@ const sfxWavMeta=meta=>meta?.format==="wav"&&[1,2].includes(meta.channels)&&[1,2
   Number.isSafeInteger(meta.frames)&&meta.frames>0&&Number.isSafeInteger(meta.sample_rate)&&meta.sample_rate>=8000&&meta.sample_rate<=192000&&
   Math.ceil(meta.frames*192000/meta.sample_rate)*meta.channels*4<=SFX_DECODE_LIMIT&&typeof meta.signed==="boolean"&&meta.period_frames===null;
 async function packImportedWav(file,duration,current){
-  if(!/\.wav$/i.test(file.name)||file.size<44||file.size>SFX_SOURCE_LIMIT||!current())return null;
+  // Even the three mandatory receipt SHA strings exceed 128 bytes; tiny clips cannot win.
+  if(!/\.wav$/i.test(file.name)||file.size<=128||file.size>SFX_SOURCE_LIMIT||!current())return null;
   try{
     const header=new Uint8Array(await file.slice(0,12).arrayBuffer());
     if(!current()||String.fromCharCode(...header.slice(0,4))!=="RIFF"||String.fromCharCode(...header.slice(8,12))!=="WAVE")return null;

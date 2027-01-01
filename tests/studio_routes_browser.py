@@ -8919,7 +8919,7 @@ def test_video_common_voice_assets_restore_without_resynthesis(staged_chromium, 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with the canonical waveform codec")
 @pytest.mark.parametrize("width,theme", [(320,"modern"),(320,"github-like"),(1280,"modern"),(1280,"github-like")])
-def test_motion_imported_wav_is_restored_on_demand(staged_chromium, width, theme):
+def test_video_common_voice_assets_restore_without_resynthesis_imported_wav(staged_chromium, width, theme):
     """Original synthetic WAV bytes are kept only as a smaller verified asset; raw fallback is unchanged."""
     import base64
     import hashlib
@@ -8998,6 +8998,15 @@ def test_motion_imported_wav_is_restored_on_demand(staged_chromium, width, theme
         assert len(page.evaluate("wavObs.packed")) == 2
         # A malformed WAV keeps the existing raw file path; no codec call for an invalid header.
         audio.set_input_files({"name":"bad.wav","mimeType":"audio/wav","buffer":b"invalid"})
+        expect(rows).to_have_count(3)
+        assert page.evaluate("wavObs.packed.length") == 2
+        rows.nth(2).locator("button").click()
+        # A tiny valid WAV cannot be smaller than the canonical receipt; keep it raw without starting the codec.
+        tiny = io.BytesIO()
+        with wave.open(tiny, "wb") as wav:
+            wav.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
+            wav.writeframes(bytes(8))
+        audio.set_input_files({"name":"tiny.wav","mimeType":"audio/wav","buffer":tiny.getvalue()})
         expect(rows).to_have_count(3)
         assert page.evaluate("wavObs.packed.length") == 2
         rows.nth(2).locator("button").click()
