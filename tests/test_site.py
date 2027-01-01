@@ -2271,7 +2271,7 @@ def test_dropping_a_room_piece_on_another_swaps_only_their_places():
     got = workspace_answers("""
       const room=applyWorkspaceOp(start(),{type:"furnish",...value.home}).state,down=(x,y)=>({from:[x,y,9],way:[0,0,-1]});
       const [desk,chair,bed]=room.objects,atPiece=o=>down(o.pose.position[0],o.pose.position[1]);
-      const partner=dropSwapTarget(room,desk.id,atPiece(chair)),empty=dropSwapTarget(room,desk.id,down(2.6,2.6));
+      const partner=dropSwapTarget(room,desk.id,atPiece(chair)),empty=dropSwapTarget(room,desk.id,down(0,0));
       const swapped=applyWorkspaceOp(room,{type:"swap",id:desk.id,other:partner}).state;
       const kept=o=>JSON.stringify([o.shape,o.pose.rotation,o.pose.scale,o.pose.position[2]]);
       const gym=applyWorkspaceOp(room,{type:"furnish",...value.gym}).state,bag=gym.objects.find(o=>o.kind==="bag");
