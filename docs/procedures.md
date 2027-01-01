@@ -569,8 +569,8 @@ programs[12]:
         quotes[5]: "85,800円＋(総医療費－286,000円)×1％","270,300円＋(総医療費※2－901,000円)×1％","自己負担額が21,000円以上の場合のみ合算できます。",70歳以上の方は自己負担額をすべて合算できます。,年間上限41万円を適用し、令和9年8月以降に償還払いします。
       - url: "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iryouhoken/juuyou/kougakuiryou/index.html"
         title: 高額療養費制度を利用される皆さまへ｜厚生労働省
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 2026年12月22日更新
+        checked: 2026-12-31
         quotes[2]: 自己負担は約9.3万円まで抑えられます。,年間とは、８月から翌年７月までを指します。
       - url: "https://www.mhlw.go.jp/content/001726232.pdf"
         title: 高額療養費制度の見直しについて（厚生労働省）
@@ -1758,8 +1758,8 @@ programs[21]:
     sources[2]:
       - url: "https://www.mext.go.jp/a_menu/shotou/career/05010502/017.htm"
         title: 就学援助制度について（文部科学省）
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和8年度
+        checked: 2026-12-31
         quotes[3]: 認定基準は各市町村が規定,新入学児童生徒学用品費等,お住まいの市町村にお問い合わせください
       - url: "https://www.mext.go.jp/content/20260708-mxt_shuugaku-000050859_32.pdf"
         title: 就学援助実施状況等調査（令和7年度の認定基準）
@@ -1815,13 +1815,13 @@ programs[21]:
         quotes[2]: 所得制限が撤廃され,国籍・在留資格等の要件
       - url: "https://www.mext.go.jp/a_menu/shotou/mushouka/1342600.htm"
         title: 高等学校等就学支援金制度に関するQ&A（文部科学省）
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和8年4月
+        checked: 2026-12-31
         quotes[3]: "私立高校（全日制）の場合、45万7,200円",就学支援金の支給は申し込みが行われた月からの開始,高校等を既に卒業した生徒
       - url: "https://www.mext.go.jp/a_menu/shotou/mushouka/index.htm"
         title: 高校生等への修学支援（文部科学省）
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[2]: 令和8年3月31日成立、4月1日施行,支給に関する法律の一部を改正する法律が成立しました
     relations: []
     words[7]: 高校の学費,授業料,私立高校,高校入学,通信制高校,高専,高校無償化
@@ -1935,7 +1935,7 @@ programs[21]:
       - url: "https://www.moj.go.jp/ONLINE/FAMILYREGISTER/5-1.html"
         title: 出生届（法務省）
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[3]: 出生の日から14日以内,国外で出生したときは3か月以内,手数料はかかりません
       - url: "https://services.digital.go.jp/mynaportal/news/20240830-01/"
         title: マイナポータルから、出生届のオンライン提出ができる機能をリリースしました（デジタル庁）
@@ -2227,7 +2227,7 @@ programs[21]:
         quotes[2]: 医師又は歯科医師の診断書,世帯の全員の住民票の写し
       - url: "https://www.fukushi.metro.tokyo.lg.jp/shisetsu/jigyosyo/shinsho/teate/toku_ji"
         title: 特別児童扶養手当｜東京都福祉局
-        as_of: ""
+        as_of: 2026年7月24日更新
         checked: 2026-12-31
         quotes[1]: おおむね身体障害者手帳1級～3級程度（下肢障害については4級の一部を含む。）
     relations: []
@@ -3451,7 +3451,7 @@ programs[20]:
         quotes[3]: 14日以内に、お住まいの市町村の国民健康保険の窓口,他の医療保険（健康保険）に加入している方、その被扶養者,後期高齢者医療制度に加入している方
       - url: "https://www.city.hiroshima.lg.jp/living/hoken-nenkin/1021143/1025565/1003463.html"
         title: 国民健康保険の加入・脱退などの届出（広島市の例）
-        as_of: ""
+        as_of: 2026年2月4日更新
         checked: 2026-12-31
         quotes[2]: 勤務先などの健康保険資格喪失証明書,さかのぼって納めることになります(最長2年間)
     relations[1]{with,kind,note}:
@@ -5326,12 +5326,12 @@ programs[26]:
       - url: "https://www.courts.go.jp/saiban/syurui/syurui_kazi/kazi_06_13/index.html"
         title: 相続の放棄の申述（裁判所）
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[4]: 民法により自己のために相続の開始があったことを知ったときから3か月以内,収入印紙800円分（申述人1人につき）,被相続人の最後の住所地の家庭裁判所,被相続人の権利や義務を一切受け継がない相続放棄
       - url: "https://www.courts.go.jp/nagoya-f/vc-files/nagoya-f/file/syouteim-s02qa.H260401.pdf"
         title: 相続放棄のQ&A｜名古屋家庭裁判所
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[1]: 財産の全部又は一部の存在を認識したときから３か月以内に申述すれば，相続放棄の申述が受理されることもあります。
     relations: []
     words[7]: 親の借金,督促状が届いた,借金を相続したくない,保証人,疎遠な親が亡くなった,空き家を継ぎたくない,相続
@@ -5698,13 +5698,13 @@ programs[26]:
     sources[5]:
       - url: "https://www.moj.go.jp/MINJI/minji05_00599.html"
         title: 相続登記の申請義務化について（法務省）
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和8年4月1日
+        checked: 2026-12-31
         quotes[3]: 知った日から3年以内に相続登記の申請をすることが義務付けられました,10万円以下の過料の適用対象となる,遺産分割が成立した日から3年以内に
       - url: "https://houmukyoku.moj.go.jp/nagoya/page000489.html"
         title: 相続・遺言に関する手続のご案内（名古屋法務局）
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 2026年9月28日更新
+        checked: 2026-12-31
         quotes[1]: 令和6年4月1日より前の相続等は令和9年3月31日まで
       - url: "https://www.moj.go.jp/MINJI/minji05_00602.html"
         title: 相続人申告登記について（法務省）
@@ -5769,7 +5769,7 @@ programs[26]:
       - url: "https://www.moj.go.jp/ONLINE/FAMILYREGISTER/5-4.html"
         title: 死亡届（法務省）
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[3]: 死亡の事実を知った日から7日以内,国外で死亡したときは、その事実を知った日から3か月以内,死亡者の死亡地・本籍地又は届出人の所在地の市役所、区役所又は町村役場
     relations: []
     words[6]: 家族が亡くなった,死亡診断書,葬儀,お葬式,看取った,何から手続きすれば
@@ -5809,12 +5809,12 @@ programs[26]:
       - url: "https://laws.e-gov.go.jp/api/1/lawdata/342AC0000000081"
         title: 住民基本台帳法 第25条（世帯変更届）
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[2]: その変更があつた日から十四日以内に,その属する世帯又はその世帯主に変更があつた者
       - url: "https://laws.e-gov.go.jp/api/1/lawdata/342CO0000000292"
         title: 住民基本台帳法施行令 第25条（世帯変更届を要しない者）
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[1]: 世帯主以外のその世帯に属する者が一人になつた場合におけるその者とする。
       - url: "https://www.city.osaka.lg.jp/shimin/page/0000369828.html"
         title: 世帯変更届（大阪市の例）
@@ -6217,8 +6217,8 @@ programs[24]:
         quotes[2]: 年末残高等×0.7％（24.5万円）,昭和57年1月1日以後に建築されたものであること。
       - url: "https://www.mlit.go.jp/report/press/house02_hh_000241.html"
         title: 住宅ローン減税等の延長・拡充が閣議決定されました（国土交通省）
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和8年4月追記（報道発表 令和7年12月26日）
+        checked: 2026-12-31
         quotes[1]: 控除期間を13年間に拡充する
       - url: "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2030.htm"
         title: No.2030 還付申告
@@ -6378,8 +6378,8 @@ programs[24]:
         quotes[2]: 令和９年２月16日（火）から同年３月15日（月）まで,以前でも提出することができます。
       - url: "https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/furusato/mechanism/deduction.html"
         title: ふるさと納税 税金の控除について｜総務省
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和8年分・令和9年分以降の寄附
+        checked: 2026-12-31
         quotes[1]: 年末調整等により所得税が0円になっていて、住民税からのみ控除を受ける方は、住民税に関する申告書をお住まいの市区町村に提出する必要があります。
     relations[1]{with,kind,note}:
       one-stop,either,確定申告をするとワンストップ特例は無効になる
@@ -6429,7 +6429,7 @@ programs[24]:
       - url: "https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/furusato/mechanism/procedure.html"
         title: ふるさと納税の流れ（総務省）
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[1]: ふるさと納税を行う自治体の数が5団体以内である場合に限り
       - url: "https://www.city.kyoto.lg.jp/gyozai/page/0000318763.html"
         title: 寄付にかかるワンストップ特例制度について（京都市・寄附を受ける自治体の例）
@@ -7113,7 +7113,7 @@ programs[24]:
       - url: "https://www.soumu.go.jp/menu_kyotsuu/important/topics081127.html"
         title: 住所の異動届は正しく行われていますか？（総務省）
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[3]: 転入した日から14日以内に,転居した日から14日以内に,5万円以下の過料に処されることがあります。
       - url: "https://www.digital.go.jp/policies/moving_onestop_service/faq-01"
         title: よくある質問：マイナポータルを通じたオンラインによる転出届・来庁予定の連絡（転入予約）について（デジタル庁）
