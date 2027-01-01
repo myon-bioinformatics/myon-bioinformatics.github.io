@@ -600,12 +600,14 @@ $("kitchen-set").addEventListener("click", () => furnish("kitchen"));
 $("gym-set").addEventListener("click", () => furnish("gym"));
 // 🥊 The bag: a flick at it is a blow as strong as it is fast, and ends in a swing that is only drawn. What it did is a number for this visit, kept nowhere.
 const gym = $("gym"), roundBtn = $("round"), blowsOut = $("blows"), still = {angle: [0, 0], speed: [0, 0]};
-let swinging = null, blows = null, lastBlow = -Infinity, side = 1;
+let swinging = null, blows = null, lastBlow = -Infinity, side = 1, restOnReturn=false;
+const activityVisible=el=>el.isConnected&&!document.hidden&&!el.closest("[hidden]");
 const bagOf = state => state.objects.find(o => o.kind === "bag" && !o.stowed);
 const swingNow = () => swinging ? swingAt(swinging.from, (performance.now() - swinging.begun) / 1000) : still;
 const seenAs = obj => swinging && obj.kind === "bag" ? {...obj, pose: hangPose(obj.pose, swingNow().angle)} : obj;
-function rest() { clearTimeout(swinging?.timer); swinging = null; if (workspace) drawWorkspace3d(revision).catch(() => {}); }
+function rest() { clearTimeout(swinging?.timer); swinging = null; if(!activityVisible(gym)){restOnReturn=true;return;} restOnReturn=false;if (workspace) drawWorkspace3d(revision).catch(() => {}); }
 function hit(way, power) {
+  if(!workspace||!bagOf(workspace)||!activityVisible(gym))return;
   const now = performance.now();
   if (now - lastBlow < SWING.apart) return;
   const {swing, points} = strike(swingNow(), way, power);
@@ -617,7 +619,7 @@ function hit(way, power) {
     swinging = {from: swing, begun: now};
     const sway = () => {
       const {angle, speed} = swingNow();
-      if (Math.hypot(...angle, ...speed.map(v => v / SWING.turn)) < 0.5 || !gym.isConnected || !bagOf(workspace)) return rest();
+      if (Math.hypot(...angle, ...speed.map(v => v / SWING.turn)) < 0.5 || !activityVisible(gym) || !bagOf(workspace)) return rest();
       drawWorkspace3d(revision, held?.space).catch(() => {});
       swinging.timer = setTimeout(sway, 33);
     };
@@ -632,9 +634,9 @@ function tallyBlows(text = "") {
 function round30(on) {
   clearInterval(blows?.timer);
   const was = blows; blows = null;
-  if (on) {
+  if (on && activityVisible(gym)) {
     blows = {count: 0, sum: 0, best: 0, end: performance.now() + 30000, timer: setInterval(() => {
-      if (!gym.isConnected || document.hidden) return round30(false);
+      if (!activityVisible(gym)) return round30(false);
       if (performance.now() >= blows.end) return round30(false);
       tallyBlows();
     }, 250)};
@@ -647,7 +649,7 @@ const punch = () => { side = -side; hit([side, .6], .6); };   // 👊 the same b
 $("punch").addEventListener("click", punch);
 function showGym() {
   gym.hidden = !bagOf(workspace);
-  if (gym.hidden && (swinging || blows)) { round30(false); clearTimeout(swinging?.timer); swinging = null; }
+  if (gym.hidden) { if(swinging||blows){round30(false);clearTimeout(swinging?.timer);swinging=null;}restOnReturn=false; }
 }
 // 🍳 The kitchen: a fire that is on only while it is pressed on and seen, a spoon that goes round, and the food's own colour for how far it is.
 const kitchen = $("kitchen"), fireBtn = $("fire"), cookOut = $("cook");
@@ -659,10 +661,10 @@ const aside = change => {   // ⏳ what time does, in the state and in the one a
 };
 function fire(on) {
   clearInterval(burning?.timer); burning = null;
-  if (on && panOf(workspace)) {
+  if (on && workspace && panOf(workspace) && activityVisible(kitchen)) {
     let last = performance.now();
     burning = {timer: setInterval(() => {
-      if (!workspace || !panOf(workspace) || document.hidden || !kitchen.isConnected || kitchen.closest("main")?.closest("[hidden]")) return fire(false);
+      if (!workspace || !panOf(workspace) || !activityVisible(kitchen)) return fire(false);
       const now = performance.now(), seconds = Math.min(1, (now - last) / 1000), before = workspace; last = now;
       aside(state => cookStep(state, seconds, now - stirredAt < 3000));
       if (workspace !== before) { paintStage(); drawWorkspace3d(revision, held?.space).catch(() => {}); }
@@ -683,6 +685,18 @@ function showKitchen() {
   if (made && made !== dish) fire(false);   // 🍽️ it is ready: the fire goes out by itself
   dish = made;
 }
+// Leave immediately; do not rely on a timer noticing a hidden or detached view.
+function stopActivities(){
+  if(burning)fire(false);if(blows)round30(false);
+  if(swinging){clearTimeout(swinging.timer);swinging=null;restOnReturn=true;}
+  stirredAt=-Infinity;round=null;lastBlow=-Infinity;side=1;blowsOut.textContent="";
+}
+function showActivities(){if(restOnReturn&&activityVisible(gym)&&workspace){restOnReturn=false;drawWorkspace3d(revision).catch(()=>{});}}
+for(const name of ["ui-view-loading","ui-chrome-view"])document.addEventListener(name,event=>{
+  if(event.detail?.name!=="model-studio"||!activityVisible(view))stopActivities();else showActivities();
+});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stopActivities();else showActivities();});
+window.addEventListener("pagehide",stopActivities);
 /** 🥄 The spoon held in the pan: how far it has gone round since the last point, in degrees; a tenth of a turn stirs. */
 function goRound([x, y]) {
   const pan = panOf(workspace), [dx, dy] = pan ? [x - pan.at[0], y - pan.at[1]] : [9, 9], far = Math.hypot(dx, dy);
@@ -1131,25 +1145,32 @@ markerUI("marker_idle");
 // finger: apart is larger, round is a turn. The detector is this site's own
 // copy and comes with the press; the picture is read on the device, and neither shown, kept nor sent.
 const airBar = $("air"), airPress = $("air-press"), airOut = $("air-out"), airDots = [$("air-dot"), $("air-dot-2")];
-let airWanted = false, finder, airEpoch=0, airController;
+let airWanted = false, airEpoch=0, airController, airCamera;
 function showAir(state) {
   const on = ["loading", "requesting", "live"].includes(state);
-  if (!on) { airWanted = false; airController?.abort(); airController=null; finder=null; for (const dot of airDots) dot.hidden = true; }
+  if (!on) {
+    airWanted = false; airController?.abort(); airController=null;
+    const gone=airCamera;airCamera=null;gone?.dispose();resetAir();
+  }
   airBar.toggleAttribute("data-on", on); airPress.setAttribute("aria-pressed", String(on));
   airPress.textContent = words["air_" + (on ? state : "start")];
   airOut.textContent = words["air_" + {live: "how", unavailable: "unavailable", failed: "failed"}[state]] ?? "";
 }
 // 🎚️ The reader's own fit, kept with the page's other fields: how much of the picture reaches the edges, how much trembling is taken out, and which camera looks.
 const airTune = Object.fromEntries(["reach", "steady", "side"].map(key => [key, $("air-" + key)])), airCalm = airDots.map(() => null);
+function resetAir(){airCalm.fill(null);for(const dot of airDots){dot.hidden=true;dot.removeAttribute("data-holding");}}
 const airAt = p => {   // the middle of the picture reaches every edge, so no arm has to
   const {width, height} = view.getBoundingClientRect(), wide = n => (n - .5) / airTune.reach.value + .5;
   return {x: wide(p.x) * width, y: wide(p.y) * height};
 };
 const airHands = airDots.map((_, n) => trackedHand(boundHand.hand, {project: p => airAt(airCalm[n] ?? p), joins: true}));
-const airCameras = Object.fromEntries([["user", true], ["environment", false]].map(([side, mirror]) => [side, handCamera({   // the one that faces the person is a mirror, the one on the back is not
-  root: airBar, view: "model-studio", mirror, active: () => airWanted, tracker: airHands,
-  detect: (picture, at) => finder.detectForVideo(picture, at),
+function chosenAir(side,detector,mine){
+ const camera=handCamera({   // selected side is mandatory; only the front faces the person like a mirror
+  root: airBar, view: "model-studio", mirror:side==="user",strictFacing:true,
+  active: () => mine===airEpoch&&airWanted&&side===airTune.side.value, tracker: airHands,
+  detect: (picture, at) => detector.detectForVideo(picture, at),
   seen(p, n) {
+    if(mine!==airEpoch||camera!==airCamera)return;
     const airDot = airDots[n];
     airDot.hidden = !p;
     airCalm[n] = p && calmPlace(airCalm[n], p, Number(airTune.steady.value));
@@ -1158,20 +1179,23 @@ const airCameras = Object.fromEntries([["user", true], ["environment", false]].m
     airDot.style.left = view.offsetLeft + Math.min(view.clientWidth, Math.max(0, x)) + "px"; airDot.style.top = view.offsetTop + Math.min(view.clientHeight, Math.max(0, y)) + "px";
     airDot.toggleAttribute("data-holding", p.holding);
   },
-  changed: showAir,
-})]));
-let airCamera = airCameras.user;
-function stopAir(){ ++airEpoch; airWanted=false; airCamera.stop(); showAir("idle"); }
-airTune.side.addEventListener("input", () => { if (airWanted) stopAir(); });   // the other camera is another press, and its own permission
+  changed:state=>{if(mine===airEpoch&&camera===airCamera)showAir(state);},
+ });return camera;
+}
+function stopAir(){ ++airEpoch; showAir("idle"); }
+airTune.side.addEventListener("input", () => { if (airWanted) stopAir();else resetAir(); });   // the other camera is another press, and its own permission
 airPress.addEventListener("click", async () => {
   if (airWanted) { stopAir(); return; }
-  const mine=++airEpoch,controller=new AbortController();airController=controller;airWanted=true;showAir("loading");
+  const side=airTune.side.value,mine=++airEpoch,controller=new AbortController();resetAir();airController=controller;airWanted=true;showAir("loading");
   let next;
   try { next=await localHandDetector(new URL("./vendor/hand-landmarker/",import.meta.url),{numHands:2,signal:controller.signal}); }
   catch { if(mine===airEpoch&&airWanted)showAir("failed"); return; }
   if(mine!==airEpoch||!airWanted||!airBar.isConnected||airBar.closest("[hidden]")||document.hidden){controller.abort();if(mine===airEpoch)stopAir();return;}
-  finder=next;
-  if(!await (airCamera=airCameras[airTune.side.value]).start()&&mine===airEpoch&&airWanted)showAir("unavailable");
+  if(side!==airTune.side.value){stopAir();return;}
+  try {
+    const camera=airCamera=chosenAir(side,next,mine);
+    if(!await camera.start()&&mine===airEpoch&&airWanted)showAir("unavailable");
+  }catch{if(mine===airEpoch&&airWanted)showAir("unavailable");}
 });
 for(const name of ["ui-view-loading","ui-chrome-view"])document.addEventListener(name,event=>{
   if(airWanted&&((event.detail?.name&&event.detail.name!=="model-studio")||!airBar.isConnected||airBar.closest("[hidden]")))stopAir();

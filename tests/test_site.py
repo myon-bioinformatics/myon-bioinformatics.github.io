@@ -2087,6 +2087,41 @@ const square=at.slice(0,2).every(v=>Math.abs(v/step-Math.round(v/step))<.01);if(
     assert got["words"] == [{"type": "furnish", "on": True}] * 2 + [{"type": "grid", "on": True}, {"type": "grid", "on": False}]
 
 
+def test_room_cooking_contact_does_not_exempt_other_objects():
+    """Only objects actually at the active pan can use cooking contact."""
+    got = workspace_answers("""
+const shape=(r,h)=>({type:"mesh3d",x:[-r,r,r,-r],y:[-r,-r,r,r],z:[0,0,h,h],i:[0],j:[1],k:[2]});
+const piece=(id,kind,x,y,z,r,h,stowed=false)=>({id,label:id,...kind?{kind}: {},...(kind==="food"?{heat:0}:{}),shape:shape(r,h),pose:{position:[x,y,z],rotation:[0,0,0],scale:1},stowed,paint:"#ffffff"});
+const create=objects=>({...createWorkspace(shape(.025,.02)),selected:objects[0].id,nextId:objects.length+1,room:{half:2.8,unit:"m"},objects});
+const assert=(b,m)=>{if(!b)throw Error(m)},reject=(s,op)=>{const before=JSON.stringify(s),got=applyWorkspaceOp(s,op);return !got.ok&&got.errorKey==="room_space"&&got.state===s&&JSON.stringify(s)===before};
+const valid=s=>validateWorkspaceData(serializeWorkspace(s),()=>true);
+let tests=[];
+let s=create([piece("table",null,-1,0,0,.5,1),piece("food","food",1,0,0,.025,.02),piece("spoon","spoon",1,1,0,.02,.02)]);
+assert(valid(s),"base pure valid");
+assert(reject(s,{type:"move",id:"food",position:[-1,0,0]}),"food onto table rejected");
+assert(reject(s,{type:"move",id:"spoon",position:[-1,0,0]}),"spoon onto table rejected");
+assert(reject(s,{type:"move",id:"food",position:[1,1,0]}),"food onto spoon outside pan");
+let stow=applyWorkspaceOp(s,{type:"stow",id:"food"}).state;
+let off=applyWorkspaceOp(stow,{type:"move",id:"spoon",position:[1,0,0]}).state;
+assert(reject(off,{type:"recall",id:"food"}),"recall collision rejects atomically");
+let bad=structuredClone(s);bad.objects[1].pose.position=[-1,0,0];assert(!valid(bad),"invalid mixed file");
+tests.push("no-pan, invalid file, recall");
+let kitchen=create([piece("table",null,-1,0,0,.3,.4),piece("pan","pan",0,0,0,.12,.015),piece("food","food",1,0,0,.025,.02),piece("spoon","spoon",1,1,0,.015,.02),piece("food2","food",1,-1,0,.025,.02)]);
+assert(valid(kitchen),"kitchen valid");
+let got=applyWorkspaceOp(kitchen,{type:"move",id:"food",position:[0,0,.015],rest:true});assert(got.ok,"food placement");let inside=got.state;assert(inPan(inside).length===1&&valid(inside),"contained food valid");
+got=applyWorkspaceOp(inside,{type:"move",id:"spoon",position:[0,0,.015]});assert(got.ok&&valid(got.state),"spoon contact allowed");inside=got.state;
+assert(reject(inside,{type:"move",id:"pan",position:[-1,0,0]}),"pan into table rejected");
+assert(reject(inside,{type:"move",id:"food2",position:[-1,0,0]}),"mixed ordinary reject even with pan");
+assert(applyWorkspaceOp(inside,{type:"move",id:"food2",position:[1,1,0],rest:true}).ok,"former spoon place clear");
+let undo=applyWorkspaceOp(inside,{type:"undo"}).state;assert(valid(undo)&&valid(applyWorkspaceOp(undo,{type:"redo"}).state),"undo redo valid");
+assert(JSON.stringify(serializeWorkspace(hydrateWorkspace(serializeWorkspace(inside))))===JSON.stringify(serializeWorkspace(inside)),"hydrate exact");
+tests.push("intended pan contact, mixed rejection, undo/redo/roundtrip");
+let swirlRoom=create([piece("pan","pan",0,0,0,.12,.015),piece("food","food",.09,0,.06,.02,.02),piece("other",null,0,.09,.06,.02,.02)]);assert(valid(swirlRoom),"swirl initial");assert(swirl(swirlRoom,90)===swirlRoom,"unsafe swirl atomic refusal");
+tests.push("unsafe swirl no mutation");
+console.log(JSON.stringify(tests));""")
+    assert got == ["no-pan, invalid file, recall", "intended pan contact, mixed rejection, undo/redo/roundtrip", "unsafe swirl no mutation"]
+
+
 def test_what_is_in_the_pan_is_cooked_and_nothing_else_is():
     """🍳 The manuscript's kitchen: food thrown over the pan lands in it and never in other food, a carried pan takes it along, the fire reaches only what is inside, stirring
     is quicker and does not burn; each written dish comes of its own food, done, and of no other; ↩️ and a file keep how far it is, and no food is ever lost."""
