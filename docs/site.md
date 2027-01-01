@@ -20581,6 +20581,14 @@ app: model-studio
 layout:
   page[2]: library,workspace
   workspace[2]: preview,source
+sample:
+  type: mesh3d
+  x[5]: -1,1,1,-1,0
+  y[5]: -1,-1,1,1,0
+  z[5]: 0,0,0,0,1.5
+  i[6]: 0,0,0,1,2,3
+  j[6]: 2,3,1,2,3,0
+  k[6]: 1,2,4,4,4,4
 library[4]{case,note}:
   json,四角錐の JSON で、表示と編集を試せる
   toon,同じ四角錐を TOON の短い書き方で読む
