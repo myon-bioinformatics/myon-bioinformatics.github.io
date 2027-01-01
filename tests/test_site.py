@@ -8968,8 +8968,8 @@ def guide():
 def test_every_procedure_decides_and_estimates_as_its_own_samples_say(guide):
     tool, ready = guide
     public = tool.Guide(tool.published(tool.tables(ROOT), {}))
-    assert len(ready.programs) == len(public.programs) == 103
-    assert sum(len(program["tests"]) for program in ready.programs.values()) == 387
+    assert len(ready.programs) == len(public.programs) == 104
+    assert sum(len(program["tests"]) for program in ready.programs.values()) == 391
     for name, program in ready.programs.items():
         said = {sample["truth"] for sample in program["tests"]}
         assert {"true", "false"} <= said, name                                             # each has a sample that fits and one that does not
