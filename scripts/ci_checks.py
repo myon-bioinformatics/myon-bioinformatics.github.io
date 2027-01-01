@@ -312,6 +312,11 @@ def cmd_pages_require_table_studio(_args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_pages_require_built_studios(args: argparse.Namespace) -> int:
+    """One canonical stage gate for the two required built workshop receipts."""
+    return cmd_pages_require_slide_studio(args) or cmd_pages_require_table_studio(args)
+
+
 def cmd_pages_require_rich_markdown(_args: argparse.Namespace) -> int:
     """The published 📝 rich Markdown really carries Shiki's colors and Temml's MathML (not the code-block fallback)."""
     panel = load_module("project_pages", "scripts/project_pages.py").view_markup(ROOT / "_site", "better-than-word")
@@ -495,8 +500,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("browser-evidence", cmd_browser_evidence, "Stage the site and re-record the README's browser GIF from its receipt's plan."),
         ("pages-record-samples", cmd_pages_record_samples, "Record moving sample GIFs of repository Pages and 🧰 Tools cards."),
         ("pages-record-cards", cmd_pages_record_cards, "Record guide demos and the chat index, and build tools from other repositories."),
-        ("pages-require-slide-studio", cmd_pages_require_slide_studio, "Require Slide Studio in the Pages receipt."),
-        ("pages-require-table-studio", cmd_pages_require_table_studio, "Require the pinned Table Studio in the Pages receipt and staged view."),
+        ("pages-require-built-studios", cmd_pages_require_built_studios, "Require the Slide Studio and pinned Table Studio in the Pages artifact."),
         ("pages-require-rich-markdown", cmd_pages_require_rich_markdown, "Require Shiki and Temml output in the published rich Markdown."),
         ("pages-clipboard-install", cmd_pages_clipboard_install, "Install the requested Playwright engines."),
         ("pages-clipboard", cmd_pages_clipboard, "Run staged studio browser pytest (clipboard and related tool checks)."),

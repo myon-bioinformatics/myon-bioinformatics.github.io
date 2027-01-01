@@ -632,6 +632,13 @@ def test_pages_require_table_studio_rejects_missing_wrong_or_failed_provider(tmp
             ci_checks.cmd_pages_require_table_studio(None)
     keep(good)
     assert ci_checks.cmd_pages_require_table_studio(None) == 0
+    with pytest.raises(SystemExit, match="Ironmate Slide Studio was not generated"):
+        ci_checks.cmd_pages_require_built_studios(None)
+    keep(good | {"made": ["slide-studio", card]})
+    assert ci_checks.cmd_pages_require_built_studios(None) == 0
+    keep(good | {"made": ["slide-studio"]})
+    with pytest.raises(SystemExit, match="pinned Table Studio was not generated"):
+        ci_checks.cmd_pages_require_built_studios(None)
 
 
 def test_pages_clipboard_reuses_build_attempt_artifacts_and_checkout():
@@ -645,7 +652,9 @@ def test_pages_clipboard_reuses_build_attempt_artifacts_and_checkout():
     assert "repository: myon-bioinformatics/DRAgoWing" in provider and "path: .test-deps/flow/DRAgoWing" in provider
     assert "if:" not in provider
     assert build.index("Checkout verified DRAgoWing for the heatmap build") < build.index("--stage _site")
-    assert build.index("--stage _site") < build.index("pages-require-table-studio") < build.index("Upload the staged site for the clipboard regression")
+    assert build.index("--stage _site") < build.index("pages-require-built-studios") < build.index("Upload the staged site for the clipboard regression")
+    gate = build.split("- name: Require the Slide and Table Studios in the Pages artifact", 1)[1].split("- name:", 1)[0]
+    assert "run: python3 -S -m scripts.ci_checks pages-require-built-studios" in gate and "run: |" not in gate
     # Adding the PR checkout is a fixture change, not permission to record or deploy.
     for step in ("Record a moving sample of every repository's Pages (best effort)",
                  "Record what the cards record (best effort)"):

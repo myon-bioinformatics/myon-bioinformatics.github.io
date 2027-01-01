@@ -1184,9 +1184,16 @@ def test_table_artifact_tabs_keep_selected_data_views_and_conflict(engine, playw
     key = "dragowing-heatmap/2:tables"
     with getattr(playwright, engine).launch(**own) as browser:
         with browser.new_context(viewport={"width": width, "height": 900}, has_touch=width < 500, accept_downloads=True) as context:
+            visits = 0
             def open_table(own_context=context):
+                nonlocal visits
+                visits += 1
                 page = own_context.new_page()
-                assert page.goto(origin + "/tools/#simplex-cells").ok
+                # Distinct navigation URLs isolate the storage test from HTTP
+                # cache revalidation while keeping the same origin and hash.
+                response = page.goto(f"{origin}/tools/?table-regression-visit={visits}#simplex-cells")
+                assert response is not None and response.ok, f"Table navigation HTTP {response.status if response else 'no response'}"
+                assert page.evaluate("location.origin") == origin and page.evaluate("location.hash") == "#simplex-cells"
                 panel = page.locator("#simplex-cells")
                 expect(panel).to_have_attribute("data-ui-view-ran", "", timeout=30000)
                 # A restored raw-only tab deliberately hides the heatmap, but
