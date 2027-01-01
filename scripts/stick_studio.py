@@ -198,7 +198,8 @@ def stick_scene(title):
         raise ValueError("unsupported stick scene")
     source = (ROOT / "vendor/stick-scene-replay.md").read_text(encoding="utf-8")
     # The record opens with this workshop's own name and its premises: here it is one section, whose premises docs/site.md folds below.
-    fragment = rich.figure_css_once(rich.render_fragment(f"## {title}\n\n" + source[source.index("```toon\n"):], build_time={}))
+    fragment = rich.figure_css_once(rich.render_fragment(f"## {title}\n\n" + source[source.index("```toon\n"):],
+                                                         build_time={}, figure_display="native"))
     fit = psw_forms.checkbox("図全体を表示（文字は縮小）", id="stick-fit")
     fragment = fragment.replace('<section class="ui-preview"', fit + '<section class="ui-preview"', 1)
     return (f'<section id="stick-scene" class="ui-card ui-elements" data-stick-source-sha="{sha}">'
