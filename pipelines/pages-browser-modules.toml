@@ -41,6 +41,11 @@ run = ["python3", "-S", "{builder}/build.py", "plotly", "{assets}", "--adopt-too
 name = "archify-viewer"
 run = ["python3", "-S", "{builder}/build.py", "archify-viewer", "{assets}", "--adopt-tool", "{adopt}"]
 
+# 🕶️ The 3D studio's objects in a real room: loaded when that is pressed.
+[[step]]
+name = "three"
+run = ["python3", "-S", "{builder}/build.py", "three", "{assets}", "--adopt-tool", "{adopt}"]
+
 # 🔳 ⚙️ 📜: writes a QR code and reads one from the camera or a photo (tools/spell.mjs adds the site's words to it).
 [[step]]
 name = "qr"

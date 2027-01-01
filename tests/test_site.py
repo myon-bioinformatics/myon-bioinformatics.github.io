@@ -1914,6 +1914,32 @@ def workspace_answers(script, value=None):
     return json.loads(run.stdout)
 
 
+def test_a_ray_in_the_room_holds_the_same_workspace():
+    """🕶️ Standing anywhere in a room, turned and sized by chance: a point goes out and comes back, the matrix says the same, and a ray that meets an object in the
+    room takes it and carries it as far as the finger goes, in the workspace's own units."""
+    import random
+    seed = random.Random(20270101)
+    worlds = [{"at": [seed.uniform(-3, 3) for _ in range(3)], "heading": seed.uniform(-math.pi, math.pi), "metres": seed.uniform(1, 9) * 10 ** -seed.randint(0, 3),
+               "spot": [seed.uniform(-9, 9) for _ in range(3)], "slide": [seed.uniform(-1, 1), seed.uniform(-1, 1)], "side": seed.uniform(-1, 1)} for _ in range(200)]
+    away, turned, drift, points, front = workspace_answers("""
+      let away=0,turned=0,drift=0,points=0,front=0;const size=v=>Math.hypot(...v),less=(a,b)=>a.map((n,i)=>n-b[i]);
+      for(const {at,heading,metres,spot,slide,side} of value){
+        const state=start(),room=roomFrame(state,{at,heading,metres}),m=room.matrix,out=room.point(spot);
+        const by=[0,1,2].map(r=>m[r]*spot[0]+m[4+r]*spot[1]+m[8+r]*spot[2]+m[12+r]);
+        away=Math.max(away,size(less(out,by)),size(less(room.ray({from:out,way:[0,1,0]}).from,spot))*metres);
+        turned=Math.max(turned,size(less(room.spin([0,1,0]),[0,0,1])));
+        front=Math.max(front,size(less(room.spin([Math.sin(heading),0,Math.cos(heading)]),[0,-1,0])));   // its front looks at the viewer
+        const eye=room.point([side*4,-9,8]),aim=p=>{const way=less(room.point(p),eye);return way.map(n=>n/size(way))};
+        const sight=roomSight(aim([0,0,.7]),[Math.cos(heading),0,-Math.sin(heading)]),look=p=>room.ray({from:eye,way:sight.way(sight.point(aim(p)))});
+        const first=look([0,0,.7]),got=pickObject(state,[first]);if(!got)throw Error("missed");
+        const to=got.at.map((n,a)=>n+[...slide,0][a]),{position,leaving}=followRay(state,got,look(to),first);
+        drift=Math.max(drift,size(less(position,[...slide,0])));if(leaving)throw Error("left the floor");
+        const back=sight.point(sight.way({x:120*slide[0],y:90*slide[1]}));points=Math.max(points,Math.hypot(back.x-120*slide[0],back.y-90*slide[1]));
+      }
+      process.stdout.write(JSON.stringify([away,turned,drift,points,front]));""", worlds)
+    assert max(away, turned, drift, points, front) < 1e-6
+
+
 def test_every_shape_and_every_step_survives_what_is_said():
     """🧊 200 seeded walks of everyday words: no shape ever changes, ↩️ goes back through the same states, ↪️ forward again, and a saved workspace opens as it was."""
     import random
