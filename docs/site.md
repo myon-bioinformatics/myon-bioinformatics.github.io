@@ -20604,7 +20604,7 @@ design[3]{id,label,labels,model-gap,model-source}:
   inspection,観察優先（広いプレビュー・操作カード）,words,16px,0.65fr
 words:
   board_title: ♟️ 盤上配置（手動）
-  board_note: 駒を選んで移動・交換・置換します。ルール判定や時間制限はありません。手番はボタンで切り替え、3Dの作業空間とは独立しています。
+  board_note: 駒を選んで移動・交換・置換します。ルール判定はありません。通常は時間制限なし、持ち時間ありは明示開始します。手番ボタンで交代し、時計の停止・再開と盤面終了を選べます。保存時の残り時間を保持し、再読込・工房移動・画面非表示では時計を停止します。3Dの作業空間とは独立しています。
   board_white: 白の手番 → 黒へ
   board_black: 黒の手番 → 白へ
   board_light: 白
@@ -20622,6 +20622,16 @@ words:
   board_ready: ✅ 盤面を更新しました。
   board_occupied: 駒があります。交換・置換を明示的に選んでください。
   board_error: 盤面を変更できませんでした。元の配置は維持しています。
+  board_clock_minutes: 持ち時間（各 分）
+  board_clock_start: 持ち時間ありで開始
+  board_clock_pause: 時計を一時停止
+  board_clock_resume: 時計を再開
+  board_clock_running: 時計が進んでいます。手番を渡すボタンで交代します。
+  board_clock_paused: 時計は停止中です。再開ボタンで続けます。
+  board_clock_invalid: 持ち時間は1〜60分で指定してください。
+  board_clock_expired: 持ち時間がなくなったので終了しました。
+  board_clock_finished: 盤面を終了しました。保存・開く操作はできます。
+  board_finish: 盤面を終了
   card_title: 🃏 色と数字のカード遊び
   card_note: 2人で端末を交代し、色または数字が一致する札を1枚出します。引くと次の手番です。標準40枚は数字だけ、追加ルール56枚はスキップ・反転（2人とも相手の手番を飛ばす）・2枚引かせる・ワイルドを含みます。ワイルドは色を選んでから出します。重ねて罰札を出すルールや得点はありません。交代時は手札を隠し、見せるを押してから選んでください。手札やゲームは自動保存しません。
   card_mode: ゲームの種類

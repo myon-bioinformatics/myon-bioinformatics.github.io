@@ -40,3 +40,24 @@ def test_manual_board_refuses_invalid_file_records(change):
     elif change == 'overlap': record['board']['placements'][1]['column'] = 0
     else: record['clock'] = 60
     with pytest.raises(ValueError): board.restore(dump_toon(record))
+
+
+def test_manual_board_timed_record_roundtrip_and_strict_validation():
+    record = board.initial_record()
+    timed = {**record, 'clock': {'initial_ms': 60000, 'white_ms': 59000, 'black_ms': 60000}}
+    assert board.restore(board.save(timed)) == board.shown(timed)
+    assert board.act(timed, 'move', 'white-6-0', 4, 0)['record']['clock'] == timed['clock']
+    ended = {**timed, 'ended': True, 'clock': {**timed['clock'], 'white_ms': 0}}
+    assert board.restore(board.save(ended))['record'] == ended
+    with pytest.raises(ValueError): board.act(ended, 'move', 'white-6-0', 4, 0)
+    with pytest.raises(ValueError): board.save({**timed, 'ended': False})
+    for invalid in (
+        {**timed['clock'], 'initial_ms': True},
+        {**timed['clock'], 'initial_ms': 3600001},
+        {**timed['clock'], 'white_ms': 0},
+        {**timed['clock'], 'black_ms': -1},
+        {**timed['clock'], 'black_ms': 60001},
+        {**timed['clock'], 'white_ms': 1.5},
+        {**timed['clock'], 'running': True},
+    ):
+        with pytest.raises(ValueError): board.save({**timed, 'clock': invalid})

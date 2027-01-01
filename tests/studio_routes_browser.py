@@ -10636,3 +10636,225 @@ def test_model_studio_manual_board_uses_provider_and_keeps_mesh(molecule_chromiu
         assert page.locator("#model-pose-summary").inner_text() == pose
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with the pinned Python runtime")
+@pytest.mark.parametrize("width", [320, 390, 1280])
+@pytest.mark.parametrize("theme", ["github-like", "terminal"])
+def test_model_studio_manual_board_uses_provider_and_keeps_mesh_timed(molecule_chromium, width, theme):
+    from ironlib.json_structure import parse_toon
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 848},
+                                       has_touch=width < 500, is_mobile=width < 500, accept_downloads=True) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#model-studio")
+        expect(page.locator("#model-status")).to_have_text("✅ 描画しました。", timeout=30000)
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        settings.locator("> summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        settings.locator("> summary").click()
+        page.locator("#model-board summary").click()
+        field = lambda name: page.locator("#model-board-"+name)
+        mesh = page.locator("#model-source").input_value()
+        board_projection = lambda: field("view").locator("svg rect, svg text").evaluate_all("nodes=>nodes.map(n=>[n.tagName,n.tagName==='text'?n.textContent:'',[...n.attributes].filter(a=>a.name!=='class').map(a=>[a.name,a.value])])")
+        before = board_projection()
+        initial = json.loads(page.locator("[data-board-config]").text_content())["initial"]
+        expect(field("white-time")).to_have_text("—")
+        expect(field("black-time")).to_have_text("—")
+        field("clock-minutes").fill("1")
+        # Accelerated clock drives the real common browser scheduler, not a separate board timer.
+        page.clock.install()
+        field("clock-start").click()
+        expect(field("white-time")).to_have_text("1:00")
+        page.clock.run_for(1300)
+        expect(field("white-time")).to_have_text("0:59")
+        expect(field("black-time")).to_have_text("1:00")
+        field("turn").focus()
+        field("turn").press("Space")
+        expect(field("turn")).to_contain_text("黒の手番")
+        field("turn").dispatch_event("click", {"detail": 2})
+        expect(field("turn")).to_contain_text("黒の手番")
+        page.clock.run_for(1300)
+        expect(field("black-time")).to_have_text("0:59")
+        field("clock-start").click()
+        expect(field("clock-status")).to_contain_text("時計は停止中")
+        expect(field("turn")).to_be_disabled()
+        frozen = field("black-time").inner_text()
+        page.clock.run_for(3000)
+        expect(field("black-time")).to_have_text(frozen)
+        with page.expect_download() as download:
+            field("save").click()
+        saved = Path(download.value.path()).read_bytes()
+        record = parse_toon(saved.decode())
+        assert record["turn"] == "black"
+        assert 56000 < record["clock"]["white_ms"] < 60000 and 56000 < record["clock"]["black_ms"] < 60000
+        assert set(record) == {"schema","board","turn","clock"}
+        assert record["board"] == initial["board"]
+        field("clock-start").click()
+        page.clock.run_for(1000)
+        page.evaluate("location.hash='home'")
+        page.wait_for_function("uiViews.current==='home'")
+        page.clock.run_for(10000)
+        page.evaluate("location.hash='model-studio'")
+        page.wait_for_function("uiViews.current==='model-studio'")
+        if page.locator("#model-board").get_attribute("open") is None:
+            page.locator("#model-board summary").click()
+        expect(field("clock-status")).to_contain_text("時計は停止中")
+        field("file").set_input_files({"name":"board.toon","mimeType":"text/plain","buffer":saved})
+        expect(field("status")).to_have_text("✅ 盤面を更新しました。",timeout=180000)
+        expect(field("white-time")).to_have_text("0:59")
+        expect(field("black-time")).to_have_text(frozen)
+        expect(field("turn")).to_be_disabled()
+        field("clock-start").click()
+        page.clock.fast_forward(61000)
+        expect(field("clock-status")).to_contain_text("持ち時間がなくなった")
+        expect(field("black-time")).to_have_text("0:00")
+        expect(field("turn")).to_be_disabled()
+        expect(field("move")).to_be_disabled()
+        expect(field("save")).to_be_enabled()
+        assert board_projection() == before
+        assert page.locator("#model-source").input_value()==mesh
+        with page.expect_download() as download:
+            field("save").click()
+        ended = parse_toon(Path(download.value.path()).read_text())
+        assert ended["ended"] is True and ended["clock"]["black_ms"]==0
+        assert ended["board"] == initial["board"]
+        field("file").set_input_files({"name":"board.toon","mimeType":"text/plain","buffer":saved})
+        expect(field("clock-status")).to_contain_text("時計は停止中")
+        expect(field("clock-start")).to_be_enabled()
+        field("clock-start").click()
+        page.evaluate("""() => { Object.defineProperty(document, 'hidden', {configurable:true,value:true}); document.dispatchEvent(new Event('visibilitychange')); }""")
+        expect(field("clock-status")).to_contain_text("時計は停止中")
+        frozen = field("black-time").inner_text()
+        page.clock.run_for(6000)
+        expect(field("black-time")).to_have_text(frozen)
+        page.evaluate("""() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }""")
+        expect(field("turn")).to_be_disabled()
+        field("finish").focus(); field("finish").press("Enter")
+        expect(field("clock-status")).to_contain_text("盤面を終了")
+        expect(field("clock-start")).to_be_disabled()
+        with page.expect_download() as download:
+            field("save").click()
+        finished = parse_toon(Path(download.value.path()).read_text())
+        assert finished["ended"] is True and finished["clock"]["black_ms"]>0
+        assert not errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with the pinned Python runtime")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_model_studio_manual_board_uses_provider_and_keeps_mesh_deadline_boundary(molecule_chromium, width):
+    from ironlib.json_structure import dump_toon, parse_toon
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 848},
+                                       has_touch=width < 500, is_mobile=width < 500,
+                                       accept_downloads=True) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        # Inject time and defer the existing provider scheduler, not any board logic.
+        # Only the clock module's 250 ms timer is held; other browser/worker work is real.
+        page.add_init_script(r"""
+        (() => {
+          const test=window.boardDeadlineTest={time:null,reads:[],timers:new Map(),late:[],starts:0,seq:0,holdAct:false,release:null};
+          const now=performance.now.bind(performance),schedule=window.setInterval.bind(window),cancel=window.clearInterval.bind(window);
+          Object.defineProperty(performance,"now",{configurable:true,value:()=>test.time===null?now():test.reads.length?test.reads.shift():test.time});
+          window.setInterval=(fn,ms,...args)=>{
+            if(test.time!==null&&ms===250&&new Error().stack.includes("deadline-clock.js")){
+              const id=--test.seq;test.timers.set(id,()=>fn(...args));test.starts++;return id;
+            }
+            return schedule(fn,ms,...args);
+          };
+          window.clearInterval=id=>{
+            if(test.timers.has(id)){test.late.push(test.timers.get(id));test.timers.delete(id);}
+            else if(id>=0)cancel(id);
+          };
+          const post=Worker.prototype.postMessage;
+          Worker.prototype.postMessage=function(message,...args){
+            if(test.holdAct&&Array.isArray(message)&&message[1]==="invoke_json"&&message[2]?.[0]==="board_studio"&&message[2]?.[1]==="act"){
+              test.holdAct=false;test.release=()=>post.call(this,message,...args);return;
+            }
+            return post.call(this,message,...args);
+          };
+        })();
+        """)
+        page.goto(f"{origin}/tools/#model-studio")
+        expect(page.locator("#model-status")).to_have_text("✅ 描画しました。", timeout=30000)
+        page.locator("#model-board summary").click()
+        field = lambda name: page.locator("#model-board-"+name)
+        initial = json.loads(page.locator("[data-board-config]").text_content())["initial"]
+        fixture = {**initial,"clock":{"initial_ms":60000,"white_ms":1000,"black_ms":60000}}
+        blob = dump_toon(fixture).encode()
+        def start():
+            field("file").set_input_files({"name":"board.toon","mimeType":"text/plain","buffer":blob})
+            expect(field("status")).to_have_text("✅ 盤面を更新しました。", timeout=180000)
+            expect(field("clock-status")).to_contain_text("時計は停止中")
+            expect(field("clock-start")).to_be_enabled()
+            page.evaluate("Object.assign(boardDeadlineTest,{time:0,reads:[],starts:0,late:[],release:null})")
+            field("clock-start").click()
+            assert page.evaluate("boardDeadlineTest.timers.size===1&&boardDeadlineTest.starts===1")
+        def save():
+            with page.expect_download() as download:
+                field("save").click()
+            return parse_toon(Path(download.value.path()).read_text())
+        for t in (999, 1000, 1010):
+            start()
+            page.evaluate("(t)=>boardDeadlineTest.time=t",t)
+            field("turn").click()
+            if t==999:
+                expect(field("turn")).to_contain_text("黒の手番")
+                field("turn").dispatch_event("click", {"detail": 2})
+                field("turn").dispatch_event("click", {"detail": 0})
+                expect(field("turn")).to_contain_text("黒の手番")
+                assert page.evaluate("boardDeadlineTest.timers.size===1&&boardDeadlineTest.starts===2")
+                record=save()
+                assert record["clock"]["white_ms"]==1 and record["clock"]["black_ms"]==60000
+                assert "ended" not in record
+            else:
+                expect(field("clock-status")).to_contain_text("持ち時間がなくなった")
+                page.evaluate("boardDeadlineTest.late.forEach(fn=>fn())")
+                expect(field("turn")).to_contain_text("白の手番")
+                assert page.evaluate("boardDeadlineTest.timers.size===0&&boardDeadlineTest.starts===1")
+                record=save()
+                assert record["ended"] and record["clock"]["white_ms"]==0 and record["clock"]["black_ms"]==60000
+            assert record["board"]==initial["board"]
+        # The physical click handler can cross the exact deadline while reading time.
+        # Freeze only its first sample, 999 ms; every later clock read is 1000 ms.
+        start()
+        page.evaluate("""() => {boardDeadlineTest.time=1000;boardDeadlineTest.reads=[999];document.querySelector("#model-board-turn").click();}""")
+        expect(field("turn")).to_contain_text("黒の手番")
+        assert save()["clock"]["white_ms"]==1
+        # Hold one real worker request, then release it after the outgoing clock expires.
+        start()
+        field("from").select_option("white-6-0")
+        field("to").select_option("5,0")
+        page.evaluate("boardDeadlineTest.time=900;boardDeadlineTest.holdAct=true")
+        field("move").click()
+        page.wait_for_function("typeof boardDeadlineTest.release==='function'")
+        page.evaluate("boardDeadlineTest.time=1000;boardDeadlineTest.release()")
+        expect(field("clock-status")).to_contain_text("持ち時間がなくなった",timeout=30000)
+        expect(field("save")).to_be_enabled()
+        expect(field("status")).not_to_have_text("✅ 盤面を更新しました。")
+        record=save()
+        assert record["ended"] and record["clock"]["white_ms"]==0 and record["board"]==initial["board"]
+        # The ordinary view exit pauses the clock; a delayed request cannot mutate it.
+        start()
+        field("from").select_option("white-6-0")
+        field("to").select_option("5,0")
+        page.evaluate("boardDeadlineTest.time=300;boardDeadlineTest.holdAct=true")
+        field("move").click()
+        page.wait_for_function("typeof boardDeadlineTest.release==='function'")
+        page.evaluate("location.hash='home'")
+        page.wait_for_function("uiViews.current==='home'")
+        page.evaluate("boardDeadlineTest.time=10000;boardDeadlineTest.release()")
+        page.evaluate("location.hash='model-studio'")
+        page.wait_for_function("uiViews.current==='model-studio'")
+        if page.locator("#model-board").get_attribute("open") is None:
+            page.locator("#model-board summary").click()
+        expect(field("clock-status")).to_contain_text("時計は停止中")
+        expect(field("turn")).to_be_disabled()
+        assert page.evaluate("boardDeadlineTest.timers.size===0")
+        record=save()
+        assert record["clock"]["white_ms"]==700 and record["board"]==initial["board"] and "ended" not in record
+        assert not errors
