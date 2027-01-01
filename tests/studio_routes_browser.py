@@ -3571,7 +3571,7 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         def hand(at, shut=False, other=None, other_shut=False):
             """The hand, with the mark at ``at`` of the view (the picture's middle 70% covers it), for a few samples; ``other`` is the right hand's place."""
             place = lambda at, shut, side: dict(x=(at[0] - .5) * .7 + .5, y=(at[1] - .5) * .7 + .5, shut=shut, side=side)
-            page.evaluate("hands => { palm = hands; }", [place(at, shut, "Left"), *([place(other, other_shut, "Right")] if other else [])])
+            page.evaluate("hands => { palm = hands; }", [*([place(at, shut, "Left")] if at is not None else []), *([place(other, other_shut, "Right")] if other is not None else [])])
             count = page.evaluate("finder.times.length")
             page.wait_for_function("count => finder.times.length >= count + 4", arg=count)
             cam.snap()
@@ -3643,8 +3643,22 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         page.evaluate("document.querySelector('#model-undo').click()")
         assert pose()["pose"] == moved["pose"]
 
-        # 🫥 gone while it holds: after a moment the solid is where it was
+        # A sole, nearby foreign open hand must not release the held object.
         here = solid()
+        foreign = [here[0] - .12, here[1]]
+        carry(here, foreign)
+        expect(dot).to_have_attribute("data-holding", "")
+        hand(None, other=foreign)
+        expect(dot).to_be_hidden()
+        expect(second).to_be_visible()
+        page.wait_for_timeout(600)
+        assert pose()["pose"] == moved["pose"] and pose()["shape"] == moved["shape"]
+        assert math.dist(solid(), here) < .02
+        assert view.evaluate(WAS_JS) == [] and page.locator("#model-stage .ui-model-was").count() == 0
+        page.evaluate("palm = null")
+        page.wait_for_timeout(400)
+
+        # 🫥 gone while it holds: after a moment the solid is where it was
         carry(here, [here[0] - .2, here[1]])
         page.evaluate("palm = null")
         expect(dot).to_be_hidden()
