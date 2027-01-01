@@ -3242,12 +3242,13 @@ FLICK_JS = """(el, [x, y, dx, dy, ms, kind]) => { const at = n => ({bubbles: tru
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
-@pytest.mark.parametrize("width", [390, 1280])
-def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
+@pytest.mark.parametrize("width", [320, 390, 1280])
+@pytest.mark.parametrize("theme", ["github-like", "terminal"])
+def test_model_studio_a_room_is_rearranged(molecule_chromium, width, theme):
     """🏠 The same desk with walls and furniture: a finger (390, real touches) or a mouse (1280, where motion is reduced) pushes a piece against a wall, flicks another across
     the floor, and without dragging two taps or the arrow keys place and exchange; squares are kept, ↩️ goes back, a reload and a file have the same room.
     Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-room-kit-<width>-<UTC>.gif."""
-    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    origin, touch = os.environ["STUDIO_ORIGIN"], width < 500
     with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch, reduced_motion="no-preference" if touch else "reduce") as context:
         page = context.new_page()
         errors = []
@@ -3256,6 +3257,11 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
         page.goto(f"{origin}/tools/#model-studio")
         status, view, stage, pose = (page.locator("#model-" + name) for name in ("status", "view", "stage", "pose-summary"))
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        settings.locator("> summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        settings.locator("> summary").click()
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
         before = workspace_record(page)
         cam, cdp = gif_recorder.GifCamera(page), context.new_cdp_session(page) if touch else None
 
@@ -3328,9 +3334,11 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
         assert place("座卓")[1] > -.6 and tidy() == []
         page.locator("#model-undo").click()
         assert place("座卓") == [-.2, -1.2, 0]   # one flick, one step back
-        # Grid fit only at rest; the swept path and the optional final square are both safe.
+        # Grid fit only at rest; toggling it must keep every room shape ID and transform unchanged.
+        before_grid = workspace_record(page)
         page.locator("#model-grid").click()
         expect(page.locator("#model-grid")).to_have_attribute("aria-pressed", "true")
+        assert workspace_record(page) == {**before_grid, "grid": True}
         flick_table()
         expect(status).to_have_text("💨 滑って止まりました。")
         page.wait_for_timeout(1200)
@@ -3339,6 +3347,7 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
         assert place("座卓") == [-.2, -1.2, 0]
         expect(page.locator("#model-grid")).to_have_attribute("aria-pressed", "true")
         page.locator("#model-grid").click()
+        assert workspace_record(page) == before_grid
         # 👆 two taps and no dragging: another object changes places, an empty spot takes it
         tap(on_pad(*place("ベッド")[:2]))
         expect(pose).to_contain_text("ベッド")
@@ -3365,10 +3374,13 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
         expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
         assert place("椅子")[:2] == [pytest.approx(.4, abs=.05), pytest.approx(.3, abs=.05)]
         # 🧩 squares, and ⌨️ one square at a time with the piece still in focus
+        free_record = workspace_record(page)
         page.locator("#model-grid").click()
+        assert workspace_record(page) == {**free_record, "grid": True}
         expect(page.locator("#model-grid")).to_have_attribute("aria-pressed", "true")
         press(line(on_pad(*place("椅子")[:2]), on_pad(1.33, .47)))
         assert place("椅子")[:2] == [1.4, .4]
+        assert [(row["id"], row["shape"]) for row in workspace_record(page)["objects"]] == [(row["id"], row["shape"]) for row in free_record["objects"]]
         chair = stage.locator(f"[data-model-obj='{pieces()['椅子']['id']}']")
         chair.focus()
         page.keyboard.press("ArrowLeft")
@@ -4885,6 +4897,91 @@ def test_workshop_draws_with_scoped_common_input_history(molecule_chromium, widt
         page.evaluate("location.hash='home'")
         expect(pin).to_have_attribute('aria-pressed', 'false')
         expect(control('hold')).to_be_disabled(); expect(control('restore')).to_be_disabled()
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("delivery", ["delayed", "failure", "warm"])
+def test_workshop_draws_quiz_preset_without_waiting_for_history(molecule_chromium, width, delivery):
+    """Optional history never delays an authored preset or overwrites a newer native edit."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 800}, accept_downloads=True) as context:
+        page = context.new_page()
+        pending, errors = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        route_pattern = "**/vendor/pswb/js/input.js"
+        if delivery != "warm":
+            page.route(route_pattern, lambda route: pending.append(route))
+        page.goto(f"{origin}/tools/#simulation", wait_until="domcontentloaded")
+        card = page.locator('[data-sim="oral-dose"]')
+        number = card.locator('input[type=number][data-param="T"]')
+        slider = card.locator('input[type=range][data-param="T"]')
+        control = lambda key: _history_action(page, key)
+        if delivery == "warm":
+            choose_library(page, "simulation-case", "oral-dose")
+            expect(control("hold")).to_be_enabled(timeout=30000)
+            number.fill("7"); number.blur()
+        else:
+            expect(page.locator('[data-sim="heat"] input[type=number][data-param="T0"]')).to_be_visible()
+        choose_library(page, "simulation-case", "pharmacist-exam-quiz")
+        questions = page.locator('[data-library-case="pharmacist-exam-quiz"] .ui-quiz-card')
+        first = questions.first
+        first.locator("[data-quiz-number]").fill("2")
+        first.locator("[data-quiz-submit]").click()
+        expect(first.locator("[data-quiz-feedback]")).to_have_text("正解")
+        first.locator("[data-quiz-submit]").click()
+        question = questions.nth(1)
+        question.locator("fieldset input[type=radio]").nth(2).check()
+        question.locator("[data-quiz-submit]").click()
+        expect(question.locator("[data-quiz-feedback]")).to_have_text("正解")
+        button = page.locator('[data-quiz-open-case="oral-dose"]').first
+        assert json.loads(button.get_attribute("data-quiz-open-params"))["T"] == 8
+        page.evaluate("""() => {
+            window.quizScrolls=0;
+            const original=Element.prototype.scrollIntoView;
+            Element.prototype.scrollIntoView=function(...args) {
+                if(this.matches('[data-library-of][data-library-case="oral-dose"]')) window.quizScrolls++;
+                return original.apply(this,args);
+            };
+        }""")
+        button.click()
+        expect(page.locator("#simulation-case")).to_have_value("oral-dose")
+        immediate = number.input_value()
+        scrolls = page.evaluate("window.quizScrolls")
+        if delivery != "warm":
+            assert len(pending)==1
+            number.fill("7"); number.blur()
+            expect(slider).to_have_value("7")
+            held=pending.pop()
+            if delivery == "failure":
+                held.abort()
+            else:
+                held.continue_()
+            page.unroute(route_pattern)
+            if delivery == "delayed":
+                expect(control("hold")).to_be_enabled(timeout=30000)
+            page.wait_for_function("""() => document.querySelector('[data-sim="oral-dose"]').pocket?.shown?.T === 7""", timeout=90000)
+            expect(number).to_have_value("7"); expect(slider).to_have_value("7")
+            assert page.evaluate("window.quizScrolls") == scrolls
+        else:
+            expect(control("undo")).to_be_enabled()
+            control("undo").click()
+            expect(number).to_have_value("7"); expect(slider).to_have_value("7")
+            control("redo").click()
+            expect(number).to_have_value("8"); expect(slider).to_have_value("8")
+            page.wait_for_function("""() => document.querySelector('[data-sim="oral-dose"]').pocket?.shown?.T === 8""", timeout=90000)
+            with page.expect_download(timeout=60000) as downloaded:
+                card.locator("[data-csv]").evaluate("el=>el.click()")
+            assert downloaded.value.suggested_filename == "oral-dose.csv"
+            table = Path(downloaded.value.path()).read_text(encoding="utf-8-sig")
+            assert len(table.splitlines()) == 242 and '血中濃度 (mg/L)' in table.splitlines()[0]
+        assert immediate == "8" and scrolls == 1, (immediate, scrolls)
+        card.locator("[data-reset]").click()
+        expect(number).to_have_value("6"); expect(slider).to_have_value("6")
+        if delivery != "failure":
+            control("undo").click()
+            expect(number).to_have_value("8" if delivery == "warm" else "7")
         assert not errors, errors
 
 
@@ -11050,6 +11147,28 @@ def test_model_studio_manual_board_uses_provider_and_keeps_mesh(molecule_chromiu
         expect(board.locator("text[data-grid-cell-glyph]")).to_have_count(31)
         assert page.locator("#model-source").input_value() == mesh
         assert page.locator("#model-pose-summary").inner_text() == pose
+        # The discrete manual-board/1 record is intentionally not a model-workspace/1 mesh conversion.
+        # In the same host, drawing and modifying a furnished workspace cannot mutate its separate manual board.
+        page.locator("#model-furnish").click()
+        expect(page.locator("#model-status")).to_contain_text("家具を並べました")
+        free_room=workspace_record(page)
+        assert free_room["schema"]=="model-workspace/1" and len(free_room["objects"])==8
+        page.locator("#model-grid").click()
+        gridded={**free_room,"grid":True}
+        assert workspace_record(page)==gridded
+        click(6,1); click(4,1)
+        expect(status).to_have_text("✅ 盤面を更新しました。")
+        expect(cell(4,1)).to_have_attribute("data-grid-value","7")
+        assert workspace_record(page)==gridded
+        with page.expect_download() as board_before:
+            page.locator("#model-board-save").click()
+        before_grid_change=Path(board_before.value.path()).read_bytes()
+        assert b"schema: manual-board/1" in before_grid_change
+        page.locator("#model-grid").click()
+        assert workspace_record(page)==free_room
+        with page.expect_download() as board_after:
+            page.locator("#model-board-save").click()
+        assert Path(board_after.value.path()).read_bytes()==before_grid_change
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors
 

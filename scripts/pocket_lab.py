@@ -809,15 +809,12 @@ for (const card of cards) {
   });
 }
 // 📝 A question's 開く goes to its topic with the question's own numbers in it.
-for (const button of root.closest("main").querySelectorAll("[data-quiz-open-case]")) button.addEventListener("click", async () => {
+for (const button of root.closest("main").querySelectorAll("[data-quiz-open-case]")) button.addEventListener("click", () => {
   const card = cards.find(card => card.dataset.sim === button.dataset.quizOpenCase), given = JSON.parse(button.dataset.quizOpenParams);
   chooseExperiment(button.dataset.quizOpenCase);
-  if (card && Object.keys(given).length) {
-    await new Promise(resolve => setTimeout(resolve));
-    await ensureHistory(card);
-    if (!card.isConnected || picker.value !== card.dataset.sim) return;
-    put(card, given); commitHistory(card); run(card);
-  }
+  // Apply immediately. If optional history is still loading, it starts from
+  // the latest native values when bound, never replays this older intent.
+  if (card && Object.keys(given).length) { put(card, given); commitHistory(card); run(card); }
   document.querySelector(`[data-library-of][data-library-case="${button.dataset.quizOpenCase}"]`).scrollIntoView();
 });
 const current = () => cards.filter(card => card.dataset.sim === picker.value);
