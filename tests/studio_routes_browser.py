@@ -3348,7 +3348,8 @@ def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
             return {row["label"].split(" ", 1)[1]: row for row in workspace_record(page)["objects"]}
 
         def carry(*spots):
-            stage.scroll_into_view_if_needed()
+            stage.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")   # clear of the bar at the foot of the page
+            page.wait_for_timeout(200)
             box = stage.bounding_box()
             path = [(box["x"] + (x * 14 + 10) / 20 * box["width"], box["y"] + (10 - y * 14) / 20 * box["height"]) for x, y in spots]   # half a metre to the wall
             for n, (x, y) in enumerate(path):
@@ -3376,10 +3377,10 @@ def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
         fire.click()
         expect(fire).to_have_text("🔥 火を消す")
         # 🥄 the spoon goes round in the pan, and what is in it with the spoon
-        before = pieces()["トマト"]["pose"]["position"]
+        before = pieces()["卵"]["pose"]["position"]   # the tomato, first in, lies in the middle
         x, y, _ = pieces()["木べら"]["pose"]["position"]
         carry((x, y), (.2, .1), *[(.05 + .07 * math.cos(math.radians(a)), .1 + .07 * math.sin(math.radians(a))) for a in range(0, 361, 30)])
-        assert math.dist(before, pieces()["トマト"]["pose"]["position"]) > .01
+        assert math.dist(before, pieces()["卵"]["pose"]["position"]) > .01
         page.locator("#model-stir").click()
         expect(cooked).to_have_text("🍽️ 🍳 トマトと卵の炒めもののできあがり", timeout=30000)
         expect(fire).to_have_attribute("aria-pressed", "false")
