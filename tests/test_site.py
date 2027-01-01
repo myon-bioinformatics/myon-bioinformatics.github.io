@@ -2908,11 +2908,15 @@ def test_simplex_cells_names_the_provider_and_adds_only_the_screens_own_parts():
         # 🧮 | 🌡️ the table and the figure share one row; the settings fold (closed) under them, then the downloads
         assert panel.index('id="data-table"') < panel.index('id="view"') < panel.index('id="heatmap-form"') < panel.index('id="downloads"')
         assert '<details id="heatmap-settings"><summary><h2 id="input-heading">🌈 データ入力と配色</h2></summary>' in panel
-        assert '<option value="cividis" selected>' in panel and 'id="palette" data-ui-draft="colours"' in panel
+        assert '<option value="cividis" selected>' in panel and 'id="palette" data-table-field="colours"' in panel
+        assert panel.count('id="table-tabs"') == panel.count('id="table-page-view"') == 1
+        assert panel.count('tablesDraft.dataset.uiDraft = "tables"') == 1 and 'data-ui-draft="source"' not in panel
+        assert 'id="table-pages-storage" hidden><input type="hidden" id="table-pages-draft"' in panel
+        assert 'role="status" aria-live="polite"' in panel and 'id="table-pages-warning"' in panel
         assert 'テーマ <select' not in panel and '&quot;=A1*3&quot;' in panel   # 🎨 ⚙️ has the one colour picker; opened on 数式の例
         assert '{"B1": 6.0, "C2": 17.0}' in panel                                      # 🐍 worked out at build time: no wait on opening
         assert 'main:has(#export-axes:checked) #legend{display:none!important}' in panel   # 🏷️ one legend, not two
-        assert 'scope: "dragowing-heatmap/2"' in panel
+        assert 'const scope = "dragowing-heatmap/2"' in panel and 'ui.bindDrafts(storeRoot, { scope })' in panel
         assert 'data-chrome-io="📊 Excel"' in panel
         body = panel[:panel.index('id="simplex-cells-manual"')] if 'id="simplex-cells-manual"' in panel else panel
         assert 'Tab で右へ、Enter で下へ移動' not in body and '例: <code>' not in body   # ❓ the manual says it, the table keeps its controls

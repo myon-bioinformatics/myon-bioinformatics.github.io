@@ -1170,6 +1170,131 @@ def test_long_workshop_intro_discloses_one_source(staged_chromium, request, widt
             assert page.evaluate("!CSS.highlights.has('pswb-read-sentence')")
 
 
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the pinned staged DRAgoWing table route")
+@pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["terminal", "github-like"])
+def test_table_artifact_tabs_keep_selected_data_views_and_conflict(engine, playwright, width, theme):
+    """The provider's native table deck travels through the existing Portfolio shell, not another data model."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    own = {"channel": "chromium"} if engine == "chromium" else {}
+    if engine == "chromium" and os.environ.get("STUDIO_CHROME"):
+        own = {"executable_path": os.environ["STUDIO_CHROME"]}
+    key = "dragowing-heatmap/2:tables"
+    with getattr(playwright, engine).launch(**own) as browser:
+        with browser.new_context(viewport={"width": width, "height": 900}, has_touch=width < 500, accept_downloads=True) as context:
+            visits = 0
+            def open_table(own_context=context):
+                nonlocal visits
+                visits += 1
+                page = own_context.new_page()
+                # Distinct navigation URLs isolate the storage test from HTTP
+                # cache revalidation while keeping the same origin and hash.
+                response = page.goto(f"{origin}/tools/?table-regression-visit={visits}#simplex-cells")
+                assert response is not None and response.ok, f"Table navigation HTTP {response.status if response else 'no response'}"
+                assert page.evaluate("location.origin") == origin and page.evaluate("location.hash") == "#simplex-cells"
+                panel = page.locator("#simplex-cells")
+                expect(panel).to_have_attribute("data-ui-view-ran", "", timeout=30000)
+                # A restored raw-only tab deliberately hides the heatmap, but
+                # the one renderer must still have produced its SVG and data.
+                expect(panel.locator("#view svg")).to_have_count(1, timeout=30000)
+                assert page.evaluate("document.querySelector('#table-pages-draft').pswbBackupDraft.key") == key
+                assert page.evaluate("localStorage.getItem('pswb-drafts:tables')") is None
+                return page, panel
+            def tab(panel, n):
+                return panel.locator(f'[data-ui-artifact-tab="table-{n}"]')
+            def csv(panel):
+                return panel.locator('a[download="heatmap.csv"]').evaluate("async a => (await fetch(a.href)).text()")
+            def put(panel, value):
+                panel.locator("#source").evaluate("""(source, value) => {
+                    source.value = JSON.stringify([[value]]);
+                    source.dispatchEvent(new Event("input", {bubbles:true}));
+                    source.closest("main").querySelector("#heatmap-form").requestSubmit();
+                }""", value)
+            def saved(page):
+                return page.evaluate("key=>JSON.parse(localStorage.getItem(key))", key)
+            def unfold_backup(page):
+                menu = page.locator('.ui-chrome [data-menu="settings"]')
+                if not menu.evaluate("el=>el.open"):
+                    menu.locator(":scope > summary").click()
+                spell = menu.locator(".ui-chrome-spell")
+                if not spell.evaluate("el=>el.open"):
+                    spell.locator(":scope > summary").click()
+                return spell
+            a, panel = open_table()
+            settings = a.locator('.ui-chrome [data-menu="settings"]')
+            settings.locator(":scope > summary").click()
+            settings.locator("[data-ui-theme-switch]").select_option(theme)
+            settings.locator(":scope > summary").click()
+            expect(a.locator("body")).to_have_attribute("data-ui-theme", theme)
+            original = panel.locator("#source").input_value()
+            assert "=A1*3" in original and "=SUM(A1:B2)" in original
+            expect(panel.locator("#view svg")).to_be_visible()
+            first_csv = csv(panel)
+            assert "6" in first_csv and "17" in first_csv
+            panel.locator("#table-page-view").select_option("raw")
+            expect(panel.locator("#table-details")).to_be_visible()
+            expect(panel.locator(".hm-view-scroll")).to_be_hidden()
+            panel.locator("[data-ui-artifact-add]").click()
+            expect(tab(panel, 2)).to_have_attribute("aria-current", "page")
+            put(panel, 22)
+            panel.locator("#table-page-view").select_option("heatmap")
+            expect(panel.locator("#table-details")).to_be_hidden()
+            expect(panel.locator(".hm-view-scroll")).to_be_visible()
+            second_csv = csv(panel)
+            assert "22" in second_csv and second_csv != first_csv
+            tab(panel, 2).press("ArrowLeft")
+            expect(tab(panel, 1)).to_have_attribute("aria-current", "page")
+            assert panel.locator("#source").input_value() == original and csv(panel) == first_csv
+            assert panel.locator("#table-page-view").input_value() == "raw"
+            assert a.evaluate("key=>document.dispatchEvent(new CustomEvent('pswb-before-backup',{cancelable:true,detail:{keys:[key]}}))", key)
+            # The actual site backup includes the one canonical table key and
+            # restores both sources/views in an independent browser context.
+            spell = unfold_backup(a)
+            with a.expect_download() as downloaded:
+                spell.locator('[data-spell="file"]').click()
+            backup = downloaded.value.path().read_bytes()
+            backup_state = json.loads(backup)["state"]["📜"]
+            assert json.loads(backup_state[key]) == saved(a)
+            assert "pswb-drafts:tables" not in backup_state
+            with browser.new_context(viewport={"width":width,"height":900}) as restored_context:
+                restored, restored_panel = open_table(restored_context)
+                target = unfold_backup(restored)
+                target.locator("[data-spell-file]").set_input_files({"name":"tables.json","mimeType":"application/json","buffer":backup})
+                expect(target.locator("[data-spell-said]")).to_contain_text("→ 🔮")
+                with restored.expect_navigation():
+                    target.locator('[data-spell="cast"]').click()
+                expect(tab(restored_panel,2)).to_be_visible(timeout=30000)
+                assert saved(restored) == saved(a)
+                assert restored_panel.locator("#table-page-view").input_value() == "raw"
+                tab(restored_panel,2).click()
+                assert restored_panel.locator("#table-page-view").input_value() == "heatmap"
+                assert csv(restored_panel) == second_csv
+            b, stale = open_table()
+            assert saved(b) == saved(a) and stale.locator("#table-page-view").input_value() == "raw"
+            put(panel, 111)
+            keep = saved(a)
+            tab(stale, 2).click()
+            put(stale, 222)
+            expect(stale.locator("#table-pages-warning")).to_be_visible()
+            assert "別の画面" in stale.locator("#table-pages-warning").inner_text()
+            assert "222" in csv(stale) and saved(b) == keep
+            assert b.evaluate("()=>document.dispatchEvent(new CustomEvent('pswb-before-backup',{cancelable:true,detail:{keys:['pswb-drafts:other']}}))")
+            assert not b.evaluate("key=>document.dispatchEvent(new CustomEvent('pswb-before-backup',{cancelable:true,detail:{keys:[key]}}))", key)
+            stale_spell = unfold_backup(b)
+            stale_downloads = []
+            b.on("download", lambda download: stale_downloads.append(download))
+            stale_spell.locator('[data-spell="file"]').click()
+            expect(stale_spell.locator("[data-spell-said]")).to_contain_text("⚠️")
+            assert not stale_downloads and saved(b) == keep
+            c, final = open_table()
+            assert saved(c) == keep and "111" in csv(final)
+            tab(final, 2).click()
+            assert "22" in csv(final) and "222" not in csv(final)
+            assert final.locator("#table-page-view").input_value() == "heatmap"
+            assert a.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
 @pytest.mark.parametrize("width", [320, 1280])
 @pytest.mark.parametrize("theme", ["terminal", "github-like"])
 def test_workshop_draws_round_face_header_preference(staged_chromium, request, width, theme):
