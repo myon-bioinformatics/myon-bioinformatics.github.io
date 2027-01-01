@@ -123,6 +123,9 @@ const root=document.getElementById("model-board");
 const cfg=JSON.parse(root.querySelector("[data-board-config]").textContent),w=cfg.words;
 const $=id=>root.querySelector("#model-board-"+id), controls=[...root.querySelectorAll("[data-board-control]")];
 const cards=root.querySelector("#model-card-match"), cardEl=id=>cards.querySelector("#model-card-"+id);
+const tabs=root.querySelector(":scope > [data-ui-tabs]"), tabInputs=[...tabs.querySelectorAll(".ui-tab-input")];
+const activeTab=index=>root.open&&root.isConnected&&!document.hidden&&!root.closest("[data-ui-view]")?.hidden&&tabInputs[index].checked;
+const boardActive=()=>activeTab(0), cardActive=()=>activeTab(1);
 let record=cfg.initial, selected=null, room, busy=false, generation=0;
 let cardRecord=null,cardView=null,cardSelected=null,cardRevealed=false,cardEpoch=0;
 const cell=(r,c)=>record.board.placements.find(p=>p.row===r&&p.column===c);
@@ -166,16 +169,17 @@ function renderClockTimes(){
 }
 function refreshClock(){
   const now=snapshot(),timed=!!now.clock,running=clock.running,ended=!!now.ended;
-  const blocked=ended||(timed&&!running);
-  $("clock-minutes").disabled=busy||timed||ended;
-  $("clock-start").disabled=busy||ended||(!running&&document.hidden);
+  const inactive=!boardActive(),blocked=inactive||ended||(timed&&!running);
+  $("clock-minutes").disabled=busy||inactive||timed||ended;
+  $("clock-start").disabled=busy||inactive||ended;
   $("clock-start").textContent=running?w.board_clock_pause:timed?w.board_clock_resume:w.board_clock_start;
-  $("finish").disabled=busy||ended;
+  $("finish").disabled=busy||inactive||ended;
   for(const id of ["from","to","move","swap","replace","cancel","turn"])$(id).disabled=busy||blocked;
+  for(const id of ["save","open","file"])$(id).disabled=busy||inactive;
   renderClockTimes();
 }
 function startClock(){
-  if(busy||record.ended||document.hidden||!root.open||root.closest("[data-ui-view]")?.hidden)return;
+  if(busy||record.ended||!boardActive())return;
   if(clock.running){pauseClock();return;}
   if(!record.clock){
     const minutes=Number($("clock-minutes").value);
@@ -187,11 +191,11 @@ function startClock(){
 }
 $("clock-start").onclick=startClock;
 $("finish").onclick=()=>{
-  if(busy||record.ended)return;
+  if(busy||record.ended||!boardActive())return;
   pauseClock();if(record.ended)return;record={...record,ended:true};selected=null;mark();
   $("clock-status").textContent=w.board_clock_finished;refreshClock();
 };
-document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseClock();else refreshClock();});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){pauseClock();concealCards();}else{refreshClock();renderCards();}});
 $("turn").addEventListener("keydown",event=>{if(event.repeat&&(event.key==="Enter"||event.key===" "))event.preventDefault();});
 function paint(got){record=got.record;$("view").innerHTML=got.svg;selected=null;repaint();refreshClock();}
 function paintMove(got){
@@ -205,15 +209,23 @@ function paintRestore(got){
   $("clock-status").textContent=record.ended?w.board_clock_finished:record.clock?w.board_clock_paused:"";
 }
 async function ask(fn,args,done,feedback={report:status,pending:w.board_pending,ready:w.board_ready,error:w.board_error}){if(busy)return;const mine=++generation;busy=true;controls.forEach(c=>c.disabled=true);renderCards();feedback.report(feedback.pending);try{room??=pythonRoom({runtime:cfg.pyodide,sources:cfg.sources,module:"makimono_pyodide"});if(!room.ready)await room.boot();if(mine!==generation)return;const got=JSON.parse(await room.call("invoke_json",["board_studio",fn,JSON.stringify({args})]));if(mine!==generation)return;if(done(got)!==false)feedback.report(feedback.ready);}catch(error){if(mine===generation)feedback.report(feedback.error);}finally{if(mine===generation){busy=false;controls.forEach(c=>c.disabled=false);refreshClock();renderCards();feedback.settled?.();}}}
-function leave(){pauseClock();generation++;if(room){room.close();room=undefined;}busy=false;controls.forEach(c=>c.disabled=false);status("");refreshClock();concealCards();}
-for(const event of ["ui-chrome-view","ui-view-loading"])document.addEventListener(event,ev=>{if(ev.detail?.name&&ev.detail.name!=="model-studio")leave();});addEventListener("pagehide",leave);root.addEventListener("toggle",()=>{if(!root.open)leave();});
-function action(op){clock.tick();if(busy||record.ended||(record.clock&&!clock.running)||!selected)return;const [r,c]=$("to").value.split(",").map(Number);ask("act",[record,op,selected,r,c,cell(r,c)?.id||null],paintMove);}
+function leave(){pauseClock();generation++;if(room){room.close();room=undefined;}busy=false;controls.forEach(c=>c.disabled=false);selected=null;mark();status("");refreshClock();concealCards();}
+// Native checked state is the sole tab selection. The existing leave path invalidates pending results,
+// settles the clock, clears board selection and conceals card hands before another subtool can act.
+tabs.addEventListener("change",event=>{if(tabInputs.includes(event.target))leave();});
+for(const event of ["ui-chrome-view","ui-view-loading"])document.addEventListener(event,ev=>{
+  if(ev.detail?.name&&ev.detail.name!=="model-studio")leave();
+  else if(ev.detail?.name==="model-studio"){refreshClock();renderCards();}
+});
+addEventListener("pagehide",leave);
+root.addEventListener("toggle",()=>{if(!root.open)leave();else{refreshClock();renderCards();}});
+function action(op){if(!boardActive())return;clock.tick();if(busy||record.ended||(record.clock&&!clock.running)||!selected)return;const [r,c]=$("to").value.split(",").map(Number);ask("act",[record,op,selected,r,c,cell(r,c)?.id||null],paintMove);}
 for(let r=0;r<8;r++)for(let c=0;c<8;c++)$("to").add(new Option(`${r+1},${c+1}`,`${r},${c}`));
-$("view").addEventListener("click",event=>{clock.tick();if(busy||record.ended||(record.clock&&!clock.running))return;const hit=event.target.closest("rect[data-grid-row]");if(!hit)return;const r=+hit.dataset.gridRow,c=+hit.dataset.gridColumn,p=cell(r,c);$("to").value=`${r},${c}`;if(!selected){selected=p?.id||null;mark();return;}if(p){if(p.id===selected){selected=null;mark();}else status(w.board_occupied);return;}action("move");});
-$("from").onchange=()=>{if(record.ended||(record.clock&&!clock.running))return;selected=$("from").value||null;mark();};
+$("view").addEventListener("click",event=>{if(!boardActive())return;clock.tick();if(busy||record.ended||(record.clock&&!clock.running))return;const hit=event.target.closest("rect[data-grid-row]");if(!hit)return;const r=+hit.dataset.gridRow,c=+hit.dataset.gridColumn,p=cell(r,c);$("to").value=`${r},${c}`;if(!selected){selected=p?.id||null;mark();return;}if(p){if(p.id===selected){selected=null;mark();}else status(w.board_occupied);return;}action("move");});
+$("from").onchange=()=>{if(!boardActive()||busy||record.ended||(record.clock&&!clock.running))return;selected=$("from").value||null;mark();};
 for(const op of ["move","swap","replace"])$(op).onclick=()=>action(op);
-$("cancel").onclick=()=>{if(busy)return;generation++;selected=null;mark();status("");};$("turn").onclick=event=>{
-  if(busy||record.ended||event.detail>1||(record.clock&&!clock.running))return;
+$("cancel").onclick=()=>{if(busy||!boardActive())return;generation++;selected=null;mark();status("");};$("turn").onclick=event=>{
+  if(busy||!boardActive()||record.ended||event.detail>1||(record.clock&&!clock.running))return;
   // Settle both sides against the one monotonic instant of the explicit press.
   // The shared clock still owns all deadlines and scheduling.
   handoffNow=performance.now();
@@ -229,15 +241,15 @@ $("cancel").onclick=()=>{if(busy)return;generation++;selected=null;mark();status
     selected=null;mark();turn();status("");refreshClock();
   }finally{handoffNow=null;}
 };
-$("save").onclick=()=>{clock.tick();ask("save",[snapshot()],text=>downloadText("board.toon",text,"text/plain;charset=utf-8"));};
-$("open").onclick=()=>{if(!busy)$("file").click();};
-$("file").onchange=async()=>{const file=$("file").files[0];$("file").value="";if(!file||busy)return;if(file.size>65536||!file.name.toLowerCase().endsWith(".toon"))return status(w.board_error);pauseClock();const mine=++generation;try{const text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());if(mine===generation&&!busy)ask("restore",[text],paintRestore);}catch(error){if(mine===generation)status(w.board_error);}};
+$("save").onclick=()=>{if(!boardActive())return;clock.tick();ask("save",[snapshot()],text=>downloadText("board.toon",text,"text/plain;charset=utf-8"));};
+$("open").onclick=()=>{if(!busy&&boardActive())$("file").click();};
+$("file").onchange=async()=>{const file=$("file").files[0];$("file").value="";if(!file||busy||!boardActive())return;if(file.size>65536||!file.name.toLowerCase().endsWith(".toon"))return status(w.board_error);pauseClock();const mine=++generation;try{const text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());if(mine===generation&&!busy&&boardActive())ask("restore",[text],paintRestore);}catch(error){if(mine===generation)status(w.board_error);}};
 const cardStatus=text=>{cardEl("status").textContent=text;};
 const colorName=color=>w["card_color_"+color];
 const cardName=row=>row.action==="wild"?w.card_action_wild:colorName(row.color)+" "+(row.action?w["card_action_"+row.action.replace("-","_")]:row.number);
 const gameText=(text,values)=>Object.entries(values).reduce((out,[key,val])=>out.replace("{"+key+"}",val),text);
 function renderCards(){
-  const view=cardView,shown=!!view&&cardRevealed&&view.phase==="play"&&root.open;
+  const view=cardView,active=cardActive(),shown=!!view&&cardRevealed&&view.phase==="play"&&active;
   const hand=cardEl("hand"),focused=hand.contains(document.activeElement)?document.activeElement.dataset.cardId:null;
   hand.replaceChildren();
   const top=view?cardName(view.discard)+(view.wild_color?" · "+gameText(w.card_chosen_color,{color:colorName(view.wild_color)}):""):"";
@@ -249,15 +261,15 @@ function renderCards(){
     button.textContent=cardName(card);button.dataset.cardId=card.id;
     if(card.color)button.dataset.cardColor=card.color;if(card.action)button.dataset.cardAction=card.action;
     button.dataset.playable=String(card.playable);button.setAttribute("aria-pressed",String(cardSelected===card.id));
-    button.disabled=busy;button.onclick=()=>{if(!busy){cardSelected=cardSelected===card.id?null:card.id;cardEl("color").value="";renderCards();}};hand.append(button);
+    button.disabled=busy;button.onclick=()=>{if(!busy&&cardActive()){cardSelected=cardSelected===card.id?null:card.id;cardEl("color").value="";renderCards();}};hand.append(button);
   }
   const selected=shown?view.hand.find(row=>row.id===cardSelected&&row.playable):null,wild=selected?.action==="wild",color=cardEl("color");
-  cardEl("color-label").hidden=!wild;if(!wild)color.value="";color.disabled=busy||!wild;
+  cardEl("color-label").hidden=!wild;if(!wild)color.value="";color.disabled=busy||!active||!wild;
   const able={new:!view||view.phase==="finished",reveal:!!view&&view.phase!=="finished"&&!shown,hide:shown,
     discard:!!selected&&(!wild||Boolean(color.value)),draw:shown&&view.can_draw,
     pass:shown&&view.can_pass,cancel:shown&&cardSelected!==null};
-  for(const [id,allowed] of Object.entries(able))cardEl(id).disabled=busy||!allowed;
-  cardEl("mode").disabled=busy||!able.new;
+  for(const [id,allowed] of Object.entries(able))cardEl(id).disabled=busy||!active||!allowed;
+  cardEl("mode").disabled=busy||!active||!able.new;
   if(shown&&!busy&&focused)focusCard(focused);
 }
 function focusCard(id){
@@ -268,17 +280,17 @@ function focusPublic(){
 }
 function concealCards(){++cardEpoch;cardSelected=null;cardRevealed=false;cardStatus("");renderCards();}
 function cardAction(op){
-  if(busy||cardEl(op).disabled)return;
+  if(busy||!cardActive()||cardEl(op).disabled)return;
   const source=cardEl(op),hadFocus=document.activeElement===source;
   if(op==="cancel"){const previous=cardSelected;cardSelected=null;renderCards();if(hadFocus)focusCard(previous);return;}
   if(op==="hide"){concealCards();if(hadFocus)focusPublic();return;}
-  const mine=++cardEpoch,report=text=>{if(mine===cardEpoch&&root.open)cardStatus(text);};
+  const mine=++cardEpoch,report=text=>{if(mine===cardEpoch&&cardActive())cardStatus(text);};
   let committed=false;
   ask("card_game",[cardRecord,op,op==="discard"?cardSelected:null,op==="new"?cardEl("mode").value:null,op==="discard"?cardEl("color").value||null:null],got=>{
-    if(mine!==cardEpoch||!root.open)return;
+    if(mine!==cardEpoch||!cardActive())return false;
     cardRecord=got.record;cardView=got.view;cardSelected=null;cardRevealed=got.view.phase==="play";committed=true;renderCards();
   },{report,pending:w.card_pending,ready:w.card_ready,error:w.card_error,settled:()=>{
-    if(!hadFocus||mine!==cardEpoch||!root.open||!root.isConnected||root.closest("[data-ui-view]")?.hidden||![source,document.body].includes(document.activeElement))return;
+    if(!hadFocus||mine!==cardEpoch||!cardActive()||![source,document.body].includes(document.activeElement))return;
     if(!committed){if(!source.disabled)source.focus({preventScroll:true});return;}
     if(cardRevealed)focusCard(cardView.hand[0]?.id);else focusPublic();
   }});
@@ -291,6 +303,7 @@ repaint();refreshClock();renderCards();'''
 def panel(words):
     from scripts.cli_support import rich_markdown as rich
     from pswlib.shared import script_json, module_script
+    from pswlib.page import tabs_html
     from scripts.chat import RUNTIME
     rooms = rich.room_bundles(python_sources(), ROOM)
     record = initial_record()
@@ -311,7 +324,7 @@ def panel(words):
                   '<div class="board-controls">'+''.join(card_button(key) for key in
                     ('new','reveal','hide','discard','draw','pass','cancel'))+'</div>'
                   '<p id="model-card-status" role="status" aria-live="polite"></p></section>')
-    body = (f'<details id="model-board"><summary>{e("board_title")}</summary><p>{e("board_note")}</p>'
+    board_panel = (f'<section id="model-board-match"><p>{e("board_note")}</p>'
             f'<div id="model-board-view">{shown(record)["svg"]}</div>'
             '<div class="board-controls">'+f'<button type="button" class="ui-button" data-board-control id="model-board-turn">{e("board_white")}</button>'
             + button('cancel') + button('finish') + button('save') + button('open') + '<input type="file" data-board-control id="model-board-file" accept=".toon" hidden></div>'
@@ -322,5 +335,8 @@ def panel(words):
             '<div class="board-controls">'+f'<label>{e("board_from")} <select id="model-board-from" class="ui-input" data-board-control></select></label>'
             +f'<label>{e("board_to")} <select id="model-board-to" class="ui-input" data-board-control></select></label>'
             +button('move')+button('swap')+button('replace')+'</div><p id="model-board-status" role="status" aria-live="polite"></p>'
-            +card_panel+f'<script type="application/json" data-board-config>{cfg}</script></details>')
+            +'</section>')
+    body = (f'<details id="model-board"><summary>{e("board_group_title")}</summary>'
+            + tabs_html([(words["board_title"], board_panel), (words["card_title"], card_panel)], id="model-board-games")
+            + f'<script type="application/json" data-board-config>{cfg}</script></details>')
     return body, module_script(SCRIPT), rich.room_files(rooms)

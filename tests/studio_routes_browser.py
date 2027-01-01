@@ -11201,6 +11201,7 @@ def test_model_studio_color_number_cards_keep_handoff_private(molecule_chromium,
         expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
         mesh=page.locator("#model-source").input_value()
         page.locator("#model-board summary").click()
+        page.locator('label[for="ui-tabs-model-board-games-1"]').click()
         panel=page.locator("#model-card-match")
         hand=panel.locator("[data-card-id]")
         control=lambda name:panel.locator("#model-card-"+name)
@@ -11289,10 +11290,122 @@ def test_model_studio_color_number_cards_keep_handoff_private(molecule_chromium,
         page.evaluate("location.hash='home'");page.wait_for_function("uiViews.current==='home'")
         page.evaluate("location.hash='model-studio'");page.wait_for_function("uiViews.current==='model-studio'")
         if page.locator("#model-board").get_attribute("open") is None: page.locator("#model-board summary").click()
+        if not page.locator("#ui-tabs-model-board-games-1").is_checked():
+            page.locator('label[for="ui-tabs-model-board-games-1"]').click()
         expect(hand).to_have_count(0)
         expect(control("turn")).to_contain_text("1人目へ")
         assert page.locator("#model-source").input_value()==mesh
         assert page.evaluate("cardCameraCalls")==0 and not errors and not posts
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with the pinned Python runtime")
+@pytest.mark.parametrize("width", [320, 390, 1280])
+@pytest.mark.parametrize("theme", ["github-like", "terminal"])
+def test_model_studio_board_and_card_shared_tabs_pause_and_conceal(molecule_chromium, width, theme):
+    """Native shared tabs keep board clock and private hand independent; changing tabs performs no game action."""
+    from ironlib.json_structure import parse_toon
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width":width,"height":848}, has_touch=width<500,
+                                       is_mobile=width<500, accept_downloads=True) as context:
+        page = context.new_page()
+        errors, posts = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda sent: posts.append(sent.url) if sent.method!="GET" and not sent.url.startswith(origin+"/") else None)
+        page.add_init_script("""window.tabCameraCalls=0;
+          if(navigator.mediaDevices?.getUserMedia){
+            const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+            navigator.mediaDevices.getUserMedia=(...args)=>{tabCameraCalls++;return get(...args);};
+          }
+          window.tabWorkerTest={hold:false};
+          const post=Worker.prototype.postMessage;
+          Worker.prototype.postMessage=function(message,...args){
+            if(tabWorkerTest.hold&&Array.isArray(message)&&message[1]==="invoke_json"&&message[2]?.[0]==="board_studio"&&message[2]?.[1]==="act"){
+              tabWorkerTest.hold=false;tabWorkerTest.release=()=>post.call(this,message,...args);return;
+            }
+            return post.call(this,message,...args);
+          };""")
+        page.goto(f"{origin}/tools/#model-studio")
+        expect(page.locator("#model-status")).to_have_text("✅ 描画しました。", timeout=30000)
+        page.locator("[data-ui-theme-switch]").first.evaluate("(e,t)=>{e.value=t;e.dispatchEvent(new Event('change',{bubbles:true}));}", theme)
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        mesh = page.locator("#model-source").input_value()
+        page.locator("#model-board summary").click()
+        board=lambda name:page.locator("#model-board-"+name)
+        card=lambda name:page.locator("#model-card-"+name)
+        inputs=[page.locator("#ui-tabs-model-board-games-"+str(i)) for i in range(2)]
+        hand=card("hand").locator("[data-card-id]")
+        def tab(index):
+            if width<500:
+                page.locator(f'label[for="ui-tabs-model-board-games-{index}"]').tap()
+            else:
+                inputs[1-index].focus()
+                inputs[1-index].press("ArrowRight" if index==1 else "ArrowLeft")
+            expect(inputs[index]).to_be_checked()
+            expect(page.locator("#model-card-match" if index==1 else "#model-board-match")).to_be_visible()
+            expect(page.locator("#model-board-match" if index==1 else "#model-card-match")).to_be_hidden()
+        expect(inputs[0]).to_be_checked()
+        expect(card("new")).to_be_disabled()
+        initial=json.loads(page.locator("[data-board-config]").text_content())["initial"]
+        # Explicit save warms the same board worker before starting the deterministic clock.
+        with page.expect_download(timeout=PYODIDE_BOOT_TIMEOUT_MS) as init_dl:
+            board("save").click()
+        assert parse_toon(Path(init_dl.value.path()).read_text())==initial
+        board("clock-minutes").fill("1")
+        page.clock.install()
+        board("clock-start").click()
+        page.clock.run_for(1300)
+        expect(board("white-time")).to_have_text("0:59")
+        board("from").select_option("white-6-0")
+        board("to").select_option("5,0")
+        page.evaluate("tabWorkerTest.hold=true")
+        board("move").click()
+        page.wait_for_function("typeof tabWorkerTest.release==='function'", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        tab(1)
+        expect(board("clock-start")).to_be_disabled()
+        expect(board("from")).to_have_value("")
+        frozen=board("white-time").inner_text()
+        page.clock.run_for(5000)
+        page.evaluate("tabWorkerTest.release()")
+        expect(board("white-time")).to_have_text(frozen)
+        expect(board("clock-status")).to_contain_text("時計は停止中")
+        expect(hand).to_have_count(0)
+        card("new").click()
+        expect(card("counts")).to_contain_text("1人目 5 枚、2人目 5 枚", timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        card("reveal").click()
+        expect(hand).to_have_count(5, timeout=WARM_PYODIDE_TIMEOUT_MS)
+        ids=hand.evaluate_all("rows=>rows.map(row=>row.dataset.cardId)")
+        counts,turn=card("counts").inner_text(),card("turn").inner_text()
+        hand.first.click()
+        expect(hand.first).to_have_attribute("aria-pressed","true")
+        board("clock-start").dispatch_event("click")
+        expect(board("white-time")).to_have_text(frozen)
+        tab(0)
+        expect(hand).to_have_count(0)
+        expect(card("reveal")).to_be_disabled()
+        card("reveal").dispatch_event("click")
+        expect(hand).to_have_count(0)
+        expect(board("clock-status")).to_contain_text("時計は停止中")
+        expect(board("turn")).to_be_disabled()
+        expect(board("white-time")).to_have_text(frozen)
+        with page.expect_download(timeout=PYODIDE_BOOT_TIMEOUT_MS) as dl:
+            board("save").click()
+        saved=parse_toon(Path(dl.value.path()).read_text())
+        assert saved["board"]==initial["board"] and saved["turn"]=="white" and saved["clock"]["white_ms"]<60000
+        assert saved["clock"]["black_ms"]==60000 and "ended" not in saved
+        page.clock.run_for(5000)
+        expect(board("white-time")).to_have_text(frozen)
+        tab(1)
+        expect(hand).to_have_count(0)
+        expect(card("counts")).to_have_text(counts)
+        expect(card("turn")).to_contain_text("1人目へ")
+        card("reveal").click()
+        expect(hand).to_have_count(5, timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        assert hand.evaluate_all("rows=>rows.map(row=>row.dataset.cardId)")==ids
+        expect(card("turn")).to_have_text(turn)
+        expect(card("hand").locator("[aria-pressed=true]")).to_have_count(0)
+        assert page.locator("#model-source").input_value()==mesh
+        assert page.evaluate("tabCameraCalls")==0 and not posts and not errors
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
 
 
@@ -11307,6 +11420,7 @@ def test_model_studio_optional_action_cards_choose_wild_explicitly(molecule_chro
         page.goto(f"{origin}/tools/#model-studio")
         expect(page.locator("#model-status")).to_have_text("✅ 描画しました。", timeout=30000)
         page.locator("#model-board summary").click()
+        page.locator('label[for="ui-tabs-model-board-games-1"]').click()
         panel = page.locator("#model-card-match")
         control=lambda key:panel.locator("#model-card-"+key)
         hand=control("hand").locator("[data-card-id]")
