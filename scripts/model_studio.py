@@ -94,8 +94,9 @@ async function mesh(text) {
 SCRIPT = r"""
 import {downloadText} from "./vendor/pswb/js/records.js";
 import {bindDial, dialAngle} from "./vendor/pswb/js/dial.js";
-import {bindHand, trackedHand} from "./vendor/pswb/js/hand.js";
-import {handCamera, markerCamera} from "./vendor/pswb/js/marker-camera.js";
+import {bindHand, trackedHand, shakeMotion} from "./vendor/pswb/js/hand.js";
+import {Sfx} from "./vendor/pswb/js/sfx.js";
+import {handCamera, markerCamera, localHandDetector} from "./vendor/pswb/js/marker-camera.js";
 import {voiceSession} from "./vendor/pswb/js/voice.js";
 import {keeper} from "./vendor/pswb/js/ui.js";
 const home = document.getElementById("model-source").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
@@ -197,7 +198,7 @@ const sayWsMessage = key => {
     aligned: "ws_aligned", reset: "ws_reset_done", undone: "ws_undone",
     redone: "ws_redone", selected: "ws_selected", shape_updated: "ws_shape_updated",
     no_undo: "ws_err_no_undo", no_redo: "ws_err_no_redo", none_stowed: "ws_err_none_stowed",
-    already_stowed: "ws_err_already_stowed", too_many_objects: "ws_err_too_many",
+    already_stowed: "ws_err_already_stowed", too_many_objects: "ws_err_too_many", room_space: "ws_err_room_space",
     none_active: "ws_err_none_active", furnished: "ws_furnished", swapped: "ws_swapped", swap_two: "ws_err_swap", grid_on: "ws_grid_on", grid_off: "ws_grid_off",
   };
   if (map[key]) say(map[key]);
@@ -249,6 +250,7 @@ function outline(obj) {   // seen from above
 function paintStage() {
   if (!workspace || !stageObjects) return;
   leaveRoom();
+  refreshBellRing();
   const active = workspace.objects.filter(o => !o.stowed);
   const stowed = workspace.objects.filter(o => o.stowed);
   const groups = [], was = past(), trace = was && outline(was)[0];
@@ -470,6 +472,7 @@ async function enterRoom(shown) {
   const close = () => {
     if (!inRoom) return;
     boundHand.hand.cancel(); settle(); inRoom = null;
+    refreshBellRing();
     for (const back of lent) back();
     over.hidden = true; again.onclick = leave.onclick = over.onbeforexrselect = null;
     renderer?.setAnimationLoop(null); renderer?.dispose();
@@ -478,6 +481,7 @@ async function enterRoom(shown) {
   try {
     session = await navigator.xr.requestSession("immersive-ar", {optionalFeatures: ["hit-test", "dom-overlay"], domOverlay: {root: over}});
     inRoom = {look: null, right: () => [1, 0]};
+    refreshBellRing();
     session.addEventListener("end", close);
     for (const node of [status, voiceBar, $("actions")]) { const mark = document.createComment(""); node.before(mark); over.append(node); lent.push(() => mark.replaceWith(node)); }   // the page's own words, voice and buttons come along
     over.hidden = false;
@@ -672,7 +676,11 @@ for (const kind of ["ui-rotary-dial", "input", "click", "pointerup"]) rotaryPane
   runOp({type: "enter", id: sel.id, value: field.value});
 });
 for (const button of home.querySelectorAll("#model-workspace-box [data-tool]")) button.addEventListener("click", () => bringTool(input.tools[button.dataset.tool]));
-const bringTool = ({name, dial, mesh}) => runOp({type: "add_tool", label: name, dial, shape: mesh}, {syncSource: true});
+const bringTool = ({name, dial, kind, mesh}) => {
+  const result = runOp({type:"add_tool",label:name,dial,kind,shape:mesh},{syncSource:true});
+  if (result?.ok && kind === "bell") say("bell_added");
+  return result;
+};
 rotaryApply.addEventListener("click", () => {
   if (!workspace) return;
   const raw = dials[0].querySelector("[data-rotary-value]").value;
@@ -738,9 +746,10 @@ const rightward = () => {   // the axis and sign that points right on the screen
   return Math.abs(fy) >= Math.abs(fx) ? [0, Math.sign(fy) || 1] : [1, -Math.sign(fx)];
 };
 const live = (next, space) => { workspace = next; clearMetrics(); paintStage(); drawWorkspace3d(revision, space).catch(() => {}); };
-const resized = (base, id, scale, turn) => {   // one step back for both
-  const grown = applyWorkspaceOp(base, {type: "scale", id, scale, relative: true}).state;
-  return applyWorkspaceOp(grown, {type: "rotate", id, rotation: [0, 0, turn * above()], relative: true}, {recordHistory: false}).state;
+const resized = (base, id, scale, turn) => {   // one step back for both; reject the complete transform rather than applying only half
+  const grown = applyWorkspaceOp(base, {type: "scale", id, scale, relative: true});
+  if (!grown.ok) return grown;
+  return applyWorkspaceOp(grown.state, {type: "rotate", id, rotation: [0, 0, turn * above()], relative: true}, {recordHistory: false});
 };
 function choose(id) {   // the held object becomes the selected one, and its shape the one in the editor
   if (workspace.selected === id) return;
@@ -749,22 +758,70 @@ function choose(id) {   // the held object becomes the selected one, and its sha
 }
 // 💨 Where a flicked object comes to rest is settled before it starts, so whatever is done next finds it there.
 const land = () => { if (!gliding) return; clearTimeout(gliding.timer); const {end} = gliding; gliding = null; live(end); };
-function glide(id, end) {
+function glide(id, end, settled = end) {
   const [from, to] = [workspace, end].map(state => state.objects.find(o => o.id === id).pose.position), begun = performance.now(), space = viewRoom(end);
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || Math.hypot(to[0] - from[0], to[1] - from[1]) < 0.01) return live(end);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || Math.hypot(to[0] - from[0], to[1] - from[1]) < 0.01) return live(settled);
   const step = () => {
     const part = 1 - Math.exp((begun - performance.now()) / (1000 * GLIDE_S));
     if (part > 0.99) return land();
-    gliding = {end, timer: setTimeout(step, 16)};
-    live({...end, objects: end.objects.map(o => o.id === id ? {...o, pose: {...o.pose, position: from.map((n, a) => n + (to[a] - n) * part)}} : o)}, space);
+    gliding = {end: settled, timer: setTimeout(step, 16)};
+    const frame = {...end, objects: end.objects.map(o => o.id === id ? {...o, pose: {...o.pose, position: from.map((n, a) => n + (to[a] - n) * part)}} : o)};
+    if (frame.room && !validRoomLayout(frame)) return land();
+    live(frame, space);
   };
   step();
 }
 let over = null, settling;
-const settle = () => { land(); clearTimeout(settling); if (!loose) return; const {id, scale} = loose; loose = held = null; choose(id); paintStage(); drawWorkspace3d(revision).catch(() => {}); say(scale ? "ws_scaled" : "ws_rotated"); };
+const settle = () => { land(); clearTimeout(settling); if (!loose) return; const {id, scale, blocked} = loose; loose = held = null; choose(id); paintStage(); drawWorkspace3d(revision).catch(() => {}); if (blocked) sayWsMessage(blocked); else say(scale ? "ws_scaled" : "ws_rotated"); };
+// The bell is a procedural sound effect, not a physical simulation. A tap explicitly arms the existing Sfx engine.
+// The held bell may contribute motion; the native button also rings once without a gesture or camera.
+const bellButton = $("bell-sound"), bellRing = $("bell-ring"), bellStatus = $("bell-status"), bellAudio = new Sfx(), bellMotion = shakeMotion();
+let bellArmed = false, bellEpoch = 0;
+const bellActive = () => home.isConnected && !home.closest("[hidden]") && !document.hidden;
+const bellReady = () => bellArmed && bellActive() && bellAudio.live && !inRoom && !held?.leaving &&
+  workspace?.objects.some(obj => obj.kind === "bell" && !obj.stowed);
+function refreshBellRing() { bellRing.disabled = !(bellReady() && !held && !gliding); }
+function stopBell() {
+  bellEpoch++; bellArmed = false; bellMotion.reset();
+  bellButton.disabled = false; bellButton.setAttribute("aria-pressed","false");
+  bellStatus.textContent = words.bell_off;
+  refreshBellRing();
+  void bellAudio.dispose();
+}
+bellButton.addEventListener("click", async () => {
+  if (bellArmed) return stopBell();
+  const epoch = ++bellEpoch;
+  bellButton.disabled = true;
+  let ready = false;
+  try { ready = await bellAudio.ready(); } catch {}
+  if (epoch !== bellEpoch) return;
+  if (!bellActive()) return stopBell();
+  bellButton.disabled = false; bellArmed = ready;
+  bellButton.setAttribute("aria-pressed", String(ready));
+  bellStatus.textContent = words[ready ? "bell_on" : "bell_unavailable"];
+  if (!ready) void bellAudio.dispose();
+  refreshBellRing();
+});
+bellRing.addEventListener("click", () => {
+  refreshBellRing();
+  if (!bellRing.disabled) ringBell();
+});
+for (const name of ["ui-view-loading","ui-chrome-view"]) document.addEventListener(name, event => {
+  if (event.detail?.name !== "model-studio" || !bellActive()) stopBell();
+  else refreshBellRing();
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopBell(); });
+window.addEventListener("pagehide", stopBell);
+function ringBell() {
+  if (!bellReady()) return;
+  for (const {frequency_hz,duration_s,volume} of input.bellTones)
+    bellAudio.tone({f:frequency_hz,dur:duration_s,vol:volume,a:.004,wet:.12});
+  bellStatus.textContent = words.bell_rung;
+}
+
 // ✋ One way of holding for every surface. A surface says how a point becomes a ray (look), what a rough touch means (near), what lies outside it (out), how it shows
 // that something is held (taken) or that letting go puts it away (mark), and whether a throw does the same (throws).
-const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, throws}) => ({
+const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, throws, surface}) => ({
   took: false,
   grab(point) {
     this.took = false;
@@ -772,31 +829,61 @@ const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, th
     settle();
     const look = seen(), got = look && (under(look, point) ?? near(point));
     if (!got) return false;
+    bellMotion.reset();
     held = {...got, look, base: workspace, first: look(point), space: viewRoom(workspace), leaving: false};
+    refreshBellRing();
     taken(true);
     return this.took = true;
   },
   move(point) {
     const {position, leaving} = followRay(held.base, held, held.look(point), held.first), away = out(point, position, leaving);
     if (held.leaving !== away) { held.leaving = away; mark(away); say(away ? "ws_let_go" : "ws_held"); }
-    if (position) live(applyWorkspaceOp(held.base, {type: "move", id: held.id, position}).state, held.space);
+    if (position) {
+      const got = applyWorkspaceOp(held.base, {type: "move", id: held.id, position});
+      held.blocked = got.ok ? null : got.errorKey;
+      if (got.ok) live(got.state, held.space); else sayWsMessage(got.errorKey);
+    }
   },
-  spread({scale, turn}) { live(resized(held.base, held.id, scale, turn), held.space); },
+  spread({scale, turn}) {
+    bellMotion.reset();
+    const got = resized(held.base, held.id, scale, turn);
+    held.blocked = got.ok ? null : got.errorKey;
+    if (got.ok) live(got.state, held.space); else sayWsMessage(got.errorKey);
+  },
+  motion(point,timestamp) {
+    if (!this.took || held?.blocked || !bellReady() || held?.base?.objects.find(o => o.id === held.id)?.kind !== "bell") { bellMotion.reset(); return; }
+    const {width,height} = surface.getBoundingClientRect(), size = Math.min(width,height);
+    if (!(size > 0)) { bellMotion.reset(); return; }
+    if (bellMotion.sample({x:point.x/size,y:point.y/size},timestamp)) ringBell();
+  },
   drop({vx, vy, tap, ...point}) {
+    bellMotion.reset();
     const last = held, {id, base, leaving} = held; held = null;
+    refreshBellRing();
     mark(false); taken(false);
     if (tap) { workspace = base; chosen(id); return; }
     if (leaving || !base.room && throws(Math.hypot(vx, vy))) { workspace = base; choose(id); runOp({type: "stow", id}, {syncSource: true}); return; }   // it is kept where it stood
     choose(id);
     const at = back => followRay(base, last, last.look({...point, x: point.x - vx * back, y: point.y - vy * back}), last.first).position;
-    const [now, before] = base.room && Math.hypot(vx, vy) > 200 ? [at(0), at(.05)] : [], put = position => applyWorkspaceOp(workspace, {type: "move", id, position, rest: true}, {recordHistory: false}).state;
+    const [now, before] = base.room && Math.hypot(vx, vy) > 200 ? [at(0), at(.05)] : [], put = (position, rest = true) => applyWorkspaceOp(workspace, {type: "move", id, position, rest}, {recordHistory: false});
     const stood = workspace.objects.find(o => o.id === id).pose.position;
-    if (now && before) { glide(id, put(slideTo(workspace, id, now.map((n, a) => (n - before[a]) / .05)))); say("ws_slid"); return; }
-    live(put(stood)); say("ws_moved");
+    if (now && before) {
+      // Keep the collision-tested sweep, then fit to a free square only at rest.
+      // Interpolating directly to a snapped endpoint can pass through another piece.
+      const speed = now.map((n, a) => (n - before[a]) / .05), got = put(slideTo(workspace, id, speed), false);
+      if (got.ok) { glide(id, got.state, settleFlick(got.state, id, stood, speed)); say("ws_slid"); }
+      else { live(workspace); sayWsMessage(got.errorKey); }
+      return;
+    }
+    if (last.blocked) { live(workspace); sayWsMessage(last.blocked); return; }
+    const got = put(stood);
+    if (got.ok) { live(got.state); say("ws_moved"); }
+    else { live(workspace); sayWsMessage(got.errorKey); }
   },
-  cancel() { const {base} = held; held = null; mark(false); taken(false); live(base); },
+  cancel() { bellMotion.reset(); const {base} = held; held = null; mark(false); taken(false); live(base); },
 });
 const boundHand = bindHand(view, Object.assign(holding({
+  surface: view,
   look: () => inRoom?.look ?? sight(),
   out(point, position, leaving) { const {width, height} = view.getBoundingClientRect(); return leaving || !inRoom && (point.x < 0 || point.y < 0 || point.x > width || point.y > height); },
   mark: on => view.toggleAttribute("data-leaving", on),
@@ -805,11 +892,14 @@ const boundHand = bindHand(view, Object.assign(holding({
   over(point) { const got = !held?.look && under(sight(), point); if (got && got.id !== over) { settle(); over = got.id; } return Boolean(got); },
   nudge({scale, turn}) {   // one turn of the wheel is one step back
     loose ??= {id: over, base: workspace, scale: 1, turn: 0}; held = {}; loose.scale *= scale; loose.turn += turn;
-    live(resized(loose.base, loose.id, loose.scale, loose.turn));
+    const got = resized(loose.base, loose.id, loose.scale, loose.turn);
+    loose.blocked = got.ok ? null : got.errorKey;
+    if (got.ok) live(got.state); else sayWsMessage(got.errorKey);
     clearTimeout(settling); settling = setTimeout(settle, 300);
   },
 }));
 const padHand = holding({
+  surface: stage,
   look: () => ({x, y}, dx = 0, dy = 0) => ({from: [...padAt({x: x + dx, y: y + dy}), 1000], way: [0, 0, -1]}),
   near(point) { const at = padAt(point), id = !here && floorHit(...at); return id ? {id, at: [...at, 0]} : null; },
   out(point, position) { const half = floorHalf(workspace); return [...padAt(point), ...workspace.room ? [] : position.slice(0, 2)].some(n => Math.abs(n) > half); },
@@ -920,10 +1010,10 @@ markerUI("marker_idle");
 // finger: apart is larger, round is a turn. The detector is this site's own
 // copy and comes with the press; the picture is read on the device, and neither shown, kept nor sent.
 const airBar = $("air"), airPress = $("air-press"), airOut = $("air-out"), airDots = [$("air-dot"), $("air-dot-2")];
-let airWanted = false, finder;
+let airWanted = false, finder, airEpoch=0, airController;
 function showAir(state) {
   const on = ["loading", "requesting", "live"].includes(state);
-  if (!on) { airWanted = false; for (const dot of airDots) dot.hidden = true; }
+  if (!on) { airWanted = false; airController?.abort(); airController=null; finder=null; for (const dot of airDots) dot.hidden = true; }
   airBar.toggleAttribute("data-on", on); airPress.setAttribute("aria-pressed", String(on));
   airPress.textContent = words["air_" + (on ? state : "start")];
   airOut.textContent = words["air_" + {live: "how", unavailable: "unavailable", failed: "failed"}[state]] ?? "";
@@ -933,7 +1023,7 @@ const airAt = p => {   // the middle of the picture reaches every edge, so no ar
   return {x: wide(p.x) * width, y: wide(p.y) * height};
 };
 const airCamera = handCamera({
-  root: airBar, view: "model-studio", tracker: airDots.map(() => trackedHand(boundHand.hand, {project: airAt, joins: true})),
+  root: airBar, view: "model-studio", active: () => airWanted, tracker: airDots.map(() => trackedHand(boundHand.hand, {project: airAt, joins: true})),
   detect: (picture, at) => finder.detectForVideo(picture, at),
   seen(p, n) {
     const airDot = airDots[n];
@@ -945,18 +1035,22 @@ const airCamera = handCamera({
   },
   changed: showAir,
 });
-async function findHands() {
-  const at = name => new URL("./vendor/hand-landmarker/" + name, import.meta.url).href, {HandLandmarker} = await import("./vendor/hand-landmarker/vision_bundle.mjs");
-  return HandLandmarker.createFromOptions({wasmLoaderPath: at("vision_wasm_internal.js"), wasmBinaryPath: at("vision_wasm_internal.wasm")},
-    {baseOptions: {modelAssetPath: at("hand_landmarker.task"), delegate: "CPU"}, runningMode: "VIDEO", numHands: 2});
-}
+function stopAir(){ ++airEpoch; airWanted=false; airCamera.stop(); showAir("idle"); }
 airPress.addEventListener("click", async () => {
-  if (airWanted) { airCamera.stop(); return showAir("idle"); }
-  airWanted = true; showAir("loading");
-  try { finder ??= await findHands(); } catch { if (airWanted) showAir("failed"); return; }
-  if (airWanted && !await airCamera.start() && airWanted) showAir("unavailable");
+  if (airWanted) { stopAir(); return; }
+  const mine=++airEpoch,controller=new AbortController();airController=controller;airWanted=true;showAir("loading");
+  let next;
+  try { next=await localHandDetector(new URL("./vendor/hand-landmarker/",import.meta.url),{numHands:2,signal:controller.signal}); }
+  catch { if(mine===airEpoch&&airWanted)showAir("failed"); return; }
+  if(mine!==airEpoch||!airWanted||!airBar.isConnected||airBar.closest("[hidden]")||document.hidden){controller.abort();if(mine===airEpoch)stopAir();return;}
+  finder=next;
+  if(!await airCamera.start()&&mine===airEpoch&&airWanted)showAir("unavailable");
 });
-for (const name of ["ui-view-loading", "ui-chrome-view"]) document.addEventListener(name, () => { if (airWanted && (!airBar.isConnected || airBar.closest("[hidden]"))) { airCamera.stop(); showAir("idle"); } });   // also while it is still loading
+for(const name of ["ui-view-loading","ui-chrome-view"])document.addEventListener(name,event=>{
+  if(airWanted&&((event.detail?.name&&event.detail.name!=="model-studio")||!airBar.isConnected||airBar.closest("[hidden]")))stopAir();
+});   // also while it is still loading
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&airWanted)stopAir();});
+window.addEventListener("pagehide",()=>{if(airWanted)stopAir();});
 showAir("idle");
 
 source.addEventListener("input", () => {
@@ -974,7 +1068,7 @@ async function parseWorkspaceOrMesh(text) {
     raw = decoded;
   }
   if (raw && typeof raw === "object" && raw.schema === WORKSPACE_SCHEMA) {
-    if (!validateWorkspaceData(raw, isValidMeshObj)) throw Error(words.invalid);
+    if (!validateWorkspaceData(raw, isValidMeshObj)) throw Error(Object.hasOwn(raw, "room") ? words.ws_err_room_file : words.invalid);
     return {kind: "workspace", data: raw};
   }
   return {kind: "mesh", data: await mesh(text)};
@@ -1121,6 +1215,30 @@ def furniture(data):
                                              for piece in data["furniture"]]}
 
 
+def bell_mesh(profile, around=16):
+    """Closed schematic bell silhouette using the existing mesh3d representation."""
+    if type(around) is not int or not 8 <= around <= 64 or not 3 <= len(profile) <= 32:
+        raise ValueError("invalid bell profile")
+    rings = [(row["r"], row["z"]) for row in profile]
+    if any(not all(math.isfinite(value) for value in pair) or pair[0] <= 0 for pair in rings) or any(
+        previous[1] >= current[1] for previous, current in zip(rings, rings[1:])
+    ):
+        raise ValueError("invalid bell rings")
+    points = [(radius * math.cos(math.tau * n / around), radius * math.sin(math.tau * n / around), height)
+              for radius, height in rings for n in range(around)]
+    faces = []
+    for level in range(len(rings) - 1):
+        low, high = level * around, (level + 1) * around
+        for n in range(around):
+            following = (n + 1) % around
+            faces.extend(((low + n, low + following, high + following), (low + n, high + following, high + n)))
+    high = (len(rings) - 1) * around
+    for n in range(1, around - 1):
+        faces.extend(((0, n + 1, n), (high, high + n, high + n + 1)))
+    return {"type":"mesh3d", **{axis:[round(point[n],4) for point in points] for n,axis in enumerate("xyz")},
+            **{axis:[face[n] for face in faces] for n,axis in enumerate("ijk")}}
+
+
 def model_panel(ui):
     """One joined panel: the manuscript orders real regions; Plotly and the editor keep their existing behavior."""
     from pswlib import shared as _psw_shared
@@ -1141,6 +1259,9 @@ def model_panel(ui):
     from scripts.hair_mesh import hair_mesh
     data = rich.app_data(manuscript, "model-studio")
     hair = data["hair"]
+    bell = data["bell"]
+    tools = [{"name": tool["name"], "dial": tool["dial"], "mesh": tool_mesh([tool[axis] for axis in "xyz"], tool["face"])} for tool in data["tools"]]
+    tools.append({"name":words["bell_name"],"kind":"bell","mesh":bell_mesh(bell["profile"], bell["around"])})
     samples = {"json": json.dumps(SAMPLE, indent=2), "toon": rich._toon().dump_toon(SAMPLE).rstrip("\n"),
                "hair-original": json.dumps(hair_mesh(hair), indent=2),
                "hair-cut": json.dumps(hair_mesh(hair, cut=True), indent=2)}
@@ -1159,7 +1280,7 @@ def model_panel(ui):
 <a id="model-room-link" class="ui-button" rel="ar" hidden><img src="{room_icon}" alt="{room_again}" width="40" height="40" decoding="async"></a>
 <small id="model-room-note"></small>
 </div>
-<div id="model-room-over" hidden><div class="ui-model-ws-actions"><button type="button" class="ui-button" id="model-room-again">{room_move}</button><button type="button" class="ui-button" id="model-room-leave">{room_leave}</button></div></div>""".format_map(values) + workspace_stage_html(words, data["phrases"], data["tools"]) + '</section>'
+<div id="model-room-over" hidden><div class="ui-model-ws-actions"><button type="button" class="ui-button" id="model-room-again">{room_move}</button><button type="button" class="ui-button" id="model-room-leave">{room_leave}</button></div></div>""".format_map(values) + workspace_stage_html(words, data["phrases"], tools) + '</section>'
     editor = """<section data-ui-design-region="source" data-ui-design-live aria-label="{source}">
 <label for="model-source">{source} <output id="model-format" class="ui-tag" for="model-source"></output>
 <textarea class="ui-input" id="model-source" data-ui-draft="myon-portable-model" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>
@@ -1189,7 +1310,7 @@ def model_panel(ui):
     }) + board + '<noscript><p>{noscript}</p></noscript></main>'.format_map(values)
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
         "./vendor/plotly.js", SCRIPT, data={"words": words, "samples": samples, "say": data["say"],
-              "tools": [{"name": tool["name"], "dial": tool["dial"], "mesh": tool_mesh([tool[axis] for axis in "xyz"], tool["face"])} for tool in data["tools"]], "furniture": furniture(data)})
+              "tools": tools, "bellTones": bell["partials"], "furniture": furniture(data)})
     chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
     page = psw_page.render_document(
         title=title,

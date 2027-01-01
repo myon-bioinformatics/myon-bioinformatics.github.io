@@ -72,7 +72,9 @@ WORKSPACE_CSS = """
 
 WORKSPACE_JS = r"""
 const WORKSPACE_SCHEMA = "model-workspace/1";
-const WORKSPACE_MAX_OBJECTS = 16;
+const WORKSPACE_MAX_OBJECTS = 6;
+const WORKSPACE_MAX_ROOM_OBJECTS = 16;
+const maxObjects = state => state.room ? WORKSPACE_MAX_ROOM_OBJECTS : WORKSPACE_MAX_OBJECTS;
 const WORKSPACE_MAX_HISTORY = 40;
 const WORKSPACE_POS_LIMIT = 50;
 const WORKSPACE_FLOOR_HALF = 7;
@@ -93,11 +95,14 @@ const clonePose = pose => ({
   rotation: [pose.rotation[0], pose.rotation[1], pose.rotation[2]],
   scale: pose.scale,
 });
-// ☎️ A virtual tool is an object that carries a dial: its symbols, and what was entered on it. 🎨 A piece of furniture has a colour of its own.
-const carried = obj => ({...obj.dial ? {dial: obj.dial, value: obj.value ?? ""} : {}, ...obj.paint ? {paint: obj.paint} : {}});
+// A virtual tool retains its declared capability, never a sound or gesture session. Furniture retains its colour.
+const carried = obj => ({...(obj.kind === "bell" ? {kind:"bell"} : obj.dial ? {dial:obj.dial,value:obj.value ?? ""} : {}), ...obj.paint ? {paint:obj.paint} : {}});
 // 🏠 What belongs to the whole floor: walls ``half`` a side away from its middle, in ``unit``, and 🧩 whether what is put down settles on the squares.
 const floorOf = state => ({...state.room ? {room: {half: state.room.half, unit: state.room.unit}} : {}, ...state.grid ? {grid: true} : {}});
 const floorHalf = state => state.room?.half ?? WORKSPACE_FLOOR_HALF;
+const validRoom = room => room && !Array.isArray(room) && typeof room === "object" &&
+  Object.keys(room).length === 2 && Number.isFinite(room.half) && room.half >= 0.5 &&
+  room.half <= WORKSPACE_POS_LIMIT && ["mm", "cm", "m"].includes(room.unit);
 const gridStep = state => roundNum(floorHalf(state) / 14);
 const enters = (dial, value) => typeof value === "string" && value.length <= 40 && [...value].every(symbol => dial.includes(symbol));
 const normZero = v => v === 0 ? 0 : v;
@@ -232,13 +237,23 @@ const TOUCH = 0.001;   // closer than positions are rounded: touching, not in ea
 const overlap = (a, b) => a.every(([low, high], axis) => low < b[axis][1] - TOUCH && b[axis][0] < high - TOUCH);
 const standing = (state, but) => state.objects.filter(o => !o.stowed && o.id !== but).map(o => boxOf(applyPoseToMesh(o.shape, o.pose)));
 
-/** 🧱 Within the walls and on the floor; what is wider than the room stands in its middle. */
+/** Room poses stay inside their authored walls and do not interpenetrate.
+ * The existing AABB/TOUCH convention is conservative, not a new mesh collision engine. */
+function validRoomLayout(state) {
+  const {half} = state.room, active = standing(state);
+  const all = state.objects.map(obj => boxOf(applyPoseToMesh(obj.shape, obj.pose)));
+  return all.every(box => box.slice(0, 2).every(([lo, hi]) => lo >= -half - TOUCH && hi <= half + TOUCH) &&
+    box[2][0] >= -TOUCH) && active.every((box, i) => active.slice(i + 1).every(other => !overlap(box, other)));
+}
 function keepInside(state) {
   for (const obj of state.objects) if (!obj.stowed) {
     const box = boxOf(applyPoseToMesh(obj.shape, obj.pose)), {half} = state.room;
-    const by = [0, 1].map(a => box[a][1] - box[a][0] >= 2 * half ? -(box[a][0] + box[a][1]) / 2 : Math.max(0, -half - box[a][0]) + Math.min(0, half - box[a][1]));
+    // Reject a shape that cannot fit. Never silently shrink or penetrate the walls.
+    if (box.slice(0, 2).some(([lo, hi]) => hi - lo > 2 * half + TOUCH)) return false;
+    const by = [0, 1].map(a => Math.max(0, -half - box[a][0]) + Math.min(0, half - box[a][1]));
     obj.pose.position = [...by, Math.max(0, -box[2][0])].map((n, a) => roundNum(obj.pose.position[a] + n));
   }
+  return true;
 }
 
 /** The free place nearest to where the object stands, in steps of the squares; where there is none it stays. */
@@ -268,11 +283,31 @@ function slideTo(state, id, speed) {
   return obj.pose.position.map((n, a) => roundNum(n + (wall?.[0] === a ? wall[1] : (go[a] ?? 0) * part)));   // against it, neither in it nor short of it
 }
 
+/** A grid fit after a flick is optional: never extend the intended displacement or jump over a neighbour. */
+function settleFlick(state, id, origin, speed) {
+  if (!state.grid) return state;
+  const fitted = applyWorkspaceOp(state, {type: "fit", id}, {recordHistory: false});
+  if (!fitted.ok) return state;
+  const from = findObj(state, id).pose.position, to = findObj(fitted.state, id).pose.position;
+  if ([0, 1].some(a => Math.abs(to[a] - origin[a]) > Math.abs(speed[a] * GLIDE_S) + TOUCH ||
+      (to[a] - origin[a]) * Math.sign(speed[a]) < -TOUCH)) return state;
+  const reached = slideTo(state, id, [0, 1].map(a => (to[a] - from[a]) / GLIDE_S));
+  if (reached.some((n, a) => Math.abs(n - to[a]) > TOUCH)) return state;
+  return fitted.state;
+}
+
 /** Every operation, by hand, word or voice. ``rest``: what is put down settles on the squares, when they are on. In a room it ends within the walls. */
 function applyWorkspaceOp(state, op, options) {
   const got = operate(state, op, options);
-  if (got.ok && op.rest && got.state.grid) got.state = operate(got.state, {type: "fit", id: op.id}, {recordHistory: false}).state;
-  if (got.ok && got.state.room && !["undo", "redo", "select"].includes(op.type)) keepInside(got.state);
+  if (!got.ok) return got;
+  const room = got.state.room, check = room && !["undo", "redo", "select"].includes(op.type);
+  const refuseRoom = () => ({ok: false, state, errorKey: "room_space"});
+  // Direct movement meets a wall; an exchange must preserve the two exact positions.
+  if (check && (op.type !== "swap" && !keepInside(got.state) || !validRoomLayout(got.state))) return refuseRoom();
+  if (op.rest && got.state.grid) {
+    const fit = operate(got.state, {type: "fit", id: op.id}, {recordHistory: false});
+    if (fit.ok && (!room || validRoomLayout(fit.state))) got.state = fit.state;
+  }
   return got;
 }
 
@@ -310,6 +345,7 @@ function operate(state, op, {recordHistory = true} = {}) {
   const target = () => findObj(next, op.id);
 
   if (op.type === "furnish") {   // 🏠 a room with its furniture in place of what stood there; ↩️ brings that back
+    if (!validRoom(op.room) || !Array.isArray(op.pieces) || !op.pieces.length || op.pieces.length > WORKSPACE_MAX_ROOM_OBJECTS) return {ok: false, state, errorKey: "room_space"};
     next.room = {half: op.room.half, unit: op.room.unit};
     next.objects = op.pieces.map(({name, paint, mesh, x, y, turn}, n) => ({id: `obj-${next.nextId + n}`, label: name, shape: cloneShape(mesh), pose: {position: [x, y, 0], rotation: [0, 0, turn], scale: 1}, stowed: false, paint}));
     next.nextId += op.pieces.length;
@@ -336,24 +372,25 @@ function operate(state, op, {recordHistory = true} = {}) {
       .sort((a, b) => Math.hypot(a[0] - from[0], a[1] - from[1]) - Math.hypot(b[0] - from[0], b[1] - from[1]));
     const put = ([x, y]) => { obj.pose.position = [roundNum(x), roundNum(y), from[2]]; return free(); };
     obj.pose.rotation = [was.rotation[0], was.rotation[1], wrapDeg(Math.round(was.rotation[2] / 15) * 15)];
-    if (!stood) put(squares[0]); else if (!squares.some(put)) obj.pose = was;   // what stood free does not settle into its neighbour
+    if (!stood || !squares.some(put)) obj.pose = was;   // an unavailable square never moves an object into its neighbour
     return {ok: true, state: next, messageKey: "moved", detail: {id: obj.id}};
   }
   if (op.type === "add_copy") {
-    if (next.objects.length >= WORKSPACE_MAX_OBJECTS) return {ok: false, state, errorKey: "too_many_objects"};
+    if (next.objects.length >= maxObjects(next)) return {ok: false, state, errorKey: "too_many_objects"};
     const src = target() ?? next.objects[0];
     const id = `obj-${next.nextId}`;
-    const label = src.dial || src.paint ? `${src.label.replace(/ \d+$/, "")} ${next.nextId}` : `物体 ${next.nextId}`;
+    const label = src.dial || src.paint || src.kind ? `${src.label.replace(/ \d+$/, "")} ${next.nextId}` : `物体 ${next.nextId}`;
     next.nextId += 1;
     const pose = clonePose(src.pose);
     pose.position[0] = clampNum(roundNum(pose.position[0] + 2.5), -WORKSPACE_POS_LIMIT, WORKSPACE_POS_LIMIT);
-    next.objects.push({id, label, shape: cloneShape(src.shape), pose, stowed: false, ...carried({dial: src.dial, paint: src.paint})});
+    next.objects.push({id, label, shape: cloneShape(src.shape), pose, stowed: false, ...carried({dial: src.dial, paint: src.paint, kind: src.kind})});
     if (next.room) { const made = next.objects.at(-1); made.pose = clonePose(src.pose); made.pose.position = freeSpot(next, made); }
     next.selected = id;
     return {ok: true, state: next, messageKey: "copied", detail: {id, label}};
   }
   if (op.type === "add_tool") {   // to the right of what stands there
-    if (next.objects.length >= WORKSPACE_MAX_OBJECTS) return {ok: false, state, errorKey: "too_many_objects"};
+    if (op.kind !== undefined && (op.kind !== "bell" || op.dial !== undefined)) return {ok:false,state,errorKey:"bad_op"};
+    if (next.objects.length >= maxObjects(next)) return {ok: false, state, errorKey: "too_many_objects"};
     const id = `obj-${next.nextId}`, label = next.objects.some(o => o.label === op.label) ? `${op.label} ${next.nextId}` : op.label, [low] = boxOf(op.shape)[0];
     const edge = Math.max(...next.objects.filter(o => !o.stowed).map(o => boxOf(applyPoseToMesh(o.shape, o.pose))[0][1])), pose = defaultPose();
     if (Number.isFinite(edge)) pose.position[0] = clampNum(roundNum(edge - low * 1.5), -WORKSPACE_POS_LIMIT, WORKSPACE_POS_LIMIT);
@@ -688,8 +725,8 @@ function serializeWorkspace(state) {
 
 function validateWorkspaceData(data, isValidMeshObj) {
   if (!data || typeof data !== "object" || data.schema !== WORKSPACE_SCHEMA) return false;
-  if (!Array.isArray(data.objects) || data.objects.length < 1 || data.objects.length > WORKSPACE_MAX_OBJECTS) return false;
-  if (Object.hasOwn(data, "room") && !(data.room && ["mm", "cm", "m"].includes(data.room.unit) && data.room.half >= 0.5 && data.room.half <= WORKSPACE_POS_LIMIT)) return false;
+  if (!Array.isArray(data.objects) || data.objects.length < 1 || data.objects.length > maxObjects(data)) return false;
+  if (Object.hasOwn(data, "room") && !validRoom(data.room)) return false;
   if (Object.hasOwn(data, "grid") && data.grid !== true) return false;
   const ids = new Set();
   for (const obj of data.objects) {
@@ -698,8 +735,9 @@ function validateWorkspaceData(data, isValidMeshObj) {
     if (typeof obj.label !== "string" || !obj.label.trim()) return false;
     if (typeof obj.stowed !== "boolean") return false;
     if (!isValidMeshObj(obj.shape)) return false;
+    if (Object.hasOwn(obj,"kind") && (obj.kind !== "bell" || Object.hasOwn(obj,"dial") || Object.hasOwn(obj,"value"))) return false;
     if ((Object.hasOwn(obj, "dial") || Object.hasOwn(obj, "value")) && !(typeof obj.dial === "string" && obj.dial.length >= 2 && obj.dial.length <= 12 && enters(obj.dial, obj.value))) return false;
-    if (Object.hasOwn(obj, "paint") && !/^#[0-9a-f]{6}$/i.test(obj.paint)) return false;
+    if (Object.hasOwn(obj, "paint") && !(typeof obj.paint === "string" && /^#[0-9a-f]{6}$/i.test(obj.paint))) return false;
     const pose = obj.pose;
     if (!pose || typeof pose !== "object") return false;
     if (!Array.isArray(pose.position) || pose.position.length !== 3 || !pose.position.every(Number.isFinite)) return false;
@@ -707,7 +745,7 @@ function validateWorkspaceData(data, isValidMeshObj) {
     if (!Number.isFinite(pose.scale) || pose.scale < 0.1 || pose.scale > 10) return false;
     ids.add(obj.id);
   }
-  return typeof data.selected === "string" && ids.has(data.selected);
+  return typeof data.selected === "string" && ids.has(data.selected) && (!data.room || validRoomLayout(data));
 }
 
 function hydrateWorkspace(data) {
@@ -773,9 +811,14 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
     rotary = "".join(
         f'<div data-dial="{html.escape(symbols, quote=True)}"{" hidden" if symbols != DIGITS else ""}>'
         + rotary_dial_html(element_id=f"model-rotary-{n}", symbols=symbols, words={**said, "label": words["rotary_summary"]}, include_style=n == 0) + "</div>"
-        for n, symbols in enumerate(dict.fromkeys([DIGITS, *(tool["dial"] for tool in tools)]))
+        for n, symbols in enumerate(dict.fromkeys([DIGITS, *(tool["dial"] for tool in tools if tool.get("dial"))]))
     ) + f'<button type="button" class="ui-button" id="model-rotary-apply">{esc["rotary_apply"]}</button>'
     carriers = "".join(f'<button type="button" class="ui-button" data-tool="{n}">{html.escape(tool["name"])}</button>' for n, tool in enumerate(tools))
+    bell = (f'<div class="ui-model-ws-actions" role="group" aria-label="{esc["bell_name"]}">'
+            f'<button type="button" class="ui-button" id="model-bell-sound" aria-pressed="false">{esc["bell_sound"]}</button>'
+            f'<button type="button" class="ui-button" id="model-bell-ring" disabled>{esc["bell_ring"]}</button>'
+            f'<output id="model-bell-status" aria-live="polite">{esc["bell_off"]}</output></div>'
+            f'<small>{esc["bell_note"]}</small>') if any(tool.get("kind") == "bell" for tool in tools) else ""
     grid_lines = "".join(
         f'<line class="ui-model-grid" x1="{v}" y1="-7" x2="{v}" y2="7"></line>'
         f'<line class="ui-model-grid" x1="-7" y1="{v}" x2="7" y2="{v}"></line>'
@@ -794,7 +837,7 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         f'<button type="button" class="ui-button" id="model-undo" disabled>{esc["ws_undo"]}</button>'
         f'<button type="button" class="ui-button" id="model-redo" disabled>{esc["ws_redo"]}</button>'
         f'<button type="button" class="ui-button" id="model-reset-pose">{esc["ws_reset"]}</button>{carriers}'
-        '</div>'
+        '</div>' + bell +
         f'<div class="ui-model-ws-actions" role="group" aria-label="{esc["ws_arrange"]}">'
         f'<button type="button" class="ui-button" id="model-furnish">{esc["ws_furnish"]}</button>'
         f'<button type="button" class="ui-button" id="model-here" aria-pressed="false">{esc["ws_here"]}</button>'
