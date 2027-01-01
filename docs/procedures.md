@@ -12,7 +12,7 @@
 ## 🗂️ 出来事
 
 ```toon
-events[18]{id,emoji,label}:
+events[19]{id,emoji,label}:
   ev_medical,🏥,病院代・薬代がかかった
   ev_sick,🤒,病気やけがで休んだ
   ev_birth,👶,妊娠・出産
@@ -27,6 +27,7 @@ events[18]{id,emoji,label}:
   ev_disaster,🌪️,災害・盗難
   ev_money,💸,生活費・家賃・保険料が苦しい
   ev_donation,🎁,寄附・ふるさと納税
+  ev_tax,🧾,確定申告をする
   ev_support,👪,離れた家族を養っている
   ev_move,📦,引っ越し・結婚・離婚
   ev_business,🏪,自分で事業を始めた・やめた
@@ -38,7 +39,7 @@ events[18]{id,emoji,label}:
 `cuts` は、数を正確に知らない人に見せる範囲の切れ目、`cost` は答える手間（1 はすぐ、5 は書類を集める）です。
 
 ```toon
-facts[228]{id,kind,ask,note,unit,choices,cuts,cost}:
+facts[229]{id,kind,ask,note,unit,choices,cuts,cost}:
   age,number,あなたは何歳ですか,"",歳,"",15|20|30|40|45|55|60|65|70|75,1
   insurance,choice,いまの健康保険はどれですか,資格確認書かマイナポータルで分かる,"","kenpo:会社の健康保険（本人）|family:家族の扶養|kokuho:国民健康保険|kouki:後期高齢者医療（75歳以上など）|none:入っていない","",1
   work,choice,いまの働き方はどれですか,"","","employee:雇われている|self:自営・フリー|none:仕事をしていない|student:学生","",1
@@ -177,6 +178,7 @@ facts[228]{id,kind,ask,note,unit,choices,cuts,cost}:
   donation_town,yesno,寄附先に市区町村や都道府県がありますか,ふるさと納税なら「はい」,"","","",1
   donation_places,number,寄附した自治体はいくつですか,同じ自治体に何回寄附しても1つと数える,か所,"","6",2
   tax_return,yesno,その年分の確定申告をしますか,医療費控除・住宅ローン控除の1年目・自営業の所得などで申告するなら「はい」,"","","",1
+  salary_notice,choice,e-Taxに給与情報の通知は届きましたか,メッセージボックスに「給与情報を格納した」旨の通知。確認していない場合はそのまま進める,,"received:届いた|not_yet:まだ届いていない|not_checked:確認していない","",2
   loss_cause,choice,何で被害にあいましたか,詐欺・恐喝は雑損控除の対象外,"","nature:地震・台風・大雨など|fire:火災など|theft:盗難|embezzle:横領|pest:害虫など（シロアリなど）|fraud:詐欺・恐喝","",1
   loss,number,壊れた・盗られた物の損害はいくらですか,被害直前の時価で計算。住宅・家財・車は国税庁の「合理的な計算方法」も使える,円,"",100000|500000|1000000|5000000,5
   disaster_cost,number,取壊しや片付けにいくら払いましたか,災害で壊れた家・家財の取壊しや除去の領収書,円,"",50000|300000|1000000,4
@@ -274,7 +276,7 @@ facts[228]{id,kind,ask,note,unit,choices,cuts,cost}:
 `pattern` に当たる言葉があると、`sets` の事実を受け取ります。`$1`・`$10000` は、拾った数に掛ける倍率です。
 
 ```toon
-says[79]{sets,pattern}:
+says[80]{sets,pattern}:
   dead_relation=spouse,"(?:^|[^祖義叔伯従々のが]|(?:私|わたし|僕|俺|自分|うち|歳|才)の)(?:お|亡き)?(?:夫|妻|主人|旦那|配偶者|家内|女房)(?:さん)?(?:が|を|も|は)[^。父母夫妻子祖兄弟姉妹]{0,12}(?:亡くな|亡くし|死|他界)"
   dead_relation=parent,"(?:^|[^祖義叔伯従々のが]|(?:私|わたし|僕|俺|自分|うち|歳|才)の)(?:お|亡き)?(?:父|母|両親|親|父親|母親)(?:さん)?(?:が|を|も|は)[^。父母夫妻子祖兄弟姉妹]{0,12}(?:亡くな|亡くし|死|他界)"
   dead_relation=child,"(?:^|[^祖義叔伯従々のが]|(?:私|わたし|僕|俺|自分|うち|歳|才)の)(?:お|亡き)?(?:息子|娘|長男|長女|次男|次女|子ども|子供|我が子)(?:さん)?(?:が|を|も|は)[^。父母夫妻子祖兄弟姉妹]{0,12}(?:亡くな|亡くし|死|他界)"
@@ -314,6 +316,7 @@ says[79]{sets,pattern}:
   loss_cause=nature,地震|台風|大雨|洪水|浸水
   ev_money=yes,"お金[^。]{0,6}(?:な|足り|困)|生活[^。]{0,6}(?:苦し|できな|困)|家賃[^。]{0,8}(?:払え|滞納|苦し)|(?:保険料|年金保険料)[^。]{0,8}(?:払え|高|滞納|苦し)|貧|収入[^。]{0,6}減"
   ev_donation=yes,寄附|寄付|ふるさと納税
+  ev_tax=yes,確定申告|源泉徴収票|自動入力|マイナポータル連携|書かない申告
   ev_support=yes,仕送り
   ev_move=yes,引っ越|引越|転居|転入|転出|結婚|離婚
   address_change=yes,引っ越|引越|転居|転入|転出
@@ -6177,7 +6180,7 @@ programs[26]:
 ## 🏠 住まい・災害・暮らし・税
 
 ```toon
-programs[24]:
+programs[25]:
   - id: jutaku-loan
     emoji: 🏠
     name: 住宅借入金等特別控除（住宅ローン控除・初年度の申告）
@@ -6473,6 +6476,64 @@ programs[24]:
           donation_paid: 20000
         truth: unknown
         amount: 18000
+  - id: kyuyo-jido-nyuryoku
+    emoji: 🔁
+    name: 給与情報のマイナポータル連携（源泉徴収票の自動入力）
+    plain: 給与の数字が申告書に自動で入る（勤務先のオンライン提出が条件）
+    kind: service
+    needs[3]:
+      - ev_tax = yes
+      - tax_return = yes
+      - any[1]: salary_notice = received
+        else: 通知がまだでも対象外とは限らない。勤務先のオンライン提出と本人の事前準備がそろえば、2月以降に通知が届いて使える。届かなければ源泉徴収票を見て入力する
+    check[6]: 令和8年分以後は、勤務先が市区町村へeLTAXで出した給与支払報告書（令和9年1月1日以後の提出分）も自動入力の対象。税務署へe-Tax・認定クラウド等で出した源泉徴収票も対象,勤務先が書面・光ディスク等で出した分は対象外。提出方法は税務署・市区町村では答えてもらえないので、勤務先に確認するか、e-Taxの通知が届くかで確かめる,本人の準備は、マイナンバーカード方式のe-Tax、マイナポータルの利用者登録とe-Tax連携、e-Taxマイページでの情報取得希望の登録（初回のみ。氏名・マイナンバーが変わったら再登録）。ID・パスワード方式では取得できない,勤務先の提出期限は翌年1月31日のため、使えるのは例年2月頃から。条件がそろってから通知まで1〜3日程度（メンテナンス日を除く）。申告期限間際の登録では間に合わないことがある,提出データのマイナンバー・氏名（フリガナ）・住所・生年月日に漏れや誤りがあると連携されない。フリガナがカタカナでない場合も取得できない,自動入力された内容は手元の源泉徴収票と必ず見比べる。摘要欄の扶養親族情報など自動入力されない項目は自分で入れる。通知が届かない場合は源泉徴収票を見て入力する（スマホのカメラ入力も使える）
+    amounts: []
+    deadline: 令和8年分は令和9年2月16日〜3月15日（還付申告は1月1日から）。給与情報が使えるのは例年2月頃から
+    where: 国税庁「確定申告書等作成コーナー」（マイナンバーカードでe-Tax申告する場合）
+    online:
+      label: 確定申告書等作成コーナー
+      url: "https://www.keisan.nta.go.jp/kyoutu/ky/sm/top#bsctrl"
+    docs[3]: マイナンバーカード,源泉徴収票（自動入力との見比べ用）,暗証番号（券面事項入力補助用4桁・署名用6〜16桁）
+    form:
+      label: 給与情報のマイナポータル連携に関するFAQ（利用者向け・国税庁）
+      url: "https://www.nta.go.jp/taxes/tetsuzuki/mynumberinfo/kyuyogensenjoho-top/pdf/0023010-050.pdf"
+    sources[2]:
+      - url: "https://www.nta.go.jp/taxes/tetsuzuki/mynumberinfo/kyuyogensenjoho-top/pdf/0023010-050.pdf"
+        title: 給与情報のマイナポータル連携に関するFAQ（利用者向け）（国税庁）
+        as_of: 令和8年4月30日
+        checked: 2027-01-01
+        quotes[4]: 令和９年２月以降、マイナポータル連携の対象となります,マイナポータル連携の対象とはなりません,給与情報を格納した旨の通知,給与情報を取得することはできません
+      - url: "https://www.e-tax.nta.go.jp/toiawase/faq/zizen/06.htm"
+        title: 作成コーナーでマイナポータル連携を利用したい（e-Tax）
+        as_of: 令和8年1月5日更新
+        checked: 2027-01-01
+        quotes[1]: e-Taxのマイページで情報取得希望を登録（給与所得の源泉徴収票情報を取得する場合のみ）
+    relations: []
+    words[6]: 確定申告,源泉徴収票の自動入力,マイナポータル連携,給与情報,e-Taxの通知,書かない確定申告
+    tests[4]:
+      - facts:
+          ev_tax: yes
+          tax_return: yes
+          salary_notice: received
+        truth: "true"
+        amount: null
+      - facts:
+          ev_tax: yes
+          tax_return: no
+          salary_notice: received
+        truth: "false"
+        amount: null
+      - facts:
+          ev_tax: yes
+          tax_return: yes
+          salary_notice: not_yet
+        truth: unknown
+        amount: null
+      - facts:
+          ev_tax: yes
+          tax_return: yes
+        truth: unknown
+        amount: null
   - id: zasson-kojo
     emoji: 🌀
     name: 雑損控除

@@ -789,7 +789,7 @@ def test_every_key_the_implementation_reads_of_a_topic_has_an_example():
     source = Path(lab.__file__).read_text(encoding="utf-8")
     read = lambda name: {key for pair in re.findall(rf'\b{name}(?:\["(\w+)"\]|\.get\("(\w+)")', source) for key in pair if key}
     keys = read("spec") | read(r'topic\["spec"\]') | set(re.findall(r'"(\w+)" in (?:topic\[")?spec\b', source)) | set(re.findall(r'cases\[case\]\["(\w+)"\]', source))
-    assert {"id", "model", "args", "x", "params", "lines", "values", "y", "phase", "view", "check", "play", "counted", "asked"} <= keys
+    assert {"id", "model", "args", "x", "params", "lines", "values", "y", "phase", "auxiliary", "view", "check", "play", "counted", "asked"} <= keys
     held = {key for spec in specs().values() for key in spec}
     assert keys <= held, keys - held
     for part in ("x", "view", "check"):

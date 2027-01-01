@@ -867,6 +867,14 @@
   ],
   "missing": []
  },
+ "https://www.e-tax.nta.go.jp/toiawase/faq/zizen/06.htm": {
+  "state": "same",
+  "on": "2027-01-01",
+  "found": [
+   "e-Taxのマイページで情報取得希望を登録（給与所得の源泉徴収票情報を取得する場合のみ）"
+  ],
+  "missing": []
+ },
  "https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/maruao": {
   "state": "same",
   "on": "2026-12-30",
@@ -3087,6 +3095,17 @@
   "found": [
    "その年12月31日現在の年齢が19歳以上23歳未満の方",
    "その年12月31日現在の年齢が70歳以上の方"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/tetsuzuki/mynumberinfo/kyuyogensenjoho-top/pdf/0023010-050.pdf": {
+  "state": "same",
+  "on": "2027-01-01",
+  "found": [
+   "マイナポータル連携の対象とはなりません",
+   "令和９年２月以降、マイナポータル連携の対象となります",
+   "給与情報を取得することはできません",
+   "給与情報を格納した旨の通知"
   ],
   "missing": []
  },
