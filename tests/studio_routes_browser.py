@@ -2736,7 +2736,9 @@ def test_model_studio_replays_recorded_marker_samples(molecule_chromium, width):
         }
         return state==="live";
       }, stop(){if(state!=="idle"){state="idle";changed(state)}},dispose(){this.stop()}};
-    }"""
+    }
+    export const handCamera = markerCamera;   // the page takes both; this one is never pressed here
+    """
     with molecule_chromium.new_context(viewport={"width":width,"height":848},accept_downloads=True) as context:
         page=context.new_page()
         errors,requests=[],[]
