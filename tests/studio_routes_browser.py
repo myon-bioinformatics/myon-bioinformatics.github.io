@@ -969,6 +969,148 @@ def test_studio_has_one_tools_destination(browser, studio_origin, mobile, route)
         page.context.close()
 
 
+@pytest.mark.parametrize("width", [320, 390, 1280])
+@pytest.mark.parametrize("theme", ["terminal", "github-like"])
+def test_long_workshop_intro_discloses_one_source(staged_chromium, request, width, theme):
+    """The actual face panel keeps three topics, the explicit caveat, full source and one real reader."""
+    from pswlib.assets import asset_text
+    from pswlib.chrome import READ_ALOUD_JS
+    from scripts.cli_support import rich_markdown as rich
+
+    def function(source, name, end):
+        first = source.index("export function " + name)
+        return source[first:source.index(end, first)].replace("export function", "function", 1)
+
+    reader = function(READ_ALOUD_JS, "readAloudBlocks", "// One preference")
+    exporter = function(asset_text("chrome.js"), "pageMarkdown", "/** Native field hints")
+    read = "(el)=>{" + reader + ";return readAloudBlocks(el).map(row=>row.text)}"
+    export = "(el)=>{" + exporter + ";return pageMarkdown(el)}"
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}, has_touch=width < 500) as context:
+        page = context.new_page()
+        # Only the device audio boundary is stubbed; the deployed PSWB reader, DOM,
+        # sentence traversal, navigation, operation bar and highlights stay real.
+        page.add_init_script(r"""
+        const state=window.voiceFixture={spoken:[],stops:0,paused:false,active:null};
+        const synth=new EventTarget(),voice={voiceURI:'fixture-ja',name:'Device Japanese',lang:'ja-JP',localService:true};
+        synth.getVoices=()=>[voice];
+        Object.defineProperty(synth,'paused',{get:()=>state.paused});
+        synth.speak=utter=>{
+          if(!utter.voice?.localService)throw Error('not a device voice');
+          if(!utter.text)return;
+          state.spoken.push(utter.text);state.active=utter;queueMicrotask(()=>utter.onstart?.());
+        };
+        synth.cancel=()=>{state.stops++;state.active=null;state.paused=false};
+        synth.pause=()=>{state.paused=true};synth.resume=()=>{state.paused=false};
+        Object.defineProperty(window,'speechSynthesis',{value:synth,configurable:true});
+        Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class{constructor(text){this.text=text}},configurable:true});
+        """)
+        assert page.goto(origin + "/tools/#round-face-studio").ok
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        settings.locator(":scope > summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        settings.locator("[data-ui-read-voice]").select_option("fixture-ja")
+        settings.locator(":scope > summary").click()
+        article = page.locator("#round-face-studio-panel .tool-manuscript[data-at=top]>article")
+        para = article.locator(".app-intro-topics>p")
+        toggle = article.locator("details>summary")
+        expect(toggle).to_be_visible()
+        before_markup = article.evaluate("el=>el.innerHTML")
+        full = para.text_content()
+        sentences = re.findall(r".*?。", full)
+        assert len(sentences) == 7
+        assert article.evaluate(read) == [sentences[i] for i in (0, 1, 3, 5)]
+        export_compact = article.evaluate(export)
+        face = page.locator("#round-face-studio-panel [data-face-preview]")
+        compact_height, compact_face = article.bounding_box()["height"], face.bounding_box()["y"]
+        # Compare the same real app with the former, unmodified original paragraph.
+        source = rich.read("docs/site.md#round-face-studio").partition("\n")[2]
+        source = source[:rich._app_fences(source, "round-face-studio")[0].start()].strip()
+        original = rich.render_fragment(source, build_time={}).strip()
+        article.evaluate("(el,html)=>el.innerHTML=html", original)
+        old_height, old_face = article.bounding_box()["height"], face.bounding_box()["y"]
+        assert article.evaluate(export) == export_compact
+        if width < 500:
+            assert compact_height < old_height and compact_face < old_face
+        article.evaluate("(el,html)=>el.innerHTML=html", before_markup)
+        if width < 500:
+            toggle.tap()
+        else:
+            toggle.focus()
+            page.keyboard.press("Enter")
+        expect(article.locator("details")).to_have_attribute("open", "")
+        assert para.inner_text() == full and article.evaluate(read) == sentences
+        assert article.evaluate(export) == export_compact
+        para.evaluate("el=>el.setAttribute('data-ui-reading','')")
+        toggle.click()
+        assert para.inner_text() == full
+        expect(toggle.locator(".app-intro-wait")).to_be_visible()
+        expect(toggle.locator(".app-intro-more")).to_be_hidden()
+        para.evaluate("el=>el.removeAttribute('data-ui-reading')")
+        expect(toggle.locator(".app-intro-wait")).to_be_hidden()
+        expect(toggle.locator(".app-intro-more")).to_be_visible()
+        assert article.evaluate(read) == [sentences[i] for i in (0, 1, 3, 5)]
+        assert article.evaluate(export) == export_compact
+        assert para.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+        page.emulate_media(media="print")
+        assert para.evaluate("el=>[...el.children].every(n=>getComputedStyle(n).display!=='none')")
+        assert toggle.evaluate("el=>getComputedStyle(el.parentElement).display==='none'")
+        page.emulate_media(media="screen")
+        # Start from a genuinely expanded description. Advance to the originally
+        # omitted third sentence without synthesizing or altering the source DOM.
+        toggle.click()
+        panel = page.locator("[data-ui-read]")
+        page.locator("[data-ui-read-start]").click()
+        expect(panel).to_have_attribute("data-state", "reading")
+        page.wait_for_function("voiceFixture.spoken.length>0")
+        def move(action):
+            count = page.evaluate("voiceFixture.spoken.length")
+            panel.locator("[data-read=" + action + "]").click()
+            page.wait_for_function("n=>voiceFixture.spoken.length>n", arg=count)
+            return page.evaluate("voiceFixture.spoken.at(-1)")
+        for _ in range(30):
+            if page.evaluate("voiceFixture.spoken.at(-1)") == sentences[2]:
+                break
+            move("next")
+        else:
+            pytest.fail("the original third sentence was not reached by the real reader")
+        supports_ranges = page.evaluate("typeof Highlight==='function' && !!globalThis.CSS?.highlights")
+        def check_active(sentence):
+            expect(para).to_have_attribute("data-ui-reading", "")
+            assert page.evaluate("voiceFixture.spoken.at(-1)") == sentence
+            if supports_ranges:
+                ranges = page.evaluate("""() => {
+                    const h=globalThis.CSS?.highlights?.get('pswb-read-sentence');
+                    return h?[...h].map(r=>({text:r.toString(),visible:[...r.getClientRects()].some(b=>b.width&&b.height)})):[]
+                }""")
+                assert "".join(r["text"] for r in ranges) == sentence
+                assert all(r["visible"] for r in ranges)
+        check_active(sentences[2])
+        stops, spoken = page.evaluate("[voiceFixture.stops,voiceFixture.spoken.length]")
+        toggle.focus()
+        page.keyboard.press("Enter")
+        expect(article.locator("details")).not_to_have_attribute("open", "")
+        expect(toggle.locator(".app-intro-wait")).to_be_visible()
+        assert para.inner_text() == full and article.evaluate(export) == export_compact
+        assert page.evaluate("[voiceFixture.stops,voiceFixture.spoken.length]") == [stops, spoken]
+        check_active(sentences[2])
+        assert move("next") == sentences[3]
+        check_active(sentences[3])
+        expect(toggle.locator(".app-intro-wait")).to_be_visible()
+        assert move("back") == sentences[2]
+        check_active(sentences[2])
+        assert para.inner_text() == full
+        panel.locator("[data-read=stop]").click()
+        expect(panel).to_have_attribute("data-state", "off")
+        expect(para).not_to_have_attribute("data-ui-reading", "")
+        expect(toggle.locator(".app-intro-wait")).to_be_hidden()
+        expect(toggle.locator(".app-intro-more")).to_be_visible()
+        assert article.evaluate(read) == [sentences[i] for i in (0, 1, 3, 5)]
+        assert article.evaluate(export) == export_compact
+        if supports_ranges:
+            assert page.evaluate("!CSS.highlights.has('pswb-read-sentence')")
+
+
 @pytest.mark.parametrize("width", [320, 1280])
 @pytest.mark.parametrize("theme", ["terminal", "github-like"])
 def test_workshop_draws_round_face_header_preference(staged_chromium, request, width, theme):
@@ -2516,8 +2658,12 @@ def test_model_studio_spatial_workspace_drag_stow_recall_and_rotary_dial(molecul
         page.mouse.move(cx, cy)
         page.mouse.down()
         page.mouse.move(cx + stage_box["width"] * 0.15, cy - stage_box["height"] * 0.1, steps=6)
+        page.wait_for_function(f"() => ({WAS_JS})(document.querySelector('#model-view')).length === 1")   # 👻 and the 3D view follows the pad
+        expect(stage.locator(".ui-model-was")).to_have_count(1)
         page.mouse.up()
         expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
+        expect(stage.locator(".ui-model-was")).to_have_count(0)
+        page.wait_for_function(f"() => ({WAS_JS})(document.querySelector('#model-view')).length === 0")
         assert source.input_value() == original_source
         moved_pose = page.locator("#model-pose-summary").inner_text()
         assert "(0, 0, 0)" not in moved_pose
@@ -2846,7 +2992,8 @@ def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chrom
         first, start = middle(0), seen()
         cam.snap()
         # ✋ carried: while it is held its middle stays by the finger, and only its place changes
-        near = drag(start, (56, 32), look=seen)
+        near, was = drag(start, (56, 32), look=lambda: (seen(), view.evaluate(WAS_JS)))
+        assert len(was) == 1 and was[0] == pytest.approx(first, abs=.01) and view.evaluate(WAS_JS) == []   # 👻 where it was, for as long as it is held
         assert math.dist(near, (start[0] + 56, start[1] + 32)) < 24, (start, near)
         expect(page.locator("#model-view + #model-status")).to_have_text("✅ 移動しました（原形の座標はそのまま）。")   # said beside the solid
         placed = middle(0)
@@ -3276,8 +3423,19 @@ def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
 
         # 40 cm for 2 units: 20 cm along the table is one unit to the right, 10 cm away is half a unit back
         body = [0, .76, -.68]
+
+        def left_behind():
+            """The picture where only the solid's first place is: its left part, seen from where the viewer stands."""
+            ahead, over_by = [-.12, -.64, -.68], math.hypot(.7, .8)   # from the eye at 1.4 m, which looks at the table
+            deep, up = (.64 * .7 + .68 * .8) / over_by, (-.64 * .8 + .68 * .7) / over_by
+            x, y = width / 2 + ahead[0] / deep * 422 / math.tan(.5), 422 - up / deep * 422 / math.tan(.5)
+            return page.screenshot(clip=dict(x=x - 4, y=y - 4, width=8, height=8))
+
         slide("one", body, [.2, .76, -.78])
+        was = left_behind()
         release("one")
+        bare = left_behind()
+        assert bare != was   # 👻 faint while it is held, and gone with the finger
         expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
         moved = pose()
         assert moved["position"] == pytest.approx([1, .5, 0], abs=.12) and moved["scale"] == 1
@@ -3285,6 +3443,8 @@ def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
         assert pose()["position"] == [0, 0, 0]
         over.locator("#model-redo").click()
         assert pose() == moved
+        frames()
+        assert left_behind() == bare
 
         # ✌️ two fingers that part make it larger; one step back for both
         there = [.2, .76, -.78]
@@ -3354,21 +3514,25 @@ AIR_JS = """() => {
         const stream = scene.captureStream(30); air.tracks.push(...stream.getTracks()); return stream;
     }}});
 }"""
-# The detector's own shape, with the hand the test holds up: its 21 points, mirrored as a camera that faces the person sees them.
+# The detector's own shape, with the hands the test holds up (one is the left): their 21 points, mirrored as a camera that faces the person sees them.
 FINDER_JS = """export const HandLandmarker = {async createFromOptions(files, options) { window.finder = {files, options, times: []}; return {detectForVideo(picture, at) {
     finder.times.push(at);
-    if (!window.palm) return {landmarks: [], handedness: []};
-    const {x, y, shut} = palm, put = (dx, dy) => ({x: 1 - x + dx * .075, y: y + dy * .1, z: 0}), points = Array.from({length: 21}, () => put(0, .8));
-    points[0] = put(0, 1.6); points[9] = put(0, .6); points[5] = put(-.3, .6); points[17] = put(.3, .6); points[4] = put(shut ? -.08 : -.4, 0); points[8] = put(shut ? .08 : .4, 0);
-    return {landmarks: [points], handedness: [[{score: .97}]]};
+    const hands = [window.palm ?? []].flat();
+    return {handedness: hands.map(({side = "Left"}) => [{categoryName: side, score: .97}]), landmarks: hands.map(({x, y, shut}) => {
+        const put = (dx, dy) => ({x: 1 - x + dx * .075, y: y + dy * .1, z: 0}), points = Array.from({length: 21}, () => put(0, .8));
+        points[0] = put(0, 1.6); points[9] = put(0, .6); points[5] = put(-.3, .6); points[17] = put(.3, .6); points[4] = put(shut ? -.08 : -.4, 0); points[8] = put(shut ? .08 : .4, 0);
+        return points;
+    })};
 }}; }};"""
+# 👻 How many faint solids the 3D view draws, and where the middle of the faint one is.
+WAS_JS = "el => el.data.filter(d => d.type === 'mesh3d' && d.opacity < 1).map(d => [d.x, d.y, d.z].map(a => a.reduce((x, y) => x + y) / a.length))"
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
 @pytest.mark.parametrize("width", [390, 1280])
 def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
     """✋ Off until pressed; then a pinched hand before the camera takes the solid under the mark, carries it and lets go, throws it out of the frame, and a hand that
-    is gone puts it back. The same workspace, so ↩️ works. Pressing again stops the camera; no picture is on the page. The detector's answers are made up here
+    is gone puts it back; a second hand that closes too makes it larger and turns it, and where it was stays faintly in sight. The same workspace, so ↩️ works. Pressing again stops the camera; no picture is on the page. The detector's answers are made up here
     (the real one is in the next test). Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-air-<width>-<UTC>.gif."""
     origin = os.environ["STUDIO_ORIGIN"]
     with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=width == 390, is_mobile=width == 390) as context:
@@ -3404,9 +3568,10 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
 
         cam = gif_recorder.GifCamera(page)
 
-        def hand(at, shut=False):
-            """The hand, with the mark at ``at`` of the view (the picture's middle 70% covers it), for a few samples."""
-            page.evaluate("hand => { palm = hand; }", dict(x=(at[0] - .5) * .7 + .5, y=(at[1] - .5) * .7 + .5, shut=shut))
+        def hand(at, shut=False, other=None, other_shut=False):
+            """The hand, with the mark at ``at`` of the view (the picture's middle 70% covers it), for a few samples; ``other`` is the right hand's place."""
+            place = lambda at, shut, side: dict(x=(at[0] - .5) * .7 + .5, y=(at[1] - .5) * .7 + .5, shut=shut, side=side)
+            page.evaluate("hands => { palm = hands; }", [place(at, shut, "Left"), *([place(other, other_shut, "Right")] if other else [])])
             count = page.evaluate("finder.times.length")
             page.wait_for_function("count => finder.times.length >= count + 4", arg=count)
             cam.snap()
@@ -3428,14 +3593,54 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         goal = [start[0] + .18, start[1] + .06]
         carry(start, goal)
         expect(dot).to_have_attribute("data-holding", "")
+        page.wait_for_timeout(200)
+        was = view.evaluate(WAS_JS)
+        assert len(was) == 1 and page.locator("#model-stage .ui-model-was").count() == 1   # 👻
         hand(goal)
         expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
+        page.wait_for_timeout(200)
+        assert view.evaluate(WAS_JS) == [] and page.locator("#model-stage .ui-model-was").count() == 0
         moved = pose()
         assert moved["pose"]["position"] != first["pose"]["position"] and moved["shape"] == first["shape"]
         assert math.dist(solid(), goal) < .08
         page.evaluate("document.querySelector('#model-undo').click()")
         assert pose()["pose"] == first["pose"]
         page.evaluate("document.querySelector('#model-redo').click()")
+        assert pose()["pose"] == moved["pose"]
+
+        # 🙌 the other hand closes too: twice as far apart is twice the size, and round is a turn; one step back for both
+        here, second = solid(), page.locator("#model-air-dot-2")
+        box = view.bounding_box()
+        aside = lambda dx, dy=0: [here[0] + dx, here[1] + dy * box["width"] / box["height"]]
+        hand(here, other=aside(-.3))
+        expect(second).to_be_visible()
+        hand(here, True, aside(-.3))
+        hand(here, True, aside(-.3), True)
+        expect(second).to_have_attribute("data-holding", "")
+        for n in range(1, 7):
+            hand(here, True, aside(-.3 - .05 * n), True)
+        page.wait_for_timeout(200)
+        assert pose()["pose"] == moved["pose"]   # kept only when it is let go
+        assert len(view.evaluate(WAS_JS)) == 1
+        hand(here, True, aside(-.6))
+        hand(here, False, aside(-.6))
+        expect(second).not_to_have_attribute("data-holding", "")
+        grown = pose()["pose"]
+        assert grown["scale"] == pytest.approx(2, abs=.05) and grown["position"] == moved["pose"]["position"] and grown["rotation"] == pytest.approx([0, 0, 0], abs=1)
+        page.evaluate("document.querySelector('#model-undo').click()")
+        assert pose()["pose"] == moved["pose"]
+        hand(here)
+        page.wait_for_timeout(600)   # down, and up again at another place
+        hand(here, other=aside(-.3))
+        hand(here, True, aside(-.3))
+        hand(here, True, aside(-.3), True)
+        for n in range(1, 7):   # a sixth of a turn, clockwise on the screen
+            hand(here, True, aside(-.3 * math.cos(math.radians(10 * n)), -.3 * math.sin(math.radians(10 * n))), True)
+        hand(here, True, aside(-.15, -.26))
+        hand(here, False, aside(-.15, -.26))
+        turned = pose()["pose"]
+        assert turned["scale"] == pytest.approx(1, abs=.05) and turned["rotation"] == pytest.approx([0, 0, -60], abs=3)
+        page.evaluate("document.querySelector('#model-undo').click()")
         assert pose()["pose"] == moved["pose"]
 
         # 🫥 gone while it holds: after a moment the solid is where it was
@@ -3485,18 +3690,18 @@ def test_model_studio_the_real_detector_follows_a_hand_and_calls_nobody(molecule
         expect(page.locator("#model-status")).to_have_text("✅ 描画しました。", timeout=30000)
         page.evaluate("async data => { window.filmed = new Image(); filmed.src = data; await filmed.decode(); }", "data:image/jpeg;base64," + base64.b64encode(picture).decode())
         page.on("request", lambda request: asked.append(request.url))
-        press, dot = page.locator("#model-air-press"), page.locator("#model-air-dot")
+        press, dot = page.locator("#model-air-press"), page.locator(".ui-model-air-dot:not([hidden])")   # the mark of whichever hand the detector says it is
         press.click()
         expect(press).to_have_text("🔴 手を見ています（押すと止まる）", timeout=90000)
         places = []
         for x in (40, 240):   # the hand on the left of the picture, then on the right
             page.evaluate("x => air.show(filmed, x, 60, 360)", x)
             page.wait_for_timeout(1500)
-            expect(dot).to_be_visible(timeout=30000)
+            expect(dot).to_have_count(1, timeout=30000)
             places.append(dot.bounding_box()["x"])
         assert places[0] - places[1] > 100   # seen as in a mirror
         page.evaluate("air.shown = null")
-        expect(dot).to_be_hidden(timeout=30000)
+        expect(dot).to_have_count(0, timeout=30000)
         press.click()
         expect(press).to_have_text("✋ 手をかざして動かす")
         assert any(url.endswith("/hand_landmarker.task") for url in asked)
