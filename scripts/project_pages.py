@@ -885,6 +885,20 @@ const colors = Object.fromEntries(input.labels.filter(row => row[2]).map(([key, 
 const overlay = Object.keys(colors);
 const labelNames = Object.fromEntries(input.labels.map(([key, name]) => [key, name]));
 const words = input.words, word = (name, values) => words[name].replace(/[{](\\w+)[}]/g, (_, key) => values[key]);
+// The rail is a presentation-only choice for the existing report, never another molecule or measurement.
+const {bindArtifactTabs} = await import(input.modules + "/js/artifact-tabs.js");
+const reportItems = [{id:"source", label:words.report_source}, {id:"measure", label:words.report_measure}];
+let reportView = "source";
+const selectReport = id => {
+  reportView = id;
+  for (const panel of home.querySelectorAll("[data-molecule-report-panel]"))
+    panel.hidden = panel.dataset.moleculeReportPanel !== id;
+};
+const reportTabs = bindArtifactTabs($("report-tabs").querySelector("[data-ui-artifact-tabs]"), {
+  read: () => ({items: shown ? reportItems : [], selected: shown ? reportView : null}), select: selectReport
+});
+const openReport = id => { selectReport(id); reportTabs.render(); };
+openReport("source");
 const ensureRoom = async () => {
   if (!room) {
     const {pythonRoom} = await import(input.modules + "/js/async-task.js");
@@ -1098,6 +1112,7 @@ const pick = mark => {                    // pressing the chosen bar again lets 
 async function show(text, format, name, pdbId = null) {
   stopAir(); airPress.disabled = true;
   say("⏳ " + name);
+  openReport("source");
   recordSource(name, pdbId);   // 📄 the 原本 is what was read or fetched, even when 3D cannot draw it (#808)
   if (!viewer) {   // 🧊 3Dmol needs WebGL and throws a raw TypeError without it: ask the browser once and say so in the page's words
     const gl = document.createElement("canvas").getContext("webgl");
@@ -1119,6 +1134,7 @@ async function show(text, format, name, pdbId = null) {
   }
   viewer.clear();
   shown = null;
+  openReport("source");
   $("composition").hidden = true;
   $("element-bar").replaceChildren();
   $("elements").replaceChildren();
@@ -1134,6 +1150,7 @@ async function show(text, format, name, pdbId = null) {
   composition(atoms, getColorFromStyle);
   say(word("loaded", {name, atoms: atoms.length, chains: new Set(atoms.map(a => a.chain)).size}));
   shown = {text, format, name, pdbId};
+  openReport("source");
   airPress.disabled = false;
   $("deposited").hidden = true;
   $("deposited").open = false;
@@ -1202,6 +1219,7 @@ $("fetch").addEventListener("click", () => guarded(async () => {
 $("measure").addEventListener("click", () => {
   const mine = shown;
   if (!mine) return;
+  openReport("measure");
   $("measure").disabled = true;
   tell(words.preparing);
   (async () => {
@@ -1381,6 +1399,9 @@ MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480
                 '[data-molecule-workspace]:has(>#molecule-view[data-state=idle]){grid-template-columns:minmax(0,1fr)}'
                 '#molecule-status:not(.ui-muted){color:var(--ui-fg);font-weight:600}'
                 '[data-molecule-workspace]{align-items:start}[data-molecule-workspace]>*{min-width:0}'
+                '#molecule-deposited-count,#molecule-measured,#molecule-picked{overflow-wrap:anywhere}'
+                '#molecule-panel [data-molecule-report-panel][hidden]{display:none}'
+                '@media print{#molecule-panel [data-molecule-report-panel][hidden]{display:block!important}#molecule-report-tabs{display:none!important}}'
                 '.molecule-bar input[type=text]{width:8em}.molecule-bar .ui-input{flex:0 1 auto}'
                 '.molecule-bar :is(.ui-button,input[type=text],select){min-height:48px;box-sizing:border-box}'
                 '#molecule-figures{display:grid;gap:8px}#molecule-figures svg{width:100%;height:auto;max-width:640px;color:inherit}'
@@ -1416,9 +1437,10 @@ def molecule_panel(ui) -> dict[str, str]:
     from pswlib import shared as _psw_shared
     from pswlib import sources as psw_sources
     from pswlib import theme as psw_theme
-    from pswlib import chrome as psw_chrome, page as psw_page
+    from pswlib import chrome as psw_chrome, page as psw_page, controls as psw_controls
     entry = load_module('makimono_browser_entry', 'vendor/browser_entry.py').entry_module
     words = {name: html.escape(text, quote=True) for name, text in MOLECULE_WORDS.items()}
+    words["report_tabs"] = psw_controls.artifact_tabs_html(label=MOLECULE_WORDS["report_tabs"], rail_id="molecule-report-rail", wrap_layout=True)
     words.update(title=html.escape(MOLECULE_TITLE, quote=False), accept=','.join('.' + extension for extension in MOLECULE_FORMATS),
                  **{name: _rich().abbr_marked(MOLECULE_WORDS[name], MOLECULE_ABBR) for name in ('fetch', 'status')})
     # 📚 the PDB IDs to try, in the pull-down at the page's top (the one 📝 📄 🪄 use): picking one fetches it as ⬇️ does
@@ -1452,6 +1474,7 @@ def molecule_panel(ui) -> dict[str, str]:
             '<p id="molecule-status" class="ui-muted" role="status">{status}</p>'
             '<div class="ui-grid" data-molecule-workspace data-ui-design-workspace><div data-ui-design-region="viewer" data-ui-design-live id="molecule-view" data-state="idle" tabindex="0" role="img" aria-label="{view}">{preview_idle}</div>'
             '<section data-molecule-summary data-ui-design-region="summary" data-ui-design-live aria-label="{summary}">'
+            '<div id="molecule-report-tabs">{report_tabs}</div><div data-molecule-report-panel="source">'
             '<section id="molecule-composition" aria-label="{composition}" hidden><h2{composition_title_attrs}>{composition_title}</h2>'
             '<p id="molecule-element-total" class="ui-muted"></p>'
             '<div id="molecule-element-bar" aria-hidden="true"></div><ul id="molecule-elements"></ul>'
@@ -1463,8 +1486,8 @@ def molecule_panel(ui) -> dict[str, str]:
             '<details id="molecule-deposited" hidden><summary id="molecule-deposited-count">{deposited}</summary>'
             '<p class="ui-muted">{deposited_note}</p>'
             '<ol id="molecule-deposited-list" aria-label="{deposited_list}"></ol></details>'
-            '<p class="ui-muted">{sources_note}</p></section></section></div>'
-            '<section aria-label="{measure}"><p id="molecule-measured" class="ui-muted" role="status"></p>'
+            '<p class="ui-muted">{sources_note}</p></section></div>'
+            '<section aria-label="{measure}" data-molecule-report-panel="measure" hidden><p id="molecule-measured" class="ui-muted" role="status"></p>'
             '<p id="molecule-picked" class="ui-muted" role="status"></p>'
             '<div id="molecule-figures"></div>'
             '<details id="molecule-relationships" hidden><summary id="molecule-relationship-count">{relationships}</summary>'
@@ -1472,7 +1495,7 @@ def molecule_panel(ui) -> dict[str, str]:
             '<section aria-label="{kinds}"><h3 id="molecule-candidate-count">{candidates}</h3>'
             '<p class="ui-muted">{candidates_note}</p>'
             '<ol id="molecule-candidate-list"></ol><h3 id="molecule-other-contact-count">{others}</h3>'
-            '<ol id="molecule-other-contact-list"></ol></section></details></section>'
+            '<ol id="molecule-other-contact-list"></ol></section></details></section></section></div>'
             '<noscript><p>{noscript}</p></noscript></main>').format_map(words)
     rooms = rich.room_bundles(molecule_python_sources(), 'tools/molecule/python.json')   # 📦 DRAgoWing is the bundle 📝 loads too
     source = entry('./vendor/3dmol.mjs', MOLECULE_SCRIPT + rich.document_design_js(design, 'molecule-panel'), data={
@@ -1480,7 +1503,7 @@ def molecule_panel(ui) -> dict[str, str]:
         'sources': ['./' + posixpath.relpath(path, 'tools') for path in rooms], 'modules': shipped_modules()})   # 🧰 from tools/
     page = psw_page.render_document(title=MOLECULE_TITLE,
                               trusted_html=body + psw_chrome.chrome_rows_script({"settings": design["settings"]}) + _psw_shared.module_script(source),
-                              css=psw_sources.bundled_css() + MOLECULE_CSS + rich.LIBRARY_PICKER_CSS + design["css"] +
+                              css=psw_sources.bundled_css() + psw_sources.css_source("artifact-tabs.css") + MOLECULE_CSS + rich.LIBRARY_PICKER_CSS + design["css"] +
                               '[data-ui-design-scope=molecule][data-ui-design=study] [data-molecule-workspace]{grid-template-columns:minmax(0,1fr);gap:var(--ui-molecule-gap)}')
     return {'tools/#molecule': page, **rich.room_files(rooms)}
 
