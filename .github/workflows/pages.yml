@@ -130,7 +130,6 @@ jobs:
 
       # 🌡️ The heatmap card builds from this DRAgoWing checkout (the shared flow/ folder).
       - name: Checkout verified DRAgoWing for the heatmap build
-        if: github.event_name != 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
@@ -204,8 +203,10 @@ jobs:
           PORTFOLIO_STUDIO_PREVIEW_ORIGIN: http://127.0.0.1:8000
         run: uv run --locked --only-group pages python scripts/project_pages.py --stage _site
 
-      - name: Require the Slide Studio in the Pages artifact
-        run: python3 -S -m scripts.ci_checks pages-require-slide-studio
+      - name: Require the Slide and Table Studios in the Pages artifact
+        run: |
+          python3 -S -m scripts.ci_checks pages-require-slide-studio
+          python3 -S -m scripts.ci_checks pages-require-table-studio
 
       - name: Require Shiki and Temml output in the published rich Markdown
         run: python3 -S -m scripts.ci_checks pages-require-rich-markdown

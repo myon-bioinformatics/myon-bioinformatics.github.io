@@ -552,7 +552,7 @@ def test_pages_studio_install_and_tests_share_one_locked_environment():
         assert run.call_args_list == [
             call([*environment, "playwright", "install", "--with-deps", "chromium", "firefox", "webkit"]),
             call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=0", "--durations-min=0", "-n", "2",
-                  "-k", "takes_the_clipboard and not chromium or (tone_composer or read_aloud or restore_spell_code or text_art_box_cells or molecule or model_studio or rich_markdown_live_esm or reviewed_equations_across_three_workshops or unit_studio_handwriting_and_pc_candidates or workbench_japanese_handwriting or slide_tab_discards_unconfirmed_japanese or video_japanese_handwriting or video_common_voice_assets_restore_without_resynthesis or pdf_studio_application_assistance or procedure_guide_leads_from_words or line_chart_time or spectral_readouts or video_archify or workshop_draws or magsafe_deep_link or switching_tools or standard_sort_replay)"
+                  "-k", "takes_the_clipboard and not chromium or (tone_composer or read_aloud or restore_spell_code or text_art_box_cells or molecule or model_studio or rich_markdown_live_esm or reviewed_equations_across_three_workshops or unit_studio_handwriting_and_pc_candidates or workbench_japanese_handwriting or slide_tab_discards_unconfirmed_japanese or video_japanese_handwriting or video_common_voice_assets_restore_without_resynthesis or pdf_studio_application_assistance or procedure_guide_leads_from_words or line_chart_time or spectral_readouts or video_archify or workshop_draws or magsafe_deep_link or switching_tools or standard_sort_replay or table_artifact_tabs)"
                         " and not (tone_composer_toon or tone_composer_restores_swapped or tone_composer_keeps_whole_draft) or magsafe_webkit"]),
         ]
 
@@ -585,7 +585,7 @@ def test_pages_non_chromium_lanes_run_only_cross_browser_clipboard():
     from scripts import ci_checks
 
     environment = ["uv", "run", "--locked", "--only-group", "browser", "python", "-m"]
-    base = "takes_the_clipboard or read_aloud or restore_spell_code or text_art_box_cells or standard_sort_replay"
+    base = "takes_the_clipboard or read_aloud or restore_spell_code or text_art_box_cells or standard_sort_replay or table_artifact_tabs"
     for engine, selection in (("firefox", base), ("webkit", base + " or magsafe_webkit")):
         with patch.dict(ci_checks.os.environ, {"STUDIO_BROWSERS": engine}), \
              patch.object(ci_checks, "_run") as run:
@@ -598,12 +598,60 @@ def test_pages_non_chromium_lanes_run_only_cross_browser_clipboard():
             ]
 
 
+def test_pages_require_table_studio_rejects_missing_wrong_or_failed_provider(tmp_path, monkeypatch):
+    from scripts import ci_checks
+    import json
+    import re
+    import pytest
+
+    monkeypatch.setattr(ci_checks, "ROOT", tmp_path)
+    workflow = tmp_path / ".github/workflows/pages.yml"
+    workflow.parent.mkdir(parents=True)
+    workflow.write_bytes((ROOT / ".github/workflows/pages.yml").read_bytes())
+    pin = re.search(r"repository: myon-bioinformatics/DRAgoWing\n\s+ref: ([0-9a-f]{40})", workflow.read_text())[1]
+    site = tmp_path / "_site"
+    receipt = site / "media/tools/receipt.json"
+    receipt.parent.mkdir(parents=True)
+    view = site / "tools/views/simplex-cells.html"
+    view.parent.mkdir(parents=True)
+    card, repository = "simplex-cells", "myon-bioinformatics/DRAgoWing"
+    good = {"schema": "portfolio-tools/2", "commits": {repository: pin}, "made": [card], "failed": {}}
+    def keep(payload):
+        receipt.write_text(json.dumps(payload))
+    keep(good)
+    with pytest.raises(SystemExit, match="missing actual Table Studio view"):
+        ci_checks.cmd_pages_require_table_studio(None)
+    view.write_text('<main>⏸ unavailable</main>')
+    with pytest.raises(SystemExit, match="missing actual Table Studio view"):
+        ci_checks.cmd_pages_require_table_studio(None)
+    view.write_text('<div id="table-tabs"></div><div id="table-pages-storage"></div><select id="table-page-view"></select>')
+    for bad in (good | {"made": []}, good | {"commits": {}}, good | {"commits": {repository: "0" * 40}},
+                good | {"failed": {card: "ValueError"}}):
+        keep(bad)
+        with pytest.raises(SystemExit, match="pinned Table Studio was not generated"):
+            ci_checks.cmd_pages_require_table_studio(None)
+    keep(good)
+    assert ci_checks.cmd_pages_require_table_studio(None) == 0
+
+
 def test_pages_clipboard_reuses_build_attempt_artifacts_and_checkout():
     build = fleet.workflow_job(ROOT, "build", "pages.yml")
     clipboard = fleet.workflow_job(ROOT, "clipboard", "pages.yml")
     assert "needs: build" in clipboard
     assert 'staged_checkout: ${{ steps.checkout.outputs.commit }}' in build
     assert 'ref: ${{ needs.build.outputs.staged_checkout }}' in clipboard
+    # The verified heatmap source is required in the PR stage, not just deployment.
+    provider = build.split("- name: Checkout verified DRAgoWing for the heatmap build", 1)[1].split("- name:", 1)[0]
+    assert "repository: myon-bioinformatics/DRAgoWing" in provider and "path: .test-deps/flow/DRAgoWing" in provider
+    assert "if:" not in provider
+    assert build.index("Checkout verified DRAgoWing for the heatmap build") < build.index("--stage _site")
+    assert build.index("--stage _site") < build.index("pages-require-table-studio") < build.index("Upload the staged site for the clipboard regression")
+    # Adding the PR checkout is a fixture change, not permission to record or deploy.
+    for step in ("Record a moving sample of every repository's Pages (best effort)",
+                 "Record what the cards record (best effort)"):
+        record = build.split("- name: " + step, 1)[1].split("- name:", 1)[0]
+        assert "if: github.event_name != 'pull_request'" in record
+    assert "github.event_name != 'pull_request'" in fleet.workflow_job(ROOT, "deploy", "pages.yml")
     for key, stem in (("staged_artifact", "staged-site"), ("rich_modules_artifact", "rich-modules")):
         name = "${{ format('" + stem + "-{0}', github.run_attempt) }}"
         assert f"{key}: {name}" in build

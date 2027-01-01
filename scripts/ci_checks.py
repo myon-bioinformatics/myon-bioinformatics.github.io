@@ -294,6 +294,24 @@ def cmd_pages_require_slide_studio(_args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_pages_require_table_studio(_args: argparse.Namespace) -> int:
+    """Require the pinned table provider's real staged view before browser jobs."""
+    import re
+    site = ROOT / "_site"
+    receipt = json.loads((site / "media/tools/receipt.json").read_text(encoding="utf-8"))
+    workflow = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+    refs = re.findall(r"repository: myon-bioinformatics/DRAgoWing\n\s+ref: ([0-9a-f]{40})\b", workflow)
+    repository, card = "myon-bioinformatics/DRAgoWing", "simplex-cells"
+    if (len(refs) != 1 or receipt["commits"].get(repository) != refs[0]
+            or card not in receipt["made"] or card in receipt["failed"]):
+        raise SystemExit(f"pinned Table Studio was not generated: {receipt}")
+    view = site / "tools/views/simplex-cells.html"
+    content = view.read_text(encoding="utf-8") if view.is_file() else ""
+    if not all(marker in content for marker in ('id="table-tabs"', 'id="table-pages-storage"', 'id="table-page-view"')):
+        raise SystemExit(f"missing actual Table Studio view: {view}")
+    return 0
+
+
 def cmd_pages_require_rich_markdown(_args: argparse.Namespace) -> int:
     """The published 📝 rich Markdown really carries Shiki's colors and Temml's MathML (not the code-block fallback)."""
     panel = load_module("project_pages", "scripts/project_pages.py").view_markup(ROOT / "_site", "better-than-word")
@@ -478,6 +496,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("pages-record-samples", cmd_pages_record_samples, "Record moving sample GIFs of repository Pages and 🧰 Tools cards."),
         ("pages-record-cards", cmd_pages_record_cards, "Record guide demos and the chat index, and build tools from other repositories."),
         ("pages-require-slide-studio", cmd_pages_require_slide_studio, "Require Slide Studio in the Pages receipt."),
+        ("pages-require-table-studio", cmd_pages_require_table_studio, "Require the pinned Table Studio in the Pages receipt and staged view."),
         ("pages-require-rich-markdown", cmd_pages_require_rich_markdown, "Require Shiki and Temml output in the published rich Markdown."),
         ("pages-clipboard-install", cmd_pages_clipboard_install, "Install the requested Playwright engines."),
         ("pages-clipboard", cmd_pages_clipboard, "Run staged studio browser pytest (clipboard and related tool checks)."),

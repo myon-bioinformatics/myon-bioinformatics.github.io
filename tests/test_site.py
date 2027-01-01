@@ -2285,6 +2285,22 @@ def test_dropping_a_room_piece_on_another_swaps_only_their_places():
     assert got["bag"] is None and got["pan"] is None and got["bedSofa"] is False
 
 
+def test_drop_swap_does_not_see_through_nonparticipating_objects():
+    """A cooking item or bag still occludes furniture behind its visible surface."""
+    got = workspace_answers("""
+      const cube={type:"mesh3d",x:[-.25,.25,.25,-.25,-.25,.25,.25,-.25],y:[-.25,-.25,.25,.25,-.25,-.25,.25,.25],z:[0,0,0,0,1,1,1,1],
+        i:[0,0,4,4,0,0,1,1,2,2,3,3],j:[1,2,5,6,1,5,2,6,3,7,0,4],k:[2,3,6,7,5,4,6,5,7,6,4,7]};
+      const piece=(n,x,y,kind)=>({id:"obj-"+n,label:"Piece "+n,shape:cube,pose:{position:[x,y,0],rotation:[0,0,0],scale:1},stowed:false,...kind?{kind}:{}});
+      const ray={from:[-2,0,.5],way:[1,0,0]};
+      const room=kind=>({schema:WORKSPACE_SCHEMA,room:{half:3,unit:"m"},selected:"obj-1",nextId:4,
+         objects:[piece(1,-1,1),piece(2,0,0,kind),piece(3,1,0)],history:[]});
+      const blocked=["bag","pan","food","spoon"].map(kind=>{const s=room(kind);return [validRoomLayout(s),pickObject(s,[ray])?.id,dropSwapTarget(s,"obj-1",ray)];});
+      const s=room(undefined),partner=dropSwapTarget(s,"obj-1",ray),after=applyWorkspaceOp(s,{type:"swap",id:"obj-1",other:partner});
+      const back=applyWorkspaceOp(after.state,{type:"undo"}),data=serializeWorkspace(after.state);
+      console.log(JSON.stringify({blocked,partner,swap:after.ok,undo:JSON.stringify(serializeWorkspace(back.state))===JSON.stringify(serializeWorkspace(s)),hydrate:JSON.stringify(serializeWorkspace(hydrateWorkspace(data)))===JSON.stringify(data)}));""")
+    assert got == dict(blocked=[[True,"obj-2",None]]*4, partner="obj-2", swap=True, undo=True, hydrate=True)
+
+
 def test_model_studio_workspace_state_and_commands():
     import runpy
     import shutil
