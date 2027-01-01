@@ -338,10 +338,24 @@ def line_figures(spec, names, run, before=None):
         label = group[0]["label"] if len(group) == 1 else spec.get("y") or "・".join(row["label"] for row in group)
         add(f"{x['label']}と{label}", axis(x["label"], x.get("unit")), axis(label, unit), series, bool(spec.get("model")))
     if "phase" in spec:
-        across, up = (lines[key] for key in spec["phase"])
-        add(f"{across['label']}と{up['label']}", axis(across["label"], across.get("unit")), axis(up["label"], up.get("unit")),
-            [{"x": _short(one.column(across["key"], had)), "y": _short(one.column(up["key"], had)), "name": prefix + up["label"],
-              "color": colors[0], "dash": dash} for had, one, prefix, dash in reversed(runs)])
+        phase = spec["phase"]
+        if isinstance(phase, dict):
+            x_axis, y_axis = (axis(phase[key]["label"], phase[key].get("unit")) for key in ("x", "y"))
+            pairs = phase["series"]
+            if not pairs or phase.get("equal") and x_axis["unit"] != y_axis["unit"]:
+                raise ValueError("🔁 phase needs a series, and equal axes need the same unit")
+        else:
+            across, up = (lines[key] for key in phase)
+            x_axis, y_axis = (axis(row["label"], row.get("unit")) for row in (across, up))
+            pairs = [{"across": across["key"], "up": up["key"], "label": up["label"]}]
+        add(f"{x_axis['label']}と{y_axis['label']}", x_axis, y_axis,
+            [{"x": _short(one.column(pair["across"], had)), "y": _short(one.column(pair["up"], had)),
+              "name": prefix + pair["label"], "color": colors[index % len(colors)], "dash": dash}
+             for had, one, prefix, dash in reversed(runs) for index, pair in enumerate(pairs)])
+        if isinstance(phase, dict) and phase.get("equal"):
+            layout = figures[-1]["figure"]["layout"]
+            layout["xaxis"]["constrain"] = "domain"
+            layout["yaxis"].update(scaleanchor="x", scaleratio=1, constrain="domain")
     return figures
 
 
