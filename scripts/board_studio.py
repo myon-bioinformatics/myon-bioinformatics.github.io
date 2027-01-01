@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from fluidlib.grid_placement import Placement, PlacementBoard
+from fluidlib import color_number_match
 from ascii_artist import grid_svg
 
 KINDS = ('rook', 'knight', 'bishop', 'queen', 'king', 'pawn')
@@ -74,6 +75,22 @@ def save(record):
     return dump_toon(record)
 
 
+def card_game(record, operation, card_id=None):
+    """One room endpoint; the provider owns all legal actions and visible cards."""
+    game = color_number_match
+    if operation in ("new", "reveal") and card_id is not None:
+        raise ValueError("unexpected card")
+    if operation == "new":
+        if record is not None and game.checked(record)["phase"] != "finished":
+            raise ValueError("finish current game before starting another")
+        next_record = game.new_game()
+    elif operation == "reveal":
+        next_record = game.act(game.conceal(record), "reveal")
+    else:
+        next_record = game.act(record, operation, card_id)
+    return {"record": next_record, "view": game.visible(next_record)}
+
+
 def python_sources():
     from scripts.cli_support import makimono_room_source, rich_markdown as rich
     import ascii_artist, markdown
@@ -81,24 +98,26 @@ def python_sources():
             'ascii_artist.py': Path(ascii_artist.__file__).read_text(encoding='utf-8'),
             'markdown.py': Path(markdown.__file__).read_text(encoding='utf-8'),
             'board_studio.py': Path(__file__).read_text(encoding='utf-8'),
-            **{name: Path(path).read_text(encoding='utf-8') for name,path in rich.ffss_files('grid_placement.py').items()}}
+            **{name: Path(path).read_text(encoding='utf-8') for name,path in rich.ffss_files('grid_placement.py', 'color_number_match.py').items()}}
 
 
-CSS = '''#model-board{min-width:0;margin-block:1rem}#model-board .board-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#model-board :is(.ui-button,.ui-input){min-height:44px;max-width:100%;min-width:0}#model-board-view svg{width:min(100%,320px);height:auto;color:#161616;margin:auto;touch-action:manipulation}#model-board-view rect{cursor:pointer}#model-board-view .selected{stroke:#066;stroke-width:.08px}#model-board-status{overflow-wrap:anywhere}'''
+CSS = '''#model-board{min-width:0;margin-block:1rem}#model-board .board-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#model-board :is(.ui-button,.ui-input){min-height:44px;max-width:100%;min-width:0}#model-board-view svg{width:min(100%,320px);height:auto;color:#161616;margin:auto;touch-action:manipulation}#model-board-view rect{cursor:pointer}#model-board-view .selected{stroke:#066;stroke-width:.08px}#model-board-status{overflow-wrap:anywhere}#model-card-match{min-width:0;margin-top:1rem}#model-card-match .card-hand{display:flex;flex-wrap:wrap;gap:6px;min-width:0}#model-card-match .card-hand button{min-width:44px;min-height:44px;max-width:100%;border-inline-start:6px solid var(--card-color,currentColor);white-space:normal}#model-card-match [data-card-color=red]{--card-color:#b91c1c}#model-card-match [data-card-color=blue]{--card-color:#2563eb}#model-card-match [data-card-color=green]{--card-color:#15803d}#model-card-match [data-card-color=amber]{--card-color:#b45309}#model-card-match [aria-pressed=true]{outline:2px solid var(--ui-accent,currentColor)}'''
 SCRIPT = r'''import {pythonRoom} from "./vendor/pswb/js/async-task.js";
 import {downloadText} from "./vendor/pswb/js/records.js";
 const root=document.getElementById("model-board");
 const cfg=JSON.parse(root.querySelector("[data-board-config]").textContent),w=cfg.words;
 const $=id=>root.querySelector("#model-board-"+id), controls=[...root.querySelectorAll("[data-board-control]")];
+const cards=root.querySelector("#model-card-match"), cardEl=id=>cards.querySelector("#model-card-"+id);
 let record=cfg.initial, selected=null, room, busy=false, generation=0;
+let cardRecord=null,cardView=null,cardSelected=null,cardRevealed=false,cardEpoch=0;
 const cell=(r,c)=>record.board.placements.find(p=>p.row===r&&p.column===c);
 const mark=()=>{$("view").querySelectorAll("rect").forEach(el=>el.classList.toggle("selected",!!selected&&cell(+el.dataset.gridRow,+el.dataset.gridColumn)?.id===selected));$("from").value=selected||"";};
 const turn=()=>{$("turn").textContent=record.turn==="white"?w.board_white:w.board_black;};
 const repaint=()=>{$("from").replaceChildren(new Option(w.board_select,""),...record.board.placements.map(p=>new Option(`${p.variant==='white'?w.board_light:w.board_dark} ${cfg.glyphs[p.template]} ${p.row+1},${p.column+1}`,p.id)));mark();turn();};
 const status=s=>{$("status").textContent=s;};
 function paint(got){record=got.record;$("view").innerHTML=got.svg;selected=null;repaint();}
-async function ask(fn,args,done){if(busy)return;const mine=++generation;busy=true;controls.forEach(c=>c.disabled=true);status(w.board_pending);try{room??=pythonRoom({runtime:cfg.pyodide,sources:cfg.sources,module:"makimono_pyodide"});if(!room.ready)await room.boot();if(mine!==generation)return;const got=JSON.parse(await room.call("invoke_json",["board_studio",fn,JSON.stringify({args})]));if(mine!==generation)return;done(got);status(w.board_ready);}catch(error){if(mine===generation)status(w.board_error);}finally{if(mine===generation){busy=false;controls.forEach(c=>c.disabled=false);}}}
-function leave(){generation++;if(room){room.close();room=undefined;}busy=false;controls.forEach(c=>c.disabled=false);status("");}
+async function ask(fn,args,done,feedback={report:status,pending:w.board_pending,ready:w.board_ready,error:w.board_error}){if(busy)return;const mine=++generation;busy=true;controls.forEach(c=>c.disabled=true);renderCards();feedback.report(feedback.pending);try{room??=pythonRoom({runtime:cfg.pyodide,sources:cfg.sources,module:"makimono_pyodide"});if(!room.ready)await room.boot();if(mine!==generation)return;const got=JSON.parse(await room.call("invoke_json",["board_studio",fn,JSON.stringify({args})]));if(mine!==generation)return;done(got);feedback.report(feedback.ready);}catch(error){if(mine===generation)feedback.report(feedback.error);}finally{if(mine===generation){busy=false;controls.forEach(c=>c.disabled=false);renderCards();}}}
+function leave(){generation++;if(room){room.close();room=undefined;}busy=false;controls.forEach(c=>c.disabled=false);status("");concealCards();}
 for(const event of ["ui-chrome-view","ui-view-loading"])document.addEventListener(event,ev=>{if(ev.detail?.name&&ev.detail.name!=="model-studio")leave();});addEventListener("pagehide",leave);root.addEventListener("toggle",()=>{if(!root.open)leave();});
 function action(op){if(busy||!selected)return;const [r,c]=$("to").value.split(",").map(Number);ask("act",[record,op,selected,r,c,cell(r,c)?.id||null],paint);}
 for(let r=0;r<8;r++)for(let c=0;c<8;c++)$("to").add(new Option(`${r+1},${c+1}`,`${r},${c}`));
@@ -109,7 +128,39 @@ $("cancel").onclick=()=>{if(busy)return;generation++;selected=null;mark();status
 $("save").onclick=()=>ask("save",[record],text=>downloadText("board.toon",text,"text/plain;charset=utf-8"));
 $("open").onclick=()=>{if(!busy)$("file").click();};
 $("file").onchange=async()=>{const file=$("file").files[0];$("file").value="";if(!file||busy)return;if(file.size>65536||!file.name.toLowerCase().endsWith(".toon"))return status(w.board_error);const mine=++generation;try{const text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());if(mine===generation&&!busy)ask("restore",[text],paint);}catch(error){if(mine===generation)status(w.board_error);}};
-repaint();'''
+const cardStatus=text=>{cardEl("status").textContent=text;};
+const cardName=row=>w["card_color_"+row.color]+" "+row.number;
+const gameText=(text,values)=>Object.entries(values).reduce((out,[key,val])=>out.replace("{"+key+"}",val),text);
+function renderCards(){
+  const view=cardView,shown=!!view&&cardRevealed&&view.phase==="play"&&root.open;
+  cardEl("hand").replaceChildren();
+  cardEl("top").textContent=view?gameText(w.card_top_label,{card:cardName(view.discard)}):w.card_not_started;
+  cardEl("counts").textContent=view?gameText(w.card_counts,{first:view.counts[0],second:view.counts[1],draw:view.draw_count}):"";
+  cardEl("turn").textContent=!view?"":view.phase==="finished"?gameText(view.winner===null?w.card_blocked:w.card_won,{player:(view.winner??0)+1}):gameText(shown?w.card_playing:w.card_handoff,{player:view.turn+1});
+  if(shown)for(const card of view.hand){
+    const button=document.createElement("button");button.type="button";button.className="ui-button";
+    button.textContent=cardName(card);button.dataset.cardId=card.id;button.dataset.cardColor=card.color;
+    button.dataset.playable=String(card.playable);button.setAttribute("aria-pressed",String(cardSelected===card.id));
+    button.disabled=busy;button.onclick=()=>{if(!busy){cardSelected=cardSelected===card.id?null:card.id;renderCards();}};cardEl("hand").append(button);
+  }
+  const able={new:!view||view.phase==="finished",reveal:!!view&&view.phase!=="finished"&&!shown,hide:shown,
+    discard:shown&&view.hand.some(row=>row.id===cardSelected&&row.playable),draw:shown&&view.can_draw,
+    pass:shown&&view.can_pass,cancel:shown&&cardSelected!==null};
+  for(const [id,allowed] of Object.entries(able))cardEl(id).disabled=busy||!allowed;
+}
+function concealCards(){++cardEpoch;cardSelected=null;cardRevealed=false;cardStatus("");renderCards();}
+function cardAction(op){
+  if(busy||cardEl(op).disabled)return;
+  if(op==="cancel"){cardSelected=null;renderCards();return;}
+  if(op==="hide"){concealCards();return;}
+  const mine=++cardEpoch,report=text=>{if(mine===cardEpoch&&root.open)cardStatus(text);};
+  ask("card_game",[cardRecord,op,op==="discard"?cardSelected:null],got=>{
+    if(mine!==cardEpoch||!root.open)return;
+    cardRecord=got.record;cardView=got.view;cardSelected=null;cardRevealed=got.view.phase==="play";renderCards();
+  },{report,pending:w.card_pending,ready:w.card_ready,error:w.card_error});
+}
+for(const op of ["new","reveal","hide","discard","draw","pass","cancel"])cardEl(op).onclick=()=>cardAction(op);
+repaint();renderCards();'''
 
 
 def panel(words):
@@ -120,8 +171,16 @@ def panel(words):
     record = initial_record()
     e = lambda key: html.escape(words[key], quote=True)
     button = lambda key: f'<button type="button" class="ui-button" id="model-board-{key}" data-board-control>{e("board_"+key)}</button>'
-    cfg = script_json(dict(initial=record,words={key:value for key,value in words.items() if key.startswith('board_')},
+    cfg = script_json(dict(initial=record,words={key:value for key,value in words.items() if key.startswith(('board_', 'card_'))},
                            glyphs=dict(zip(KINDS,GLYPHS[:6])),pyodide=RUNTIME['pyodide'],sources=['./'+name.removeprefix('tools/') for name in rooms]))
+    card_button = lambda key: f'<button type="button" class="ui-button" id="model-card-{key}" data-board-control disabled>{e("card_"+key)}</button>'
+    card_panel = (f'<section id="model-card-match"><h3>{e("card_title")}</h3>'
+                  f'<p>{e("card_note")}</p><p id="model-card-turn" role="status" aria-live="polite"></p>'
+                  '<p id="model-card-top"></p><p id="model-card-counts"></p>'
+                  f'<div id="model-card-hand" class="card-hand" role="group" aria-label="{e("card_hand")}"></div>'
+                  '<div class="board-controls">'+''.join(card_button(key) for key in
+                    ('new','reveal','hide','discard','draw','pass','cancel'))+'</div>'
+                  '<p id="model-card-status" role="status" aria-live="polite"></p></section>')
     body = (f'<details id="model-board"><summary>{e("board_title")}</summary><p>{e("board_note")}</p>'
             f'<div id="model-board-view">{shown(record)["svg"]}</div>'
             '<div class="board-controls">'+f'<button type="button" class="ui-button" data-board-control id="model-board-turn">{e("board_white")}</button>'
@@ -129,5 +188,5 @@ def panel(words):
             '<div class="board-controls">'+f'<label>{e("board_from")} <select id="model-board-from" class="ui-input" data-board-control></select></label>'
             +f'<label>{e("board_to")} <select id="model-board-to" class="ui-input" data-board-control></select></label>'
             +button('move')+button('swap')+button('replace')+'</div><p id="model-board-status" role="status" aria-live="polite"></p>'
-            +f'<script type="application/json" data-board-config>{cfg}</script></details>')
+            +card_panel+f'<script type="application/json" data-board-config>{cfg}</script></details>')
     return body, module_script(SCRIPT), rich.room_files(rooms)
