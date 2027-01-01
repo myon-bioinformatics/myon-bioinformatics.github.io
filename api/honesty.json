@@ -1,15 +1,15 @@
 {
-  "generatedAt": "2026-12-31T21:06:51Z",
+  "generatedAt": "2027-01-01T01:14:29Z",
   "owner": "myon-bioinformatics",
-  "day14": "2026-12-17",
-  "day30": "2026-12-01",
+  "day14": "2026-12-18",
+  "day30": "2026-12-02",
   "count": 49,
   "repos": [
     {
       "name": "Aoi",
       "archived": false,
       "openIssues": 1,
-      "openPulls": 1,
+      "openPulls": 0,
       "labeled": [],
       "otherOpen": [
         {
@@ -17,12 +17,6 @@
           "number": 740,
           "title": "Wllama 4.0.0: Safari/WebKit の互換WASM起動とメモリガードを実環境で切り分ける",
           "url": "https://github.com/myon-bioinformatics/Aoi/issues/740"
-        },
-        {
-          "kind": "pr",
-          "number": 759,
-          "title": "🔁 Sync nagoyaction at 0bae1a4b（arbitre v3.2.0 追随）",
-          "url": "https://github.com/myon-bioinformatics/Aoi/pull/759"
         }
       ],
       "staleIssues14": 0,
@@ -36,30 +30,30 @@
         "observed": true,
         "byWorkflow": {
           "Aoi question inbox": {
-            "sampled": 2,
+            "sampled": 3,
             "failed": 0
           },
           "CI failure label (add only)": {
-            "sampled": 10,
+            "sampled": 11,
             "failed": 0
           },
           "CI": {
-            "sampled": 2,
+            "sampled": 1,
             "failed": 0
           },
           "Shared tool lock": {
             "sampled": 2,
             "failed": 0
           },
-          "Canonical package integration": {
+          "Links": {
             "sampled": 1,
             "failed": 0
           },
-          "Links": {
-            "sampled": 2,
+          "DRAgoWing reports": {
+            "sampled": 1,
             "failed": 0
           },
-          "DRAgoWing reports": {
+          "Canonical package integration": {
             "sampled": 1,
             "failed": 0
           }
@@ -190,7 +184,11 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 19,
+            "sampled": 18,
+            "failed": 0
+          },
+          "github_actions in /. - Update #1843388425": {
+            "sampled": 1,
             "failed": 0
           },
           "Pages": {
@@ -222,33 +220,15 @@
     {
       "name": "BrowserTestKit",
       "archived": false,
-      "openIssues": 1,
-      "openPulls": 3,
+      "openIssues": 0,
+      "openPulls": 1,
       "labeled": [],
       "otherOpen": [
         {
-          "kind": "issue",
-          "number": 522,
-          "title": "test: 3D工房の直接操作・退避/呼び戻し・保存再読込・回転ダイヤルのPC/スマホ回帰E2E",
-          "url": "https://github.com/myon-bioinformatics/BrowserTestKit/issues/522"
-        },
-        {
           "kind": "pr",
-          "number": 531,
-          "title": "Bump @playwright/test from 1.66.0 to 1.66.1",
-          "url": "https://github.com/myon-bioinformatics/BrowserTestKit/pull/531"
-        },
-        {
-          "kind": "pr",
-          "number": 530,
-          "title": "Bump marked from 18.3.0 to 18.4.4",
-          "url": "https://github.com/myon-bioinformatics/BrowserTestKit/pull/530"
-        },
-        {
-          "kind": "pr",
-          "number": 529,
-          "title": "Bump markdown-it from 15.0.3 to 15.2.2",
-          "url": "https://github.com/myon-bioinformatics/BrowserTestKit/pull/529"
+          "number": 535,
+          "title": "Reject invalid SVG text group opacity evidence without rereading",
+          "url": "https://github.com/myon-bioinformatics/BrowserTestKit/pull/535"
         }
       ],
       "staleIssues14": 0,
@@ -257,23 +237,43 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 3,
-        "latest": "failure",
+        "failed": 4,
+        "latest": "success",
         "observed": true,
         "byWorkflow": {
+          "Running Copilot Code Review": {
+            "sampled": 1,
+            "failed": 0
+          },
           "CI": {
-            "sampled": 17,
-            "failed": 3
+            "sampled": 12,
+            "failed": 1
           },
-          "npm_and_yarn in /. - Update #1843026108": {
+          "npm_and_yarn in /. for glob - Update #1843244373": {
+            "sampled": 1,
+            "failed": 1
+          },
+          "npm_and_yarn in / for @playwright/test - Update #1843190722": {
             "sampled": 1,
             "failed": 0
           },
-          "github_actions in /. - Update #1843026083": {
+          "npm_and_yarn in / for marked - Update #1843190645": {
             "sampled": 1,
             "failed": 0
           },
-          "Pages": {
+          "npm_and_yarn in / for markdown-it - Update #1843190605": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "npm_and_yarn in /. for glob - Update #1843187225": {
+            "sampled": 1,
+            "failed": 1
+          },
+          "npm_and_yarn in /. for glob - Update #1843115637": {
+            "sampled": 1,
+            "failed": 1
+          },
+          "Graph Update: uv in /. #1843114091": {
             "sampled": 1,
             "failed": 0
           }
@@ -282,11 +282,12 @@
           "observedRuns": 4,
           "unobservedRuns": 0,
           "failedJobs": {
-            "node": 3
+            "Dependabot": 3,
+            "node": 1
           },
           "failureIdentity": {
-            "sampled": 3,
-            "succeeded": 3,
+            "sampled": 1,
+            "succeeded": 1,
             "failed": 0,
             "skipped": 0
           },
@@ -463,32 +464,45 @@
       "name": "DRAgoWing",
       "archived": false,
       "openIssues": 0,
-      "openPulls": 0,
+      "openPulls": 1,
       "labeled": [],
-      "otherOpen": [],
+      "otherOpen": [
+        {
+          "kind": "pr",
+          "number": 371,
+          "title": "🧍 2D spatial figures: validated native size, type and spacing",
+          "url": "https://github.com/myon-bioinformatics/DRAgoWing/pull/371"
+        }
+      ],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 0,
-        "latest": "success",
+        "failed": 2,
+        "latest": null,
         "observed": true,
         "byWorkflow": {
+          "Running Copilot Code Review": {
+            "sampled": 5,
+            "failed": 0
+          },
           "CI": {
-            "sampled": 16,
+            "sampled": 10,
             "failed": 0
           },
           "Pages": {
-            "sampled": 4,
-            "failed": 0
+            "sampled": 5,
+            "failed": 2
           }
         },
         "jobs": {
-          "observedRuns": 3,
+          "observedRuns": 2,
           "unobservedRuns": 0,
-          "failedJobs": {},
+          "failedJobs": {
+            "build (graph)": 2
+          },
           "failureIdentity": {
             "sampled": 0,
             "succeeded": 0,
@@ -762,7 +776,7 @@
         "observed": true,
         "byWorkflow": {
           "Python tests and vendor verification": {
-            "sampled": 15,
+            "sampled": 16,
             "failed": 0
           },
           "Pages": {
@@ -774,7 +788,7 @@
             "failed": 1
           },
           "Audit parent vendor catalog enrollment": {
-            "sampled": 2,
+            "sampled": 1,
             "failed": 0
           },
           "npm_and_yarn in /. for glob - Update #1841962515": {
@@ -856,32 +870,28 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 11,
+            "sampled": 13,
+            "failed": 0
+          },
+          "Running Copilot Code Review": {
+            "sampled": 2,
+            "failed": 0
+          },
+          "LibreChat Docker smoke": {
+            "sampled": 3,
+            "failed": 0
+          },
+          "Graph Update: uv in /. #1843156033": {
+            "sampled": 1,
             "failed": 0
           },
           "github_actions in /. - Update #1842901459": {
             "sampled": 1,
             "failed": 0
-          },
-          "Pages": {
-            "sampled": 4,
-            "failed": 0
-          },
-          "LibreChat Docker smoke": {
-            "sampled": 2,
-            "failed": 0
-          },
-          "Component runtime": {
-            "sampled": 1,
-            "failed": 0
-          },
-          "OpenWebUI Docker smoke": {
-            "sampled": 1,
-            "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 3,
+          "observedRuns": 0,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -919,7 +929,11 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 17,
+            "sampled": 16,
+            "failed": 0
+          },
+          "Graph Update: uv in /. #1843138080": {
+            "sampled": 1,
             "failed": 0
           },
           "Pages": {
@@ -998,35 +1012,53 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 0,
+        "failed": 1,
         "latest": "success",
         "observed": true,
         "byWorkflow": {
+          "Graph Update: uv in /. #1843699413": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "Update README stats": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "Vendor consumer lock reconciliation": {
+            "sampled": 1,
+            "failed": 1
+          },
+          "Sync canonical README": {
+            "sampled": 1,
+            "failed": 0
+          },
           "Recommended vendor candidate": {
+            "sampled": 5,
+            "failed": 0
+          },
+          "Parent pin check": {
             "sampled": 4,
             "failed": 0
           },
           "Python tests": {
-            "sampled": 4,
+            "sampled": 5,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
             "failed": 0
           },
           "Vendor fleet registration plan": {
-            "sampled": 5,
-            "failed": 0
-          },
-          "Vendor consumer lock reconciliation": {
-            "sampled": 5,
-            "failed": 0
-          },
-          "Parent child CI": {
-            "sampled": 2,
+            "sampled": 1,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 0,
+          "observedRuns": 2,
           "unobservedRuns": 0,
-          "failedJobs": {},
+          "failedJobs": {
+            "Cross-repository duplicate files (read only)": 1
+          },
           "failureIdentity": {
             "sampled": 0,
             "succeeded": 0,
@@ -1048,7 +1080,7 @@
       "name": "myon-bioinformatics.github.io",
       "archived": false,
       "openIssues": 11,
-      "openPulls": 1,
+      "openPulls": 0,
       "labeled": [],
       "otherOpen": [
         {
@@ -1116,12 +1148,6 @@
           "number": 1055,
           "title": "[P2][監査] repos-api 更新時の無変更デプロイ抑制と成果物追跡",
           "url": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/1055"
-        },
-        {
-          "kind": "pr",
-          "number": 1154,
-          "title": "🌀🏛️ シミュレーション工房: 中心力・ブルネレスキに数値/閉形式 overlay と誤差表示（#1114/#1118）",
-          "url": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/pull/1154"
         }
       ],
       "staleIssues14": 0,
@@ -1130,22 +1156,10 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 2,
+        "failed": 0,
         "latest": null,
         "observed": true,
         "byWorkflow": {
-          "Update repos API": {
-            "sampled": 1,
-            "failed": 0
-          },
-          "Vendor lock": {
-            "sampled": 6,
-            "failed": 1
-          },
-          "CI": {
-            "sampled": 4,
-            "failed": 1
-          },
           "Pages": {
             "sampled": 4,
             "failed": 0
@@ -1154,27 +1168,36 @@
             "sampled": 4,
             "failed": 0
           },
-          "Graph Update: uv in /. #1842877152": {
+          "Vendor lock": {
+            "sampled": 5,
+            "failed": 0
+          },
+          "CI": {
+            "sampled": 3,
+            "failed": 0
+          },
+          "Update repos API": {
             "sampled": 1,
+            "failed": 0
+          },
+          "Running Copilot Code Review": {
+            "sampled": 3,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 4,
+          "observedRuns": 0,
           "unobservedRuns": 0,
-          "failedJobs": {
-            "follow-main / follow-main": 1,
-            "static": 1
-          },
+          "failedJobs": {},
           "failureIdentity": {
-            "sampled": 1,
-            "succeeded": 1,
+            "sampled": 0,
+            "succeeded": 0,
             "failed": 0,
             "skipped": 0
           },
           "deploy": {
-            "sampled": 2,
-            "succeeded": 2,
+            "sampled": 0,
+            "succeeded": 0,
             "failed": 0,
             "skipped": 0
           }
@@ -1201,7 +1224,11 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 17,
+            "sampled": 16,
+            "failed": 0
+          },
+          "github_actions in /. - Update #1843148062": {
+            "sampled": 1,
             "failed": 0
           },
           "Pages": {
@@ -1268,7 +1295,7 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 17,
+            "sampled": 18,
             "failed": 0
           },
           "github_actions in /. - Update #1842736264": {
@@ -1276,12 +1303,12 @@
             "failed": 0
           },
           "Pages": {
-            "sampled": 2,
+            "sampled": 1,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 2,
+          "observedRuns": 1,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -1339,7 +1366,11 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 17,
+            "sampled": 16,
+            "failed": 0
+          },
+          "github_actions in /. - Update #1843374622": {
+            "sampled": 1,
             "failed": 0
           },
           "Pages": {
@@ -1386,11 +1417,11 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 14,
+            "sampled": 15,
             "failed": 0
           },
           "Pages": {
-            "sampled": 4,
+            "sampled": 3,
             "failed": 0
           },
           "OTL relation profiles": {
@@ -1399,7 +1430,7 @@
           }
         },
         "jobs": {
-          "observedRuns": 3,
+          "observedRuns": 2,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -1437,11 +1468,15 @@
         "observed": true,
         "byWorkflow": {
           "Shared Python API": {
-            "sampled": 14,
+            "sampled": 15,
+            "failed": 0
+          },
+          "github_actions in /. - Update #1843570783": {
+            "sampled": 1,
             "failed": 0
           },
           "Pages": {
-            "sampled": 6,
+            "sampled": 4,
             "failed": 0
           }
         },
@@ -1486,17 +1521,17 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 0,
+        "failed": 1,
         "latest": "success",
         "observed": true,
         "byWorkflow": {
-          "Platform matrix": {
-            "sampled": 6,
+          "Pages": {
+            "sampled": 2,
             "failed": 0
           },
-          "Pages": {
-            "sampled": 4,
-            "failed": 0
+          "Platform matrix": {
+            "sampled": 5,
+            "failed": 1
           },
           "UI smoke": {
             "sampled": 5,
@@ -1505,15 +1540,21 @@
           "CI": {
             "sampled": 5,
             "failed": 0
+          },
+          "Running Copilot Code Review": {
+            "sampled": 3,
+            "failed": 0
           }
         },
         "jobs": {
           "observedRuns": 3,
           "unobservedRuns": 0,
-          "failedJobs": {},
+          "failedJobs": {
+            "chromium / desktop": 1
+          },
           "failureIdentity": {
-            "sampled": 0,
-            "succeeded": 0,
+            "sampled": 1,
+            "succeeded": 1,
             "failed": 0,
             "skipped": 0
           },
@@ -1546,7 +1587,11 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 19,
+            "sampled": 18,
+            "failed": 0
+          },
+          "LittleBit-Jev 3-Way and 5-Way Survey Verification": {
+            "sampled": 1,
             "failed": 0
           },
           "Pages": {
@@ -1633,7 +1678,11 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 19,
+            "sampled": 18,
+            "failed": 0
+          },
+          "github_actions in /. - Update #1843124808": {
+            "sampled": 1,
             "failed": 0
           },
           "Pages": {
@@ -1751,11 +1800,11 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 14,
+            "sampled": 16,
             "failed": 0
           },
           "Pages": {
-            "sampled": 6,
+            "sampled": 4,
             "failed": 0
           }
         },
@@ -1793,12 +1842,12 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 1,
+        "failed": 0,
         "latest": "success",
         "observed": true,
         "byWorkflow": {
           "ai-readability": {
-            "sampled": 7,
+            "sampled": 11,
             "failed": 0
           },
           "Pages": {
@@ -1806,19 +1855,17 @@
             "failed": 0
           },
           "CI": {
-            "sampled": 12,
-            "failed": 1
+            "sampled": 8,
+            "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 2,
+          "observedRuns": 1,
           "unobservedRuns": 0,
-          "failedJobs": {
-            "pytest (Python 3.15, main)": 1
-          },
+          "failedJobs": {},
           "failureIdentity": {
-            "sampled": 1,
-            "succeeded": 1,
+            "sampled": 0,
+            "succeeded": 0,
             "failed": 0,
             "skipped": 0
           },
@@ -1999,16 +2046,9 @@
       "name": "xprobe",
       "archived": false,
       "openIssues": 0,
-      "openPulls": 1,
+      "openPulls": 0,
       "labeled": [],
-      "otherOpen": [
-        {
-          "kind": "pr",
-          "number": 222,
-          "title": "Reuse lexical argument-site observations across selected calls",
-          "url": "https://github.com/myon-bioinformatics/xprobe/pull/222"
-        }
-      ],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -2019,12 +2059,12 @@
         "latest": "success",
         "observed": true,
         "byWorkflow": {
-          "Lean verification": {
-            "sampled": 4,
+          "CI": {
+            "sampled": 13,
             "failed": 0
           },
-          "CI": {
-            "sampled": 15,
+          "Lean verification": {
+            "sampled": 6,
             "failed": 0
           },
           "Pages": {
@@ -2102,14 +2142,14 @@
     }
   ],
   "totals": {
-    "openIssues": 19,
-    "openPulls": 6,
+    "openIssues": 18,
+    "openPulls": 2,
     "staleIssues14": 0,
     "staleIssues30": 0,
     "stalePulls14": 0,
     "stalePulls30": 0,
     "labeled": 0,
-    "ciFailed": 11,
+    "ciFailed": 13,
     "ciSampled": 600,
     "missingTests": 0,
     "codeScanning": null
