@@ -162,7 +162,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: 515634f168e77504a24cc4148074330c428f3f7a # 📌 one MAKIMONO pin with ci.yml and scripts/chat.py LAB_COMMIT
+          ref: ed1e07678aa084231b96383452cb9bfc92687331 # 📌 one MAKIMONO pin with ci.yml and scripts/chat.py LAB_COMMIT
           path: .test-deps/makimono
           persist-credentials: false
           sparse-checkout: |
@@ -170,6 +170,7 @@ jobs:
             makimonolib/__init__.py
             makimonolib/esm.py
             makimonolib/kome_tts.py
+            makimonolib/model_prepare.py
             makimonolib/_cacherecycle.py
             makimonolib/vendor_support.py
             vendor/cli_args.py
@@ -233,7 +234,7 @@ jobs:
 
       - name: Build Tone and archify once for this pin
         if: steps.pinned-modules.outputs.cache-hit != 'true'
-        run: python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --only tone archify-viewer three -v assets=.test-deps/pinned-modules
+        run: python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --only tone archify-viewer three hand-landmarker -v assets=.test-deps/pinned-modules
 
       - name: Put the pinned Tone and archify into the site
         run: cp -R .test-deps/pinned-modules/. _site/tools/vendor/

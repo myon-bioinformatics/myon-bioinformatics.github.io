@@ -419,7 +419,7 @@ def test_pages_browser_modules_use_one_nagoyaction_pipeline():
     plan = tomllib.loads((ROOT / "pipelines/pages-browser-modules.toml").read_text(encoding="utf-8"))
     assert plan["root"] == ".."
     steps = plan["step"]
-    names = ["install-builder", "shiki", "temml", "tone", "publish-composition", "3dmol", "plotly", "archify-viewer", "three", "qr", "kome-tts", "mame-tts", "kana-power-number", "kana-power-single", "voice"]
+    names = ["install-builder", "shiki", "temml", "tone", "publish-composition", "3dmol", "plotly", "archify-viewer", "three", "hand-landmarker", "qr", "kome-tts", "mame-tts", "kana-power-number", "kana-power-single", "voice"]
     assert [s["name"] for s in steps] == names
     commands = [[arg.format(**plan["vars"]) for arg in s["run"]] for s in steps]
     assert commands[0] == ["npm", "ci", "--prefix", ".test-deps/makimono/tools/build/browser-modules", "--ignore-scripts"]
@@ -437,7 +437,7 @@ def test_pages_browser_modules_use_one_nagoyaction_pipeline():
     entry = "python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml"
     assert job.count("repository: myon-bioinformatics/NagoyAction") == 1
     # 🎼 Tone and archify's viewer are built into the per-pin cache only when it misses; the rest of the pipeline runs every time.
-    cached = entry + " --only tone archify-viewer three -v assets=.test-deps/pinned-modules"
+    cached = entry + " --only tone archify-viewer three hand-landmarker -v assets=.test-deps/pinned-modules"
     rest = entry + " --only publish-composition 3dmol plotly qr kome-tts mame-tts kana-power-number kana-power-single voice"
     assert job.index(entry + " --until temml") < job.index("Stage the Portfolio preview") < job.index(cached) < job.index(rest)
     assert {name for name in names if name in cached + rest} == set(names[3:])     # every step after temml, once

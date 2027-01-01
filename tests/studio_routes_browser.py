@@ -2878,7 +2878,9 @@ def test_model_studio_replays_recorded_marker_samples(molecule_chromium, width):
         }
         return state==="live";
       }, stop(){if(state!=="idle"){state="idle";changed(state)}},dispose(){this.stop()}};
-    }"""
+    }
+    export const handCamera = markerCamera;   // the page takes both; this one is never pressed here
+    """
     with molecule_chromium.new_context(viewport={"width":width,"height":848},accept_downloads=True) as context:
         page=context.new_page()
         errors,requests=[],[]
@@ -3481,6 +3483,167 @@ def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
         name = f"model-room-{width}"
         gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+
+
+# ✋ A camera that films a canvas the test paints: real frames and tracks, no device. ``air.show`` puts a picture where the test wants it.
+AIR_JS = """() => {
+    const scene = document.createElement("canvas"); scene.width = 640; scene.height = 480;
+    window.air = {asked: [], tracks: [], shown: null, show(picture, x, y, size) { this.shown = [picture, x, y, size]; }};
+    Object.defineProperty(navigator, "mediaDevices", {configurable: true, value: {getUserMedia: async asked => {
+        air.asked.push(asked);
+        const pen = scene.getContext("2d"), paint = () => { pen.fillStyle = "#dfe6e0"; pen.fillRect(0, 0, 640, 480); if (air.shown) pen.drawImage(...air.shown, air.shown[3]); requestAnimationFrame(paint); };
+        paint();
+        const stream = scene.captureStream(30); air.tracks.push(...stream.getTracks()); return stream;
+    }}});
+}"""
+# The detector's own shape, with the hand the test holds up: its 21 points, mirrored as a camera that faces the person sees them.
+FINDER_JS = """export const HandLandmarker = {async createFromOptions(files, options) { window.finder = {files, options, times: []}; return {detectForVideo(picture, at) {
+    finder.times.push(at);
+    if (!window.palm) return {landmarks: [], handedness: []};
+    const {x, y, shut} = palm, put = (dx, dy) => ({x: 1 - x + dx * .075, y: y + dy * .1, z: 0}), points = Array.from({length: 21}, () => put(0, .8));
+    points[0] = put(0, 1.6); points[9] = put(0, .6); points[5] = put(-.3, .6); points[17] = put(.3, .6); points[4] = put(shut ? -.08 : -.4, 0); points[8] = put(shut ? .08 : .4, 0);
+    return {landmarks: [points], handedness: [[{score: .97}]]};
+}}; }};"""
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
+    """✋ Off until pressed; then a pinched hand before the camera takes the solid under the mark, carries it and lets go, throws it out of the frame, and a hand that
+    is gone puts it back. The same workspace, so ↩️ works. Pressing again stops the camera; no picture is on the page. The detector's answers are made up here
+    (the real one is in the next test). Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-air-<width>-<UTC>.gif."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=width == 390, is_mobile=width == 390) as context:
+        page = context.new_page()
+        errors, asked = [], []
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.route("**/vendor/hand-landmarker/vision_bundle.mjs", lambda route: route.fulfill(content_type="text/javascript", body=FINDER_JS))
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: asked.append(request.url) if "hand-landmarker" in request.url else None)
+        page.add_init_script(f"({AIR_JS})()")
+        page.goto(f"{origin}/tools/#model-studio")
+        status, view, press, dot, out = (page.locator("#model-" + name) for name in ("status", "view", "air-press", "air-dot", "air-out"))
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        expect(press).to_have_text("✋ 手をかざして動かす")
+        expect(page.locator("#model-air small")).to_contain_text("表示・保存・送信しません")
+        assert not asked and page.evaluate("air.asked.length") == 0
+        press.click()
+        expect(press).to_have_text("🔴 手を見ています（押すと止まる）", timeout=30000)
+        expect(press).to_have_attribute("aria-pressed", "true")
+        expect(out).to_contain_text("親指と人差し指をつまむ")
+        camera = page.evaluate("air.asked[0]")
+        assert page.evaluate("air.asked.length") == 1 and camera["audio"] is False and camera["video"]["facingMode"] == {"ideal": "user"}
+        assert all(url.startswith(origin) for url in page.evaluate("[...Object.values(finder.files), finder.options.baseOptions.modelAssetPath]"))
+        expect(dot).to_be_hidden()
+
+        def solid():
+            """Where the solid's middle is drawn, as a share of the view."""
+            page.wait_for_timeout(200)
+            return view.evaluate("""el => { const s = el._fullLayout.scene._scene, c = s.glplot.cameraParams, d = el.data.find(d => d.type === "mesh3d"), mean = a => a.reduce((x, y) => x + y) / a.length;
+                let p = [mean(d.x), mean(d.y), mean(d.z)].map((n, a) => n * s.dataScale[a]).concat(1);
+                for (const m of [c.model, c.view, c.projection]) p = [0, 1, 2, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r] * p[3]);
+                return [(p[0] / p[3] + 1) / 2, (1 - p[1] / p[3]) / 2]; }""")
+
+        cam = gif_recorder.GifCamera(page)
+
+        def hand(at, shut=False):
+            """The hand, with the mark at ``at`` of the view (the picture's middle 70% covers it), for a few samples."""
+            page.evaluate("hand => { palm = hand; }", dict(x=(at[0] - .5) * .7 + .5, y=(at[1] - .5) * .7 + .5, shut=shut))
+            count = page.evaluate("finder.times.length")
+            page.wait_for_function("count => finder.times.length >= count + 4", arg=count)
+            cam.snap()
+
+        def carry(start, end):
+            hand(start)
+            hand(start, True)
+            for n in range(1, 7):
+                hand([a + (b - a) * n / 6 for a, b in zip(start, end)], True)
+
+        view.scroll_into_view_if_needed()
+        start = solid()
+        pose = lambda: workspace_record(page)["objects"][0]
+        first = pose()
+        hand(start)
+        expect(dot).to_be_visible()
+        box, mark = view.bounding_box(), dot.bounding_box()
+        assert math.dist((mark["x"] + mark["width"] / 2, mark["y"] + mark["height"] / 2), (box["x"] + start[0] * box["width"], box["y"] + start[1] * box["height"])) < 4
+        goal = [start[0] + .18, start[1] + .06]
+        carry(start, goal)
+        expect(dot).to_have_attribute("data-holding", "")
+        hand(goal)
+        expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
+        moved = pose()
+        assert moved["pose"]["position"] != first["pose"]["position"] and moved["shape"] == first["shape"]
+        assert math.dist(solid(), goal) < .08
+        page.evaluate("document.querySelector('#model-undo').click()")
+        assert pose()["pose"] == first["pose"]
+        page.evaluate("document.querySelector('#model-redo').click()")
+        assert pose()["pose"] == moved["pose"]
+
+        # 🫥 gone while it holds: after a moment the solid is where it was
+        here = solid()
+        carry(here, [here[0] - .2, here[1]])
+        page.evaluate("palm = null")
+        expect(dot).to_be_hidden()
+        page.wait_for_timeout(600)
+        assert pose()["pose"] == moved["pose"] and math.dist(solid(), here) < .02
+        # 📤 let go outside the view: kept aside
+        carry(here, [1.12, here[1]])
+        expect(status).to_have_text("📤 ここで放すと退避します。")
+        hand([1.12, here[1]])
+        expect(status).to_contain_text("✅ 退避しました")
+        assert pose()["stowed"] is True and pose()["pose"] == moved["pose"]
+
+        assert page.evaluate("document.querySelectorAll('video').length") == 0   # the picture is nowhere on the page
+        press.click()
+        expect(press).to_have_text("✋ 手をかざして動かす")
+        expect(dot).to_be_hidden()
+        assert page.evaluate("air.tracks.every(track => track.readyState === 'ended')")
+        press.click()   # again, and away from the studio: it stops by itself
+        expect(press).to_have_text("🔴 手を見ています（押すと止まる）")
+        page.evaluate("location.hash = 'home'")
+        page.wait_for_function("air.tracks.length === 2 && air.tracks.every(track => track.readyState === 'ended')")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1") and not errors, errors
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
+        name = f"model-air-{width}"
+        gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with the hand detector")
+def test_model_studio_the_real_detector_follows_a_hand_and_calls_nobody(molecule_chromium):
+    """✋ The delivered detector itself, on a filmed picture of a hand (MediaPipe's own test picture, pinned by the hash its repository declares): the mark goes where the
+    hand goes, and from the press to the stop every request stays on this site."""
+    import urllib.request
+    picture = urllib.request.urlopen("https://storage.googleapis.com/mediapipe-assets/pointing_up.jpg", timeout=60).read()
+    assert hashlib.sha256(picture).hexdigest() == "ecf8ca2611d08fa25948a4fc10710af9120e88243a54da6356bacea17ff3e36e"
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": 1280, "height": 844}) as context:
+        page = context.new_page()
+        errors, asked = [], []
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script(f"({AIR_JS})()")
+        page.goto(f"{origin}/tools/#model-studio")
+        expect(page.locator("#model-status")).to_have_text("✅ 描画しました。", timeout=30000)
+        page.evaluate("async data => { window.filmed = new Image(); filmed.src = data; await filmed.decode(); }", "data:image/jpeg;base64," + base64.b64encode(picture).decode())
+        page.on("request", lambda request: asked.append(request.url))
+        press, dot = page.locator("#model-air-press"), page.locator("#model-air-dot")
+        press.click()
+        expect(press).to_have_text("🔴 手を見ています（押すと止まる）", timeout=90000)
+        places = []
+        for x in (40, 240):   # the hand on the left of the picture, then on the right
+            page.evaluate("x => air.show(filmed, x, 60, 360)", x)
+            page.wait_for_timeout(1500)
+            expect(dot).to_be_visible(timeout=30000)
+            places.append(dot.bounding_box()["x"])
+        assert places[0] - places[1] > 100   # seen as in a mirror
+        page.evaluate("air.shown = null")
+        expect(dot).to_be_hidden(timeout=30000)
+        press.click()
+        expect(press).to_have_text("✋ 手をかざして動かす")
+        assert any(url.endswith("/hand_landmarker.task") for url in asked)
+        assert all(url.startswith((origin, "blob:", "data:")) for url in asked), asked
+        assert not errors, errors
 
 
 # 🎙️ A stand-in for the browser's recogniser: no microphone is opened, and the test says what was "heard".

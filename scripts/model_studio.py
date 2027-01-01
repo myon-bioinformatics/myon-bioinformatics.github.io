@@ -29,6 +29,11 @@ CSS = """
 #model-format:empty{display:none}
 #model-view:not([data-state]){touch-action:none}
 #model-view[data-leaving]{opacity:.6}
+[data-ui-design-region=preview]:has(#model-air-dot){position:relative}
+#model-air[data-on]{top:72px;bottom:136px}
+#model-air-dot{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;box-sizing:border-box;border:4px solid var(--ui-accent,#c2410c);border-radius:50%;pointer-events:none;z-index:2}
+#model-air-dot[data-holding]{background:var(--ui-accent,#c2410c);scale:.7}
+#model-air-dot[hidden]{display:none}
 #model-source{width:100%;box-sizing:border-box;resize:vertical;font-family:var(--ui-font-mono)}
 /* Observation desk: the existing input, toolbar and status form one card.
    Both live regions retain their native nodes and DOM order. */
@@ -90,7 +95,7 @@ SCRIPT = r"""
 import {downloadText} from "./vendor/pswb/js/records.js";
 import {bindDial, dialAngle} from "./vendor/pswb/js/dial.js";
 import {bindHand, trackedHand} from "./vendor/pswb/js/hand.js";
-import {markerCamera} from "./vendor/pswb/js/marker-camera.js";
+import {handCamera, markerCamera} from "./vendor/pswb/js/marker-camera.js";
 import {voiceSession} from "./vendor/pswb/js/voice.js";
 import {keeper} from "./vendor/pswb/js/ui.js";
 const home = document.getElementById("model-source").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
@@ -922,6 +927,47 @@ document.addEventListener("visibilitychange", () => {if (document.hidden) finish
 window.addEventListener("pagehide", () => finishMarker("marker_stopped"));
 markerUI("marker_idle");
 
+// ✋ A bare hand before the camera, off until pressed: thumb and index finger closed hold what is under the mark, like a finger on the glass. The detector is this site's own
+// copy and comes with the press; the picture is read on the device, and neither shown, kept nor sent.
+const airBar = $("air"), airPress = $("air-press"), airOut = $("air-out"), airDot = $("air-dot");
+let airWanted = false, finder;
+function showAir(state) {
+  const on = ["loading", "requesting", "live"].includes(state);
+  if (!on) { airWanted = false; airDot.hidden = true; }
+  airBar.toggleAttribute("data-on", on); airPress.setAttribute("aria-pressed", String(on));
+  airPress.textContent = words["air_" + (on ? state : "start")];
+  airOut.textContent = words["air_" + {live: "how", unavailable: "unavailable", failed: "failed"}[state]] ?? "";
+}
+const airAt = p => {   // the middle of the picture reaches every edge, so no arm has to
+  const {width, height} = view.getBoundingClientRect(), wide = n => (n - .5) / .7 + .5;
+  return {x: wide(p.x) * width, y: wide(p.y) * height};
+};
+const airCamera = handCamera({
+  root: airBar, view: "model-studio", tracker: trackedHand(boundHand.hand, {project: airAt}),
+  detect: (picture, at) => finder.detectForVideo(picture, at),
+  seen(p) {
+    airDot.hidden = !p;
+    if (!p) return;
+    const {x, y} = airAt(p);
+    airDot.style.left = view.offsetLeft + Math.min(view.clientWidth, Math.max(0, x)) + "px"; airDot.style.top = view.offsetTop + Math.min(view.clientHeight, Math.max(0, y)) + "px";
+    airDot.toggleAttribute("data-holding", p.holding);
+  },
+  changed: showAir,
+});
+async function findHands() {
+  const at = name => new URL("./vendor/hand-landmarker/" + name, import.meta.url).href, {HandLandmarker} = await import("./vendor/hand-landmarker/vision_bundle.mjs");
+  return HandLandmarker.createFromOptions({wasmLoaderPath: at("vision_wasm_internal.js"), wasmBinaryPath: at("vision_wasm_internal.wasm")},
+    {baseOptions: {modelAssetPath: at("hand_landmarker.task"), delegate: "CPU"}, runningMode: "VIDEO", numHands: 1});
+}
+airPress.addEventListener("click", async () => {
+  if (airWanted) { airCamera.stop(); return showAir("idle"); }
+  airWanted = true; showAir("loading");
+  try { finder ??= await findHands(); } catch { if (airWanted) showAir("failed"); return; }
+  if (airWanted && !await airCamera.start() && airWanted) showAir("unavailable");
+});
+for (const name of ["ui-view-loading", "ui-chrome-view"]) document.addEventListener(name, () => { if (airWanted && (!airBar.isConnected || airBar.closest("[hidden]"))) { airCamera.stop(); showAir("idle"); } });   // also while it is still loading
+showAir("idle");
+
 source.addEventListener("input", () => {
   if (source.value === drawn && saved) return syncSample();   // what is shown is what is drawn
   revision++; clearSave(); formatLabel.textContent = ""; syncSample(); say("changed");
@@ -1087,7 +1133,10 @@ def model_panel(ui):
     preview = (
         '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}">'
         '<div id="model-view" data-state="pending" role="img" aria-label="{preview}">{ready}</div>'
-    ).format_map(values) + voice_bar_html(words) + """<div class="ui-model-ar-bar">
+    ).format_map(values) + voice_bar_html(words) + """<div id="model-air" class="ui-model-voice" role="group" aria-label="{air_start}">
+<button type="button" class="ui-button" id="model-air-press" aria-pressed="false"></button><output id="model-air-out" aria-live="polite"></output><small>{air_note}</small></div>
+<span id="model-air-dot" aria-hidden="true" hidden></span>
+""".format_map(values) + """<div class="ui-model-ar-bar">
 <button type="button" class="ui-button" id="model-room"></button>
 <label for="model-room-size">{room_size} <select id="model-room-size" class="ui-input"><option value="0.4" selected>{room_desk}</option><option value="0">{room_real}</option></select></label>
 <a id="model-room-link" class="ui-button" rel="ar" hidden><img src="{room_icon}" alt="{room_again}" width="40" height="40" decoding="async"></a>

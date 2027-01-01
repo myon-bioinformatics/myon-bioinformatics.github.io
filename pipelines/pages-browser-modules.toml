@@ -46,6 +46,11 @@ run = ["python3", "-S", "{builder}/build.py", "archify-viewer", "{assets}", "--a
 name = "three"
 run = ["python3", "-S", "{builder}/build.py", "three", "{assets}", "--adopt-tool", "{adopt}"]
 
+# ✋ The 3D studio's hand before the camera: 19 MB, loaded when that is pressed.
+[[step]]
+name = "hand-landmarker"
+run = ["python3", "-S", "{builder}/build.py", "hand-landmarker", "{assets}", "--adopt-tool", "{adopt}"]
+
 # 🔳 ⚙️ 📜: writes a QR code and reads one from the camera or a photo (tools/spell.mjs adds the site's words to it).
 [[step]]
 name = "qr"
