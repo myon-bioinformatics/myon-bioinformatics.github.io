@@ -176,6 +176,25 @@ MANUSCRIPT_CSS = (".manuscript-panel{min-width:0;overflow-wrap:anywhere}.manuscr
                   "@media(max-width:600px){.tool-manuscript{padding-inline:.75rem}}"
                   "main .tool-manuscript{max-width:none;margin-inline:0;padding-inline:0}")   # 🏷️ under the title: already in the app's column
 
+# A long, plain app introduction has one source paragraph, not a second summary manuscript.
+# Keep the currently spoken block visible during a collapse, and print the full paragraph.
+INTRO_TOPICS_CSS = """
+.app-intro-topics>p{margin-block:.5rem}
+.app-intro-topics>details{display:none;margin:0;font-size:.9em}
+.app-intro-topics>details>summary{cursor:pointer;inline-size:fit-content}
+.app-intro-topics>details:not([open]) .app-intro-less,.app-intro-topics>details[open] .app-intro-more,.app-intro-topics .app-intro-wait{display:none}
+@supports selector(:has(*)){@media screen{
+.app-intro-topics>details{display:block}
+.app-intro-topics:not(:has(>details[open]))>p:not([data-ui-reading])>.app-intro-sentence:not([data-intro-topic]):not([data-intro-caveat]):not([data-ui-reading]){display:none}
+.app-intro-topics:not(:has(>details[open]))>p:not([data-ui-reading])>.app-intro-sentence:is([data-intro-topic],[data-intro-caveat],[data-ui-reading]){display:block;margin-block:.22em}
+.app-intro-topics:not(:has(>details[open]))>p:not([data-ui-reading])>.app-intro-sentence[data-intro-topic]::before{content:attr(data-intro-topic) "　";font-weight:600}
+.app-intro-topics:not(:has(>details[open]))>p:not([data-ui-reading])>.app-intro-sentence[data-intro-caveat]{margin-block-start:0;padding-inline-start:.5em}
+.app-intro-topics:has(>p[data-ui-reading])>details:not([open]) .app-intro-more{display:none}
+.app-intro-topics:has(>p[data-ui-reading])>details:not([open]) .app-intro-wait{display:inline}
+}}
+@media print{.app-intro-topics>details{display:none}}
+"""
+
 # Shared styles remain with their drawing providers; this is only page layout.
 PAGED_CSS = """
 @page{size:A4;margin:14mm}
@@ -4793,6 +4812,74 @@ def simulation_library_html(source=None):
     return '<section data-simulation-library>' + "".join(articles) + "</section>"
 
 
+# Explicit terms, not inferred relations: the same candidate/criteria idea as the judgment workshop.
+# ONTO ranks only the sentences that actually contain an eligible term.
+_INTRO_TOPICS = (
+    ("できること", ("変える", "作る", "計算", "比較", "描く", "測る", "見比べ", "確認でき")),
+    ("使い方", ("書き換え", "貼れ", "写して", "入力", "選ぶ", "押す", "クリック")),
+    ("反映・保存", ("すぐ反映", "保存されません", "保存", "端末", "反映", "既定", "注意", "保持")),
+)
+
+
+def app_intro_topics(source, fragment, tool):
+    """A reversible, source-extractive view of a long, single Japanese introduction.
+
+    Render each exact source sentence with the canonical Markdown engine, and refuse the
+    compact view unless its constituent HTML rejoins to the original paragraph byte-for-byte.
+    Complex manuscripts, short introductions and unmatched topics remain untouched.
+    """
+    import markdown as md
+
+    source = source.strip()
+    if len(source) < 110 or "\n" in source or not re.search(r"[ぁ-ゖァ-ヺ]", source):
+        return fragment
+    match = re.fullmatch(r"<p>(.*?)</p>", fragment, re.S)
+    if match is None or re.search(r"\[|<|>|\$|\*|_", source):
+        return fragment
+    sentences = [sentence for sentence in re.split(r"(?<=[。！？])", source) if sentence]
+    if not 4 <= len(sentences) <= 12:
+        return fragment
+    rendered = [re.fullmatch(r"<p>(.*?)</p>", md.markdown_to_html(sentence, **notation_options()).strip(), re.S)
+                for sentence in sentences]
+    if any(part is None for part in rendered) or "".join(part[1] for part in rendered) != match[1]:
+        return fragment
+    graphs = _onto_graphs()
+    texts = {str(i): sentence for i, sentence in enumerate(sentences)}
+    index = graphs.vector_index(texts)
+    selected = {}
+    for label, terms in _INTRO_TOPICS:
+        matched = [key for key, sentence in texts.items()
+                   if key not in selected and len(sentence) <= 65 and any(term in sentence for term in terms)]
+        if not matched:
+            continue
+        hits = graphs.hybrid_search(index, " ".join(terms), keyword_ids=matched, eligible_ids=matched, k=len(matched))
+        # The order is a declared user-facing criterion, not an inferred relation.
+        # ONTO's lexical score breaks ties between the explicitly matched sentences.
+        key = min(hits, key=lambda hit: (next(i for i, term in enumerate(terms) if term in texts[hit["id"]]),
+                                         -(hit["vector_score"] or 0), len(texts[hit["id"]]), int(hit["id"])))["id"]
+        selected[key] = label
+    # Do not present a storage/reflect topic while concealing its explicit non-persistence.
+    # One exact, short caveat may accompany the topic; a longer or more complex caveat
+    # leaves the entire source visible rather than weakening the original statement.
+    caveats = [key for key, sentence in texts.items() if key not in selected
+               and "反映・保存" in selected.values() and any(term in sentence for term in ("保存されません", "保持されません"))]
+    visible_length = sum(len(texts[key]) + len(label) for key, label in selected.items()) + sum(len(texts[key]) for key in caveats)
+    if (len(selected) < 2 or len(caveats) > 1 or any(len(texts[key]) > 65 for key in caveats)
+            or visible_length > len(source) * .65):
+        return fragment
+    spans = []
+    for i, part in enumerate(rendered):
+        topic = f' data-intro-topic="{selected[str(i)]}"' if str(i) in selected else ""
+        caveat = ' data-intro-caveat=""' if str(i) in caveats else ""
+        spans.append(f'<span class="app-intro-sentence" data-source-sentence="{i + 1}"{topic}{caveat}>{part[1]}</span>')
+    target = html.escape(tool + "-intro-source", quote=True)
+    return (f'<div class="app-intro-topics"><p lang="ja" id="{target}">' + "".join(spans) + '</p>'
+            f'<details><summary lang="ja" aria-label="説明全文の表示を切り替え（読み上げ中は終了後に要点へ戻ります）" aria-controls="{target}">'
+            '<span class="app-intro-more" aria-hidden="true">説明全文を表示</span>'
+            '<span class="app-intro-less" aria-hidden="true">要点に戻す</span>'
+            '<span class="app-intro-wait" aria-hidden="true">読み上げ中・終了後に要点へ戻す</span></summary></details></div>')
+
+
 def around_app(ui, page, source, tool):
     """🧰 A tool's working app inside its manuscript (docs/site.md 🧰 Tools ``pages``): the prose before its ``app: <id>`` fence
     goes under the app's title (above an app that shows none), the rest below (PySaiyanWeBoo's ``add_part``, which also lists their style in a page's own
@@ -4818,6 +4905,8 @@ def around_app(ui, page, source, tool):
             if picker:
                 fragment = simulation_library_html(source) + fragment
             fragment = market.scroll_markdown_tables(fragment)
+            if where == "top":
+                fragment = app_intro_topics(shown, fragment, tool)
             section = (f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
                        f'data-at="{where}">{edit_link(source) if where == "top" else ""}<article>{fragment}</article></section>')
             headed = where == "top" and re.search(r"<main\b(?:(?!<script|<article|</main>).)*?</h1>", page, re.S)   # 🏷️ the title, then what the tool is
@@ -4825,7 +4914,8 @@ def around_app(ui, page, source, tool):
                 page = page[:headed.end()] + section + page[headed.end():]
             page = psw_page.add_part(page, {"html": "" if headed else section,
                                       "css": market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS
-                                             + studio_css(fragment) + (ESTIMATE_TRANSITION_CSS if picker else '')},
+                                             + studio_css(fragment) + (ESTIMATE_TRANSITION_CSS if picker else '')
+                                             + (INTRO_TOPICS_CSS if 'class="app-intro-topics"' in fragment else '')},
                                at=where, scope=".tool-manuscript")   # 🎨 alerts, footnotes, badges (#620)
     for part in (*helps, made_of(tool)):
         page = psw_page.add_part(page, part, at="bottom")
