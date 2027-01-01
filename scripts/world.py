@@ -127,7 +127,9 @@ def world_motion_sample(segment: dict[str, Any], elapsed: float) -> list[float]:
 # played as a chain of the same constant-speed segments as above.
 def world_prop_catalogue(text: str) -> tuple[dict[str, bool], frozenset[str], dict[str, tuple[str, str, bool]]]:
     """One authored TOON row per prop: walking, ground-opening and optional extra appearance."""
-    data = _rich_markdown.toon_block(text, "a prop catalogue has one TOON props table")
+    # Like the other manuscript extracts, ignore literal notation shown inside longer example fences.
+    data = _rich_markdown.toon_block(_rich_markdown._outside_examples(text),
+                                     "a prop catalogue has one TOON props table")
     if not isinstance(data, dict) or set(data) != {"props"} or not isinstance(data["props"], list) or not data["props"]:
         raise ValueError("a prop catalogue has a nonempty props table")
     props, ground, look = {}, set(), {}

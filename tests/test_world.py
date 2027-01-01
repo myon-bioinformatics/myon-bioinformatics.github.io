@@ -110,6 +110,22 @@ def test_world_prop_catalogue_refuses_bad_rows(change):
         W.world_prop_catalogue(manuscript)
 
 
+def test_world_prop_catalogue_ignores_literal_toon_examples_in_the_manuscript():
+    from scripts.cli_support import toon
+
+    source = (ROOT / "docs/world-classroom.md").read_text(encoding="utf-8")
+    row = {"kind": "example", "blocks": False, "opens": False, "colour": "", "glyph": "", "once": ""}
+    notation = "```toon\n" + toon.dump_toon({"props": [row]}) + "```"
+    example = "\n````markdown\n" + notation + "\n````\n"
+    expected = W.world_prop_catalogue(source)
+    assert W.world_prop_catalogue(source + example) == expected
+    assert W.world_prop_catalogue(example + source) == expected
+    with pytest.raises(ValueError, match="not 2"):
+        W.world_prop_catalogue(source + "\n" + notation + "\n" + example)
+    with pytest.raises(ValueError, match="not 0"):
+        W.world_prop_catalogue(example)
+
+
 def test_world_prop_catalogue_refuses_missing_duplicate_or_multiple_tables():
     from scripts.cli_support import toon
 
