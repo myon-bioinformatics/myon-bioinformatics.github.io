@@ -3778,7 +3778,7 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         status, view, press, dot, out = (page.locator("#model-" + name) for name in ("status", "view", "air-press", "air-dot", "air-out"))
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         expect(press).to_have_text("✋ 手をかざして動かす")
-        expect(page.locator("#model-air small")).to_contain_text("表示・保存・送信しません")
+        expect(page.locator("#model-air > small")).to_contain_text("表示・保存・送信しません")
         assert not asked and page.evaluate("air.asked.length") == 0
         press.click()
         expect(press).to_have_text("🔴 手を見ています（押すと止まる）", timeout=30000)
