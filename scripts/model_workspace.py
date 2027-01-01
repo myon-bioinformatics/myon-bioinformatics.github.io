@@ -26,6 +26,7 @@ WORKSPACE_CSS = """
 .ui-model-ws-title{font-weight:600;font-size:.95rem}
 .ui-model-pose-out{font-family:var(--ui-font-mono);font-size:.82rem;color:var(--ui-muted,inherit);overflow-wrap:anywhere}
 .ui-model-ws-actions{display:flex;flex-wrap:wrap;gap:.35rem;min-width:0}
+.ui-model-ws-actions[hidden]{display:none}
 .ui-model-ws-actions .ui-button{min-height:36px;padding:.25rem .55rem;font-size:.85rem;white-space:normal;overflow-wrap:anywhere}
 .ui-model-stage-wrap{position:relative;width:100%;max-width:360px;margin-inline:auto;min-width:0}
 #model-stage{display:block;width:100%;height:auto;aspect-ratio:1/1;border:1px solid var(--ui-border,#8888);border-radius:var(--ui-radius,8px);background:var(--ui-bg,transparent);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
