@@ -3398,6 +3398,27 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
         page.locator("#model-file").set_input_files(files=[{"name":"model-workspace.json","mimeType":"application/json","buffer":json.dumps(kept).encode()}])
         expect(status).to_have_text("✅ 作業空間を読み込みました。")
         assert workspace_record(page) == kept
+        # A mixed room cannot use the kitchen contact exception without a pan.
+        # Reuse the existing file and command paths, not a separate room state.
+        mixed = json.loads(json.dumps(kept))
+        selected = next(row for row in mixed["objects"] if row["id"] == kept["selected"])
+        selected.update(kind="food", heat=0)
+        selected["paint"] = "#abcdef"
+        page.locator("#model-file").set_input_files(files=[{"name":"model-workspace.json","mimeType":"application/json","buffer":json.dumps(mixed).encode()}])
+        expect(status).to_have_text("✅ 作業空間を読み込みました。")
+        assert workspace_record(page) == mixed
+        page.locator("#model-cmd").fill(f"x={occupied_x} y={occupied_y}")
+        page.locator("#model-cmd-run").click()
+        expect(status).to_contain_text("壁やほかの家具と重なるため置けません")
+        assert workspace_record(page) == mixed
+        mixed_clean = json.loads(json.dumps(mixed))
+        selected["pose"]["position"] = [occupied_x, occupied_y, selected["pose"]["position"][2]]
+        page.locator("#model-file").set_input_files(files=[{"name":"model-workspace.json","mimeType":"application/json","buffer":json.dumps(mixed).encode()}])
+        expect(status).to_contain_text("部屋の配置原稿が不正です")
+        assert workspace_record(page) == mixed_clean
+        page.locator("#model-file").set_input_files(files=[{"name":"model-workspace.json","mimeType":"application/json","buffer":json.dumps(kept).encode()}])
+        expect(status).to_have_text("✅ 作業空間を読み込みました。")
+        assert workspace_record(page) == kept
         page.reload()
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         assert workspace_record(page) == kept and page.locator("#model-unit").input_value() == "m"
@@ -3495,6 +3516,9 @@ def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
         assert workspace_record(page) == kept   # with the fire out nothing goes on
         fire.click()
         expect(fire).to_have_attribute("aria-pressed", "true")
+        assert page.evaluate("""()=>{const f=document.querySelector("#model-fire");document.dispatchEvent(new CustomEvent("ui-view-loading",{detail:{name:"home"}}));return f.getAttribute("aria-pressed")==="false"}""")
+        frozen=workspace_record(page);page.wait_for_timeout(600);assert workspace_record(page)==frozen
+        fire.click();expect(fire).to_have_attribute("aria-pressed","true")
         page.evaluate("location.hash = 'home'")
         page.wait_for_timeout(900)
         page.evaluate("location.hash = 'model-studio'")
@@ -3563,6 +3587,10 @@ def test_model_studio_a_bag_is_struck(molecule_chromium, width, motion):
         timed.click()
         expect(blows).to_have_text("🏁 3回　合計 180　最大 60")
         assert workspace_record(page) == kept
+        timed.click();page.locator("#model-punch").click()
+        assert page.evaluate("""()=>{const round=document.querySelector("#model-round");document.dispatchEvent(new CustomEvent("ui-view-loading",{detail:{name:"home"}}));return round.getAttribute("aria-pressed")==="false"}""")
+        expect(blows).to_have_text("")
+        page.wait_for_timeout(500);expect(blows).to_have_text("");assert workspace_record(page)==kept
         page.locator("#model-undo").click()
         expect(page.locator("#model-gym")).to_be_hidden()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -4139,7 +4167,9 @@ AIR_JS = """() => {
         air.asked.push(asked);
         const pen = scene.getContext("2d"), paint = () => { pen.fillStyle = "#dfe6e0"; pen.fillRect(0, 0, 640, 480); if (air.shown) pen.drawImage(...air.shown, air.shown[3]); requestAnimationFrame(paint); };
         paint();
-        const stream = scene.captureStream(30); air.tracks.push(...stream.getTracks()); return stream;
+        const stream = scene.captureStream(30);
+        for(const track of stream.getVideoTracks()){const actual=track.getSettings.bind(track),facing=Object.hasOwn(air,"reportedFacing")?air.reportedFacing:asked.video?.facingMode?.exact??asked.video?.facingMode?.ideal;Object.defineProperty(track,"getSettings",{value:()=>({...actual(),facingMode:facing??undefined}),configurable:true});}
+        air.tracks.push(...stream.getTracks()); return stream;
     }}});
 }"""
 # The detector's own shape, with the hands the test holds up (one is the left): their 21 points, mirrored as a camera that faces the person sees them.
@@ -4186,7 +4216,7 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         expect(press).to_have_attribute("aria-pressed", "true")
         expect(out).to_contain_text("親指と人差し指をつまむ")
         camera = page.evaluate("air.asked[0]")
-        assert page.evaluate("air.asked.length") == 1 and camera["audio"] is False and camera["video"]["facingMode"] == {"ideal": "user"}
+        assert page.evaluate("air.asked.length") == 1 and camera["audio"] is False and camera["video"]["facingMode"] == {"exact": "user"}
         assert all(url.startswith(origin) for url in page.evaluate("[...Object.values(finder.files), finder.options.baseOptions.modelAssetPath]"))
         expect(dot).to_be_hidden()
 
@@ -4322,7 +4352,7 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         assert page.evaluate("air.tracks.every(track => track.readyState === 'ended')") and page.evaluate("air.asked.length") == 2
         press.click()   # again, and away from the studio: it stops by itself
         expect(press).to_have_text("🔴 手を見ています（押すと止まる）")
-        assert page.evaluate("air.asked.at(-1).video.facingMode") == {"ideal": "environment"}
+        assert page.evaluate("air.asked.at(-1).video.facingMode") == {"exact": "environment"}
         hand([.9, .5])
         mark = page.locator(".ui-model-air-dot:not([hidden])").bounding_box()
         assert mark["x"] + mark["width"] / 2 - box["x"] == pytest.approx((.5 - .4 * .7) * box["width"], abs=4)
@@ -4332,6 +4362,65 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
         name = f"model-air-{width}"
         gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_explicit_camera_side_never_falls_back(molecule_chromium, width):
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width":width,"height":844}, has_touch=width==390, is_mobile=width==390) as context:
+        page=context.new_page()
+        page.add_init_script(f"({AIR_JS})()")
+        page.route("**/vendor/hand-landmarker/vision_bundle.mjs", lambda route: route.fulfill(content_type="text/javascript", body=FINDER_JS))
+        errors=[]
+        page.on("pageerror",lambda error:errors.append(str(error)))
+        page.goto(f"{origin}/tools/#model-studio")
+        expect(page.locator("#model-status")).to_have_text("✅ 描画しました。",timeout=30000)
+        press,side,dot,out,view=(page.locator("#model-"+key) for key in ("air-press","air-side","air-dot","air-out","view"))
+        page.locator("#model-air-tune summary").click()
+        side.select_option("environment")
+        page.locator("#model-air-reach").evaluate("el=>{el.value=1;el.dispatchEvent(new Event('input',{bubbles:true}));}")
+        page.locator("#model-air-steady").evaluate("el=>{el.value=.9;el.dispatchEvent(new Event('input',{bubbles:true}));}")
+        page.evaluate("""()=>{const mark=document.querySelector('#model-air-dot'),view=document.querySelector('#model-view');window.firstMark=null;new MutationObserver(()=>{if(!mark.hidden&&firstMark===null){const b=view.getBoundingClientRect(),m=mark.getBoundingClientRect();firstMark=(m.x+m.width/2-b.x)/b.width;}}).observe(mark,{attributes:true,attributeFilter:['hidden']});}""")
+        for reported in ("user",None):
+            page.evaluate("value=>{air.reportedFacing=value}",reported)
+            before=page.evaluate("air.asked.length")
+            press.click()
+            page.wait_for_function("n=>air.asked.length===n+1 && air.tracks.at(-1)?.readyState==='ended'",arg=before)
+            expect(press).to_have_attribute("aria-pressed","false")
+            expect(out).not_to_have_text("")
+            assert page.evaluate("finder.times.length===0 && finder.closed===1")
+            assert page.evaluate("air.asked.at(-1).video.facingMode") == {"exact":"environment"}
+            expect(dot).to_be_hidden()
+            assert page.evaluate("document.querySelectorAll('video').length")==0
+        # A late detector returns after a cancelled side selection and must not ask permission.
+        page.evaluate("delete air.reportedFacing;deferHandDetector=true")
+        press.click();page.wait_for_function("typeof finishHandDetector==='function'")
+        before=page.evaluate("air.asked.length")
+        side.select_option("user")
+        expect(press).to_have_attribute("aria-pressed","false")
+        page.evaluate("window.cancelledFinder=finder;deferHandDetector=false;finishHandDetector()")
+        page.wait_for_function("cancelledFinder.closed===1")
+        assert page.evaluate("air.asked.length")==before
+        # First front point then a close rear-side point: the old smoothed point must not carry over.
+        page.evaluate("firstMark=null;palm=[{x:.475,y:.5,shut:false,side:'Left'}]")
+        press.click()
+        expect(press).to_have_attribute("aria-pressed","true")
+        expect(dot).to_be_visible(timeout=30000)
+        page.wait_for_function("firstMark!==null")
+        assert page.evaluate("firstMark")==pytest.approx(.475,abs=.006)
+        side.select_option("environment")
+        expect(press).to_have_attribute("aria-pressed","false")
+        assert page.evaluate("air.tracks.every(t=>t.readyState==='ended')")
+        page.evaluate("firstMark=null;palm=[{x:.50,y:.5,shut:false,side:'Left'}]")
+        press.click()
+        expect(dot).to_be_visible(timeout=30000)
+        page.wait_for_function("firstMark!==null")
+        assert page.evaluate("firstMark")==pytest.approx(.50,abs=.006)
+        assert page.evaluate("air.asked.at(-1).video.facingMode")=={"exact":"environment"}
+        page.evaluate("location.hash='home'")
+        page.wait_for_function("air.tracks.every(t=>t.readyState==='ended')&&finders.every(f=>f.closed===1)")
+        assert not errors,errors
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with the hand detector")

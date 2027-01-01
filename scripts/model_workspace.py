@@ -244,10 +244,20 @@ const standing = (state, but, kind) => state.objects.filter(o => !o.stowed && o.
 /** Room poses stay inside their authored walls and do not interpenetrate.
  * The existing AABB/TOUCH convention is conservative, not a new mesh collision engine. */
 function validRoomLayout(state) {
-  const {half} = state.room, active = standing({objects: state.objects.filter(o => !["pan", "food", "spoon"].includes(o.kind))});   // 🍳 what is cooked with goes into and over each other
-  const all = state.objects.map(obj => boxOf(applyPoseToMesh(obj.shape, obj.pose)));
-  return all.every(box => box.slice(0, 2).every(([lo, hi]) => lo >= -half - TOUCH && hi <= half + TOUCH) &&
-    box[2][0] >= -TOUCH) && active.every((box, i) => active.slice(i + 1).every(other => !overlap(box, other)));
+  const {half} = state.room, pan = panOf(state);
+  const all = state.objects.map(obj => ({obj, box: boxOf(applyPoseToMesh(obj.shape, obj.pose))}));
+  const active = all.filter(({obj}) => !obj.stowed);
+  // Only the active pan and cooking items at that pan may touch. The same
+  // food, spoon or pan elsewhere must obey the ordinary room occupancy rule.
+  const atPan = obj => pan && (obj.kind === "food" || obj.kind === "spoon") &&
+    Math.hypot(obj.pose.position[0] - pan.at[0], obj.pose.position[1] - pan.at[1]) <
+      (obj.kind === "spoon" ? 1.3 : 1) * pan.r;
+  const cookingContact = (a, b) => pan && (
+    a.id === pan.id && atPan(b) || b.id === pan.id && atPan(a) ||
+    atPan(a) && atPan(b) && (a.kind === "food" || b.kind === "food"));
+  return all.every(({box}) => box.slice(0, 2).every(([lo, hi]) => lo >= -half - TOUCH && hi <= half + TOUCH) &&
+    box[2][0] >= -TOUCH) && active.every(({obj, box}, i) => active.slice(i + 1).every(other =>
+      !overlap(box, other.box) || cookingContact(obj, other.obj)));
 }
 function keepInside(state) {
   for (const obj of state.objects) if (!obj.stowed) {
@@ -294,11 +304,13 @@ function cookStep(state, seconds, stirred) {
 /** 🥄 The food in the pan goes round with the spoon. */
 function swirl(state, degrees) {
   const pan = panOf(state), ids = new Set(inPan(state, pan).map(o => o.id)), c = Math.cos(degrees * Math.PI / 180), s = Math.sin(degrees * Math.PI / 180);
-  return !ids.size ? state : {...state, objects: state.objects.map(o => {
+  if (!ids.size) return state;
+  const next = {...state, objects: state.objects.map(o => {
     if (!ids.has(o.id)) return o;
     const [x, y] = [0, 1].map(a => o.pose.position[a] - pan.at[a]);
     return {...o, pose: {...o.pose, position: [pan.at[0] + c * x - s * y, pan.at[1] + s * x + c * y, o.pose.position[2]], rotation: [o.pose.rotation[0], o.pose.rotation[1], wrapDeg(o.pose.rotation[2] + degrees)]}};
   })};
+  return !state.room || validRoomLayout(next) ? next : state;
 }
 const fireStage = heat => heat >= FIRE.burnt ? "burnt" : heat >= FIRE.done ? "done" : heat >= FIRE.warm ? "warm" : "raw";
 const mixPaint = (a, b, part) => "#" + [1, 3, 5].map(at => Math.round(parseInt(a.slice(at, at + 2), 16) * (1 - part) + parseInt(b.slice(at, at + 2), 16) * part).toString(16).padStart(2, "0")).join("");
@@ -377,6 +389,7 @@ function applyWorkspaceOp(state, op, options) {
   if (put?.kind === "food") {   // 🍳 in the pan it stands on its bottom, beside it on the table again
     const pan = panOf(got.state);
     if (inPan(got.state, pan).includes(put)) put.pose.position = panSpot(got.state, put, pan); else if (put.pose.position[2] < .1) put.pose.position[2] = 0;
+    if (room && !validRoomLayout(got.state)) return refuseRoom();
   } else if (put && got.state.grid) {
     const fit = operate(got.state, {type: "fit", id: op.id}, {recordHistory: false});
     if (fit.ok && (!room || validRoomLayout(fit.state))) got.state = fit.state;
