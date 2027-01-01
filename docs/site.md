@@ -11376,7 +11376,7 @@ panel:
 | └ `active` の1件 | `id`・`kind`（`hard`・`typical`）・`unit`・`source`・`lower`・`upper`（ない側は `null`）・`lower_closed`・`upper_closed`（`false` の端は白抜き） | |
 | └ `candidates` の1件 | `value`（数か、`lower`・`upper`・`lower_closed`・`upper_closed` の幅）・`status`（`rejected`・`outside_reference`・`not_excluded`・`undetermined`・`conflict`）・`violated_hard`・`outside_typical` | |
 | └ `skipped` の1件 | `id`・`reason` | |
-| `spatial` | | `anchors`（512 まで）、`elements`（256 まで。この2つのどちらかは要る）、`dims`（2）、`title`、`x_title`、`y_title`、`z_title`、`show_anchors`（`true`）、`anchor_labels`（`true`）、`margin`（余白 px）、`timeline`、`aspect`（立体だけ。箱の辺の比 `x`・`y`・`z`、省くとデータの実寸比）、`legend_orientation`（凡例の並び `h`・`v`） |
+| `spatial` | | `anchors`（512 まで）、`elements`（256 まで。この2つのどちらかは要る）、`dims`（2）、`title`、`x_title`、`y_title`、`z_title`、`show_anchors`（`true`）、`anchor_labels`（`true`）、`margin`（余白 px）、`timeline`、`aspect`（立体だけ。箱の辺の比 `x`・`y`・`z`、省くとデータの実寸比）、`legend_orientation`（凡例の並び `h`・`v`）、`width`・`height`（平面だけ。描画前の原寸 240〜4096 px）、`font_size`（平面だけ。原寸の文字 8〜48 px）、`spacing`（`narrow`・`normal`・`wide`） |
 | └ `elements` の1件 | `type` と、`line`・`polyline`（2点以上）・`polygon`（3点以上）・`bezier`（2〜16点）は `points`、`circle`・`ellipse`（平面だけ）は `center`・`rx` | `name`、`color`（`#RRGGBB`）、`dash`（`solid`）、`width`（2 px）、`fill`（平面の `polygon` だけ `true`。平面だけ）、`fillcolor`、`opacity`（0.35）、`closed`（`line`・`polyline`・`bezier`）、`steps`（`bezier` は 24、2〜256。`circle`・`ellipse` は 48、8〜256）、`ry`（省くと `rx`） |
 | └ 点の書き方 | 座標の並び、`anchors` の名前、または `anchor`（名前）と省ける `offset`（ずらす量） | |
 :::
@@ -19243,6 +19243,7 @@ words:
     reset: さいしょから
   _図:
     plan: うえから見たちず
+    plan_detail: 🔍 おおきく見る（よこへうごかす）
     poses: 🖼️ しせいと五感
     original: 📄 もとのデータ
 ```
@@ -20569,6 +20570,24 @@ words:
   voice_network: ⚠️ 声の認識につながりませんでした。
   voice_missing: ⚠️ この端末では、端末内だけで聞く方は使えません。声は送っていません。
   voice_unavailable: ⚠️ ここでは声を聞き取れませんでした。手と文字で動かせます。
+  room_place: 🕶️ 部屋に置く
+  room_save: 💾 部屋に置くファイル（USDZ）
+  room_size: 大きさ
+  room_desk: 🪑 机に合わせる（40 cm）
+  room_real: 📏 実寸（選んだ単位）
+  room_again: 🕶️ もう一度開く
+  room_note_place: 出ている物をまとめて、端末のARで床や机に置きます。カメラの映像はこのページに届きません。置いた先で動かしても、工房の並びは変わりません。
+  room_note_save: iPhone・iPad でこの画面を開くと 🕶️ になり、そのまま部屋に置けます。保存したファイルを iPhone・iPad で開いても置けます。
+  room_note_live: 端末のARで床や机に置き、そのままつかんで動かします。動かした結果は工房に残ります。カメラの映像はこのページに届きません。
+  room_making: ⏳ 部屋に置く形を作っています…（初回は少しかかります）
+  room_aim: 📍 端末をゆっくり動かし、床や机に白い輪が出たら、画面を軽く押してください。
+  room_placed: ✅ 置きました。つかんで動かせます。2本指で大きさと向き、枠の外で放すと退避です。
+  room_move: 📍 置き直す
+  room_leave: ✖️ 部屋から戻る
+  room_left: ✅ 部屋から戻りました。動かした結果はそのままです。
+  room_failed: ⚠️ 端末のARを始められませんでした。カメラや動きの利用が許可されているか確かめてください。
+  room_ready: ✅ できました。自動で開かない時は、隣の立方体の絵を押してください。
+  room_saved: ✅ 出ている物を1つのファイル（USDZ）にしました。
   rotary_summary: ☎️ 回転ダイヤル（ストッパーまで回して離すと確定）
   rotary_apply: 角度へ適用 (°)
   rotary_dial:
@@ -20620,6 +20639,7 @@ words:
 | ☎️ 回転ダイヤル | 穴に指を置いて止まるまで回し、離すと1文字入る。黒電話と金庫は入った文字を覚える（発信はしない）。ほかの物では `角度へ適用 (°)` で回転へ反映 |
 | 操作コマンド | 「戻ってきて」「右に1」「x軸に30度回して」「物体 2をしまって」のような言葉か、「位置 2 -1」「回転 45」「倍率 1.5」を送る。手の操作と同じ物が動く |
 | 🎙️ 声で動かす | 押してから話すと、短い言葉がそのまま操作になる（送信は不要）。もう一度押すか「マイクを止めて」で終わる。画面を離れた時と、2分ほど声が無い時も止まる |
+| 🕶️ 部屋に置く | 出ている物を並べたまま、端末のARで床や机に置く。大きさは机に合わせるか実寸。Android の Chrome などでは、置いた物をそのままつかんで動かせ、退避・取り消し・声も同じ。iPhone・iPad では見るための複製で、工房の並びは変わらない。ARの無い端末では USDZ ファイルで保存する |
 | 📷 マーカーで払う | 専用マーカーを作って別画面等に表示し、選んだ物体の位置に少し留めて払う。映像は表示・保存・送信せず、見失うと停止。呼び戻すと元の状態に戻る |
 | ↩️ ↪️ | 手でも言葉でも声でも、1つずつ戻す・やり直す。聞き間違いは「違う」でも戻る。閉じて開き直しても、並べた物はそのまま |
 | 📂 / 💾 | TOON か、Plotly の mesh3d の JSON を開く。保存はメッシュ TOON または作業空間 TOON（TOON を使えないときは JSON） |
@@ -20627,7 +20647,7 @@ words:
 | 💾 GLB / 💾 STL | GLB（AR用・Y-up・メートル）または Binary STL（3Dプリント用・Z-up・mm）を書き出す |
 | ⚙️ 画面デザイン | 標準・編集優先（原稿を広く）・観察優先（立体を広く）を切り替える。入力は変わらない |
 
-1,000 頂点・2,000 三角形、256 KiB までです。CAD・テクスチャ・骨組み（リギング）・OBJ には対応していません。📏 実寸・造形チェックと、GLB（AR用・Y-up・メートル）／STL（3Dプリント用・Z-up・mm）への書き出しに対応します。操作はマウス・タッチ・文字と、🎙️ を押してから止めるまでの声が対象です。カメラの明示ONでは専用QRマーカーの2次元位置だけを利用して選択物体を退避できます。手・顔認識やカメラ空間追跡（WebXR）ではありません。
+1,000 頂点・2,000 三角形、256 KiB までです。CAD・テクスチャ・骨組み（リギング）・OBJ には対応していません。📏 実寸・造形チェックと、GLB（AR用・Y-up・メートル）／STL（3Dプリント用・Z-up・mm）への書き出しに対応します。操作はマウス・タッチ・文字と、🎙️ を押してから止めるまでの声が対象です。カメラの明示ONでは専用QRマーカーの2次元位置だけを利用して選択物体を退避できます。これは手・顔認識ではありません。🕶️ 部屋に置く の空間追跡は端末とブラウザが行い、このページが受け取るのは端末の位置・平らな面の位置・指の向きだけです。映像は届きません。
 
 ### 毛束の見本
 
@@ -23742,6 +23762,7 @@ words:
   ready: 計算・図の更新完了
   original: 📄 場面のデータ
   plan: 🗺️ 会場の見取図
+  plan_detail: 🔍 図を原寸で拡大（横へ移動）
   poses: 🖼️ 姿勢と五感の模式図
 ```
 

@@ -4,11 +4,13 @@ import base64
 import hashlib
 import importlib.metadata
 import importlib.util
+import io
 import json
 import math
 import os
 import random
 import re
+import runpy
 import struct
 import subprocess
 from pathlib import Path
@@ -970,7 +972,7 @@ def test_studio_has_one_tools_destination(browser, studio_origin, mobile, route)
 @pytest.mark.parametrize("width", [320, 390, 1280])
 @pytest.mark.parametrize("theme", ["terminal", "github-like"])
 def test_long_workshop_intro_discloses_one_source(staged_chromium, request, width, theme):
-    """The actual face panel compacts three source sentences, while full read/export and print remain exact."""
+    """The actual face panel keeps three topics, the explicit caveat, full source and one real reader."""
     from pswlib.assets import asset_text
     from pswlib.chrome import READ_ALOUD_JS
     from scripts.cli_support import rich_markdown as rich
@@ -986,10 +988,28 @@ def test_long_workshop_intro_discloses_one_source(staged_chromium, request, widt
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": width, "height": 900}, has_touch=width < 500) as context:
         page = context.new_page()
+        # Only the device audio boundary is stubbed; the deployed PSWB reader, DOM,
+        # sentence traversal, navigation, operation bar and highlights stay real.
+        page.add_init_script(r"""
+        const state=window.voiceFixture={spoken:[],stops:0,paused:false,active:null};
+        const synth=new EventTarget(),voice={voiceURI:'fixture-ja',name:'Device Japanese',lang:'ja-JP',localService:true};
+        synth.getVoices=()=>[voice];
+        Object.defineProperty(synth,'paused',{get:()=>state.paused});
+        synth.speak=utter=>{
+          if(!utter.voice?.localService)throw Error('not a device voice');
+          if(!utter.text)return;
+          state.spoken.push(utter.text);state.active=utter;queueMicrotask(()=>utter.onstart?.());
+        };
+        synth.cancel=()=>{state.stops++;state.active=null;state.paused=false};
+        synth.pause=()=>{state.paused=true};synth.resume=()=>{state.paused=false};
+        Object.defineProperty(window,'speechSynthesis',{value:synth,configurable:true});
+        Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class{constructor(text){this.text=text}},configurable:true});
+        """)
         assert page.goto(origin + "/tools/#round-face-studio").ok
         settings = page.locator('.ui-chrome [data-menu="settings"]')
         settings.locator(":scope > summary").click()
         settings.locator("[data-ui-theme-switch]").select_option(theme)
+        settings.locator("[data-ui-read-voice]").select_option("fixture-ja")
         settings.locator(":scope > summary").click()
         article = page.locator("#round-face-studio-panel .tool-manuscript[data-at=top]>article")
         para = article.locator(".app-intro-topics>p")
@@ -999,7 +1019,7 @@ def test_long_workshop_intro_discloses_one_source(staged_chromium, request, widt
         full = para.text_content()
         sentences = re.findall(r".*?。", full)
         assert len(sentences) == 7
-        assert article.evaluate(read) == [sentences[i] for i in (0, 1, 3)]
+        assert article.evaluate(read) == [sentences[i] for i in (0, 1, 3, 5)]
         export_compact = article.evaluate(export)
         face = page.locator("#round-face-studio-panel [data-face-preview]")
         compact_height, compact_face = article.bounding_box()["height"], face.bounding_box()["y"]
@@ -1024,13 +1044,71 @@ def test_long_workshop_intro_discloses_one_source(staged_chromium, request, widt
         para.evaluate("el=>el.setAttribute('data-ui-reading','')")
         toggle.click()
         assert para.inner_text() == full
+        expect(toggle.locator(".app-intro-wait")).to_be_visible()
+        expect(toggle.locator(".app-intro-more")).to_be_hidden()
         para.evaluate("el=>el.removeAttribute('data-ui-reading')")
-        assert article.evaluate(read) == [sentences[i] for i in (0, 1, 3)]
+        expect(toggle.locator(".app-intro-wait")).to_be_hidden()
+        expect(toggle.locator(".app-intro-more")).to_be_visible()
+        assert article.evaluate(read) == [sentences[i] for i in (0, 1, 3, 5)]
         assert article.evaluate(export) == export_compact
         assert para.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
         page.emulate_media(media="print")
         assert para.evaluate("el=>[...el.children].every(n=>getComputedStyle(n).display!=='none')")
         assert toggle.evaluate("el=>getComputedStyle(el.parentElement).display==='none'")
+        page.emulate_media(media="screen")
+        # Start from a genuinely expanded description. Advance to the originally
+        # omitted third sentence without synthesizing or altering the source DOM.
+        toggle.click()
+        panel = page.locator("[data-ui-read]")
+        page.locator("[data-ui-read-start]").click()
+        expect(panel).to_have_attribute("data-state", "reading")
+        page.wait_for_function("voiceFixture.spoken.length>0")
+        def move(action):
+            count = page.evaluate("voiceFixture.spoken.length")
+            panel.locator("[data-read=" + action + "]").click()
+            page.wait_for_function("n=>voiceFixture.spoken.length>n", arg=count)
+            return page.evaluate("voiceFixture.spoken.at(-1)")
+        for _ in range(30):
+            if page.evaluate("voiceFixture.spoken.at(-1)") == sentences[2]:
+                break
+            move("next")
+        else:
+            pytest.fail("the original third sentence was not reached by the real reader")
+        supports_ranges = page.evaluate("typeof Highlight==='function' && !!globalThis.CSS?.highlights")
+        def check_active(sentence):
+            expect(para).to_have_attribute("data-ui-reading", "")
+            assert page.evaluate("voiceFixture.spoken.at(-1)") == sentence
+            if supports_ranges:
+                ranges = page.evaluate("""() => {
+                    const h=globalThis.CSS?.highlights?.get('pswb-read-sentence');
+                    return h?[...h].map(r=>({text:r.toString(),visible:[...r.getClientRects()].some(b=>b.width&&b.height)})):[]
+                }""")
+                assert "".join(r["text"] for r in ranges) == sentence
+                assert all(r["visible"] for r in ranges)
+        check_active(sentences[2])
+        stops, spoken = page.evaluate("[voiceFixture.stops,voiceFixture.spoken.length]")
+        toggle.focus()
+        page.keyboard.press("Enter")
+        expect(article.locator("details")).not_to_have_attribute("open", "")
+        expect(toggle.locator(".app-intro-wait")).to_be_visible()
+        assert para.inner_text() == full and article.evaluate(export) == export_compact
+        assert page.evaluate("[voiceFixture.stops,voiceFixture.spoken.length]") == [stops, spoken]
+        check_active(sentences[2])
+        assert move("next") == sentences[3]
+        check_active(sentences[3])
+        expect(toggle.locator(".app-intro-wait")).to_be_visible()
+        assert move("back") == sentences[2]
+        check_active(sentences[2])
+        assert para.inner_text() == full
+        panel.locator("[data-read=stop]").click()
+        expect(panel).to_have_attribute("data-state", "off")
+        expect(para).not_to_have_attribute("data-ui-reading", "")
+        expect(toggle.locator(".app-intro-wait")).to_be_hidden()
+        expect(toggle.locator(".app-intro-more")).to_be_visible()
+        assert article.evaluate(read) == [sentences[i] for i in (0, 1, 3, 5)]
+        assert article.evaluate(export) == export_compact
+        if supports_ranges:
+            assert page.evaluate("!CSS.highlights.has('pswb-read-sentence')")
 
 
 @pytest.mark.parametrize("width", [320, 1280])
@@ -3152,6 +3230,257 @@ def test_model_studio_tools_are_dialled_and_remember(molecule_chromium, width):
         name = f"model-dial-{width}"
         gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
         assert not errors, errors
+
+
+ROOM_JS = """({viewer}) => {
+    // The viewer is the system's: where the test has one, its link is caught at the press and what it holds is kept.
+    const supports = DOMTokenList.prototype.supports;
+    DOMTokenList.prototype.supports = function (token) { return token === "ar" ? viewer : supports.call(this, token); };
+    window.opened = [];
+    document.addEventListener("click", event => {
+        const link = event.target.closest?.('a[rel="ar"]');
+        if (!link || !viewer) return;
+        event.preventDefault();
+        opened.push(fetch(link.href).then(async got => ({type: got.headers.get("content-type"), name: link.download, only: link.children.length === 1 && link.firstElementChild.tagName === "IMG" && link.childNodes.length === 1,
+            bytes: Array.from(new Uint8Array(await got.arrayBuffer()))})));
+    }, true);
+    document.addEventListener("ui-toon", event => {   // the exporter itself answers, outside the page: no Python room has to start here
+        if (event.detail.op !== "mesh-export") return;
+        event.preventDefault(); event.stopImmediatePropagation();
+        writeMesh(event.detail.input).then(event.detail.resolve, event.detail.reject);
+    }, true);
+}"""
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width, viewer", [(390, True), (1280, False)])
+def test_model_studio_places_the_floor_in_the_room(molecule_chromium, width, viewer):
+    """🕶️ The objects on the floor leave as one USDZ, where they stand: into the AR viewer where the browser has one (stood in for here), else as a file.
+    What is put away stays behind, no camera is asked for, and the workspace is as it was."""
+    write = runpy.run_path(str(Path(__file__).resolve().parents[1] / "vendor/aoi_mesh3d.py"))["mesh3d_export_payload"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=viewer, is_mobile=viewer, accept_downloads=True) as context:
+        page = context.new_page()
+        errors, asked = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.expose_function("writeMesh", lambda ask: asked.append(ask) or write(ask["mesh"], ask["format"], ask["unit"], ask["ground"], ask["name"], ask["fit"]))
+        page.add_init_script(f"({ROOM_JS})({json.dumps({'viewer': viewer})})")
+        page.add_init_script("window.cameras = 0; if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => { cameras++; throw Error('camera'); };")
+        page.goto(f"{os.environ['STUDIO_ORIGIN']}/tools/#model-studio")
+        status, press, link = page.locator("#model-status"), page.locator("#model-room"), page.locator("#model-room-link")
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        expect(press).to_have_text("🕶️ 部屋に置く" if viewer else "💾 部屋に置くファイル（USDZ）")
+        expect(link).to_be_hidden()
+
+        def tell(text):
+            page.locator("#model-cmd").fill(text)
+            page.locator("#model-cmd-run").click()
+
+        def room():
+            """The package that left, and the box of each object in it, in metres."""
+            if viewer:
+                before = page.evaluate("opened.length")
+                press.click()
+                page.wait_for_function("count => opened.length > count", arg=before)
+                got = page.evaluate("opened.at(-1)")
+                assert (got["type"], got["name"], got["only"]) == ("model/vnd.usdz+zip", "workspace.usdz", True)
+                expect(status).to_contain_text("✅ できました。")
+                expect(link).to_be_visible()
+                raw = bytes(got["bytes"])
+            else:
+                with page.expect_download() as saved:
+                    press.click()
+                assert saved.value.suggested_filename == "workspace.usdz"
+                expect(status).to_have_text("✅ 出ている物を1つのファイル（USDZ）にしました。")
+                raw = Path(saved.value.path()).read_bytes()
+            layer = zipfile.ZipFile(io.BytesIO(raw)).read("workspace.usda").decode()
+            return [[float(value) for value in re.findall(r"-?\d[\d.e-]*", row)] for row in re.findall(r"extent = \[(.*)\]", layer)]
+
+        tell("複製")
+        tell("右に3")
+        expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
+        before = workspace_record(page)
+        two = room()
+        assert len(two) == 2 and workspace_record(page) == before
+        assert all(abs(box[1]) < 1e-6 for box in two)   # on the floor
+        assert max(max(b[axis + 3] for b in two) - min(b[axis] for b in two) for axis in range(3)) == pytest.approx(0.4, abs=1e-4)
+        page.locator("#model-room-size").select_option("0")
+        if viewer:
+            expect(link).to_be_hidden()   # the one made before no longer fits
+        page.locator("#model-unit").select_option("cm")
+        real = room()
+        assert [round(box[axis + 3] - box[axis], 5) for box in real for axis in range(3)] == [0.02, 0.015, 0.02] * 2
+        tell("しまって")
+        expect(status).to_contain_text("✅ 退避しました")
+        expect(link).to_be_hidden()
+        assert len(room()) == 1
+        tell("全部しまって")
+        press.click()
+        expect(status).to_have_text("表示中の物体がありません。")
+        assert len(asked) == 3 and page.evaluate("cameras") == 0
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert not errors, errors
+
+
+# 🕶️ A stand-in for the system's AR: a phone held over a table. The page's own code, Three.js and WebGL run as they are; only the device is made up, and no camera exists.
+AR_JS = """() => {
+    const look = (from, to) => {   // a pose at ``from`` whose -Z points to ``to``
+        const unit = v => v.map(n => n / Math.hypot(...v)), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+        const z = unit(from.map((n, a) => n - to[a])), x = unit(cross([0, 1, 0], z)), y = cross(z, x);
+        return new Float32Array([...x, 0, ...y, 0, ...z, 0, ...from, 1]);
+    };
+    const table = [0, .7, -.8], flat = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...table, 1]), fingers = {};
+    const at = matrix => ({transform: {matrix}}), near = .1, far = 1000, f = 1 / Math.tan(.5);
+    window.ar = {asked: [], cameras: 0, eye: look([0, 1.4, 0], table), table, session: null,
+        stand(from) { this.eye = look(from, table); },
+        press(name, to) { const source = fingers[name] = {targetRayMode: "screen", handedness: "none", profiles: [], targetRaySpace: {matrix: null}}; this.point(name, to); this.tell("selectstart", source); },
+        point(name, to) { fingers[name].targetRaySpace.matrix = look([...this.eye.slice(12, 15)], to); },
+        release(name) { this.tell("select", fingers[name]); this.tell("selectend", fingers[name]); delete fingers[name]; },
+        lose(name) { this.session.dispatchEvent(Object.assign(new Event("inputsourceschange"), {added: [], removed: [fingers[name]]})); delete fingers[name]; },
+        tell(kind, inputSource) { this.session.dispatchEvent(Object.assign(new Event(kind), {frame, inputSource})); }};
+    const frame = {getViewerPose: () => ({...at(ar.eye), views: [{eye: "none", ...at(ar.eye), projectionMatrix: new Float32Array([f * innerHeight / innerWidth, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0])}]}),
+        getPose: space => at(space.matrix), getHitTestResults: () => [{getPose: () => at(flat)}]};
+    const begin = async (mode, options) => {
+        ar.asked.push([mode, options.optionalFeatures, Object.keys(options).sort()]);
+        const box = options.domOverlay.root;
+        box.style.cssText = "position:fixed;inset:0;z-index:2147483647;pointer-events:none"; for (const part of box.children) part.style.pointerEvents = "auto";
+        new MutationObserver(() => { for (const part of box.children) part.style.pointerEvents = "auto"; }).observe(box, {childList: true});
+        return ar.session = Object.assign(new EventTarget(), {enabledFeatures: options.optionalFeatures, environmentBlendMode: "alpha-blend", visibilityState: "visible", renderState: {}, inputSources: [],
+            updateRenderState(state) { Object.assign(this.renderState, state); }, requestReferenceSpace: async kind => ({kind}), requestHitTestSource: async () => ({}),
+            requestAnimationFrame: run => requestAnimationFrame(time => run(time, frame)), cancelAnimationFrame: id => cancelAnimationFrame(id),
+            async end() { box.style.cssText = ""; document.querySelector("#ar-canvas")?.remove(); this.dispatchEvent(new Event("end")); }});
+    };
+    Object.defineProperty(navigator, "xr", {configurable: true, value: {isSessionSupported: async mode => mode === "immersive-ar", requestSession: begin}});
+    window.XRWebGLBinding = undefined;
+    WebGL2RenderingContext.prototype.makeXRCompatible = async () => {};
+    window.XRWebGLLayer = class {   // what the device would show: the page's own drawing, over nothing
+        constructor(session, gl) { Object.assign(this, {framebuffer: null, framebufferWidth: innerWidth, framebufferHeight: innerHeight}); gl.canvas.id = "ar-canvas";
+            gl.canvas.style.cssText = "position:fixed;inset:0;z-index:2147483646;background:#8a9a8c;pointer-events:none"; document.body.append(gl.canvas); }
+        getViewport() { return {x: 0, y: 0, width: this.framebufferWidth, height: this.framebufferHeight}; }
+    };
+    if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => { ar.cameras++; throw Error("camera"); };
+}"""
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM and Three.js")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
+    """🕶️ The workspace on a table in front of the viewer (a made-up AR device): placed with a tap, held, resized, put away past the edge and called back with the
+    page's own buttons, a lost finger puts it back, and what was done is there on the page afterwards. Three.js comes with the press; no camera is asked for.
+    Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-room-<width>-<UTC>.gif."""
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=width == 390, is_mobile=width == 390) as context:
+        page = context.new_page()
+        errors, modules = [], []
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/three.mjs") else None)
+        page.add_init_script(f"({AR_JS})()")
+        page.goto(f"{os.environ['STUDIO_ORIGIN']}/tools/#model-studio")
+        status, over, press = page.locator("#model-status"), page.locator("#model-room-over"), page.locator("#model-room")
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        expect(press).to_have_text("🕶️ 部屋に置く")
+        expect(page.locator("#model-room-note")).to_contain_text("そのままつかんで動かします")
+        shape = page.locator("#model-source").input_value()
+        assert not modules
+        cam = gif_recorder.GifCamera(page)
+
+        def pose(n=0):
+            return workspace_record(page)["objects"][n]["pose"]
+
+        def frames():
+            page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))))")
+            cam.snap()
+
+        def slide(name, start, end):
+            """A finger on the glass over ``start``, moved in steps until it is over ``end`` (points of the room)."""
+            page.evaluate("([name, at]) => ar.press(name, at)", [name, start])
+            for n in range(1, 7):
+                page.evaluate("([name, at]) => ar.point(name, at)", [name, [a + (b - a) * n / 6 for a, b in zip(start, end)]])
+                frames()
+
+        def release(name):
+            page.evaluate("name => ar.release(name)", name)
+            frames()
+
+        press.click()
+        expect(status).to_have_text("📍 端末をゆっくり動かし、床や机に白い輪が出たら、画面を軽く押してください。", timeout=30000)
+        assert len(modules) == 1
+        assert page.evaluate("ar.asked") == [["immersive-ar", ["hit-test", "dom-overlay"], ["domOverlay", "optionalFeatures"]]]   # no camera-access, nothing else
+        expect(over.locator("#model-status")).to_be_visible()
+        expect(over.locator("#model-voice")).to_be_attached()
+        frames()
+        page.evaluate("ar.press('tap', ar.table)")
+        release("tap")
+        expect(status).to_contain_text("✅ 置きました。")
+        assert pose() == {"position": [0, 0, 0], "rotation": [0, 0, 0], "scale": 1}   # placing it is not moving it
+
+        # 40 cm for 2 units: 20 cm along the table is one unit to the right, 10 cm away is half a unit back
+        body = [0, .76, -.68]
+        slide("one", body, [.2, .76, -.78])
+        release("one")
+        expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
+        moved = pose()
+        assert moved["position"] == pytest.approx([1, .5, 0], abs=.12) and moved["scale"] == 1
+        over.locator("#model-undo").click()
+        assert pose()["position"] == [0, 0, 0]
+        over.locator("#model-redo").click()
+        assert pose() == moved
+
+        # ✌️ two fingers that part make it larger; one step back for both
+        there = [.2, .76, -.78]
+        page.evaluate("at => ar.press('one', at)", there)
+        page.evaluate("at => ar.press('two', at)", [.3, .76, -.78])
+        for n in range(1, 5):
+            page.evaluate("([a, b]) => { ar.point('one', a); ar.point('two', b); }", [[.2 - .025 * n, .76, -.78], [.3 + .025 * n, .76, -.78]])
+            frames()
+        release("one")
+        release("two")
+        assert pose()["scale"] == pytest.approx(3, abs=.35) and pose()["position"] == moved["position"]
+        over.locator("#model-undo").click()
+        assert pose() == moved
+
+        # 🫥 a finger that is lost puts it back; past the edge of the floor it is put away and comes back where it stood
+        slide("one", there, [.1, .76, -.7])
+        page.evaluate("ar.lose('one')")
+        frames()
+        assert pose() == moved
+        slide("one", there, [.75, .76, -.78])
+        expect(status).to_have_text("📤 ここで放すと退避します。")
+        release("one")
+        expect(status).to_contain_text("✅ 退避しました")
+        assert workspace_record(page)["objects"][0]["stowed"] is True
+        over.locator("#model-recall").click()
+        expect(status).to_contain_text("呼び戻しました")
+        assert pose() == moved
+
+        # 💬 right is the viewer's right, wherever they stand around the table
+        def tell(text):
+            page.evaluate("text => { const box = document.querySelector('#model-cmd'); box.value = text; box.form.requestSubmit(); }", text)
+            frames()
+        tell("右に1")
+        assert pose()["position"] == pytest.approx([moved["position"][0] + 1, *moved["position"][1:]], abs=.002)
+        page.evaluate("ar.stand([.8, 1.4, -.8])")
+        frames()
+        tell("右に1")
+        assert pose()["position"] == pytest.approx([moved["position"][0] + 1, moved["position"][1] + 1, 0], abs=.002)
+        cam.hold(300)
+
+        kept = workspace_record(page)
+        over.locator("#model-room-leave").click()
+        expect(status).to_have_text("✅ 部屋から戻りました。動かした結果はそのままです。")
+        expect(over).to_be_hidden()
+        assert page.locator("#model-view + #model-status, #model-voice, #model-workspace-box #model-actions").count() == 3   # all back in their places
+        assert workspace_record(page) == kept and page.locator("#model-source").input_value() == shape
+        page.wait_for_function("x => Math.abs(document.querySelector('#model-view').data[0].x[4] - x) < .01", arg=kept["objects"][0]["pose"]["position"][0])   # the page draws it where it was left
+        press.click()   # and once more: nothing was used up
+        expect(status).to_contain_text("📍 端末をゆっくり動かし", timeout=30000)
+        over.locator("#model-room-leave").click()
+        expect(over).to_be_hidden()
+        assert page.evaluate("ar.cameras") == 0 and not errors, errors
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
+        name = f"model-room-{width}"
+        gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
 
 
 # 🎙️ A stand-in for the browser's recogniser: no microphone is opened, and the test says what was "heard".
@@ -7287,6 +7616,71 @@ def test_mathematics_and_statistical_physics_crosslinks(staged_chromium, request
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width", [320, 390, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_workshop_draws_stick_plan_at_native_phone_and_desktop_sizes(staged_chromium, width, scheme):
+    """The rehearsal itself fits initially at readable native type sizes; detail may pan locally."""
+    touch = width < 500
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme,
+                                     has_touch=touch, is_mobile=touch) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#stick-studio").ok
+        scene = page.locator("#stick-studio-scene")
+        expect(scene).to_be_visible()
+        theme = "github-like" if scheme == "light" else "terminal"
+        page.locator("[data-ui-theme-switch]").first.evaluate(
+            "(e,t)=>{e.value=t;e.dispatchEvent(new Event('change',{bubbles:true}));}", theme)
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        region = scene.locator("xpath=..")
+        detail = page.locator("#stick-plan-detail")
+        visible = scene.locator("[data-stick-drawing]:visible svg")
+        expect(visible).to_have_count(1)
+
+        def measured():
+            return visible.evaluate("""svg=>{
+              const s=svg.getBoundingClientRect(),region=svg.closest('[role=region]'),r=region.getBoundingClientRect();
+              const scale=Math.abs(svg.getScreenCTM().a);
+              const labels=[...svg.querySelectorAll('text')].map(t=>{
+                const b=t.getBoundingClientRect();
+                return {text:t.textContent,size:parseFloat(getComputedStyle(t).fontSize)*scale,
+                        fits:b.left>=s.left-1 && b.right<=s.right+1 && b.top>=s.top-1 && b.bottom<=s.bottom+1};
+              });
+              return {labels,scale,native:+svg.getAttribute('width'),within:s.left>=r.left-1&&s.right<=r.right+1,
+                      scroll:region.scrollWidth-region.clientWidth,scrollLeft:region.scrollLeft,
+                      bodyFits:document.documentElement.scrollWidth<=innerWidth+1};
+            }""")
+
+        initial = measured()
+        assert initial["native"] == (280 if touch else 480), initial
+        assert initial["within"] and initial["scroll"] <= 1 and initial["scrollLeft"] == 0 and initial["bodyFits"], initial
+        assert all(x["fits"] and x["size"] >= 11.5 for x in initial["labels"]), initial
+        names = {x["text"] for x in initial["labels"]}
+        assert {"観客の立場 — 舞台の段取り", "会場の横 [m]", "会場の奥行 [m]", "会場",
+                "演者", "観客（自分）", "進行係", "選択人物の仮定した視野"} <= names, names
+        assert any(label.startswith("音の距離 ") for label in names)
+        expect(page.locator("#stick-studio-role")).to_have_value("audience")
+        expect(page.locator("#stick-studio-step")).to_have_value("0")
+        expect(page.locator("#stick-studio-left")).to_be_enabled()
+        if touch:
+            expect(detail).not_to_be_checked()
+            detail.check()
+            expect(scene.locator("[data-stick-drawing=detail] svg")).to_be_visible()
+            large = measured()
+            assert large["native"] == 480 and large["scroll"] > 0 and large["bodyFits"], large
+            assert large["scale"] >= .99 and all(x["fits"] and x["size"] >= 12 for x in large["labels"]), large
+            region.evaluate("el=>{el.scrollLeft=el.scrollWidth}")
+            assert region.evaluate("el=>el.scrollLeft") > 0
+            detail.uncheck()
+            expect(scene.locator("[data-stick-drawing=fit] svg")).to_be_visible()
+            again = measured()
+            assert again["within"] and again["scroll"] <= 1 and again["scrollLeft"] == 0 and again["bodyFits"], again
+            assert {x["text"] for x in again["labels"]} == names
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
 @pytest.mark.parametrize("width", [320, 1280])
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_stick_scene_uses_native_preview_and_readable_local_scroll(staged_chromium, width, scheme):
@@ -7427,7 +7821,7 @@ def test_estimate_transition_projection_scrolls(staged_chromium, width, scheme):
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages artifact")
-@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("width", [320, 390, 1280])
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
     """Actual Python room, role selection, gaze and cues at different positions."""
@@ -7443,17 +7837,30 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
         expect(pick("sound")).to_contain_text("56.9 dB")
         # 🌗 The scene stands in the page on no paper of its own, and its words are the page's own ink: readable in light and dark,
         # at first paint and after the Python room drew it again.
-        def follows_page():
-            assert pick("scene").evaluate("""e => {
-              const svg = e.querySelector("svg"), clear = n => getComputedStyle(n).backgroundColor === "rgba(0, 0, 0, 0)";
-              return e.children.length === 1 && svg.getBoundingClientRect().width > 0 && clear(e) && clear(svg)
-                && getComputedStyle(svg.querySelector("text")).fill === getComputedStyle(e).color;
+        def follows_page(expected_label=None):
+            receipt = pick("scene").evaluate("""e => {
+              const box = e.parentElement, clear = n => getComputedStyle(n).backgroundColor === "rgba(0, 0, 0, 0)";
+              const visible = [...e.querySelectorAll("svg")].filter(svg => svg.getBoundingClientRect().width > 0);
+              if (visible.length !== 1) return {visible: visible.length};
+              const svg = visible[0], rect = svg.getBoundingClientRect(), region = box.getBoundingClientRect();
+              const scale = Math.abs(svg.getScreenCTM().a);
+              return {visible: visible.length, variants: e.children.length,
+                      kind: svg.parentElement.dataset.stickDrawing, native: +svg.getAttribute("width"),
+                      clear: clear(e) && clear(svg), ink: getComputedStyle(svg.querySelector("text")).fill === getComputedStyle(e).color,
+                      fit: rect.left >= region.left - 1 && rect.right <= region.right + 1 && box.scrollWidth <= box.clientWidth + 1,
+                      labels: [...svg.querySelectorAll("text")].map(t => {
+                        const b = t.getBoundingClientRect();
+                        return {text: t.textContent, size: parseFloat(getComputedStyle(t).fontSize) * scale,
+                                inside: b.left >= rect.left - 1 && b.right <= rect.right + 1 &&
+                                        b.top >= rect.top - 1 && b.bottom <= rect.bottom + 1};
+                      })};
             }""")
-            # ↔️ On a narrow screen the plan keeps its size and moves sideways in its own box.
-            assert pick("scene").evaluate("""e => {
-              const box = e.parentElement, svg = e.querySelector("svg");
-              return svg.getBoundingClientRect().width >= 700 && (innerWidth > 900 || box.scrollWidth > box.clientWidth);
-            }""")
+            assert receipt["visible"] == 1 and receipt["variants"] == 2 and receipt["clear"] and receipt["ink"], receipt
+            assert receipt["kind"] == ("fit" if width < 521 else "detail"), receipt
+            assert receipt["native"] == (280 if width < 521 else 480) and receipt["fit"], receipt
+            assert all(t["inside"] and t["size"] >= 11.5 for t in receipt["labels"]), receipt
+            if expected_label:
+                assert any(expected_label in t["text"] for t in receipt["labels"]), receipt
         follows_page()
         def press(name):
             pick(name).click()
@@ -7461,6 +7868,7 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
         pick("role").select_option("performer")
         expect(studio).to_have_attribute("data-selected","performer",timeout=PYODIDE_BOOT_TIMEOUT_MS)
         expect(pick("sound")).to_contain_text("59.0 dB")
+        follows_page("演者の立場")
         pick("role").select_option("audience")
         expect(studio).to_have_attribute("data-selected","audience",timeout=30000)
         press("left"); press("left"); press("forward")
@@ -7469,6 +7877,7 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
         pick("step").select_option("1")
         expect(studio).to_have_attribute("data-step","1",timeout=30000)
         expect(pick("sound")).to_have_attribute("data-status","no_source")
+        follows_page("スポットライト（模式）")
         press("focus")
         expect(studio.locator('[data-actor="performer"]')).to_have_attribute("data-visible","true")
         expect(pick("scene")).to_be_visible()
@@ -7476,6 +7885,7 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
         press("reset")
         expect(studio).to_have_attribute("data-step","0")
         expect(pick("sound")).to_contain_text("56.9 dB")
+        follows_page("観客の立場")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors, errors
 
@@ -7997,6 +8407,87 @@ def test_pdf_studio_application_assistance_manuscript_editor(staged_chromium, re
         expect(state).to_contain_text("⚠️",timeout=120000)
         expect(frame.locator("svg text").filter(has_text=label+"（編集）")).to_have_count(1)
         assert page.evaluate("Object.values(localStorage).every(value => !value.includes('DEMO-PDF') && !value.includes('文化財資料：編集後の台帳'))")
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width", [320, 390, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_rich_markdown_live_esm_first_static_figure_fits_with_native_detail(staged_chromium, width, scheme):
+    from btklib.platform_adapter import horizontal_scroll_checkpoint
+
+    with staged_chromium.new_context(viewport={"width": width, "height": 848}, color_scheme=scheme) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#better-than-word").ok
+        page.locator("#rich-markdown-workspace details > summary").first.click()
+        box = page.locator("#rich-markdown-source")
+        frame = page.frame_locator("#rich-markdown-live")
+        box.fill("# 図なしの原稿\n\n初めて入力する図。\n")
+        expect(frame.locator("h1", has_text="図なしの原稿")).to_be_visible(timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        assert frame.locator("figure.dragowing-figure").count() == 0
+        source = ("# 初めての図\n\n" + "\x60\x60\x60toon\nbar:\n"
+                  "  title: 注目の比較\n"
+                  "  labels[2]: 観客,演者\n"
+                  "  values[2]: 20,40\n"
+                  "  x_title: 人物\n  y_title: 数値\n  spacing: wide\n"
+                  + "\x60\x60\x60\n")
+        root = Path(__file__).resolve().parents[1]
+        spec = importlib.util.spec_from_file_location("rich_markdown_fit_parity", root / "tools/rich_markdown.py")
+        rich = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(rich)
+        built_fit = rich.render_fragment(source, build_time={})
+        built_native = rich.render_fragment(source, build_time={}, figure_display="native")
+        assert 'data-figure-display="fit"' in built_fit and 'ui-figure-size' in built_fit
+        assert 'ui-figure-size' not in built_native
+        get_svg = lambda text: re.search(r"<svg\b.*?</svg>", text, re.S).group(0)
+        assert get_svg(built_fit) == get_svg(built_native)
+        box.fill(source)
+        figure = frame.locator('figure.dragowing-figure[data-figure-display="fit"]')
+        expect(figure).to_be_visible(timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        expect(figure).to_have_attribute("data-figure-spacing", "wide")
+        expect(figure).to_have_attribute("data-figure-spacing-explicit", "true")
+        toggle = figure.locator(":scope > .ui-figure-size > input")
+        expect(toggle).not_to_be_checked()
+        svg = figure.locator(":scope > svg")
+        markup = svg.evaluate("e=>e.outerHTML")
+        assert svg.evaluate("""(node, source) => {const t=node.ownerDocument.createElement("template");
+            t.innerHTML=source; return node.isEqualNode(t.content.firstElementChild);}""", get_svg(built_fit))
+        labels = svg.locator("text").all_text_contents()
+        assert all(t in labels for t in ("観客", "演者", "人物", "数値"))
+        measure = """e=>{const f=e.parentElement,r=e.getBoundingClientRect(),b=f.getBoundingClientRect();
+            const scale=Math.abs(e.getScreenCTM().a);
+            return {scale, native:e.viewBox.baseVal.width, drawn:r.width,
+                client:f.clientWidth, scroll:f.scrollWidth, inside:r.left>=b.left-1&&r.right<=b.right+1,
+                font:[...e.querySelectorAll('text')].map(t=>parseFloat(getComputedStyle(t).fontSize)*scale)};}"""
+        fitted = svg.evaluate(measure)
+        assert fitted["inside"] and fitted["scroll"] <= fitted["client"] + 1, fitted
+        assert fitted["font"] and min(fitted["font"])>0
+        assert fitted["native"] >= 600
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        toggle.focus()
+        toggle.press("Space")
+        expect(toggle).to_be_checked()
+        native = svg.evaluate(measure)
+        assert abs(native["drawn"]-native["native"])<=1, native
+        assert native["scale"] >= .99
+        if width < 400:
+            assert fitted["drawn"] < native["drawn"], (fitted, native)
+            result = horizontal_scroll_checkpoint(figure, require_scroll=True)
+            assert result["ok"] and result["restored"], result
+        assert svg.evaluate("e=>e.outerHTML") == markup
+        assert svg.locator("text").all_text_contents()==labels
+        toggle.press("Space")
+        expect(toggle).not_to_be_checked()
+        expect(figure).to_be_visible()
+        restored = svg.evaluate(measure)
+        assert abs(restored["drawn"]-fitted["drawn"])<=1 and restored["inside"], restored
+        page.emulate_media(media="print")
+        expect(figure.locator(":scope > .ui-figure-size")).to_be_hidden()
+        assert svg.evaluate("e=>e.outerHTML") == markup
+        page.emulate_media(media="screen")
+        assert box.input_value()==source
+        assert not errors, errors
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged MAKIMONO modules")

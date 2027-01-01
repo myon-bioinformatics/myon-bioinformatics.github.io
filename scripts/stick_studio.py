@@ -82,8 +82,20 @@ CSS = """#stick-studio-panel{min-width:0}
 #stick-studio-panel .stick-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #stick-studio-panel .stick-controls>*{min-width:0;max-width:100%}
 #stick-studio-panel :is(.ui-button,.ui-input){min-height:44px;max-width:100%}
-#stick-studio-scene{width:clamp(704px,100%,760px);margin:auto}
-#stick-studio-scene svg{display:block;width:100%;height:auto}
+#stick-studio-panel .stick-plan{min-width:0}
+#stick-studio-scene{min-width:0;margin:auto}
+#stick-studio-scene svg{display:block;max-width:100%;height:auto;margin-inline:auto}
+#stick-studio-scene [data-stick-drawing=fit] svg{width:min(100%,320px)}
+#stick-studio-scene [data-stick-drawing=detail]{display:none}
+#stick-studio-scene [data-stick-pan] svg{width:auto;max-width:none;margin-inline:0}
+@media(min-width:521px){
+  #stick-studio-scene [data-stick-drawing=fit]{display:none}
+  #stick-studio-scene [data-stick-drawing=detail]{display:block}
+  #stick-studio-panel label:has(#stick-plan-detail){display:none}
+}
+#stick-studio-panel:has(#stick-plan-detail:checked) #stick-studio-scene [data-stick-drawing=fit]{display:none}
+#stick-studio-panel:has(#stick-plan-detail:checked) #stick-studio-scene [data-stick-drawing=detail]{display:block}
+#stick-studio-panel:has(#stick-plan-detail:checked) #stick-studio-scene [data-stick-drawing=detail] svg{width:auto;max-width:none;margin-inline:0}
 #stick-studio-panel .stick-table{overflow-x:auto}
 #stick-studio-panel table{width:100%;border-collapse:collapse}
 #stick-studio-panel th,#stick-studio-panel td{padding:6px;border-bottom:1px solid var(--ui-border);text-align:left}
@@ -91,13 +103,15 @@ CSS = """#stick-studio-panel{min-width:0}
 #stick-studio-panel h2{margin:0 0 8px;font-size:1.125rem}
 #stick-studio-panel :is(.stick-rehearsal,.stick-rehearsal>div) p{margin:0 0 8px}
 #stick-studio-panel .stick-rehearsal{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin:8px 0 0}
-#stick-studio-scene svg{margin-block:-32px 0}   /* the figure's own empty top */
+@media(max-width:600px){
+  #stick-studio-panel .stick-rehearsal{padding-inline:6px;gap:12px}
+}
 #stick-scene{margin:0}
 #stick-scene>h2{display:none}   /* 🗂️ its tab says it */
 /* ↔️ the buttons stand over the plan they move; on a wide screen the parts pair up in rows instead of one tall column */
 @media(min-width:901px){
   #stick-studio-panel .stick-rehearsal{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  #stick-studio-panel .stick-rehearsal>.stick-table{grid-column:1/-1}
+  #stick-studio-panel .stick-rehearsal>.stick-plan{grid-column:1/-1}
   #stick-scene .ui-preview-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 16px;align-items:end}
   #stick-scene .ui-preview-controls>:is(.ui-params,label:has(textarea)){grid-row:span 3}
 }
@@ -118,7 +132,25 @@ def python_sources():
 
 def _drawn(got, draw):
     role = next(a["role"] for a in got["state"]["actors"] if a["id"] == got["state"]["selected"])
-    got["svg"] = draw.figure_themed_svg(draw.spatial_figure(**got["spatial"]), label=f'{role} / {got["step"]["cue"]}')   # 🌗 follows the page
+    label = f'{role} / {got["step"]["cue"]}'
+    drawings = []
+    # A native phone figure keeps readable type and wraps its own legend. Both sizes use the same
+    # Aoi record and the canonical DRAW spacing/renderer; the CSS chooses just one without booting Python.
+    for kind, width, height, font_size in (("fit", 280, 400, 12), ("detail", 480, 460, 13)):
+        for w, h in ((width, height), (760, 720), (2048, 1000)):
+            try:
+                spec = draw.spatial_figure(**{**got["spatial"], "width": w, "height": h,
+                                              "font_size": font_size, "spacing": "narrow"})
+                break
+            except ValueError as error:
+                # Custom scenes can be denser or have longer labels than this verified stage.
+                # A native-fit refusal alone may try a wider, locally scrollable figure.
+                if str(error) not in ("figure dimensions leave insufficient room for data and labels",
+                                      "figure dimensions leave insufficient room for automatic axis labels") or w == 2048:
+                    raise
+        pan = ' data-stick-pan=""' if w != width else ""
+        drawings.append(f'<div data-stick-drawing="{kind}"{pan}>{draw.figure_themed_svg(spec, label=label)}</div>')
+    got["svg"] = "".join(drawings)
     return got
 
 def initial_result(state=None):
@@ -166,7 +198,8 @@ def stick_scene(title):
         raise ValueError("unsupported stick scene")
     source = (ROOT / "vendor/stick-scene-replay.md").read_text(encoding="utf-8")
     # The record opens with this workshop's own name and its premises: here it is one section, whose premises docs/site.md folds below.
-    fragment = rich.figure_css_once(rich.render_fragment(f"## {title}\n\n" + source[source.index("```toon\n"):], build_time={}))
+    fragment = rich.figure_css_once(rich.render_fragment(f"## {title}\n\n" + source[source.index("```toon\n"):],
+                                                         build_time={}, figure_display="native"))
     fit = psw_forms.checkbox("図全体を表示（文字は縮小）", id="stick-fit")
     fragment = fragment.replace('<section class="ui-preview"', fit + '<section class="ui-preview"', 1)
     return (f'<section id="stick-scene" class="ui-card ui-elements" data-stick-source-sha="{sha}">'
@@ -178,6 +211,7 @@ def stick_panel(ui):
     from pswlib import shared as _psw_shared
     from pswlib import sources as psw_sources
     from pswlib import page as psw_page
+    from pswlib import forms as psw_forms
     from scripts.cli_support import rich_markdown as rich
     title, words, _ = rich.app_words(rich.read("docs/site.md#stick-studio"), TOOL)
     e = lambda value: html.escape(str(value), quote=True)
@@ -207,8 +241,10 @@ def stick_panel(ui):
             + button("left",move(x=-.5))+button("right",move(x=.5))+button("forward",move(y=.5))+button("back",move(y=-.5))
             + button("turn_left",move(t=45))+button("turn_right",move(t=-45))+button("focus",{"kind":"focus"})+button("reset","reset")
             + '</div></div>'
-            # ↔️ a narrow screen moves the plan sideways, not shrinks its words
-            f'<div class="stick-table" role="region" tabindex="0" aria-label="{w("plan")}"><div id="stick-studio-scene">{said["scene"]}</div></div>'
+            # The initial plan fits the phone at its own font size; detail can be panned locally.
+            '<div class="stick-plan">'
+            + psw_forms.checkbox(words["plan_detail"], id="stick-plan-detail")
+            + f'<div class="stick-table" role="region" tabindex="0" aria-label="{w("plan")}"><div id="stick-studio-scene">{said["scene"]}</div></div></div>'
             f'<div><h2>{w("view")}</h2><div class="stick-table"><table><thead><tr><th scope="col">{w("actor")}</th><th scope="col">{w("distance")}</th><th scope="col">{w("relative")}</th><th scope="col">{w("view")}</th></tr></thead>'
             f'<tbody id="stick-studio-rows">{said["rows"]}</tbody></table></div></div><div><h2>{w("sound")}</h2>'
             f'<output id="stick-studio-sound" data-status="{got["sound"]["status"]}">{said["sound"]}</output>'

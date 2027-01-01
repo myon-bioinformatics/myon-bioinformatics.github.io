@@ -1864,7 +1864,7 @@ const wrongDoc=make("mesh-export",{mesh:{},format:"glb",unit:"mm",ground:true},p
 const inspect=make("mesh-inspect",{mesh:{type:"mesh3d"},unit:"cm"});toon(inspect);assert(inspect.claimed,"inspect not routed");
 const exp=make("mesh-export",{mesh:{type:"mesh3d"},format:"glb",unit:"cm",ground:false});toon(exp);assert(exp.claimed,"export not routed");
 assert(JSON.stringify(calls[0])===JSON.stringify(["aoi_mesh3d","inspect_mesh3d",[{type:"mesh3d"},"cm"],false]),"bad inspect call: "+JSON.stringify(calls[0]));
-assert(JSON.stringify(calls[1])===JSON.stringify(["aoi_mesh3d","mesh3d_export_payload",[{type:"mesh3d"},"glb","cm",false],true]),"bad export call: "+JSON.stringify(calls[1]));
+assert(JSON.stringify(calls[1])===JSON.stringify(["aoi_mesh3d","mesh3d_export_payload",[{type:"mesh3d"},"glb","cm",false,"mesh3d",null],true]),"bad export call: "+JSON.stringify(calls[1]));
 """
         subprocess.run(["node", "-e", code], check=True)
 
@@ -1884,6 +1884,12 @@ assert(JSON.stringify(calls[1])===JSON.stringify(["aoi_mesh3d","mesh3d_export_pa
             glb = json.loads(invoke_json("aoi_mesh3d", "mesh3d_export_payload", json.dumps({"args": [model.SAMPLE, "glb", "mm", True]})))
             assert glb["filename"] == "mesh3d.glb" and base64.b64decode(glb["base64"]).startswith(b"glTF")
             stl = json.loads(invoke_json("aoi_mesh3d", "mesh3d_export_payload", json.dumps({"args": [model.SAMPLE, "stl", "mm", True]})))
+            away = {**model.SAMPLE, "x": [x + 6 for x in model.SAMPLE["x"]]}   # 🕶️ two objects as they stand, for the AR viewer
+            room_file = json.loads(invoke_json("aoi_mesh3d", "mesh3d_export_payload", json.dumps({"args": [
+                [{"mesh": model.SAMPLE, "color_rgba": [0, 0.5, 1, 1]}, {"mesh": away}], "usdz", "cm", True, "workspace", 0.4]})))
+            assert (room_file["filename"], room_file["type"]) == ("workspace.usdz", "model/vnd.usdz+zip")
+            assert base64.b64decode(room_file["base64"]).count(b'def Mesh "object_') == 2
+            assert room_file["inspection"]["bounds"]["size"] == [8.0, 2.0, 1.5]
             assert stl["filename"] == "mesh3d.stl" and len(base64.b64decode(stl["base64"])) == 84 + 50 * len(model.SAMPLE["i"])
         finally:
             sys.path.remove(room)
@@ -1906,6 +1912,32 @@ def workspace_answers(script, value=None):
     run = subprocess.run(["node", "-e", head + script], input=json.dumps(value), text=True, capture_output=True)
     assert run.returncode == 0, run.stderr
     return json.loads(run.stdout)
+
+
+def test_a_ray_in_the_room_holds_the_same_workspace():
+    """🕶️ Standing anywhere in a room, turned and sized by chance: a point goes out and comes back, the matrix says the same, and a ray that meets an object in the
+    room takes it and carries it as far as the finger goes, in the workspace's own units."""
+    import random
+    seed = random.Random(20270101)
+    worlds = [{"at": [seed.uniform(-3, 3) for _ in range(3)], "heading": seed.uniform(-math.pi, math.pi), "metres": seed.uniform(1, 9) * 10 ** -seed.randint(0, 3),
+               "spot": [seed.uniform(-9, 9) for _ in range(3)], "slide": [seed.uniform(-1, 1), seed.uniform(-1, 1)], "side": seed.uniform(-1, 1)} for _ in range(200)]
+    away, turned, drift, points, front = workspace_answers("""
+      let away=0,turned=0,drift=0,points=0,front=0;const size=v=>Math.hypot(...v),less=(a,b)=>a.map((n,i)=>n-b[i]);
+      for(const {at,heading,metres,spot,slide,side} of value){
+        const state=start(),room=roomFrame(state,{at,heading,metres}),m=room.matrix,out=room.point(spot);
+        const by=[0,1,2].map(r=>m[r]*spot[0]+m[4+r]*spot[1]+m[8+r]*spot[2]+m[12+r]);
+        away=Math.max(away,size(less(out,by)),size(less(room.ray({from:out,way:[0,1,0]}).from,spot))*metres);
+        turned=Math.max(turned,size(less(room.spin([0,1,0]),[0,0,1])));
+        front=Math.max(front,size(less(room.spin([Math.sin(heading),0,Math.cos(heading)]),[0,-1,0])));   // its front looks at the viewer
+        const eye=room.point([side*4,-9,8]),aim=p=>{const way=less(room.point(p),eye);return way.map(n=>n/size(way))};
+        const sight=roomSight(aim([0,0,.7]),[Math.cos(heading),0,-Math.sin(heading)]),look=p=>room.ray({from:eye,way:sight.way(sight.point(aim(p)))});
+        const first=look([0,0,.7]),got=pickObject(state,[first]);if(!got)throw Error("missed");
+        const to=got.at.map((n,a)=>n+[...slide,0][a]),{position,leaving}=followRay(state,got,look(to),first);
+        drift=Math.max(drift,size(less(position,[...slide,0])));if(leaving)throw Error("left the floor");
+        const back=sight.point(sight.way({x:120*slide[0],y:90*slide[1]}));points=Math.max(points,Math.hypot(back.x-120*slide[0],back.y-90*slide[1]));
+      }
+      process.stdout.write(JSON.stringify([away,turned,drift,points,front]));""", worlds)
+    assert max(away, turned, drift, points, front) < 1e-6
 
 
 def test_every_shape_and_every_step_survives_what_is_said():
@@ -2414,6 +2446,9 @@ def test_stick_scene_projects_the_locked_aoi_record():
     assert "🖼️ 姿勢と五感の模式図</h2>" in fragment and "棒人間工房" not in fragment and fragment.count("data-frame=") == 5
     assert "視覚：眼" in fragment and "触覚：皮膚（手の例）" in fragment
     assert ".ui-preview-screen" in css and 'id="stick-fit"' in fragment
+    assert fragment.count('id="stick-fit"') == 1 and 'ui-figure-size' not in fragment
+    assert fragment.count('class="dragowing-figure"') == 5 and 'data-figure-display="fit"' not in fragment
+    # Existing scene-level size control remains the sole owner.
     panel, toy = shell_panel("stick-studio"), shell_panel("pixel-toy")          # 🧍 the workshop holds its scenes; 🧩 holds only its puzzles
     assert panel.count('id="stick-scene"') == 1 and panel.count('class="ui-preview"') == 1
     assert 'id="pixel-toy-random"' in toy and "stick-scene" not in toy and 'class="ui-preview"' not in toy
@@ -2434,8 +2469,11 @@ def test_stick_experience_is_a_separate_hash_with_canonical_sources(tmp_path):
     assert 'id="stick-studio-panel"' in panel and 'id="stick-studio-scene"' in panel
     assert 'id="stick-studio-focus"' in panel and 'id="stick-studio-role"' in panel
     # 🌗 The scene stands in the page (no <img>, no paper of its own) and takes the page's ink, light or dark.
-    scene = panel.split('id="stick-studio-scene">', 1)[1].split('</svg>', 1)[0]
-    assert scene.startswith('<svg role="img" aria-label="観客 / 開始前の合図を出す"') and 'fill="currentColor"' in scene and 'light-dark(' in scene
+    scene = panel.split('id="stick-studio-scene">', 1)[1]
+    variants = re.findall(r'<div data-stick-drawing="(fit|detail)"[^>]*>(<svg .*?</svg>)</div>', scene, re.S)
+    assert [kind for kind, _ in variants] == ["fit", "detail"]
+    assert all(svg.startswith('<svg role="img" aria-label="観客 / 開始前の合図を出す"') and 'fill="currentColor"' in svg and 'light-dark(' in svg
+               for _, svg in variants)
     assert 'background:white' not in panel and 'data:image/svg+xml;base64,' not in panel
     assert not (SITE / "tools/stick-studio/index.html").exists()
     # Materialize the exact room manifests like MAKIMONO, then call the actual
@@ -2455,7 +2493,9 @@ for action in (dict(kind='move',dx_m=-1,dy_m=.5,turn_deg=90),dict(kind='step',in
     got=json.loads(makimono_pyodide.invoke_json('stick_studio','act',json.dumps(dict(args=[state,action,words]))))
     state=got['state']
     drawn=got['shown']['scene']
-    assert drawn.startswith('<svg role="img" aria-label="観客 / ') and 'currentColor' in drawn and 'light-dark(' in drawn
+    variants=re.findall(r'<div data-stick-drawing="(fit|detail)"[^>]*>(<svg .*?</svg>)</div>',drawn,re.S)
+    assert [kind for kind,_ in variants]==["fit","detail"]
+    assert all(svg.startswith('<svg role="img" aria-label="観客 / ') and 'currentColor' in svg and 'light-dark(' in svg for _,svg in variants)
     print(json.dumps([re.search('data-visible="(.*?)"',got['shown']['rows'])[1],got['sound']]))
 assert json.loads(makimono_pyodide.invoke_json('stick_studio','act',json.dumps(dict(args=[first,None,words]))))['shown']==shown
 """

@@ -4,6 +4,7 @@ import json
 import math
 from pathlib import Path
 import runpy
+from urllib.parse import quote
 
 from scripts.model_workspace import (
     WORKSPACE_CSS,
@@ -48,12 +49,17 @@ CSS = """
 .ui-model-ar-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.5rem;min-width:0}
 .ui-model-ar-bar label{display:inline-flex;align-items:center;gap:.35rem;min-width:0;max-width:100%}
 .ui-model-ar-bar .ui-input{width:auto;min-width:4.5rem}
+.ui-model-ar-bar small{flex:1 1 100%;color:var(--ui-muted,inherit)}
+.ui-model-ar-bar a[hidden]{display:none}
 .ui-model-check{cursor:pointer}
 #model-metrics{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.25rem .75rem;margin:.5rem 0 0;padding:.5rem .75rem;border:1px solid var(--ui-border,#8888);border-radius:var(--ui-radius,8px);font-size:.9em}
 #model-metrics[hidden]{display:none}
 #model-metrics dt{color:var(--ui-muted,inherit);font-weight:600}
 #model-metrics dd{margin:0;overflow-wrap:anywhere}
 """
+# 🧊 The one child the AR viewer's link may have is a picture: a cube.
+ROOM_ICON = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" stroke="#fff" stroke-linejoin="round"><path fill="#8cb8c8" d="M20 4 34 12 20 20 6 12z"/>'
+             '<path fill="#3b82a0" d="M6 12 20 20V36L6 28z"/><path fill="#285d73" d="M34 12 20 20V36l14-8z"/></svg>')
 # The validation is just the accepted subset of mesh3d input; geometry/rendering
 # (including orbit controls, lighting, projection, export) belongs to Plotly.
 VALIDATE = r"""
@@ -95,10 +101,11 @@ const currentSample = () => Object.keys(input.samples).find(key => input.samples
 const syncSample = () => { picker.value = currentSample(); };
 // 🗨️ One status line, beside what was just touched: under the solid for a hand or a word, under the editor for its own buttons.
 const say = key => {
-  const by = /^(ws_|cmd_|rotary_)/.test(key) ? view : home.querySelector(".ui-model-ar-bar");
-  if (by.nextElementSibling !== status) by.after(status);
+  const by = /^(ws_|cmd_|rotary_|room_)/.test(key) ? view : home.querySelector("[data-ui-design-region=source] .ui-model-ar-bar");
+  if (!inRoom && by.nextElementSibling !== status) by.after(status);
   status.textContent = words[key];
 };
+let inRoom = null;   // 🕶️ while the workspace stands in a real room: {look, spin}
 const limit = 256 * 1024;
 const formatLabel = $("format");
 // 📜 Ironmate's TOON reader and writer, in the screen's own Python room (ui-toon), which starts on the first TOON read or 💾.
@@ -223,6 +230,7 @@ function showDial(sel) {
 const SVG_NS = "http://www.w3.org/2000/svg";
 function paintStage() {
   if (!workspace || !stageObjects) return;
+  leaveRoom();
   const active = workspace.objects.filter(o => !o.stowed);
   const stowed = workspace.objects.filter(o => o.stowed);
   const groups = [];
@@ -302,9 +310,11 @@ function drawWorkspace3d(startedAt = revision, space) {
   })();
 }
 const lens = () => view._fullLayout?.scene?._scene;
+const paintOf = obj => obj.id === workspace.selected ? "#3b82a0" : "#6b7280";
 let eye;
 async function drawOnce(startedAt, space) {
   if (!workspace) return "unavailable";
+  if (inRoom) return "room";   // it draws itself there
   const active = workspace.objects.filter(o => !o.stowed);
   eye = lens()?.getCamera() ?? eye;   // a finger's turn of the view is not in Plotly's layout: hand it over as it is
   if (!active.length) {
@@ -337,7 +347,7 @@ async function drawOnce(startedAt, space) {
   const traces = active.map(obj => ({
     ...applyPoseToMesh(obj.shape, obj.pose),
     name: obj.label,
-    color: obj.id === workspace.selected ? "#3b82a0" : "#6b7280",
+    color: paintOf(obj),
     flatshading: true,
   }));
   const {mid, side, low, high} = space ?? viewRoom(workspace), half = side * .45, axis = range => ({range, showspikes: false});
@@ -407,6 +417,125 @@ async function exportMesh(fmt, button, doneKey) {
   } finally {
     button.disabled = false;
   }
+}
+// 🕶️ The objects on the floor, as they stand, go to the AR viewer of iPhone and iPad as one file. That viewer is the system's: this page opens no camera and sees no
+// room. What is moved there stays there; the workspace is not changed. Where the browser itself has AR (enterRoom), the workspace is held there. Any other device keeps the file.
+const room = $("room"), roomSize = $("room-size"), roomLink = $("room-link"), quickLook = document.createElement("a").relList?.supports?.("ar") === true;
+room.textContent = words[quickLook ? "room_place" : "room_save"];
+$("room-note").textContent = words[quickLook ? "room_note_place" : "room_note_save"];
+const leaveRoom = () => { roomLink.hidden = true; if (roomLink.href) URL.revokeObjectURL(roomLink.href); roomLink.removeAttribute("href"); };
+room.addEventListener("click", async () => {
+  const shown = workspace?.objects.filter(obj => !obj.stowed) ?? [];
+  if (!shown.length) return say("ws_err_none_active");
+  if (hasRoom) return enterRoom(shown);
+  const light = hex => [1, 3, 5].map(at => (parseInt(hex.slice(at, at + 2), 16) / 255) ** 2.2);   // a surface's colour is linear there
+  leaveRoom(); room.disabled = true; say("room_making");
+  try {
+    const made = await askMesh("mesh-export", {mesh: shown.map(obj => ({mesh: applyPoseToMesh(obj.shape, obj.pose), color_rgba: [...light(paintOf(obj)), 1]})),
+      format: "usdz", unit: unit.value, ground: true, name: "workspace", fit: Number(roomSize.value) || null});
+    const raw = Uint8Array.from(atob(made.base64), ch => ch.charCodeAt(0));
+    if (!quickLook) { downloadText(made.filename, raw, made.type); return say("room_saved"); }
+    roomLink.href = URL.createObjectURL(new Blob([raw], {type: made.type})); roomLink.download = made.filename; roomLink.hidden = false;
+    say("room_ready"); roomLink.click();
+  } catch (error) { sayMeshError(error); }
+  finally { room.disabled = false; }
+});
+for (const from of [roomSize, unit]) from.addEventListener("change", leaveRoom);
+let hasRoom = false;
+if (!quickLook) navigator.xr?.isSessionSupported?.("immersive-ar").then(yes => {
+  hasRoom = yes;
+  if (yes) { room.textContent = words.room_place; $("room-note").textContent = words.room_note_live; }
+}, () => {});
+// 🕶️ The browser's own AR: the system shows the room and keeps its picture to itself; the page gets where the viewer is, surfaces and rays. A ray is a hand like any other:
+// it holds the same objects through the same hand, so undo, words, voice and what is kept are the page's own.
+async function enterRoom(shown) {
+  const over = $("room-over"), again = $("room-again"), leave = $("room-leave"), fingers = new Set(), lent = [];
+  room.disabled = true; say("room_making");
+  let session, renderer, frame = null, spot = null, aim, eyes, drawnState, drawnSpace, ahead = null;
+  const close = () => {
+    if (!inRoom) return;
+    boundHand.hand.cancel(); settle(); inRoom = null;
+    for (const back of lent) back();
+    over.hidden = true; again.onclick = leave.onclick = over.onbeforexrselect = null;
+    renderer?.setAnimationLoop(null); renderer?.dispose();
+    drawWorkspace3d(revision).catch(() => {}); say("room_left");
+  };
+  try {
+    session = await navigator.xr.requestSession("immersive-ar", {optionalFeatures: ["hit-test", "dom-overlay"], domOverlay: {root: over}});
+    inRoom = {look: null, right: () => [1, 0]};
+    session.addEventListener("end", close);
+    for (const node of [status, voiceBar, $("actions")]) { const mark = document.createComment(""); node.before(mark); over.append(node); lent.push(() => mark.replaceWith(node)); }   // the page's own words, voice and buttons come along
+    over.hidden = false;
+    over.onbeforexrselect = event => { if (event.target !== over) event.preventDefault(); };   // a press on a button is not a hand in the room
+    leave.onclick = () => session.end();
+    again.onclick = () => { boundHand.hand.cancel(); fingers.clear(); frame = null; say("room_aim"); };
+    const three = await import("./vendor/three.mjs");
+    renderer = new three.WebGLRenderer({alpha: true, antialias: true});
+    renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType("local");
+    await renderer.xr.setSession(session);
+    if (!inRoom) return;   // already left
+    const space = renderer.xr.getReferenceSpace(), scene = new three.Scene(), camera = new three.PerspectiveCamera(), desk = new three.Group(), sun = new three.DirectionalLight("#ffffff", 2);
+    const ring = new three.Mesh(new three.RingGeometry(.064, .08, 32).rotateX(-Math.PI / 2), new three.MeshBasicMaterial({color: "#ffffff", side: three.DoubleSide}));
+    sun.position.set(1, 3, 2); desk.matrixAutoUpdate = false; scene.add(new three.HemisphereLight("#ffffff", "#888888", 2), sun, desk, ring);
+    const probe = await session.requestReferenceSpace("viewer").then(from => session.requestHitTestSource({space: from})).catch(() => null);   // without it: a step ahead, at table height
+    const boxes = shown.map(obj => boxOf(applyPoseToMesh(obj.shape, obj.pose))), longest = Math.max(...[0, 1, 2].map(a => Math.max(...boxes.map(box => box[a][1])) - Math.min(...boxes.map(box => box[a][0]))));
+    const metres = Number(roomSize.value) / longest || {mm: .001, cm: .01, m: 1}[unit.value];
+    const pointed = (now, source, begin) => {   // a source's ray as a point of the hand
+      const m = now.getPose(source.targetRaySpace, space)?.transform.matrix;
+      if (!m) return null;
+      const way = [-m[8], -m[9], -m[10]];
+      if (begin) ahead = roomSight(way, eyes ? [eyes[0], eyes[1], eyes[2]] : [m[0], m[1], m[2]]);
+      const point = ahead?.point(way);
+      return point && {...point, from: [m[12], m[13], m[14]]};
+    };
+    inRoom.look = ({x, y, from = [eyes[12], eyes[13], eyes[14]]}, dx = 0, dy = 0) => frame.ray({from, way: ahead.way({x: x + dx, y: y + dy})});
+    inRoom.right = () => frame && eyes ? frame.spin([eyes[0], eyes[1], eyes[2]]) : [1, 0];
+    const draw = () => {
+      const floor = held?.space ?? viewRoom(workspace), leaving = Boolean(held?.leaving);
+      if (drawnState === workspace && drawnSpace === floor.side + String(leaving)) return;
+      drawnState = workspace; drawnSpace = floor.side + String(leaving);
+      for (const old of desk.children.splice(0)) { old.geometry.dispose(); old.material.dispose(); }
+      const solid = points => new three.BufferGeometry().setAttribute("position", new three.Float32BufferAttribute(points, 3));
+      for (const obj of workspace.objects) if (!obj.stowed) {
+        const {x, y, z, i, j, k} = applyPoseToMesh(obj.shape, obj.pose), away = leaving && obj.id === held.id;
+        desk.add(new three.Mesh(solid(x.flatMap((n, at) => [n, y[at], z[at]])).setIndex(i.flatMap((n, at) => [n, j[at], k[at]])),
+          new three.MeshLambertMaterial({color: paintOf(obj), flatShading: true, side: three.DoubleSide, transparent: away, opacity: away ? .5 : 1})));
+      }
+      const half = floor.side * .45, [mx, my] = floor.mid;
+      desk.add(new three.LineLoop(solid([[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [mx + a * half, my + b * half, floor.low])), new three.LineBasicMaterial({color: "#cccccc"})));
+    };
+    session.addEventListener("selectstart", ({frame: now, inputSource}) => {
+      const point = frame && fingers.size < 2 && pointed(now, inputSource, !fingers.size);
+      if (point) { fingers.add(inputSource); boundHand.hand.down(inputSource, point, performance.now()); }
+    });
+    session.addEventListener("selectend", ({frame: now, inputSource}) => { if (fingers.delete(inputSource)) boundHand.hand.up(inputSource, pointed(now, inputSource) ?? undefined, performance.now()); });
+    session.addEventListener("select", () => {
+      if (frame || !spot) return;
+      frame = roomFrame(workspace, {at: spot, heading: Math.atan2(eyes[12] - spot[0], eyes[14] - spot[2]), metres});
+      desk.matrix.fromArray(frame.matrix); desk.matrixWorldNeedsUpdate = true; say("room_placed");
+    });
+    const lost = () => { if (fingers.size) { fingers.clear(); boundHand.hand.cancel(); } };   // ✋ a hand that is no longer seen puts the object back
+    session.addEventListener("inputsourceschange", ({removed}) => { if (removed.some(source => fingers.has(source))) lost(); });
+    session.addEventListener("visibilitychange", () => { if (session.visibilityState !== "visible") lost(); });
+    renderer.setAnimationLoop((time, now) => {
+      if (!now || !inRoom) return;
+      eyes = now.getViewerPose(space)?.transform.matrix ?? eyes;
+      if (!frame && eyes) {
+        const hit = probe && now.getHitTestResults(probe)[0]?.getPose(space)?.transform.matrix;
+        spot = hit?.[5] > .8 ? [hit[12], hit[13], hit[14]] : probe ? null : [eyes[12] - eyes[8], eyes[13] - .5, eyes[14] - eyes[10]];   // only what lies flat
+        if (spot) ring.position.set(...spot);
+      }
+      if (frame) for (const source of fingers) { const point = pointed(now, source); if (point) boundHand.hand.move(source, point, performance.now()); }
+      ring.visible = !frame && Boolean(spot); desk.visible = Boolean(frame);
+      if (frame) draw();
+      renderer.render(scene, camera);
+    });
+    say("room_aim");
+  } catch (error) {
+    const mine = inRoom || !session;
+    if (session) { await session.end().catch(() => {}); close(); }
+    if (mine) say("room_failed");
+  } finally { room.disabled = false; }
 }
 saveGlb.addEventListener("click", event => {
   event.preventDefault();
@@ -646,8 +775,9 @@ function sight() {
 }
 const ring = [[0, 0], ...[0, 1, 2, 3, 4, 5, 6, 7].map(n => [16 * Math.cos(n * Math.PI / 4), 16 * Math.sin(n * Math.PI / 4)])];
 const under = (look, point) => workspace && look && pickObject(workspace, ring.map(([dx, dy]) => look(point, dx, dy)));
-const above = () => (lens()?.getCamera().eye.z ?? 1) >= 0 ? -1 : 1;   // clockwise on the screen, seen from above, is a turn below zero
+const above = () => inRoom || (lens()?.getCamera().eye.z ?? 1) >= 0 ? -1 : 1;   // clockwise on the screen, seen from above, is a turn below zero
 const rightward = () => {   // the axis and sign that points right on the screen
+  if (inRoom) { const [x, y] = inRoom.right(); return Math.abs(x) >= Math.abs(y) ? [0, Math.sign(x) || 1] : [1, Math.sign(y)]; }
   const camera = lens()?.getCamera(); if (!camera) return [0, 1];
   const [fx, fy] = [camera.center.x - camera.eye.x, camera.center.y - camera.eye.y];
   return Math.abs(fy) >= Math.abs(fx) ? [0, Math.sign(fy) || 1] : [1, -Math.sign(fx)];
@@ -667,14 +797,14 @@ const settle = () => { clearTimeout(settling); if (!loose) return; const {id, sc
 const boundHand = bindHand(view, {
   grab(point) {
     settle();
-    const look = sight(), got = under(look, point);
+    const look = inRoom?.look ?? sight(), got = under(look, point);
     if (!got) return false;
     held = {...got, look, base: workspace, first: look(point), space: viewRoom(workspace), leaving: false};
     return true;
   },
   move(point) {
     const {position, leaving} = followRay(held.base, held, held.look(point), held.first), {width, height} = view.getBoundingClientRect();
-    held.leaving = leaving || point.x < 0 || point.y < 0 || point.x > width || point.y > height;
+    held.leaving = leaving || !inRoom && (point.x < 0 || point.y < 0 || point.x > width || point.y > height);
     if (view.hasAttribute("data-leaving") !== held.leaving) { view.toggleAttribute("data-leaving", held.leaving); say(held.leaving ? "ws_let_go" : "ws_held"); }
     if (position) live(applyWorkspaceOp(held.base, {type: "move", id: held.id, position}).state, held.space);
   },
@@ -941,6 +1071,7 @@ def model_panel(ui):
     design = rich.app_design(ui, manuscript, "model-studio", layout["workspace"],
                                 movable=(), variables=("--ui-model-gap","--ui-model-source"), key="model-design")
     values = {key: html.escape(value, quote=True) for key, value in words.items()}
+    values["room_icon"] = "data:image/svg+xml," + quote(ROOM_ICON)
     values["apply_attrs"] = psw_theme.design_label_attrs(words["apply"])
     values.update(title=html.escape(title, quote=True),
                   specimen=html.escape(json.dumps(SAMPLE, indent=2), quote=False))
@@ -956,7 +1087,13 @@ def model_panel(ui):
     preview = (
         '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}">'
         '<div id="model-view" data-state="pending" role="img" aria-label="{preview}">{ready}</div>'
-    ).format_map(values) + voice_bar_html(words) + workspace_stage_html(words, data["phrases"], data["tools"]) + '</section>'
+    ).format_map(values) + voice_bar_html(words) + """<div class="ui-model-ar-bar">
+<button type="button" class="ui-button" id="model-room"></button>
+<label for="model-room-size">{room_size} <select id="model-room-size" class="ui-input"><option value="0.4" selected>{room_desk}</option><option value="0">{room_real}</option></select></label>
+<a id="model-room-link" class="ui-button" rel="ar" hidden><img src="{room_icon}" alt="{room_again}" width="40" height="40" decoding="async"></a>
+<small id="model-room-note"></small>
+</div>
+<div id="model-room-over" hidden><div class="ui-model-ws-actions"><button type="button" class="ui-button" id="model-room-again">{room_move}</button><button type="button" class="ui-button" id="model-room-leave">{room_leave}</button></div></div>""".format_map(values) + workspace_stage_html(words, data["phrases"], data["tools"]) + '</section>'
     editor = """<section data-ui-design-region="source" data-ui-design-live aria-label="{source}">
 <label for="model-source">{source} <output id="model-format" class="ui-tag" for="model-source"></output>
 <textarea class="ui-input" id="model-source" data-ui-draft="myon-portable-model" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>

@@ -131,6 +131,8 @@ def test_long_workshop_introduction_has_one_exact_source_and_explicit_topics():
     assert len(source) == 246
     selected = re.findall(r'data-source-sentence="(\d+)" data-intro-topic="([^"]+)"', compact)
     assert selected == [("1", "できること"), ("2", "使い方"), ("4", "反映・保存")]
+    assert re.findall(r'data-source-sentence="(\d+)" data-intro-caveat=""', compact) == ["6"]
+    assert '読み上げ中・終了後に要点へ戻す' in compact
     sentences = re.findall(r'<span class="app-intro-sentence"[^>]*>(.*?)</span>', compact)
     assert len(sentences) == 7 and "<p>" + "".join(sentences) + "</p>" == full
     assert '<code>face</code>' in sentences[2]
