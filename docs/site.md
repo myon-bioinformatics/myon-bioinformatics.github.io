@@ -20623,7 +20623,17 @@ words:
   board_occupied: 駒があります。交換・置換を明示的に選んでください。
   board_error: 盤面を変更できませんでした。元の配置は維持しています。
   card_title: 🃏 色と数字のカード遊び
-  card_note: 2人で端末を交代し、色または数字が一致する札を1枚出します。引くと次の手番です。特殊カードや得点はありません。交代時は手札を隠し、見せるを押してから選んでください。手札やゲームは自動保存しません。
+  card_note: 2人で端末を交代し、色または数字が一致する札を1枚出します。引くと次の手番です。標準40枚は数字だけ、追加ルール56枚はスキップ・反転（2人とも相手の手番を飛ばす）・2枚引かせる・ワイルドを含みます。ワイルドは色を選んでから出します。重ねて罰札を出すルールや得点はありません。交代時は手札を隠し、見せるを押してから選んでください。手札やゲームは自動保存しません。
+  card_mode: ゲームの種類
+  card_mode_basic: 標準（40枚）
+  card_mode_actions: 追加ルール（56枚）
+  card_choose_color: ワイルドの色を選ぶ
+  card_choose_prompt: 色を選択
+  card_chosen_color: "指定色：{color}"
+  card_action_skip: スキップ
+  card_action_reverse: 反転
+  card_action_draw_two: 2枚引かせる
+  card_action_wild: ワイルド
   card_hand: 自分の手札
   card_new: 新しいゲーム
   card_reveal: 手札を見せる

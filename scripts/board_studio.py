@@ -75,19 +75,21 @@ def save(record):
     return dump_toon(record)
 
 
-def card_game(record, operation, card_id=None):
+def card_game(record, operation, card_id=None, mode=None, color=None):
     """One room endpoint; the provider owns all legal actions and visible cards."""
     game = color_number_match
-    if operation in ("new", "reveal") and card_id is not None:
-        raise ValueError("unexpected card")
+    if operation in ("new", "reveal") and (card_id is not None or color is not None):
+        raise ValueError("unexpected card or color")
+    if operation != "new" and mode is not None:
+        raise ValueError("unexpected mode")
     if operation == "new":
         if record is not None and game.checked(record)["phase"] != "finished":
             raise ValueError("finish current game before starting another")
-        next_record = game.new_game()
+        next_record = game.new_game(mode="basic" if mode is None else mode)
     elif operation == "reveal":
         next_record = game.act(game.conceal(record), "reveal")
     else:
-        next_record = game.act(record, operation, card_id)
+        next_record = game.act(record, operation, card_id, color=color)
     return {"record": next_record, "view": game.visible(next_record)}
 
 
@@ -129,25 +131,31 @@ $("save").onclick=()=>ask("save",[record],text=>downloadText("board.toon",text,"
 $("open").onclick=()=>{if(!busy)$("file").click();};
 $("file").onchange=async()=>{const file=$("file").files[0];$("file").value="";if(!file||busy)return;if(file.size>65536||!file.name.toLowerCase().endsWith(".toon"))return status(w.board_error);const mine=++generation;try{const text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());if(mine===generation&&!busy)ask("restore",[text],paint);}catch(error){if(mine===generation)status(w.board_error);}};
 const cardStatus=text=>{cardEl("status").textContent=text;};
-const cardName=row=>w["card_color_"+row.color]+" "+row.number;
+const colorName=color=>w["card_color_"+color];
+const cardName=row=>row.action==="wild"?w.card_action_wild:colorName(row.color)+" "+(row.action?w["card_action_"+row.action.replace("-","_")]:row.number);
 const gameText=(text,values)=>Object.entries(values).reduce((out,[key,val])=>out.replace("{"+key+"}",val),text);
 function renderCards(){
   const view=cardView,shown=!!view&&cardRevealed&&view.phase==="play"&&root.open;
   const hand=cardEl("hand"),focused=hand.contains(document.activeElement)?document.activeElement.dataset.cardId:null;
   hand.replaceChildren();
-  cardEl("top").textContent=view?gameText(w.card_top_label,{card:cardName(view.discard)}):w.card_not_started;
+  const top=view?cardName(view.discard)+(view.wild_color?" · "+gameText(w.card_chosen_color,{color:colorName(view.wild_color)}):""):"";
+  cardEl("top").textContent=view?gameText(w.card_top_label,{card:top}):w.card_not_started;
   cardEl("counts").textContent=view?gameText(w.card_counts,{first:view.counts[0],second:view.counts[1],draw:view.draw_count}):"";
   cardEl("turn").textContent=!view?"":view.phase==="finished"?gameText(view.winner===null?w.card_blocked:w.card_won,{player:(view.winner??0)+1}):gameText(shown?w.card_playing:w.card_handoff,{player:view.turn+1});
   if(shown)for(const card of view.hand){
     const button=document.createElement("button");button.type="button";button.className="ui-button";
-    button.textContent=cardName(card);button.dataset.cardId=card.id;button.dataset.cardColor=card.color;
+    button.textContent=cardName(card);button.dataset.cardId=card.id;
+    if(card.color)button.dataset.cardColor=card.color;if(card.action)button.dataset.cardAction=card.action;
     button.dataset.playable=String(card.playable);button.setAttribute("aria-pressed",String(cardSelected===card.id));
-    button.disabled=busy;button.onclick=()=>{if(!busy){cardSelected=cardSelected===card.id?null:card.id;renderCards();}};hand.append(button);
+    button.disabled=busy;button.onclick=()=>{if(!busy){cardSelected=cardSelected===card.id?null:card.id;cardEl("color").value="";renderCards();}};hand.append(button);
   }
+  const selected=shown?view.hand.find(row=>row.id===cardSelected&&row.playable):null,wild=selected?.action==="wild",color=cardEl("color");
+  cardEl("color-label").hidden=!wild;if(!wild)color.value="";color.disabled=busy||!wild;
   const able={new:!view||view.phase==="finished",reveal:!!view&&view.phase!=="finished"&&!shown,hide:shown,
-    discard:shown&&view.hand.some(row=>row.id===cardSelected&&row.playable),draw:shown&&view.can_draw,
+    discard:!!selected&&(!wild||Boolean(color.value)),draw:shown&&view.can_draw,
     pass:shown&&view.can_pass,cancel:shown&&cardSelected!==null};
   for(const [id,allowed] of Object.entries(able))cardEl(id).disabled=busy||!allowed;
+  cardEl("mode").disabled=busy||!able.new;
   if(shown&&!busy&&focused)focusCard(focused);
 }
 function focusCard(id){
@@ -164,7 +172,7 @@ function cardAction(op){
   if(op==="hide"){concealCards();if(hadFocus)focusPublic();return;}
   const mine=++cardEpoch,report=text=>{if(mine===cardEpoch&&root.open)cardStatus(text);};
   let committed=false;
-  ask("card_game",[cardRecord,op,op==="discard"?cardSelected:null],got=>{
+  ask("card_game",[cardRecord,op,op==="discard"?cardSelected:null,op==="new"?cardEl("mode").value:null,op==="discard"?cardEl("color").value||null:null],got=>{
     if(mine!==cardEpoch||!root.open)return;
     cardRecord=got.record;cardView=got.view;cardSelected=null;cardRevealed=got.view.phase==="play";committed=true;renderCards();
   },{report,pending:w.card_pending,ready:w.card_ready,error:w.card_error,settled:()=>{
@@ -173,6 +181,7 @@ function cardAction(op){
     if(cardRevealed)focusCard(cardView.hand[0]?.id);else focusPublic();
   }});
 }
+cardEl("color").onchange=renderCards;
 for(const op of ["new","reveal","hide","discard","draw","pass","cancel"])cardEl(op).onclick=()=>cardAction(op);
 repaint();renderCards();'''
 
@@ -188,10 +197,15 @@ def panel(words):
     cfg = script_json(dict(initial=record,words={key:value for key,value in words.items() if key.startswith(('board_', 'card_'))},
                            glyphs=dict(zip(KINDS,GLYPHS[:6])),pyodide=RUNTIME['pyodide'],sources=['./'+name.removeprefix('tools/') for name in rooms]))
     card_button = lambda key: f'<button type="button" class="ui-button" id="model-card-{key}" data-board-control disabled>{e("card_"+key)}</button>'
+    options = lambda keys: "".join(f'<option value="{key}">{e("card_color_"+key)}</option>' for key in keys)
     card_panel = (f'<section id="model-card-match"><h3>{e("card_title")}</h3>'
-                  f'<p>{e("card_note")}</p><p id="model-card-turn" role="status" aria-live="polite"></p>'
+                  f'<p>{e("card_note")}</p><label>{e("card_mode")} <select class="ui-input" id="model-card-mode" data-board-control disabled>'
+                  f'<option value="basic">{e("card_mode_basic")}</option><option value="actions">{e("card_mode_actions")}</option></select></label>'
+                  '<p id="model-card-turn" role="status" aria-live="polite"></p>'
                   '<p id="model-card-top"></p><p id="model-card-counts"></p>'
                   f'<div id="model-card-hand" class="card-hand" role="group" aria-label="{e("card_hand")}"></div>'
+                  f'<label id="model-card-color-label" hidden>{e("card_choose_color")} <select class="ui-input" id="model-card-color" data-board-control disabled>'
+                  f'<option value="">{e("card_choose_prompt")}</option>{options(color_number_match.COLORS)}</select></label>'
                   '<div class="board-controls">'+''.join(card_button(key) for key in
                     ('new','reveal','hide','discard','draw','pass','cancel'))+'</div>'
                   '<p id="model-card-status" role="status" aria-live="polite"></p></section>')
