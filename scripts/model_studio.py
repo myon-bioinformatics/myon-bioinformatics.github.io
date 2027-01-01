@@ -4,6 +4,7 @@ import json
 import math
 from pathlib import Path
 import runpy
+from urllib.parse import quote
 
 from scripts.model_workspace import (
     WORKSPACE_CSS,
@@ -48,12 +49,17 @@ CSS = """
 .ui-model-ar-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.5rem;min-width:0}
 .ui-model-ar-bar label{display:inline-flex;align-items:center;gap:.35rem;min-width:0;max-width:100%}
 .ui-model-ar-bar .ui-input{width:auto;min-width:4.5rem}
+.ui-model-ar-bar small{flex:1 1 100%;color:var(--ui-muted,inherit)}
+.ui-model-ar-bar a[hidden]{display:none}
 .ui-model-check{cursor:pointer}
 #model-metrics{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.25rem .75rem;margin:.5rem 0 0;padding:.5rem .75rem;border:1px solid var(--ui-border,#8888);border-radius:var(--ui-radius,8px);font-size:.9em}
 #model-metrics[hidden]{display:none}
 #model-metrics dt{color:var(--ui-muted,inherit);font-weight:600}
 #model-metrics dd{margin:0;overflow-wrap:anywhere}
 """
+# 🧊 The one child the AR viewer's link may have is a picture: a cube.
+ROOM_ICON = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" stroke="#fff" stroke-linejoin="round"><path fill="#8cb8c8" d="M20 4 34 12 20 20 6 12z"/>'
+             '<path fill="#3b82a0" d="M6 12 20 20V36L6 28z"/><path fill="#285d73" d="M34 12 20 20V36l14-8z"/></svg>')
 # The validation is just the accepted subset of mesh3d input; geometry/rendering
 # (including orbit controls, lighting, projection, export) belongs to Plotly.
 VALIDATE = r"""
@@ -95,7 +101,7 @@ const currentSample = () => Object.keys(input.samples).find(key => input.samples
 const syncSample = () => { picker.value = currentSample(); };
 // 🗨️ One status line, beside what was just touched: under the solid for a hand or a word, under the editor for its own buttons.
 const say = key => {
-  const by = /^(ws_|cmd_|rotary_)/.test(key) ? view : home.querySelector(".ui-model-ar-bar");
+  const by = /^(ws_|cmd_|rotary_|room_)/.test(key) ? view : home.querySelector("[data-ui-design-region=source] .ui-model-ar-bar");
   if (by.nextElementSibling !== status) by.after(status);
   status.textContent = words[key];
 };
@@ -223,6 +229,7 @@ function showDial(sel) {
 const SVG_NS = "http://www.w3.org/2000/svg";
 function paintStage() {
   if (!workspace || !stageObjects) return;
+  leaveRoom();
   const active = workspace.objects.filter(o => !o.stowed);
   const stowed = workspace.objects.filter(o => o.stowed);
   const groups = [];
@@ -302,6 +309,7 @@ function drawWorkspace3d(startedAt = revision, space) {
   })();
 }
 const lens = () => view._fullLayout?.scene?._scene;
+const paintOf = obj => obj.id === workspace.selected ? "#3b82a0" : "#6b7280";
 let eye;
 async function drawOnce(startedAt, space) {
   if (!workspace) return "unavailable";
@@ -337,7 +345,7 @@ async function drawOnce(startedAt, space) {
   const traces = active.map(obj => ({
     ...applyPoseToMesh(obj.shape, obj.pose),
     name: obj.label,
-    color: obj.id === workspace.selected ? "#3b82a0" : "#6b7280",
+    color: paintOf(obj),
     flatshading: true,
   }));
   const {mid, side, low, high} = space ?? viewRoom(workspace), half = side * .45, axis = range => ({range, showspikes: false});
@@ -408,6 +416,28 @@ async function exportMesh(fmt, button, doneKey) {
     button.disabled = false;
   }
 }
+// 🕶️ The objects on the floor, as they stand, go to the AR viewer of iPhone and iPad as one file. That viewer is the system's: this page opens no camera and sees no
+// room. What is moved there stays there; the workspace is not changed. Any other device keeps the file.
+const room = $("room"), roomSize = $("room-size"), roomLink = $("room-link"), quickLook = document.createElement("a").relList?.supports?.("ar") === true;
+room.textContent = words[quickLook ? "room_place" : "room_save"];
+$("room-note").textContent = words[quickLook ? "room_note_place" : "room_note_save"];
+const leaveRoom = () => { roomLink.hidden = true; if (roomLink.href) URL.revokeObjectURL(roomLink.href); roomLink.removeAttribute("href"); };
+room.addEventListener("click", async () => {
+  const shown = workspace?.objects.filter(obj => !obj.stowed) ?? [];
+  if (!shown.length) return say("ws_err_none_active");
+  const light = hex => [1, 3, 5].map(at => (parseInt(hex.slice(at, at + 2), 16) / 255) ** 2.2);   // a surface's colour is linear there
+  leaveRoom(); room.disabled = true; say("room_making");
+  try {
+    const made = await askMesh("mesh-export", {mesh: shown.map(obj => ({mesh: applyPoseToMesh(obj.shape, obj.pose), color_rgba: [...light(paintOf(obj)), 1]})),
+      format: "usdz", unit: unit.value, ground: true, name: "workspace", fit: Number(roomSize.value) || null});
+    const raw = Uint8Array.from(atob(made.base64), ch => ch.charCodeAt(0));
+    if (!quickLook) { downloadText(made.filename, raw, made.type); return say("room_saved"); }
+    roomLink.href = URL.createObjectURL(new Blob([raw], {type: made.type})); roomLink.download = made.filename; roomLink.hidden = false;
+    say("room_ready"); roomLink.click();
+  } catch (error) { sayMeshError(error); }
+  finally { room.disabled = false; }
+});
+for (const from of [roomSize, unit]) from.addEventListener("change", leaveRoom);
 saveGlb.addEventListener("click", event => {
   event.preventDefault();
   exportMesh("glb", saveGlb, "exported_glb");
@@ -941,6 +971,7 @@ def model_panel(ui):
     design = rich.app_design(ui, manuscript, "model-studio", layout["workspace"],
                                 movable=(), variables=("--ui-model-gap","--ui-model-source"), key="model-design")
     values = {key: html.escape(value, quote=True) for key, value in words.items()}
+    values["room_icon"] = "data:image/svg+xml," + quote(ROOM_ICON)
     values["apply_attrs"] = psw_theme.design_label_attrs(words["apply"])
     values.update(title=html.escape(title, quote=True),
                   specimen=html.escape(json.dumps(SAMPLE, indent=2), quote=False))
@@ -956,7 +987,12 @@ def model_panel(ui):
     preview = (
         '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}">'
         '<div id="model-view" data-state="pending" role="img" aria-label="{preview}">{ready}</div>'
-    ).format_map(values) + voice_bar_html(words) + workspace_stage_html(words, data["phrases"], data["tools"]) + '</section>'
+    ).format_map(values) + voice_bar_html(words) + """<div class="ui-model-ar-bar">
+<button type="button" class="ui-button" id="model-room"></button>
+<label for="model-room-size">{room_size} <select id="model-room-size" class="ui-input"><option value="0.4" selected>{room_desk}</option><option value="0">{room_real}</option></select></label>
+<a id="model-room-link" class="ui-button" rel="ar" hidden><img src="{room_icon}" alt="{room_again}" width="40" height="40" decoding="async"></a>
+<small id="model-room-note"></small>
+</div>""".format_map(values) + workspace_stage_html(words, data["phrases"], data["tools"]) + '</section>'
     editor = """<section data-ui-design-region="source" data-ui-design-live aria-label="{source}">
 <label for="model-source">{source} <output id="model-format" class="ui-tag" for="model-source"></output>
 <textarea class="ui-input" id="model-source" data-ui-draft="myon-portable-model" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>

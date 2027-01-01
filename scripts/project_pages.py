@@ -3108,7 +3108,7 @@ const toon = event => {
     event.preventDefault();
     const [module, name, args] = op === "mesh-inspect"
       ? ["aoi_mesh3d", "inspect_mesh3d", [input?.mesh, input?.unit || "mm"]]
-      : ["aoi_mesh3d", "mesh3d_export_payload", [input?.mesh, input?.format || "glb", input?.unit || "mm", Boolean(input?.ground ?? true)]];
+      : ["aoi_mesh3d", "mesh3d_export_payload", [input?.mesh, input?.format || "glb", input?.unit || "mm", Boolean(input?.ground ?? true), input?.name || "mesh3d", input?.fit ?? null]];
     ironmate(module, name, args, op === "mesh-export").then(resolve, reject);
     return;
   }
