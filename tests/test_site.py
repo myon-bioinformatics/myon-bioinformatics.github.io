@@ -2121,6 +2121,30 @@ def test_what_is_in_the_pan_is_cooked_and_nothing_else_is():
     assert got["words"] == [{"type": "cook", "on": True}, {"type": "fire", "on": True}, {"type": "fire", "on": False}, {"type": "fire", "on": False}, {"type": "stir", "on": True}]
 
 
+def test_a_struck_bag_swings_by_its_closed_form_and_comes_to_rest():
+    """🥊 The swing solves the damped pendulum (checked against finite differences), hands over its own state at any moment, and is stronger for a stronger blow; a light touch
+    is none, no series of blows leans it past its limit, and the point it hangs from never moves."""
+    import random
+    seed = random.Random(20270105)
+    cases = [{"angle": [seed.uniform(-50, 50), seed.uniform(-50, 50)], "speed": [seed.choice((-1, 1)) * seed.uniform(1, 9) * 10 ** -seed.randint(-1, 2) for _ in range(2)],
+              "t": seed.uniform(0, 8), "u": seed.uniform(0, 4), "blows": [[seed.uniform(-1, 1), seed.uniform(-1, 1), seed.uniform(0, 1.5), seed.uniform(.15, 1)] for _ in range(30)]} for _ in range(200)]
+    law, same, lean, top, light, grows, rest = workspace_answers("""let law=0,same=0,lean=0,top=0,light=true;const still={angle:[0,0],speed:[0,0]},far=(a,b)=>Math.max(...a.map((n,i)=>Math.abs(n-b[i])));
+      for(const {angle,speed,t,u,blows} of value){
+        const at=s=>swingAt({angle,speed},s),h=1e-3,[a,b,c]=[at(t-h),at(t),at(t+h)];
+        for(const n of [0,1]){const v=(c.angle[n]-a.angle[n])/(2*h),w=(c.angle[n]-2*b.angle[n]+a.angle[n])/h**2;
+          law=Math.max(law,Math.abs(v-b.speed[n]),Math.abs(w+2*SWING.fade*b.speed[n]+(SWING.turn**2+SWING.fade**2)*b.angle[n]))}
+        const two=swingAt(at(t),u),one=at(t+u);same=Math.max(same,far(two.angle,one.angle),far(two.speed,one.speed));
+        let swing=still;for(const [x,y,power,wait] of blows){const got=strike(swing,[x,y],power);if(power<SWING.light)light&&=got.points===0&&got.swing===swing;
+          for(let s=0;s<3;s+=.05)lean=Math.max(lean,Math.hypot(...swingAt(got.swing,s).angle));swing=swingAt(got.swing,wait)}
+        const pose={position:[1,-2,0],rotation:[0,0,0],scale:1.3},hung=hangPose(pose,at(t).angle),m=rotationMatrixXYZ(...hung.rotation);
+        top=Math.max(top,far([0,1,2].map(r=>hung.position[r]+m[r][2]*HANG*1.3),[1,-2,HANG*1.3]));
+      }
+      const peak=power=>{const {swing}=strike(still,[1,0],power);let most=0;for(let s=0;s<3;s+=.01)most=Math.max(most,swingAt(swing,s).angle[0]);return most},peaks=[.05,.1,.3,.6,1].map(peak);
+      const after=swingAt(strike(still,[0,1],1).swing,8);
+      console.log(JSON.stringify([law,same,lean,top,light,peaks.every((p,n)=>!n||p>peaks[n-1])&&peaks[4]>30,Math.hypot(...after.angle)]));""", cases)
+    assert law < .02 and same < 1e-9 and lean <= 50.001 and top < 1e-9 and light and grows and rest < 1
+
+
 def test_a_trembling_hand_is_calmed_and_a_moving_one_is_not_held_back():
     """🎚️ Trembling of a chance size shrinks as ``steady`` grows, a movement of a twentieth of the picture or more arrives at once, and nothing ever passes the hand."""
     import random

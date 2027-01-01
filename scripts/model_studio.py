@@ -294,7 +294,7 @@ function paintStage() {
   undoBtn.disabled = workspace.history.length === 0;
   redoBtn.disabled = !workspace.future?.length;
   gridBtn.setAttribute("aria-pressed", String(Boolean(workspace.grid)));
-  showKitchen();
+  showKitchen(); showGym();
   if ((workspace.room?.unit ?? null) !== roomUnit) { roomUnit = workspace.room?.unit ?? null; unit.value = roomUnit ?? "mm"; }   // 📏 a room is in metres, for its size in AR
   if (!held && !gliding) keepWorkspace(JSON.stringify(serializeWorkspace(workspace)));
   const sel = selectedObj();
@@ -361,7 +361,7 @@ async function drawOnce(startedAt, space) {
     delete view.dataset.state;
     view.setAttribute("aria-label", words.preview);
   }
-  const traces = active.map(obj => ({
+  const traces = active.map(seenAs).map(obj => ({
     ...applyPoseToMesh(obj.shape, obj.pose),
     name: obj.label,
     color: paintOf(obj),
@@ -483,7 +483,7 @@ async function enterRoom(shown) {
     session = await navigator.xr.requestSession("immersive-ar", {optionalFeatures: ["hit-test", "dom-overlay"], domOverlay: {root: over}});
     inRoom = {look: null, right: () => [1, 0]};
     session.addEventListener("end", close);
-    for (const node of [status, voiceBar, $("actions"), kitchen]) { const mark = document.createComment(""); node.before(mark); over.append(node); lent.push(() => mark.replaceWith(node)); }   // the page's own words, voice and buttons come along
+    for (const node of [status, voiceBar, $("actions"), kitchen, gym]) { const mark = document.createComment(""); node.before(mark); over.append(node); lent.push(() => mark.replaceWith(node)); }   // the page's own words, voice and buttons come along
     over.hidden = false;
     over.onbeforexrselect = event => { if (event.target !== over) event.preventDefault(); };   // a press on a button is not a hand in the room
     leave.onclick = () => session.end();
@@ -511,12 +511,12 @@ async function enterRoom(shown) {
     inRoom.right = () => frame && eyes ? frame.spin([eyes[0], eyes[1], eyes[2]]) : [1, 0];
     const draw = () => {
       const floor = held?.space ?? viewRoom(workspace), leaving = Boolean(held?.leaving);
-      const was = past(), drawing = [floor.side, leaving, Boolean(was)].join();
+      const was = past(), drawing = [floor.side, leaving, Boolean(was), swinging && performance.now()].join();
       if (drawnState === workspace && drawnSpace === drawing) return;
       drawnState = workspace; drawnSpace = drawing;
       for (const old of desk.children.splice(0)) { old.geometry.dispose(); old.material.dispose(); }
       const solid = points => new three.BufferGeometry().setAttribute("position", new three.Float32BufferAttribute(points, 3));
-      for (const obj of [...workspace.objects, ...was ? [was] : []]) if (!obj.stowed) {
+      for (const obj of [...workspace.objects.map(seenAs), ...was ? [was] : []]) if (!obj.stowed) {
         const {x, y, z, i, j, k} = applyPoseToMesh(obj.shape, obj.pose), faint = obj === was ? .25 : leaving && obj.id === held.id ? .5 : 1;
         desk.add(new three.Mesh(solid(x.flatMap((n, at) => [n, y[at], z[at]])).setIndex(i.flatMap((n, at) => [n, j[at], k[at]])),
           new three.MeshLambertMaterial({color: paintOf(obj), flatShading: true, side: three.DoubleSide, transparent: faint < 1, opacity: faint, depthWrite: obj !== was})));
@@ -588,11 +588,63 @@ addObjBtn.addEventListener("click", () => runOp({type: "add_copy"}));
 function furnish(id = "home") {
   if (inRoom) { say("ws_err_in_room"); return {ok: false}; }   // its size there was settled when the floor was put down
   const got = runOp({type: "furnish", ...input.rooms[id]}, {syncSource: true});
-  if (id === "kitchen") say("ws_cook_ready");
+  if (id !== "home") say(id === "kitchen" ? "ws_cook_ready" : "ws_gym_ready");
   return got;
 }
 $("furnish").addEventListener("click", () => furnish());
 $("kitchen-set").addEventListener("click", () => furnish("kitchen"));
+$("gym-set").addEventListener("click", () => furnish("gym"));
+// 🥊 The bag: a flick at it is a blow as strong as it is fast, and ends in a swing that is only drawn. What it did is a number for this visit, kept nowhere.
+const gym = $("gym"), roundBtn = $("round"), blowsOut = $("blows"), still = {angle: [0, 0], speed: [0, 0]};
+let swinging = null, blows = null, lastBlow = -Infinity, side = 1;
+const bagOf = state => state.objects.find(o => o.kind === "bag" && !o.stowed);
+const swingNow = () => swinging ? swingAt(swinging.from, (performance.now() - swinging.begun) / 1000) : still;
+const seenAs = obj => swinging && obj.kind === "bag" ? {...obj, pose: hangPose(obj.pose, swingNow().angle)} : obj;
+function rest() { clearTimeout(swinging?.timer); swinging = null; if (workspace) drawWorkspace3d(revision).catch(() => {}); }
+function hit(way, power) {
+  const now = performance.now();
+  if (now - lastBlow < SWING.apart) return;
+  const {swing, points} = strike(swingNow(), way, power);
+  if (!points) return tallyBlows(words.gym_light);
+  lastBlow = now;
+  if (blows) { blows.count++; blows.sum += points; blows.best = Math.max(blows.best, points); }
+  clearTimeout(swinging?.timer);
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    swinging = {from: swing, begun: now};
+    const sway = () => {
+      const {angle, speed} = swingNow();
+      if (Math.hypot(...angle, ...speed.map(v => v / SWING.turn)) < 0.5 || !gym.isConnected || !bagOf(workspace)) return rest();
+      drawWorkspace3d(revision, held?.space).catch(() => {});
+      swinging.timer = setTimeout(sway, 33);
+    };
+    sway();
+  }
+  tallyBlows(words.gym_blow.replace("{n}", points));
+}
+function tallyBlows(text = "") {
+  const left = blows && Math.max(0, Math.ceil((blows.end - performance.now()) / 1000));
+  blowsOut.textContent = blows ? words.gym_tally.replace("{count}", blows.count).replace("{sum}", blows.sum).replace("{best}", blows.best).replace("{left}", left) : text;
+}
+function round30(on) {
+  clearInterval(blows?.timer);
+  const was = blows; blows = null;
+  if (on) {
+    blows = {count: 0, sum: 0, best: 0, end: performance.now() + 30000, timer: setInterval(() => {
+      if (!gym.isConnected || document.hidden) return round30(false);
+      if (performance.now() >= blows.end) return round30(false);
+      tallyBlows();
+    }, 250)};
+    tallyBlows();
+  } else if (was) blowsOut.textContent = words.gym_over.replace("{count}", was.count).replace("{sum}", was.sum).replace("{best}", was.best);
+  roundBtn.setAttribute("aria-pressed", String(Boolean(blows))); roundBtn.textContent = words[blows ? "gym_stop" : "gym_round"];
+}
+roundBtn.addEventListener("click", () => round30(!blows));
+const punch = () => { side = -side; hit([side, .6], .6); };   // 👊 the same bag without a flick
+$("punch").addEventListener("click", punch);
+function showGym() {
+  gym.hidden = !bagOf(workspace);
+  if (gym.hidden && (swinging || blows)) { round30(false); clearTimeout(swinging?.timer); swinging = null; }
+}
 // 🍳 The kitchen: a fire that is on only while it is pressed on and seen, a spoon that goes round, and the food's own colour for how far it is.
 const kitchen = $("kitchen"), fireBtn = $("fire"), cookOut = $("cook");
 let burning = null, stirredAt = -Infinity, round = null, dish = null;
@@ -677,6 +729,8 @@ function tell(text) {
   if (op.type === "hush") { voice.stop(); return {ok}; }
   if (op.type === "furnish") return furnish();
   if (op.type === "cook") return furnish("kitchen");
+  if (op.type === "gym") return furnish("gym");
+  if (op.type === "punch") { if (bagOf(workspace)) punch(); else say("ws_err_no_bag"); return {ok: Boolean(bagOf(workspace))}; }
   if (op.type === "fire" || op.type === "stir") {
     if (!panOf(workspace)) { say("ws_err_no_pan"); return {ok: false}; }
     if (op.type === "fire") fire(op.on); else $("stir").click();
@@ -819,7 +873,7 @@ let over = null, settling;
 const settle = () => { land(); clearTimeout(settling); if (!loose) return; const {id, scale} = loose; loose = held = null; choose(id); paintStage(); drawWorkspace3d(revision).catch(() => {}); say(scale ? "ws_scaled" : "ws_rotated"); };
 // ✋ One way of holding for every surface. A surface says how a point becomes a ray (look), what a rough touch means (near), what lies outside it (out), how it shows
 // that something is held (taken) or that letting go puts it away (mark), and whether a throw does the same (throws).
-const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, throws}) => ({
+const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, throws, size}) => ({
   took: false,
   grab(point) {
     this.took = false;
@@ -827,21 +881,28 @@ const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, th
     settle();
     const look = seen(), got = look && (under(look, point) ?? near(point));
     if (!got) return false;
-    held = {...got, look, base: workspace, first: look(point), space: viewRoom(workspace), leaving: false};
+    held = {...got, look, base: workspace, first: look(point), space: viewRoom(workspace), leaving: false, bag: workspace.objects.find(o => o.id === got.id).kind === "bag"};
     taken(true);
     return this.took = true;
   },
   move(point) {
+    if (held.bag) return;   // it hangs where it hangs: only how fast it is let go counts
     const {position, leaving} = followRay(held.base, held, held.look(point), held.first), away = out(point, position, leaving);
     if (held.leaving !== away) { held.leaving = away; mark(away); say(away ? "ws_let_go" : "ws_held"); }
     if (!position) return;
     if (held.base.objects.find(o => o.id === held.id).kind === "spoon") goRound(held.at.map((n, a) => n + position[a] - held.base.objects.find(o => o.id === held.id).pose.position[a]));
     live(applyWorkspaceOp(held.base, {type: "move", id: held.id, position}).state, held.space);
   },
-  spread({scale, turn}) { live(resized(held.base, held.id, scale, turn), held.space); },
+  spread({scale, turn}) { if (!held.bag) live(resized(held.base, held.id, scale, turn), held.space); },
   drop({vx, vy, tap, ...point}) {
     const last = held, {id, base, leaving} = held; held = null;
     mark(false); taken(false);
+    if (last.bag && !(tap && here)) {
+      if (tap) runOp({type: "select", id});
+      const at = back => followRay(base, last, last.look({...point, x: point.x - vx * back, y: point.y - vy * back}), last.first).position, [to, from] = [at(0), at(.02)];
+      hit(to && from ? [to[0] - from[0], to[1] - from[1]] : [0, 1], tap ? .1 : Math.hypot(vx, vy) / (8 * size()));
+      return;
+    }
     if (tap) { workspace = base; chosen(id); return; }
     if (leaving || !base.room && throws(Math.hypot(vx, vy))) { workspace = base; choose(id); runOp({type: "stow", id}, {syncSource: true}); return; }   // it is kept where it stood
     choose(id);
@@ -858,6 +919,7 @@ const boundHand = bindHand(view, Object.assign(holding({
   out(point, position, leaving) { const {width, height} = view.getBoundingClientRect(); return leaving || !inRoom && (point.x < 0 || point.y < 0 || point.x > width || point.y > height); },
   mark: on => view.toggleAttribute("data-leaving", on),
   throws: speed => speed > Math.max(1000, 2.5 * view.clientWidth),
+  size: () => Math.min(view.clientWidth, view.clientHeight),
 }), {
   over(point) { const got = !held?.look && under(sight(), point); if (got && got.id !== over) { settle(); over = got.id; } return Boolean(got); },
   nudge({scale, turn}) {   // one turn of the wheel is one step back
@@ -873,6 +935,7 @@ const padHand = holding({
   mark: on => { stage.dataset.stowArmed = String(on); },
   taken: on => { if (on) stage.dataset.dragging = "true"; else delete stage.dataset.dragging; },
   throws: () => false,
+  size: () => stage.clientWidth,
 });
 bindHand(stage, padHand);
 

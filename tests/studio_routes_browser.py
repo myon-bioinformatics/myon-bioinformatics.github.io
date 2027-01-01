@@ -3169,6 +3169,18 @@ def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chrom
         assert not errors, errors
 
 
+# 📍 The pixel where a drawn solid stands: its middle, at a share of its height, through the live scene's own matrices. 💨 And one quick stroke over a surface.
+SEEN_JS = """(el, [n, up]) => { const s = el._fullLayout.scene._scene, c = s.glplot.cameraParams, b = s.container.getBoundingClientRect(), d = el.data[n], mean = a => a.reduce((x, y) => x + y) / a.length;
+    const [low, high] = [Math.min(...d.z), Math.max(...d.z)]; let p = [mean(d.x), mean(d.y), low + (high - low) * up].map((n, a) => n * s.dataScale[a]).concat(1);
+    for (const m of [c.model, c.view, c.projection]) p = [0, 1, 2, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r] * p[3]);
+    return [b.x + (p[0] / p[3] + 1) / 2 * b.width, b.y + (1 - p[1] / p[3]) / 2 * b.height]; }"""
+FLICK_JS = """(el, [x, y, dx, dy, ms, kind]) => { const at = n => ({bubbles: true, cancelable: true, pointerId: 7, pointerType: kind, isPrimary: true, button: 0, clientX: x + dx * n / 4, clientY: y + dy * n / 4});
+    const wait = ms => { const end = performance.now() + ms; while (performance.now() < end); };
+    el.dispatchEvent(new PointerEvent("pointerdown", at(0)));
+    for (let n = 1; n <= 4; n++) { wait(ms); el.dispatchEvent(new PointerEvent("pointermove", at(n))); }
+    wait(ms / 2); el.dispatchEvent(new PointerEvent("pointerup", at(4))); }"""
+
+
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
 @pytest.mark.parametrize("width", [390, 1280])
 def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
@@ -3245,16 +3257,9 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
         # 💨 flicked away from the viewer in the 3D view
         view.scroll_into_view_if_needed()
         page.wait_for_timeout(200)
-        x, y = view.evaluate("""el => { const s = el._fullLayout.scene._scene, c = s.glplot.cameraParams, b = s.container.getBoundingClientRect(), d = el.data[5], mean = a => a.reduce((x, y) => x + y) / a.length;
-            let p = [mean(d.x), mean(d.y), Math.max(...d.z)].map((n, a) => n * s.dataScale[a]).concat(1);
-            for (const m of [c.model, c.view, c.projection]) p = [0, 1, 2, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r] * p[3]);
-            return [b.x + (p[0] / p[3] + 1) / 2 * b.width, b.y + (1 - p[1] / p[3]) / 2 * b.height]; }""")
+        x, y = view.evaluate(SEEN_JS, [5, 1])
         # A flick lasts less than one drawing of this software-rendered view, so it is made in one go; its speed comes from the events' own times.
-        view.evaluate("""(el, [x, y, kind]) => { const at = n => ({bubbles: true, cancelable: true, pointerId: 7, pointerType: kind, isPrimary: true, button: 0, clientX: x, clientY: y - 10 * n});
-            const wait = ms => { const end = performance.now() + ms; while (performance.now() < end); };
-            el.dispatchEvent(new PointerEvent("pointerdown", at(0)));
-            for (let n = 1; n <= 4; n++) { wait(8); el.dispatchEvent(new PointerEvent("pointermove", at(n))); }
-            wait(4); el.dispatchEvent(new PointerEvent("pointerup", at(4))); }""", [x, y, "touch" if touch else "mouse"])
+        view.evaluate(FLICK_JS, [x, y, 0, -40, 8, "touch" if touch else "mouse"])
         expect(status).to_have_text("💨 滑って止まりました。")
         cam.hold(600)
         page.wait_for_timeout(1200)   # it has come to rest
@@ -3396,6 +3401,72 @@ def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
         name = f"model-kitchen-{width}"
+        gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width, motion", [(390, "no-preference"), (1280, "reduce")])
+def test_model_studio_a_bag_is_struck(molecule_chromium, width, motion):
+    """🥊 A hanging bag: a quick stroke (a finger at 390, a mouse at 1280) is a blow, a quicker one a stronger one, and it swings in the 3D view and comes back to where it
+    hangs; the desk itself does not change. Where motion is reduced only the number is shown. A button strikes too, and a round counts and ends.
+    Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-bag-<width>-<UTC>.gif."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch, reduced_motion=motion) as context:
+        page = context.new_page()
+        errors = []
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#model-studio")
+        status, view, blows, timed = (page.locator("#model-" + name) for name in ("status", "view", "blows", "round"))
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        expect(page.locator("#model-gym")).to_be_hidden()
+        page.locator("#model-gym-set").click()
+        expect(status).to_contain_text("周りに人や物がないか")
+        kept = workspace_record(page)
+        cam = gif_recorder.GifCamera(page)
+        # the widest the bag's foot has been from where it hangs, over every drawing
+        page.wait_for_function("document.querySelector('#model-view').data[0].color !== undefined && document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 1")
+        foot = "el => { const d = el.data[0], n = d.z.reduce((low, z, at) => z < d.z[low] ? at : low, 0); return [d.x[n], d.y[n], d.z[n]]; }"
+        home = view.evaluate(foot)
+
+        def strike(ms):
+            view.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+            page.wait_for_timeout(200)
+            x, y = view.evaluate(SEEN_JS, [0, .4])
+            view.evaluate(FLICK_JS, [x, y, 48, 0, ms, "touch" if touch else "mouse"])
+            text = blows.inner_text()
+            assert "強さ" in text, text
+            return int(text.split("強さ")[1])
+
+        weak = strike(20)
+        far = 0
+        for _ in range(12):
+            far = max(far, math.dist(home, view.evaluate(foot)))
+            cam.snap()
+            page.wait_for_timeout(60)
+        assert (far > .05) == (motion == "no-preference"), far
+        assert workspace_record(page) == kept   # only drawn
+        strong = strike(5)
+        assert 0 < weak < strong <= 100
+        cam.hold(400)
+        if motion == "no-preference":
+            page.wait_for_function("home => { const d = document.querySelector('#model-view').data[0]; return Math.max(...d.x) < .2 && Math.max(...d.y) < .2 && Math.min(...d.x) > -.2; }", arg=home, timeout=20000)
+        timed.click()
+        expect(timed).to_have_attribute("aria-pressed", "true")
+        expect(blows).to_contain_text("のこり")
+        for n in range(1, 4):
+            page.locator("#model-punch").click()
+            expect(blows).to_contain_text(f"{n}回")
+            page.wait_for_timeout(200)
+        timed.click()
+        expect(blows).to_have_text("🏁 3回　合計 180　最大 60")
+        assert workspace_record(page) == kept
+        page.locator("#model-undo").click()
+        expect(page.locator("#model-gym")).to_be_hidden()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
+        name = f"model-bag-{width}"
         gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
         assert not errors, errors
 

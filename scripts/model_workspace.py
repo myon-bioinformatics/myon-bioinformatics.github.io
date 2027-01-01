@@ -87,7 +87,7 @@ const cloneShape = shape => ({
   k: shape.k.slice(),
 });
 
-const KINDS = ["pan", "food", "spoon"];   // 🍳 what a thing is for; only food changes, by the seconds of fire it has had
+const KINDS = ["pan", "food", "spoon", "bag"];   // 🍳 what a thing is for; only food changes, by the seconds of fire it has had
 const defaultPose = () => ({position: [0, 0, 0], rotation: [0, 0, 0], scale: 1});
 const clonePose = pose => ({
   position: [pose.position[0], pose.position[1], pose.position[2]],
@@ -290,6 +290,27 @@ const cookedPaint = obj => obj.kind !== "food" || !obj.heat ? obj.paint : obj.he
 function dishOf(state, recipes) {
   const food = inPan(state), names = food.map(o => o.label.replace(/ \d+$/, "").split(" ").at(-1));
   return food.length && food.every(o => fireStage(o.heat ?? 0) === "done") ? recipes.find(({foods}) => { const want = foods.split(" "); return want.length === new Set(names).size && want.every(one => names.includes(one)); })?.name ?? null : null;
+}
+
+// 🥊 A bag hanging HANG above its floor swings like any damped pendulum, in both directions of the floor: in closed form, so how often it is drawn changes nothing.
+const HANG = 2, SWING = {turn: Math.sqrt(9.81 / 1.5), fade: 0.6, most: 50, light: 0.05, apart: 150};
+function swingAt({angle, speed}, seconds) {   // degrees, and degrees a second
+  const {turn, fade} = SWING, c = Math.cos(turn * seconds), s = Math.sin(turn * seconds), left = Math.exp(-fade * seconds);
+  const lean = angle.map((a, n) => (speed[n] + fade * a) / turn);
+  return {angle: angle.map((a, n) => left * (a * c + lean[n] * s)), speed: angle.map((a, n) => left * (turn * (lean[n] * c - a * s) - fade * (a * c + lean[n] * s)))};
+}
+/** One blow: ``power`` 0..1 in a direction of the floor. A light touch is none; the bag never leans further than SWING.most. */
+function strike(swing, [x, y], power) {
+  const long = Math.hypot(x, y) || 1, by = Math.min(1, Math.max(0, power));
+  if (by < SWING.light) return {swing, points: 0};
+  const push = [x, y].map(n => n / long * by * SWING.most * SWING.turn), speed = swing.speed.map((v, n) => v + push[n]);
+  const reach = Math.hypot(...swing.angle, ...speed.map(v => v / SWING.turn)), fit = Math.min(1, SWING.most / reach);
+  return {swing: {angle: swing.angle.map(a => a * fit), speed: speed.map(v => v * fit)}, points: Math.round(100 * by)};
+}
+/** The bag as it hangs at that moment: its top stays where it is fastened. */
+function hangPose(pose, [x, y]) {
+  const top = HANG * pose.scale, m = rotationMatrixXYZ(y, -x, 0);
+  return {position: pose.position.map((n, a) => n + (a === 2 ? top : 0) - m[a][2] * top), rotation: [y, -x, 0], scale: pose.scale};
 }
 
 /** 💨 Flicked across the floor: speed fades in proportion to itself, so the way is speed times GLIDE_S, and a wall or what stands in the way ends it. Along a wall it goes on. */
@@ -547,7 +568,7 @@ function plainCommand(text, state, say, right) {
   if (spots.length && !/度|軸/.test(rest)) return op({type: "move", relative: false, position: obj.pose.position.map((v, axis) => spots.findLast(([at]) => at === axis)?.[1] ?? v)});
   const kind = say.find(row => row.words.split(" ").some(word => rest.includes(word)))?.op;
   if (kind === "undo" || kind === "redo" || kind === "hush") return {ok: true, op: {type: kind}};
-  if (["furnish", "cook", "fire", "stir"].includes(kind)) return {ok: true, op: {type: kind, on: !/止め|消|オフ/.test(rest)}};
+  if (["furnish", "cook", "fire", "stir", "gym", "punch"].includes(kind)) return {ok: true, op: {type: kind, on: !/止め|消|オフ/.test(rest)}};
   if (kind === "grid") return {ok: true, op: {type: kind, on: !/やめ|なし|オフ|外/.test(rest)}};
   if (kind === "swap") return {ok: true, op: {type: kind, id: id ?? state.selected, other: second?.[1].id ?? (id === state.selected ? undefined : state.selected)}};
   if (kind === "reset") return op({type: "reset_pose"});
@@ -857,6 +878,7 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         f'<div class="ui-model-ws-actions" role="group" aria-label="{esc["ws_arrange"]}">'
         f'<button type="button" class="ui-button" id="model-furnish">{esc["ws_furnish"]}</button>'
         f'<button type="button" class="ui-button" id="model-kitchen-set">{esc["ws_cook"]}</button>'
+        f'<button type="button" class="ui-button" id="model-gym-set">{esc["ws_gym"]}</button>'
         f'<button type="button" class="ui-button" id="model-here" aria-pressed="false">{esc["ws_here"]}</button>'
         f'<button type="button" class="ui-button" id="model-grid" aria-pressed="false">{esc["ws_grid"]}</button>'
         '</div>'
@@ -864,6 +886,10 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         f'<button type="button" class="ui-button" id="model-fire" aria-pressed="false">{esc["cook_fire"]}</button>'
         f'<button type="button" class="ui-button" id="model-stir">{esc["cook_stir"]}</button>'
         '<output id="model-cook" aria-live="polite"></output></div>'
+        f'<div class="ui-model-ws-actions" id="model-gym" role="group" aria-label="{esc["ws_gym"]}" hidden>'
+        f'<button type="button" class="ui-button" id="model-punch">{esc["gym_punch"]}</button>'
+        f'<button type="button" class="ui-button" id="model-round" aria-pressed="false">{esc["gym_round"]}</button>'
+        '<output id="model-blows" aria-live="polite"></output></div>'
         '<div class="ui-model-stage-wrap">'
         f'<svg id="model-stage" viewBox="-10 -10 20 20" role="group" aria-label="{esc["ws_stage_label"]}">'
         '<rect class="ui-model-stow-rim" x="-9.6" y="-9.6" width="19.2" height="19.2" rx="1.2"></rect>'
