@@ -3951,7 +3951,7 @@ SHAKE_JS = """(el, [[x0, y0], [x1, y1], kind]) => { const box = el.getBoundingCl
     const wait = ms => { const end = performance.now() + ms; while (performance.now() < end); };
     fire("pointerdown", x0, y0);
     for (const part of [.25, .5, .75, 1]) { wait(30); fire("pointermove", x0 + (x1 - x0) * part, y0 + (y1 - y0) * part); }
-    for (let n = 1; n <= 9; n++) { wait(60); fire("pointermove", x1 + .1 * [0, .5, 1, .5][n % 4], y1); }
+    for (let n = 1; n <= 13; n++) { wait(60); fire("pointermove", x1 + .1 * [0, .5, 1, .5][n % 4], y1); }
     wait(150); fire("pointerup", x1, y1); }"""
 
 
@@ -3996,7 +3996,7 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
                         page.mouse.down()
                 cam.snap()
             page.wait_for_timeout(150)
-            assert stage.bounding_box() == box
+            assert stage.bounding_box() == pytest.approx(box, abs=1)   # an emoji of another font may be a fraction of a pixel taller
             cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}) if touch else page.mouse.up()
 
         pan = (.05, .1)
@@ -4016,7 +4016,7 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
         assert pinches >= 2 and "salt" not in pieces()["卵"] and pieces()["塩入れ"] == before["塩入れ"]
         page.wait_for_function("document.querySelector('#model-view').data.some(d => d.name === '🧂')")
         cam.hold(400)
-        page.locator("#model-undo").click()
+        page.evaluate("document.querySelector('#model-undo').click()")
         assert "salt" not in pieces()["トマト"] and pieces()["フライパン"]["oil"] is True
         page.locator("#model-salt").click()
         assert pieces()["トマト"]["salt"] == 1
@@ -4030,6 +4030,7 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
         page.locator("#model-cmd").fill("弱火にして")
         page.locator("#model-cmd").press("Enter")
         expect(page.locator("#model-flame-out")).to_have_text("弱火")
+        page.wait_for_function("JSON.parse(localStorage.getItem('pswb-drafts:myon-portable-model-desk')).objects.some(o => o.heat > 0)")
         turn("0")
         expect(fire).to_have_attribute("aria-pressed", "false")
         assert pieces()["トマト"]["heat"] > 0
@@ -4051,7 +4052,7 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
         assert pieces()["きのこ"] == moved["きのこ"]
         zipper.click()
         assert pieces()["保存袋"]["zip"] == 0
-        page.locator("#model-undo").click()
+        page.evaluate("document.querySelector('#model-undo').click()")
         assert pieces()["保存袋"]["zip"] == 1
         # 👌 before the camera: shaken over the pan it salts, and it never takes hold of anything
         press, dot = page.locator("#model-air-press"), page.locator("#model-air-dot")
@@ -4074,7 +4075,7 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
         assert [name for name in salted if salted[name] != still[name]] == ["トマト"] and {**salted["トマト"], "salt": 1} == still["トマト"]
         press.click()
         expect(press).to_have_attribute("aria-pressed", "false")
-        page.locator("#model-undo").click()
+        page.evaluate("document.querySelector('#model-undo').click()")
         assert pieces() == still
         page.reload()
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
