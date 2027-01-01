@@ -320,7 +320,7 @@ def test_studio_toon_in_the_manuscript_preview_and_offline_html(request, tmp_pat
     browser = request.getfixturevalue("staged_chromium" if staged_origin else "browser")
     studio_origin = staged_origin or request.getfixturevalue("studio_origin")
     manual = SITE_READ("docs/site.md#examples")
-    example = manual.split("### 📽️ 画像とスライド\n")[1].split("````markdown\n")[1].split("\n````")[0]
+    expected_example = manual.split("### 📽️ 画像とスライド\n")[1].split("````markdown\n")[1].split("\n````")[0]
     png = "data:image/png;base64," + base64.b64encode(_rgba_png(320, 180, level=0)).decode()
     assert len(png) > 256 * 1024
     image = '''```toon
@@ -340,10 +340,37 @@ matrix:
     - [2]: 1,null
     - [2]: -2,0
 ```"""
-    draft = "\n\n".join([image.replace("SOURCE", outside), example, matrix, slide.replace("SOURCE", png), "## 末尾"])
-    with browser.new_context() as context:
+    with browser.new_context(permissions=["clipboard-read", "clipboard-write"]) as context:
         page = context.new_page()
         requests = []
+        page.on("request", lambda request: requests.append(request.url))
+        assert page.goto(studio_origin + "/tools/#examples").ok
+        expect(page.locator("#examples")).to_have_attribute("data-ui-view-ran", "", timeout=30000)
+        page.locator("#examples nav a").filter(has_text="画像とスライド").click()
+        section = page.locator('#examples details.ui-nav-section:has(> h3:text-is("📽️ 画像とスライド"))')
+        copy = section.locator("[data-example-copy]")
+        expect(copy).to_have_count(1, timeout=30000)
+        page.evaluate("navigator.clipboard.writeText('TOON COPY SENTINEL')")
+        copy.click()
+        expect(copy).to_have_text("✅")
+        example = page.evaluate("navigator.clipboard.readText()")
+        assert example == expected_example
+        assert example.count("\n---\n") == 1 and example.count("```toon\n") == 2
+        # A literal app example belongs to the catalogue, not the running tool.
+        page.locator('#examples nav a[href="#examples-maps"]').click()
+        maps = page.locator("#examples details.ui-nav-section:has(> h2#examples-maps)")
+        maps.locator("summary").filter(has_text="ページの表に足す").click()
+        literal = maps.locator("pre code").filter(has_text="app: maps")
+        expect(literal.first).to_be_visible()
+        assert "places[" in literal.first.text_content()
+        expect(page.locator("#maps")).to_be_hidden()
+        expect(page.locator("#maps")).not_to_have_attribute("data-ui-view-ran", "")
+        assert page.evaluate("uiViews.current") == "examples"
+        assert not any("coordinate-route.js" in url for url in requests)
+        page.close()
+        # Use the clipboard result, rather than the checkout literal, as the actual draft.
+        draft = "\n\n".join([image.replace("SOURCE", outside), example, matrix, slide.replace("SOURCE", png), "## 末尾"])
+        page = context.new_page()
         page.on("request", lambda request: requests.append(request.url))
         assert page.goto(studio_origin + "/tools/#better-than-word").ok
         page.locator("#rich-markdown-workspace > details > summary").click()
