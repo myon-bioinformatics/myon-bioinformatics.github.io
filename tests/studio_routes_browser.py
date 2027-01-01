@@ -2042,6 +2042,99 @@ def test_the_restore_spell_code_carries_the_site_to_another_browser(engine, play
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged QR assets")
 @pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
+def test_restore_spell_code_explicit_decimal_v2_and_legacy_qr(engine, playwright):
+    """Actual shared QR generator/reader: opt-in v2, legacy default, preview before cast, strict malformed envelope refusal."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    options = {"viewport": {"width": 390, "height": 848}, "has_touch": True}
+    if engine == "webkit":
+        options = {key: value for key, value in playwright.devices["iPhone 13"].items() if key != "default_browser_type"}
+    browser = getattr(playwright, engine).launch(**({"channel": "chromium"} if engine == "chromium" and not os.environ.get("STUDIO_CHROME") else
+                                                    {"executable_path": os.environ["STUDIO_CHROME"]} if engine == "chromium" else {}))
+    root = '.ui-chrome [data-menu="settings"] '
+    stored = "() => Object.fromEntries(Object.entries(localStorage))"
+    lang = {"ui-chrome:tools-chrome": '{"lang":"ja"}'}
+    kept = {**lang, "pswb-theme": "green", "portfolio-map-pins/1": '[{"lat":35.5,"lon":139.5,"label":"日本語"}]'}
+    mine = {**lang, "pswb-theme": "red", "another-project": "mine"}
+    contexts = []
+    try:
+        def visit(state, path="/"):
+            ctx = browser.new_context(**options)
+            contexts.append(ctx)
+            ctx.add_init_script("if(!sessionStorage.seeded){sessionStorage.seeded=1;for(const[k,v]of Object.entries(" +
+                                json.dumps(state, ensure_ascii=False) + "))localStorage.setItem(k,v)}")
+            page = ctx.new_page()
+            page.set_default_timeout(30000)
+            page.goto(origin + path)
+            page.wait_for_selector(".ui-chrome[data-js]")
+            return page
+
+        def unfold(page):
+            page.locator(root + "> summary").click()
+            page.locator(root + ".ui-chrome-spell > summary").click()
+
+        def read_photo(photo, expected):
+            target = visit(mine)
+            unfold(target)
+            before = target.evaluate(stored)
+            box = target.locator(root + "[data-spell-text]")
+            target.locator(root + "[data-spell-file]").set_input_files(
+                {"name": "spell.png", "mimeType": "image/png", "buffer": photo})
+            expect(box).to_have_value(expected)
+            expect(target.locator(root + "[data-spell-said]")).to_contain_text("→ 🔮")
+            assert target.evaluate(stored) == before
+            code = box.input_value()
+            with target.expect_navigation():
+                target.locator(root + '[data-spell="cast"]').click()
+            target.wait_for_selector(".ui-chrome[data-js]")
+            now = target.evaluate(stored)
+            assert all(now[key] == value for key, value in kept.items() if key != "ui-chrome:tools-chrome")
+            assert now["another-project"] == "mine" and "pswb-clip" not in now
+            return code
+
+        source = visit({**kept, "pswb-clip": '["private"]'})
+        unfold(source)
+        kinds = source.locator(root + "[data-spell-kinds]")
+        expect(kinds).to_have_value("64")
+        source.locator(root + '[data-spell="qr"]').click()
+        dialog = source.locator(root + "[data-spell-dialog]")
+        expect(dialog.locator("svg")).to_be_visible()
+        legacy = read_photo(dialog.locator("svg").screenshot(), re.compile(r"^[0-9]+$"))
+        source.keyboard.press("Escape")
+        expect(dialog).to_be_hidden()
+        kinds.select_option("decimal-v2")
+        source.locator(root + '[data-spell="write"]').click()
+        box = source.locator(root + "[data-spell-text]")
+        expect(box).to_have_value(re.compile(r"^v2:[1-9][0-9]*:[0-9]+$"))
+        envelope = box.input_value()
+        assert envelope.split(":")[2][:-1] == legacy
+        assert int(envelope.split(":")[1]) == len(envelope.split(":")[2])
+        source.locator(root + '[data-spell="qr"]').click()
+        expect(dialog.locator("svg")).to_be_visible()
+        read_photo(dialog.locator("svg").screenshot(), envelope)
+
+        # The same v2 QR address is recognized without preselecting v2 on the receiving browser.
+        address = visit(mine, "/#spell=" + envelope)
+        expect(address.locator(root + "[data-spell-text]")).to_have_value(envelope)
+        assert address.evaluate(stored)["pswb-theme"] == "red"
+        assert "portfolio-map-pins/1" not in address.evaluate(stored)
+        with address.expect_navigation():
+            address.locator(root + '[data-spell="cast"]').click()
+        address.wait_for_selector(".ui-chrome[data-js]")
+        assert address.evaluate(stored)["portfolio-map-pins/1"] == kept["portfolio-map-pins/1"]
+
+        at = envelope.rfind(":") + 1
+        corrupt = envelope[:at] + str((int(envelope[at]) + 1) % 10) + envelope[at + 1:]
+        for malformed in (corrupt, envelope[:-1], envelope.replace("v2:", "v2:0", 1)):
+            invalid = visit(mine, "/#spell=" + malformed)
+            expect(invalid.locator(root + "[data-spell-said]")).to_contain_text("⚠️ じゅもんが ちがいます")
+            assert invalid.evaluate(stored)["pswb-theme"] == "red"
+            assert "portfolio-map-pins/1" not in invalid.evaluate(stored)
+            assert invalid.url == origin + "/"
+    finally:
+        browser.close()
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged QR assets")
+@pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
 def test_restore_spell_code_flushes_live_song_and_opt_in_input(engine, playwright):
     """With the QR module pre-warmed, an edit and immediate export must include it, and private text needs explicit selection."""
     origin = os.environ["STUDIO_ORIGIN"]

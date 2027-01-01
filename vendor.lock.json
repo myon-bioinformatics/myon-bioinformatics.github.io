@@ -886,7 +886,7 @@
     {
       "repository": "myon-bioinformatics/TalkCompress",
       "ref": "main",
-      "commit": "12dcf55acfdf565c1351196fbf11e99a305980d4",
+      "commit": "eaeaf44027b25bcefd593a3fedd9dcc42965fb6c",
       "source": "talkcompress.py",
       "destination": "vendor/talkcompress/talkcompress.py",
       "blob_sha": "93594c9c8cb515291a80cdf5c05bb3f97304307e",
@@ -895,7 +895,7 @@
     {
       "repository": "myon-bioinformatics/TalkCompress",
       "ref": "main",
-      "commit": "12dcf55acfdf565c1351196fbf11e99a305980d4",
+      "commit": "eaeaf44027b25bcefd593a3fedd9dcc42965fb6c",
       "source": "RulePeerCodec/snapshot_delta.py",
       "destination": "vendor/talkcompress/RulePeerCodec/snapshot_delta.py",
       "blob_sha": "eefcc3f491b2151147f33abb03e9ef29677b1bf1",
@@ -904,7 +904,7 @@
     {
       "repository": "myon-bioinformatics/TalkCompress",
       "ref": "main",
-      "commit": "12dcf55acfdf565c1351196fbf11e99a305980d4",
+      "commit": "eaeaf44027b25bcefd593a3fedd9dcc42965fb6c",
       "source": "RulePeerCodec/numeric_rows.py",
       "destination": "vendor/talkcompress/RulePeerCodec/numeric_rows.py",
       "blob_sha": "77e2ee399a2f6587e126309c9195d866a26e8e56",
@@ -913,7 +913,7 @@
     {
       "repository": "myon-bioinformatics/TalkCompress",
       "ref": "main",
-      "commit": "12dcf55acfdf565c1351196fbf11e99a305980d4",
+      "commit": "eaeaf44027b25bcefd593a3fedd9dcc42965fb6c",
       "source": "RulePeerCodec/predictive_rows.py",
       "destination": "vendor/talkcompress/RulePeerCodec/predictive_rows.py",
       "blob_sha": "ef28eb18646d4a21b654a99ae36064c186e9bffb",
@@ -922,7 +922,7 @@
     {
       "repository": "myon-bioinformatics/TalkCompress",
       "ref": "main",
-      "commit": "12dcf55acfdf565c1351196fbf11e99a305980d4",
+      "commit": "eaeaf44027b25bcefd593a3fedd9dcc42965fb6c",
       "source": "RulePeerCodec/waveform.py",
       "destination": "vendor/talkcompress/RulePeerCodec/waveform.py",
       "blob_sha": "e34dcd70b483ff26943f79a077322dc14b2ea81f",
@@ -931,7 +931,7 @@
     {
       "repository": "myon-bioinformatics/TalkCompress",
       "ref": "main",
-      "commit": "12dcf55acfdf565c1351196fbf11e99a305980d4",
+      "commit": "eaeaf44027b25bcefd593a3fedd9dcc42965fb6c",
       "source": "RulePeerCodec/waveform_json.py",
       "destination": "vendor/talkcompress/RulePeerCodec/waveform_json.py",
       "blob_sha": "8d0005799df175f824169dfd3c1794e25053046f",
@@ -940,7 +940,7 @@
     {
       "repository": "myon-bioinformatics/TalkCompress",
       "ref": "main",
-      "commit": "12dcf55acfdf565c1351196fbf11e99a305980d4",
+      "commit": "eaeaf44027b25bcefd593a3fedd9dcc42965fb6c",
       "source": "shared/__init__.py",
       "destination": "vendor/talkcompress/shared/__init__.py",
       "blob_sha": "6f42b4a518741c83fc7112b3bb1c5e2e3d011561",
@@ -949,7 +949,7 @@
     {
       "repository": "myon-bioinformatics/TalkCompress",
       "ref": "main",
-      "commit": "12dcf55acfdf565c1351196fbf11e99a305980d4",
+      "commit": "eaeaf44027b25bcefd593a3fedd9dcc42965fb6c",
       "source": "LICENSE",
       "destination": "vendor/talkcompress/LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
