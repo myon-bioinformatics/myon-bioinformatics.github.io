@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html
+import json
 import re
 
 import markdown
@@ -49,6 +50,57 @@ def _compact_series_html(body):
     return frame.replace('class="dragowing-figure"', 'class="dragowing-figure compact-math-series"', 1)
 
 
+# The four rank matrices belong to an existing, lazily loaded workshop view.
+# Keep the original SVG and its shared size/print control unchanged. On a
+# narrow screen the compact SVG is the alternate of that same control.
+_RANK_MATRIX_SIZE_CSS = (
+    '#pyramid-math-replay figure[data-rank-native]>svg[data-rank-compact]{display:none}'
+    '@media screen{#pyramid-math-replay figure[data-rank-native]{container-type:inline-size}'
+    '@container (min-width:280px){'
+    '#pyramid-math-replay figure[data-rank-native]:not(:has(>.ui-figure-size>input:checked))'
+    '>svg:not([data-rank-compact]){display:none}'
+    '#pyramid-math-replay figure[data-rank-native]:not(:has(>.ui-figure-size>input:checked))'
+    '>svg[data-rank-compact]{display:block;width:min(100%,420px);height:auto;margin-inline:auto}}}'
+    '@media screen and (max-width:520px){'
+    '#pyramid-math-replay:has(>.fold-tabs>details[data-rank-topic][open])::details-content{padding-inline:0}'
+    '#pyramid-math-replay details[data-rank-topic]::details-content{padding-inline:0}'
+    '#pyramid-math-replay details[data-rank-topic]>.markdown-cards{padding-inline:0;scroll-padding-inline:0}'
+    '#pyramid-math-replay details[data-rank-topic] .markdown-card:has(>figure[data-rank-native])'
+    '{flex-basis:100%;padding-inline:4px}}'
+)
+
+
+def _rank_matrix_html(body):
+    """Project the same rank TOON through DRAW, with the original available for detail and print."""
+    from pswlib import render_market
+    draw = rich._dragowing()
+    render = render_market.fence_renderers(dragowing=draw, blocks=False, figure_spacing="narrow",
+                                           figure_display="fit")["dragowing-figure"]
+    matrix = rich._toon().parse_toon(body)["matrix"]
+    record = {"kind": "matrix", "args": matrix}
+    original = render(json.dumps(record, ensure_ascii=False, allow_nan=False))
+    # Only this generated implicit layout is eligible. Explicit author sizes
+    # (including spacing) are not replaced by a screen preset.
+    if any(key in matrix for key in ("width", "height", "font_size", "margin", "spacing")):
+        return original
+    compact_record = {**record, "args": {**matrix, "width": 280, "height": 360, "font_size": 14}}
+    try:
+        compact = render(json.dumps(compact_record, ensure_ascii=False, allow_nan=False))
+    except ValueError as error:
+        if str(error) not in ("figure dimensions leave insufficient room for data and labels",
+                              "figure dimensions leave insufficient room for automatic axis labels"):
+            raise
+        return original
+    if (not original.startswith('<figure class="dragowing-figure"')
+            or original.count("<svg ") != 1 or compact.count("<svg ") != 1
+            or not original.endswith("</svg></figure>") or not compact.endswith("</svg></figure>")):
+        return original
+    svg = compact[compact.index("<svg "):-len("</figure>")].replace("<svg ", '<svg data-rank-compact="" ', 1)
+    return (original.replace('<figure class="dragowing-figure"',
+                             '<figure class="dragowing-figure" data-rank-native=""', 1)[:-len("</figure>")]
+            + svg + "</figure>")
+
+
 def _spin(values):
     if not values or any(type(v) is not int or v not in (-1, 1) for v in values):
         raise ValueError("invalid spin state")
@@ -57,25 +109,33 @@ def _spin(values):
 
 def _section(identifier, title, help_text, source, sha, href, other_id, other_label, *, case="", note=""):
     """A fold of its own, or with ``case`` one of 推定・推移工房's library entries: a card like the topics', shown when it is picked."""
-    fragment = rich.figure_strips(rich.figure_css_once(rich.render_fragment(source, build_time={"math-limit-series": _compact_series_html})))
+    fragment = rich.figure_strips(rich.figure_css_once(rich.render_fragment(source, build_time={"math-limit-series": _compact_series_html,
+                                                                                     "math-rank-matrix": _rank_matrix_html})))
     opened, closed = (f'<details id="{identifier}" name="pyramid-replays" data-math-source-sha="{sha}"><summary>{html.escape(title)}</summary>', "</details>") if not case else (
         f'<article id="{identifier}" class="ui-card" data-math-source-sha="{sha}" data-library-of="simulation-case" data-library-case="{case}" hidden>'
         f'<h2>{html.escape(title)}</h2><p class="pocket-note">{html.escape(note)}</p>', "</article>")
     if not case:      # 🏷️ its topics side by side as labels, one open at a time (rich.fold_tabs_css, as the row it stands in)
         before, *topics = re.split(r"<h3[^>]*>(.*?)</h3>", fragment, flags=re.S)
+        def topic(at, title, body):
+            # Reclaim the two existing fold paddings only for a topic made up
+            # entirely of implicit rank matrices. An authored layout in the
+            # same topic keeps the old card geometry.
+            compact = body.count('data-rank-native=""')
+            rank = ' data-rank-topic=""' if compact and compact == body.count('<figure class="dragowing-figure"') else ""
+            return f'<details name="{identifier}-topic"{"" if at else " open"}{rank}><summary>{title}</summary>{body}</details>'
         fragment = before + '<div class="fold-tabs">' + "".join(
-            f'<details name="{identifier}-topic"{"" if at else " open"}><summary>{title}</summary>{body}</details>'
-            for at, (title, body) in enumerate(zip(topics[::2], topics[1::2]))) + "</div>"
+            topic(at, title, body) for at, (title, body) in enumerate(zip(topics[::2], topics[1::2]))) + "</div>"
     # 📱 The fixed-size DRAW SVG shrinks as a whole, not as a clipped
     # viewport. The scrub's reading strip keeps its own horizontal control.
     fit = ("#pyramid-math-replay .dragowing-figure{min-width:0;max-width:100%;margin-inline:0}"
            "#pyramid-math-replay .dw-plot{min-width:0;max-width:100%}"
            "#pyramid-math-replay .dw-plot>svg{width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important}"
            "#pyramid-math-replay .compact-math-series .dw-plot{width:min(100%,560px)}") if not case else ""
+    rank_css = _RANK_MATRIX_SIZE_CSS if 'data-rank-native=""' in fragment else ""
     return (f'{opened}<p>{html.escape(help_text)}</p>'
             f'<p><a href="#{other_id}">{html.escape(other_label)}</a> · '
             f'<a href="{html.escape(href, quote=True)}">📄 元の記録</a></p>'
-            f'<style>{rich.notation_css(fragment, markdown)}{fit}</style>{fragment}{closed}')
+            f'<style>{rich.notation_css(fragment, markdown)}{fit}{rank_css}</style>{fragment}{closed}')
 
 
 def algorithm_replay(words):
@@ -97,8 +157,9 @@ def algorithm_replay(words):
     color_range = [min(scale_values), max(scale_values)]
 
     def matrix_figure(values, title):
-        return rich.toon_fence("matrix", {"title": title, "x": columns, "y": labels,
-                                          "z": values, "color_range": color_range})
+        source = rich.toon_fence("matrix", {"title": title, "x": columns, "y": labels,
+                                           "z": values, "color_range": color_range})
+        return source.replace("```toon", "```math-rank-matrix", 1)
     matrices = [f"**{words['math_matrix_source']}**\n\n" + matrix_figure(matrix["source"], words["math_matrix_source"])]
     for row in matrix["rows"]:
         title = words["math_rank"].format(rank=row["requested_rank"])

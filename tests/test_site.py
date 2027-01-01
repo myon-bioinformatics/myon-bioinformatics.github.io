@@ -2299,7 +2299,9 @@ def test_math_replay_and_ising_share_the_verified_aoi_original():
                       + len(original["ising"]["metropolis"]["rows"]))
     assert math.count('class="markdown-card"') == expected_cards == 77
     assert phys.count('class="markdown-card"') == len(original["ising"]["metropolis"]["rows"]) == 32
-    assert math.count("<svg") == 8 and phys.count("<svg") == 4
+    assert math.count('data-rank-native=""') == math.count('data-rank-compact=""') == 4
+    assert math.count('data-rank-topic=""') == 1 and math.count('viewBox="0 0 280 360"') == 4
+    assert math.count("<svg") - math.count('<svg data-rank-compact=""') == 8 and phys.count("<svg") == 4
     assert "許容値を超過" in math and "元の行列" in math and "極限の証明ではありません" in math
     limit = original["limit"]
     assert limit["natural_log_reference"] == 1 and len(limit["rows"]) == 10
@@ -2319,6 +2321,43 @@ def test_math_replay_and_ising_share_the_verified_aoi_original():
     for token in ("受理", "棄却", "ΔE", "J"):
         assert token in math
     assert 'id="pyramid-sort-wave-demo"' in math_panel and 'id="simulation-case"' in physical_panel
+
+
+def test_rank_matrix_native_preview_keeps_exact_original_and_authored_sizes():
+    from scripts.math_replay import _rank_matrix_html, read_record
+    from scripts.cli_support import rich_markdown as rich
+    from pswlib import render_market
+    data, _, _ = read_record()
+    recorded = data["matrix"]
+    values = recorded["source"]
+    axes = dict(x=[str(i+1) for i in range(len(values[0]))],
+                y=[str(i+1) for i in range(len(values))])
+    scale = [min(v for row in values for v in row), max(v for row in values for v in row)]
+    draw = rich._dragowing()
+    render = render_market.fence_renderers(dragowing=draw, blocks=False, figure_spacing="narrow",
+                                           figure_display="fit")["dragowing-figure"]
+    for title, rows in [("元の行列", values)] + [
+            (f"ランク {row['requested_rank']}", row["approximation"]) for row in recorded["rows"]]:
+        args = dict(title=title, **axes, z=rows, color_range=scale)
+        body = rich._toon().dump_toon({"matrix": args})
+        original = render(json.dumps(dict(kind="matrix", args=args), ensure_ascii=False))
+        shown = _rank_matrix_html(body)
+        # Only one additional compact SVG, and the shared control and exact
+        # original SVG remain in the markup for native detail and printing.
+        restored = re.sub(r'<svg data-rank-compact="" .*?</svg>', "", shown, flags=re.S)
+        assert restored.replace(' data-rank-native=""', "") == original
+        assert shown.count('data-rank-compact=""') == shown.count('class="ui-figure-size"') == 1
+        plain = draw.figure_fence_spec(json.dumps(dict(kind="matrix", args=args), ensure_ascii=False), spacing="narrow")
+        compact = draw.figure_fence_spec(json.dumps(dict(kind="matrix", args={**args,
+            "width": 280, "height": 360, "font_size": 14}), ensure_ascii=False), spacing="narrow")
+        assert plain["data"] == compact["data"]
+        for display in (dict(width=500, height=420, font_size=16), dict(spacing="wide")):
+            authored = {**args, **display}
+            assert _rank_matrix_html(rich._toon().dump_toon({"matrix": authored})) == render(
+                json.dumps(dict(kind="matrix", args=authored), ensure_ascii=False))
+    long_title = {**args, "title": "長い日本語のタイトル"*4}
+    assert _rank_matrix_html(rich._toon().dump_toon({"matrix": long_title})) == render(
+        json.dumps(dict(kind="matrix", args=long_title), ensure_ascii=False))
 
 
 def test_tetris_board_panel_replays_the_vendored_ffss_trace():
