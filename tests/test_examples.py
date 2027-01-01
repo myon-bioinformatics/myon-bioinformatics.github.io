@@ -1797,6 +1797,43 @@ def test_model_examples_are_accepted_or_refused_by_the_editor() -> None:
     assert len({sum((p - q) ** 2 for p, q in zip(a, b)) for at, a in enumerate(corners) for b in corners[:at]}) == 1
 
 
+@needs_node
+def test_model_bell_profile_and_workspace_capability() -> None:
+    data = rich_markdown.app_data(rich_markdown.read(model_studio.SOURCE), "model-studio")["bell"]
+    shape = model_studio.bell_mesh(data["profile"], data["around"])
+    assert len(shape["x"]) == len(data["profile"]) * data["around"]
+    points, faces = list(zip(shape["x"], shape["y"], shape["z"])), list(zip(shape["i"], shape["j"], shape["k"]))
+    edges = [(face[n], face[(n+1)%3]) for face in faces for n in range(3)]
+    assert len(set(edges)) == len(edges) and {(b,a) for a,b in edges} == set(edges)
+    assert sum(a[0]*(b[1]*c[2]-b[2]*c[1])-a[1]*(b[0]*c[2]-b[2]*c[0])+a[2]*(b[0]*c[1]-b[1]*c[0])
+               for a,b,c in (tuple(points[n] for n in face) for face in faces)) > 0
+    assert 0 < sum(x["volume"] for x in data["partials"]) <= .2
+    assert all(20 <= x["frequency_hz"] <= 10000 and 0 < x["duration_s"] <= 1 and x["volume"] > 0 for x in data["partials"])
+    with pytest.raises(ValueError):
+        model_studio.bell_mesh([{"r":1,"z":0}]*3,16)
+    script=model_studio.WORKSPACE_JS+r"""
+const main=shape=>{
+ const valid=obj=>JSON.stringify(obj)===JSON.stringify(shape);
+ let w=createWorkspace(shape), added=applyWorkspaceOp(w,{type:"add_tool",label:"鈴",kind:"bell",shape});
+ if(!added.ok)throw Error("bell add");w=added.state;const id=w.selected;
+ const invalid=applyWorkspaceOp(w,{type:"add_tool",label:"bad",kind:"unknown",shape}).ok;
+ const mixed=applyWorkspaceOp(w,{type:"add_tool",label:"bad",kind:"bell",dial:"12",shape}).ok;
+ w=applyWorkspaceOp(w,{type:"add_copy"}).state;const copied=w.objects.at(-1).kind;
+ w=applyWorkspaceOp(w,{type:"stow",id}).state;const stowed=w.objects.find(o=>o.id===id).kind;
+ w=applyWorkspaceOp(w,{type:"recall",id}).state;const recalled=w.objects.find(o=>o.id===id).kind;
+ w=applyWorkspaceOp(w,{type:"undo"}).state;const undone=w.objects.find(o=>o.id===id).stowed;
+ w=applyWorkspaceOp(w,{type:"redo"}).state;const redone=w.objects.find(o=>o.id===id).kind;
+ const saved=serializeWorkspace(w),bad=structuredClone(saved);bad.objects.at(-1).kind="unknown";
+ return {saved,copied,stowed,recalled,undone,redone,invalid,mixed,good:validateWorkspaceData(saved,valid),
+    bad:validateWorkspaceData(bad,valid),hydrated:hydrateWorkspace(saved).objects.at(-1).kind}
+}
+"""
+    result=node(script,shape)
+    assert all(result[key]=="bell" for key in ("copied","stowed","recalled","redone","hydrated"))
+    assert result["undone"] and result["good"] and not any(result[k] for k in ("invalid","mixed","bad"))
+    assert TOON.parse_toon(TOON.dump_toon(result["saved"]))==result["saved"]
+    assert all("bellArmed" not in row and "audio" not in row and "motion" not in row for row in result["saved"]["objects"])
+
 def test_model_hair_examples_are_made_and_their_keys_explained() -> None:
     *good, bad = [TOON.parse_toon(entry["write"])["hair"] for entry in example_entries("model-studio", "毛束の表")]
     counts = [int(n) for n in re.findall(r"、(\d+)束です", example_section("model-studio", gathered=True))]

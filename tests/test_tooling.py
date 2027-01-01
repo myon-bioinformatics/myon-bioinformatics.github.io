@@ -802,10 +802,11 @@ def test_molecule_spin_never_queues_a_frame_before_the_last_is_drawn():
     if not shutil.which("node"):
         pytest.skip("node is not installed")
     start = assets.MOLECULE_SCRIPT.index("let turning = 0;")
-    script = assets.MOLECULE_SCRIPT[start:assets.MOLECULE_SCRIPT.index('$("png")', start)]
-    done = subprocess.run(["node", "-e", r"""
-const assert = require("node:assert/strict");
-let press, spinning = false, frame = null, seen = true, busy = false, turned = [], open = 0;
+    script = assets.MOLECULE_SCRIPT[start:assets.MOLECULE_SCRIPT.index("// Hand tracking changes", start)]
+    done = subprocess.run(["node", "--input-type=module", "-e", r"""
+import assert from "node:assert/strict";
+let press, spinning = false, frame = null, seen = true, busy = false, turned = [], open = 0, airStops = 0;
+const stopAir = () => { airStops++; };
 const requestAnimationFrame = fn => { frame = fn; return 7; };
 const cancelAnimationFrame = id => { assert.equal(id, 7); frame = null; };
 const gl = {TIMEOUT_EXPIRED: 1, SYNC_GPU_COMMANDS_COMPLETE: 2, clientWaitSync: () => busy ? 1 : 0, flush() {},
@@ -815,6 +816,7 @@ const view = {checkVisibility: () => seen}, $ = () => ({addEventListener: (_, fn
 """ + script + r"""
 const at = ms => frame(ms);
 press(); at(0); at(100);
+assert.equal(airStops, 1);
 assert.deepEqual(turned, [0, 4]);                                     // 40 degrees a second
 busy = true; at(200); at(300); at(400);
 assert.deepEqual(turned, [0, 4]); assert.equal(open, 1);              // the last frame is still being drawn
@@ -824,7 +826,7 @@ seen = false; at(700); at(800); seen = true; at(900);
 assert.deepEqual(turned, [0, 4, 20, 4]); assert.equal(open, 1);
 gl.fenceSync = undefined; at(1000); at(1100);                         // WebGL 1 has no fence
 assert.equal(turned.length, 6); assert.equal(open, 0);
-press(); assert.equal(frame, null); assert.equal(spinning, false);
+press(); assert.equal(frame, null); assert.equal(spinning, false); assert.equal(airStops, 1);
 """], capture_output=True, text=True, timeout=10)
     assert done.returncode == 0, done.stderr
 
