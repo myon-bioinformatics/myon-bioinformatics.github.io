@@ -1942,6 +1942,41 @@ def test_judgment_toon_examples_have_the_record_the_page_writes() -> None:
                                                              for row in record["research"]["results"]} == {"found", "empty", "unavailable"}
 
 
+@needs_node
+def test_judgment_pdf_pages_fail_one_by_one_and_keep_their_text() -> None:
+    # 📄 A page that cannot be drawn (a damaged embedded image, say) keeps its text layer and is
+    # marked unread; the pages around it still prepare. A document that cannot be opened, or has
+    # no pages, stops the whole preparation instead.
+    stub = ("export const GlobalWorkerOptions={};"
+            "export const getDocument=()=>({promise:Promise.resolve({numPages:4,getPage:async n=>{"
+            "if(n===4)throw new Error('page');"
+            "return{getTextContent:async()=>{if(n===3)throw new Error('text');"
+            "return{items:[{str:'P'+n,hasEOL:true}]}},"
+            "getViewport:()=>({width:100,height:50}),"
+            "render:()=>({promise:n===2?Promise.reject(new Error('decode')):Promise.resolve(),cancel(){}})}}})});")
+    broken = ("export const GlobalWorkerOptions={};"
+              "export const getDocument=()=>({promise:Promise.reject(new Error('broken'))});")
+    empty = ("export const GlobalWorkerOptions={};"
+             "export const getDocument=()=>({promise:Promise.resolve({numPages:0,getPage:async()=>{throw new Error('page')}})});")
+
+    def prepare(runtime: str) -> object:
+        script = ("const cfg={pdf:{runtime:'data:text/javascript,'+encodeURIComponent(" + json.dumps(runtime) + "),worker:'w'}};"
+                  "let pdfWork=null;const releasePdf=async()=>{};"
+                  "const document={createElement:()=>({width:0,height:0,getContext:()=>({}),toBlob:cb=>cb({png:true})})};"
+                  + cut(search_tool.SEARCH_JS, "const layerText", "const readImage")
+                  + "const main=async()=>{try{const pages=await preparePdf({arrayBuffer:async()=>new ArrayBuffer(1)},()=>true);"
+                    "return pages.map(page=>({...page,image:Boolean(page.image)}))}catch(error){return String(error.message)}}")
+        return node(script, None)
+
+    assert prepare(stub) == [
+        {"page": 1, "textLayer": "P1", "image": True, "width": 100, "height": 50, "failure": None},
+        {"page": 2, "textLayer": "P2", "image": False, "width": 100, "height": 50, "failure": "render"},
+        {"page": 3, "textLayer": "", "image": True, "width": 100, "height": 50, "failure": "text"},
+        {"page": 4, "textLayer": "", "image": False, "width": None, "height": None, "failure": "page"},
+    ]
+    assert prepare(broken) == "broken" and prepare(empty) == "pdf: no pages"
+
+
 def test_judgment_judge_example_fits_its_page() -> None:
     given, = [TOON.parse_toon(entry["write"]) for entry in example_entries("judgment", "判定の2文")]
     page = rich_markdown.read(search_tool.MANUSCRIPT)
