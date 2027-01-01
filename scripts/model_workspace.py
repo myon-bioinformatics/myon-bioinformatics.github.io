@@ -670,6 +670,13 @@ function roomSight(first, right) {
   };
 }
 
+/** 🎚️ A place that trembles less. ``steady`` 0 follows at once; nearer 0.9 a small movement (under a twentieth of the picture) counts less the smaller it is, a large one in full. */
+function calmPlace(last, now, steady) {
+  if (!last) return now;
+  const follow = Math.max(1 - steady, Math.min(1, Math.hypot(now.x - last.x, now.y - last.y) / 0.05));
+  return {...now, x: last.x + (now.x - last.x) * follow, y: last.y + (now.y - last.y) * follow};
+}
+
 function serializeWorkspace(state) {
   return {
     schema: WORKSPACE_SCHEMA,

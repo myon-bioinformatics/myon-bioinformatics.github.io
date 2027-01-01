@@ -3821,10 +3821,26 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         expect(press).to_have_text("✋ 手をかざして動かす")
         expect(dot).to_be_hidden()
         assert page.evaluate("air.tracks.every(track => track.readyState === 'ended')")
+        # 🎚️ the reader's own fit: a hand has further to go while it is looked at, and the camera on the back, which is no mirror, is another press
+        page.evaluate("palm = null")
+        press.click()
+        expect(press).to_have_text("🔴 手を見ています（押すと止まる）")
+        reach, side = page.locator("#model-air-reach"), page.locator("#model-air-side")
+        reach.evaluate("el => { el.value = 1; el.dispatchEvent(new Event('input', {bubbles: true})); }")
+        hand([.9, .5])
+        box, mark = view.bounding_box(), dot.bounding_box()
+        assert mark["x"] + mark["width"] / 2 - box["x"] == pytest.approx((.4 * .7 + .5) * box["width"], abs=4)
+        side.evaluate("el => { el.value = 'environment'; el.dispatchEvent(new Event('input', {bubbles: true})); }")
+        expect(press).to_have_attribute("aria-pressed", "false")
+        assert page.evaluate("air.tracks.every(track => track.readyState === 'ended')") and page.evaluate("air.asked.length") == 2
         press.click()   # again, and away from the studio: it stops by itself
         expect(press).to_have_text("🔴 手を見ています（押すと止まる）")
+        assert page.evaluate("air.asked.at(-1).video.facingMode") == {"ideal": "environment"}
+        hand([.9, .5])
+        mark = page.locator(".ui-model-air-dot:not([hidden])").bounding_box()
+        assert mark["x"] + mark["width"] / 2 - box["x"] == pytest.approx((.5 - .4 * .7) * box["width"], abs=4)
         page.evaluate("location.hash = 'home'")
-        page.wait_for_function("air.tracks.length === 2 && air.tracks.every(track => track.readyState === 'ended')")
+        page.wait_for_function("air.tracks.length === 3 && air.tracks.every(track => track.readyState === 'ended')")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1") and not errors, errors
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
         name = f"model-air-{width}"

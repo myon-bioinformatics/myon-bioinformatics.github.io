@@ -2080,6 +2080,23 @@ const square=at.slice(0,2).every(v=>Math.abs(v/step-Math.round(v/step))<.01);if(
     assert got["words"] == [{"type": "furnish"}] * 2 + [{"type": "grid", "on": True}, {"type": "grid", "on": False}]
 
 
+def test_a_trembling_hand_is_calmed_and_a_moving_one_is_not_held_back():
+    """🎚️ Trembling of a chance size shrinks as ``steady`` grows, a movement of a twentieth of the picture or more arrives at once, and nothing ever passes the hand."""
+    import random
+    seed = random.Random(20270103)
+    cases = [{"steady": seed.uniform(0, .9), "size": seed.uniform(1, 9) * 10 ** -seed.randint(3, 5), "noise": [[seed.uniform(-1, 1), seed.uniform(-1, 1)] for _ in range(200)],
+              "far": [seed.uniform(.04, .5), seed.uniform(.04, .5)]} for _ in range(100)]
+    shrunk, late, passed = workspace_answers("""let shrunk=true,late=0,passed=0;
+      for(const {steady,size,noise,far} of value){
+        const spread=steady=>{let at=null,sum=0;for(const [x,y] of noise){const now={x:.5+x*size,y:.5+y*size};const next=calmPlace(at,now,steady);
+          if(at)passed=Math.max(passed,Math.hypot(next.x-at.x,next.y-at.y)-Math.hypot(now.x-at.x,now.y-at.y));at=next;sum+=(at.x-.5)**2+(at.y-.5)**2}return Math.sqrt(sum/noise.length)};
+        const plain=spread(0),calm=spread(steady);shrunk&&=calm<=plain*(1+1e-9)&&(steady<.3||size>.005||calm<plain*.95);
+        const to={x:.5+far[0],y:.5+far[1]},got=calmPlace({x:.5,y:.5},to,steady);late=Math.max(late,Math.hypot(got.x-to.x,got.y-to.y));
+      }
+      console.log(JSON.stringify([shrunk,late,passed]));""", cases)
+    assert shrunk and late < 1e-12 and passed < 1e-12
+
+
 def test_every_word_the_studio_offers_is_understood():
     """📨 The box's suggestions and the examples say things the workspace knows."""
     from scripts import model_studio as model

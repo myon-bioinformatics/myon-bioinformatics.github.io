@@ -30,6 +30,9 @@ CSS = """
 #model-view:not([data-state]){touch-action:none}
 #model-view[data-leaving]{opacity:.6}
 [data-ui-design-region=preview]:has(.ui-model-air-dot){position:relative}
+#model-air-tune{flex:1 1 100%;min-width:0}
+#model-air-tune label{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;min-height:44px}
+#model-air-tune :is(input,select){flex:1 1 10rem;min-width:0;max-width:20rem}
 #model-air[data-on]{top:72px;bottom:136px}
 .ui-model-air-dot{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;box-sizing:border-box;border:4px solid var(--ui-accent,#c2410c);border-radius:50%;pointer-events:none;z-index:2}
 .ui-model-air-dot[data-holding]{background:var(--ui-accent,#c2410c);scale:.7}
@@ -928,23 +931,29 @@ function showAir(state) {
   airPress.textContent = words["air_" + (on ? state : "start")];
   airOut.textContent = words["air_" + {live: "how", unavailable: "unavailable", failed: "failed"}[state]] ?? "";
 }
+// 🎚️ The reader's own fit, kept with the page's other fields: how much of the picture reaches the edges, how much trembling is taken out, and which camera looks.
+const airTune = Object.fromEntries(["reach", "steady", "side"].map(key => [key, $("air-" + key)])), airCalm = airDots.map(() => null);
 const airAt = p => {   // the middle of the picture reaches every edge, so no arm has to
-  const {width, height} = view.getBoundingClientRect(), wide = n => (n - .5) / .7 + .5;
+  const {width, height} = view.getBoundingClientRect(), wide = n => (n - .5) / airTune.reach.value + .5;
   return {x: wide(p.x) * width, y: wide(p.y) * height};
 };
-const airCamera = handCamera({
-  root: airBar, view: "model-studio", tracker: airDots.map(() => trackedHand(boundHand.hand, {project: airAt, joins: true})),
+const airHands = airDots.map((_, n) => trackedHand(boundHand.hand, {project: p => airAt(airCalm[n] ?? p), joins: true}));
+const airCameras = Object.fromEntries([["user", true], ["environment", false]].map(([side, mirror]) => [side, handCamera({   // the one that faces the person is a mirror, the one on the back is not
+  root: airBar, view: "model-studio", mirror, tracker: airHands,
   detect: (picture, at) => finder.detectForVideo(picture, at),
   seen(p, n) {
     const airDot = airDots[n];
     airDot.hidden = !p;
+    airCalm[n] = p && calmPlace(airCalm[n], p, Number(airTune.steady.value));
     if (!p) return;
-    const {x, y} = airAt(p);
+    const {x, y} = airAt(airCalm[n]);
     airDot.style.left = view.offsetLeft + Math.min(view.clientWidth, Math.max(0, x)) + "px"; airDot.style.top = view.offsetTop + Math.min(view.clientHeight, Math.max(0, y)) + "px";
     airDot.toggleAttribute("data-holding", p.holding);
   },
   changed: showAir,
-});
+})]));
+let airCamera = airCameras.user;
+airTune.side.addEventListener("input", () => { if (airWanted) { airCamera.stop(); showAir("idle"); } });   // the other camera is another press, and its own permission
 async function findHands() {
   const at = name => new URL("./vendor/hand-landmarker/" + name, import.meta.url).href, {HandLandmarker} = await import("./vendor/hand-landmarker/vision_bundle.mjs");
   return HandLandmarker.createFromOptions({wasmLoaderPath: at("vision_wasm_internal.js"), wasmBinaryPath: at("vision_wasm_internal.wasm")},
@@ -954,7 +963,7 @@ airPress.addEventListener("click", async () => {
   if (airWanted) { airCamera.stop(); return showAir("idle"); }
   airWanted = true; showAir("loading");
   try { finder ??= await findHands(); } catch { if (airWanted) showAir("failed"); return; }
-  if (airWanted && !await airCamera.start() && airWanted) showAir("unavailable");
+  if (airWanted && !await (airCamera = airCameras[airTune.side.value]).start() && airWanted) showAir("unavailable");
 });
 for (const name of ["ui-view-loading", "ui-chrome-view"]) document.addEventListener(name, () => { if (airWanted && (!airBar.isConnected || airBar.closest("[hidden]"))) { airCamera.stop(); showAir("idle"); } });   // also while it is still loading
 showAir("idle");
@@ -1151,7 +1160,12 @@ def model_panel(ui):
         '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}">'
         '<div id="model-view" data-state="pending" role="img" aria-label="{preview}">{ready}</div>'
     ).format_map(values) + voice_bar_html(words) + """<div id="model-air" class="ui-model-voice" role="group" aria-label="{air_start}">
-<button type="button" class="ui-button" id="model-air-press" aria-pressed="false"></button><output id="model-air-out" aria-live="polite"></output><small>{air_note}</small></div>
+<button type="button" class="ui-button" id="model-air-press" aria-pressed="false"></button><output id="model-air-out" aria-live="polite"></output><small>{air_note}</small>
+<details id="model-air-tune"><summary>{air_tune}</summary>
+<label>{air_reach} <input type="range" id="model-air-reach" min="0.4" max="1" step="0.05" value="0.7" data-ui-draft="portfolio-hand-reach"></label>
+<label>{air_steady} <input type="range" id="model-air-steady" min="0" max="0.9" step="0.1" value="0.5" data-ui-draft="portfolio-hand-steady"></label>
+<label>{air_side} <select class="ui-input" id="model-air-side" data-ui-draft="portfolio-hand-side"><option value="user">{air_front}</option><option value="environment">{air_back}</option></select></label>
+<small>{air_tune_note}</small></details></div>
 <span id="model-air-dot" class="ui-model-air-dot" aria-hidden="true" hidden></span><span id="model-air-dot-2" class="ui-model-air-dot" aria-hidden="true" hidden></span>
 """.format_map(values) + """<div class="ui-model-ar-bar">
 <button type="button" class="ui-button" id="model-room"></button>
