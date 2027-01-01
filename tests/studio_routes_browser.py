@@ -2908,15 +2908,23 @@ def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chrom
         assert source.input_value() == shape
         workspace_op(events, turned, "hand", "rotate")
         # 💬 words and hands move the one state
-        was = middle(0)
         tell("ｘ＝１ ｙ＝０")
         expect(status).to_contain_text("移動しました")
-        assert middle(0)[:2] == [1, 0]
-        workspace_op(events, workspace_record(page)["objects"][0], "text", "move")
+        absolute = middle(0)
+        assert absolute[:2] == [1, 0]
+        before_relative = workspace_record(page)["objects"][0]
+        workspace_op(events, before_relative, "text", "move")
         tell("右に1")
         page.wait_for_timeout(200)
-        assert middle(0) != was
-        workspace_op(events, workspace_record(page)["objects"][0], "text", "move")
+        after_relative = workspace_record(page)["objects"][0]
+        assert after_relative["id"] == before_relative["id"]
+        # Screen-right depends on the camera; one horizontal unit must move
+        # both the persisted pose and the rendered solid from the last command.
+        delta = tuple(b - a for a, b in zip(before_relative["pose"]["position"],
+                                            after_relative["pose"]["position"], strict=True))
+        assert delta in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0))
+        assert middle(0) == [round(v + d, 3) for v, d in zip(absolute, delta, strict=True)]
+        workspace_op(events, after_relative, "text", "move")
         tell("回転 0 0 15")
         expect(status).to_have_text("✅ 回転しました（原形の座標はそのまま）。")
         rotated=workspace_record(page)["objects"][0]
