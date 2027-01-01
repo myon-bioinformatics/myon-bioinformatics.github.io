@@ -3,7 +3,7 @@
 Separates four responsibilities:
 1. Local object shape (immutable ``mesh3d`` coordinates).
 2. Workspace state (pose, stowed/recall preservation, undo history, single source of truth).
-3. Input adapters (a hand on the 3D view through PSWB ``hand.js``, pointer drag on the floor pad, PSWB ``dial_html`` knobs and ``rotary_dial_html``,
+3. Input adapters (a hand on the 3D view and, as a view from above, on the floor pad through PSWB ``hand.js``, PSWB ``dial_html`` knobs and ``rotary_dial_html``,
    text/voice-precursor commands). A hand is a ray into the workspace (``pickObject`` / ``followRay``), on the page's 3D view and in a real room (``roomFrame`` / ``roomSight``) alike.
 4. Presentation (SVG floor pad, stowed tray, Plotly ``mesh3d`` host in ``scripts/model_studio.py``).
 
@@ -73,6 +73,8 @@ WORKSPACE_CSS = """
 WORKSPACE_JS = r"""
 const WORKSPACE_SCHEMA = "model-workspace/1";
 const WORKSPACE_MAX_OBJECTS = 6;
+const WORKSPACE_MAX_ROOM_OBJECTS = 16;
+const maxObjects = state => state.room ? WORKSPACE_MAX_ROOM_OBJECTS : WORKSPACE_MAX_OBJECTS;
 const WORKSPACE_MAX_HISTORY = 40;
 const WORKSPACE_POS_LIMIT = 50;
 const WORKSPACE_FLOOR_HALF = 7;
@@ -93,8 +95,15 @@ const clonePose = pose => ({
   rotation: [pose.rotation[0], pose.rotation[1], pose.rotation[2]],
   scale: pose.scale,
 });
-// A virtual tool carries its declared capability, never a sound or gesture session.
-const carried = obj => obj.kind === "bell" ? {kind:"bell"} : obj.dial ? {dial: obj.dial, value: obj.value ?? ""} : {};
+// A virtual tool retains its declared capability, never a sound or gesture session. Furniture retains its colour.
+const carried = obj => ({...(obj.kind === "bell" ? {kind:"bell"} : obj.dial ? {dial:obj.dial,value:obj.value ?? ""} : {}), ...obj.paint ? {paint:obj.paint} : {}});
+// 🏠 What belongs to the whole floor: walls ``half`` a side away from its middle, in ``unit``, and 🧩 whether what is put down settles on the squares.
+const floorOf = state => ({...state.room ? {room: {half: state.room.half, unit: state.room.unit}} : {}, ...state.grid ? {grid: true} : {}});
+const floorHalf = state => state.room?.half ?? WORKSPACE_FLOOR_HALF;
+const validRoom = room => room && !Array.isArray(room) && typeof room === "object" &&
+  Object.keys(room).length === 2 && Number.isFinite(room.half) && room.half >= 0.5 &&
+  room.half <= WORKSPACE_POS_LIMIT && ["mm", "cm", "m"].includes(room.unit);
+const gridStep = state => roundNum(floorHalf(state) / 14);
 const enters = (dial, value) => typeof value === "string" && value.length <= 40 && [...value].every(symbol => dial.includes(symbol));
 const normZero = v => v === 0 ? 0 : v;
 const clampNum = (v, lo, hi) => normZero(Math.min(hi, Math.max(lo, v)));
@@ -204,6 +213,7 @@ function snapshotWorkspace(state) {
   return {
     selected: state.selected,
     nextId: state.nextId,
+    ...floorOf(state),
     objects: state.objects.map(obj => ({
       id: obj.id,
       label: obj.label,
@@ -223,7 +233,85 @@ function pushHistory(state) {
 
 const findObj = (state, id) => state.objects.find(o => o.id === (id ?? state.selected));
 
-function applyWorkspaceOp(state, op, {recordHistory = true} = {}) {
+const TOUCH = 0.001;   // closer than positions are rounded: touching, not in each other
+const overlap = (a, b) => a.every(([low, high], axis) => low < b[axis][1] - TOUCH && b[axis][0] < high - TOUCH);
+const standing = (state, but) => state.objects.filter(o => !o.stowed && o.id !== but).map(o => boxOf(applyPoseToMesh(o.shape, o.pose)));
+
+/** Room poses stay inside their authored walls and do not interpenetrate.
+ * The existing AABB/TOUCH convention is conservative, not a new mesh collision engine. */
+function validRoomLayout(state) {
+  const {half} = state.room, active = standing(state);
+  const all = state.objects.map(obj => boxOf(applyPoseToMesh(obj.shape, obj.pose)));
+  return all.every(box => box.slice(0, 2).every(([lo, hi]) => lo >= -half - TOUCH && hi <= half + TOUCH) &&
+    box[2][0] >= -TOUCH) && active.every((box, i) => active.slice(i + 1).every(other => !overlap(box, other)));
+}
+function keepInside(state) {
+  for (const obj of state.objects) if (!obj.stowed) {
+    const box = boxOf(applyPoseToMesh(obj.shape, obj.pose)), {half} = state.room;
+    // Reject a shape that cannot fit. Never silently shrink or penetrate the walls.
+    if (box.slice(0, 2).some(([lo, hi]) => hi - lo > 2 * half + TOUCH)) return false;
+    const by = [0, 1].map(a => Math.max(0, -half - box[a][0]) + Math.min(0, half - box[a][1]));
+    obj.pose.position = [...by, Math.max(0, -box[2][0])].map((n, a) => roundNum(obj.pose.position[a] + n));
+  }
+  return true;
+}
+
+/** The free place nearest to where the object stands, in steps of the squares; where there is none it stays. */
+function freeSpot(state, obj) {
+  const box = boxOf(applyPoseToMesh(obj.shape, obj.pose)), others = standing(state, obj.id), {half} = state.room, step = gridStep(state), steps = [];
+  for (let a = -28; a <= 28; a++) for (let b = -28; b <= 28; b++) steps.push([a * step, b * step]);
+  const go = steps.sort((a, b) => Math.hypot(...a) - Math.hypot(...b)).find(go => {
+    const moved = box.map(([low, high], a) => [low + (go[a] ?? 0), high + (go[a] ?? 0)]);
+    return [0, 1].every(a => moved[a][0] >= -half - 1e-6 && moved[a][1] <= half + 1e-6) && !others.some(other => overlap(moved, other));
+  }) ?? [0, 0];
+  return obj.pose.position.map((n, a) => roundNum(n + (go[a] ?? 0)));
+}
+
+/** 💨 Flicked across the floor: speed fades in proportion to itself, so the way is speed times GLIDE_S, and a wall or what stands in the way ends it. Along a wall it goes on. */
+const GLIDE_S = 0.15;
+function slideTo(state, id, speed) {
+  const obj = findObj(state, id), box = boxOf(applyPoseToMesh(obj.shape, obj.pose)), {half} = state.room;
+  const go = [0, 1].map(a => clampNum(speed[a] * GLIDE_S, Math.min(0, -half - box[a][0]), Math.max(0, half - box[a][1])));
+  let part = 1, wall = null;
+  for (const other of standing(state, id)) {
+    if (!(box[2][0] < other[2][1] - TOUCH && other[2][0] < box[2][1] - TOUCH)) continue;   // above or below it
+    const gaps = [0, 1].map(a => [other[a][0] - box[a][1], other[a][1] - box[a][0]]), spans = gaps.map(([near, far], a) =>
+      go[a] ? [(near + TOUCH) / go[a], (far - TOUCH) / go[a]].sort((x, y) => x - y) : near < -TOUCH && far > TOUCH ? [-Infinity, Infinity] : [Infinity, -Infinity]);
+    const axis = spans[0][0] > spans[1][0] ? 0 : 1, enter = spans[axis][0];
+    if (enter >= 0 && enter < part && enter < Math.min(spans[0][1], spans[1][1])) { part = enter; wall = [axis, gaps[axis][go[axis] > 0 ? 0 : 1]]; }
+  }
+  return obj.pose.position.map((n, a) => roundNum(n + (wall?.[0] === a ? wall[1] : (go[a] ?? 0) * part)));   // against it, neither in it nor short of it
+}
+
+/** A grid fit after a flick is optional: never extend the intended displacement or jump over a neighbour. */
+function settleFlick(state, id, origin, speed) {
+  if (!state.grid) return state;
+  const fitted = applyWorkspaceOp(state, {type: "fit", id}, {recordHistory: false});
+  if (!fitted.ok) return state;
+  const from = findObj(state, id).pose.position, to = findObj(fitted.state, id).pose.position;
+  if ([0, 1].some(a => Math.abs(to[a] - origin[a]) > Math.abs(speed[a] * GLIDE_S) + TOUCH ||
+      (to[a] - origin[a]) * Math.sign(speed[a]) < -TOUCH)) return state;
+  const reached = slideTo(state, id, [0, 1].map(a => (to[a] - from[a]) / GLIDE_S));
+  if (reached.some((n, a) => Math.abs(n - to[a]) > TOUCH)) return state;
+  return fitted.state;
+}
+
+/** Every operation, by hand, word or voice. ``rest``: what is put down settles on the squares, when they are on. In a room it ends within the walls. */
+function applyWorkspaceOp(state, op, options) {
+  const got = operate(state, op, options);
+  if (!got.ok) return got;
+  const room = got.state.room, check = room && !["undo", "redo", "select"].includes(op.type);
+  const refuseRoom = () => ({ok: false, state, errorKey: "room_space"});
+  // Direct movement meets a wall; an exchange must preserve the two exact positions.
+  if (check && (op.type !== "swap" && !keepInside(got.state) || !validRoomLayout(got.state))) return refuseRoom();
+  if (op.rest && got.state.grid) {
+    const fit = operate(got.state, {type: "fit", id: op.id}, {recordHistory: false});
+    if (fit.ok && (!room || validRoomLayout(fit.state))) got.state = fit.state;
+  }
+  return got;
+}
+
+function operate(state, op, {recordHistory = true} = {}) {
   if (!state || !op || typeof op.type !== "string") return {ok: false, state, errorKey: "bad_op"};
   if (op.type === "undo") {
     if (!state.history.length) return {ok: false, state, errorKey: "no_undo"};
@@ -232,6 +320,7 @@ function applyWorkspaceOp(state, op, {recordHistory = true} = {}) {
       schema: WORKSPACE_SCHEMA,
       selected: snap.selected,
       nextId: snap.nextId,
+      ...floorOf(snap),
       objects: snap.objects,
       history: state.history.slice(0, -1),
       future: [...(state.future ?? []), snapshotWorkspace(state)],
@@ -241,7 +330,7 @@ function applyWorkspaceOp(state, op, {recordHistory = true} = {}) {
   if (op.type === "redo") {   // any other operation leaves ``future`` behind
     const snap = state.future?.at(-1);
     if (!snap) return {ok: false, state, errorKey: "no_redo"};
-    const next = {schema: WORKSPACE_SCHEMA, selected: snap.selected, nextId: snap.nextId, objects: snap.objects, history: pushHistory(state), future: state.future.slice(0, -1)};
+    const next = {schema: WORKSPACE_SCHEMA, selected: snap.selected, nextId: snap.nextId, ...floorOf(snap), objects: snap.objects, history: pushHistory(state), future: state.future.slice(0, -1)};
     return {ok: true, state: next, messageKey: "redone", detail: {}};
   }
   if (op.type === "select") {
@@ -252,29 +341,62 @@ function applyWorkspaceOp(state, op, {recordHistory = true} = {}) {
 
   const base = snapshotWorkspace(state);
   const history = recordHistory ? pushHistory(state) : state.history;
-  const next = {schema: WORKSPACE_SCHEMA, selected: base.selected, nextId: base.nextId, objects: base.objects, history};
+  const next = {schema: WORKSPACE_SCHEMA, selected: base.selected, nextId: base.nextId, ...floorOf(base), objects: base.objects, history};
   const target = () => findObj(next, op.id);
 
+  if (op.type === "furnish") {   // 🏠 a room with its furniture in place of what stood there; ↩️ brings that back
+    if (!validRoom(op.room) || !Array.isArray(op.pieces) || !op.pieces.length || op.pieces.length > WORKSPACE_MAX_ROOM_OBJECTS) return {ok: false, state, errorKey: "room_space"};
+    next.room = {half: op.room.half, unit: op.room.unit};
+    next.objects = op.pieces.map(({name, paint, mesh, x, y, turn}, n) => ({id: `obj-${next.nextId + n}`, label: name, shape: cloneShape(mesh), pose: {position: [x, y, 0], rotation: [0, 0, turn], scale: 1}, stowed: false, paint}));
+    next.nextId += op.pieces.length;
+    next.selected = next.objects[0].id;
+    return {ok: true, state: next, messageKey: "furnished", detail: {count: op.pieces.length}};
+  }
+  if (op.type === "grid") {
+    if (op.on) next.grid = true; else delete next.grid;
+    return {ok: true, state: next, messageKey: op.on ? "grid_on" : "grid_off", detail: {}};
+  }
+  if (op.type === "swap") {   // 🔀 the two change places; each keeps its direction, size and height
+    const one = target(), other = op.other && findObj(next, op.other);
+    if (!one || !other || one === other || one.stowed || other.stowed) return {ok: false, state, errorKey: "swap_two"};
+    const [a, b] = [one, other].map(obj => obj.pose.position);
+    one.pose.position = [b[0], b[1], a[2]]; other.pose.position = [a[0], a[1], b[2]];
+    return {ok: true, state: next, messageKey: "swapped", detail: {ids: [one.id, other.id]}};
+  }
+  if (op.type === "fit") {   // 🧩 onto the nearest square and the nearest 15°
+    const obj = target(), step = gridStep(next);
+    if (!obj) return {ok: false, state, errorKey: "not_found"};
+    const others = standing(next, obj.id), was = clonePose(obj.pose), from = was.position, limit = next.room?.half ?? Infinity;
+    const free = () => { const box = boxOf(applyPoseToMesh(obj.shape, obj.pose)); return !others.some(other => overlap(box, other)) && box.slice(0, 2).every(([low, high]) => low >= -limit - TOUCH && high <= limit + TOUCH); };
+    const stood = free(), squares = [-1, 0, 1].flatMap(a => [-1, 0, 1].map(b => [(Math.round(from[0] / step) + a) * step, (Math.round(from[1] / step) + b) * step]))
+      .sort((a, b) => Math.hypot(a[0] - from[0], a[1] - from[1]) - Math.hypot(b[0] - from[0], b[1] - from[1]));
+    const put = ([x, y]) => { obj.pose.position = [roundNum(x), roundNum(y), from[2]]; return free(); };
+    obj.pose.rotation = [was.rotation[0], was.rotation[1], wrapDeg(Math.round(was.rotation[2] / 15) * 15)];
+    if (!stood || !squares.some(put)) obj.pose = was;   // an unavailable square never moves an object into its neighbour
+    return {ok: true, state: next, messageKey: "moved", detail: {id: obj.id}};
+  }
   if (op.type === "add_copy") {
-    if (next.objects.length >= WORKSPACE_MAX_OBJECTS) return {ok: false, state, errorKey: "too_many_objects"};
+    if (next.objects.length >= maxObjects(next)) return {ok: false, state, errorKey: "too_many_objects"};
     const src = target() ?? next.objects[0];
     const id = `obj-${next.nextId}`;
-    const label = src.dial || src.kind ? `${src.label.replace(/ \d+$/, "")} ${next.nextId}` : `物体 ${next.nextId}`;
+    const label = src.dial || src.paint || src.kind ? `${src.label.replace(/ \d+$/, "")} ${next.nextId}` : `物体 ${next.nextId}`;
     next.nextId += 1;
     const pose = clonePose(src.pose);
     pose.position[0] = clampNum(roundNum(pose.position[0] + 2.5), -WORKSPACE_POS_LIMIT, WORKSPACE_POS_LIMIT);
-    next.objects.push({id, label, shape: cloneShape(src.shape), pose, stowed: false, ...carried({dial: src.dial, kind: src.kind})});
+    next.objects.push({id, label, shape: cloneShape(src.shape), pose, stowed: false, ...carried({dial: src.dial, paint: src.paint, kind: src.kind})});
+    if (next.room) { const made = next.objects.at(-1); made.pose = clonePose(src.pose); made.pose.position = freeSpot(next, made); }
     next.selected = id;
     return {ok: true, state: next, messageKey: "copied", detail: {id, label}};
   }
   if (op.type === "add_tool") {   // to the right of what stands there
     if (op.kind !== undefined && (op.kind !== "bell" || op.dial !== undefined)) return {ok:false,state,errorKey:"bad_op"};
-    if (next.objects.length >= WORKSPACE_MAX_OBJECTS) return {ok: false, state, errorKey: "too_many_objects"};
+    if (next.objects.length >= maxObjects(next)) return {ok: false, state, errorKey: "too_many_objects"};
     const id = `obj-${next.nextId}`, label = next.objects.some(o => o.label === op.label) ? `${op.label} ${next.nextId}` : op.label, [low] = boxOf(op.shape)[0];
     const edge = Math.max(...next.objects.filter(o => !o.stowed).map(o => boxOf(applyPoseToMesh(o.shape, o.pose))[0][1])), pose = defaultPose();
     if (Number.isFinite(edge)) pose.position[0] = clampNum(roundNum(edge - low * 1.5), -WORKSPACE_POS_LIMIT, WORKSPACE_POS_LIMIT);
     next.nextId += 1;
     next.objects.push({id, label, shape: cloneShape(op.shape), pose, stowed: false, ...carried(op)});
+    if (next.room) { const made = next.objects.at(-1); made.pose = {...defaultPose(), scale: 0.1}; made.pose.position = freeSpot(next, made); }   // a tool two units wide is a hand's breadth in a room
     next.selected = id;
     return {ok: true, state: next, messageKey: "tool_added", detail: {id, label}};
   }
@@ -402,13 +524,18 @@ const spokenNumbers = text => text.replace(/[〇一二三四五六七八九十�
  * right on the screen. An object named in the text is the one meant, else the selected one. */
 function plainCommand(text, state, say, right) {
   let rest = spokenNumbers(text.toLowerCase().replace(/\s+/g, ""));
-  const named = [...state.objects].map(obj => [normalizeCmdText(obj.label).toLowerCase().replace(/[^\p{L}\p{N}-]/gu, ""), obj]).sort((a, b) => b[0].length - a[0].length).find(([label]) => rest.includes(label));
+  const labels = [...state.objects].map(obj => [normalizeCmdText(obj.label).toLowerCase().replace(/[^\p{L}\p{N}-]/gu, ""), obj]).sort((a, b) => b[0].length - a[0].length);
+  const named = labels.find(([label]) => rest.includes(label));
   if (named) rest = rest.replaceAll(named[0], "");
+  const second = named && labels.find(([label]) => rest.includes(label));
   const obj = named?.[1] ?? findObj(state), id = named?.[1].id, all = /全部|全て|すべて|みんな/.test(rest), numbers = (rest.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number), [n] = numbers;
   const spots = [...rest.matchAll(/([xyz])(?:=|:|は|を)?(-?\d+(?:\.\d+)?)/g)].map(m => ["xyz".indexOf(m[1]), +m[2]]), op = more => ({ok: true, op: {...more, ...id ? {id} : {}}});
   if (spots.length && !/度|軸/.test(rest)) return op({type: "move", relative: false, position: obj.pose.position.map((v, axis) => spots.findLast(([at]) => at === axis)?.[1] ?? v)});
   const kind = say.find(row => row.words.split(" ").some(word => rest.includes(word)))?.op;
   if (kind === "undo" || kind === "redo" || kind === "hush") return {ok: true, op: {type: kind}};
+  if (kind === "furnish") return {ok: true, op: {type: kind}};
+  if (kind === "grid") return {ok: true, op: {type: kind, on: !/やめ|なし|オフ|外/.test(rest)}};
+  if (kind === "swap") return {ok: true, op: {type: kind, id: id ?? state.selected, other: second?.[1].id ?? (id === state.selected ? undefined : state.selected)}};
   if (kind === "reset") return op({type: "reset_pose"});
   if (kind === "recall") return op({type: id ? "recall" : "recall_all"});
   if (kind === "stow") return op({type: all ? "stow_all" : "stow"});
@@ -503,6 +630,7 @@ const boxOf = mesh => [mesh.x, mesh.y, mesh.z].map(axis => [axis.reduce((a, b) =
 
 /** The part of space the 3D view shows: a square around the first shape's middle, three of the widest shape across, larger only when something stands further out. */
 function viewRoom(state) {
+  if (state.room) return {mid: [0, 0, 0], side: state.room.half / .45, low: 0, high: Math.max(state.room.half, ...standing(state).map(box => box[2][1]))};
   const [[ax, bx], [ay, by], [low]] = boxOf(state.objects[0].shape), mid = [(ax + bx) / 2, (ay + by) / 2, low];
   const wide = Math.max(...state.objects.map(obj => Math.max(...boxOf(obj.shape).map(([a, b]) => b - a))), 1e-6);
   const shown = state.objects.filter(obj => !obj.stowed).map(obj => boxOf(applyPoseToMesh(obj.shape, obj.pose)));
@@ -553,7 +681,7 @@ function followRay(state, {id, at}, {from, way}, first) {
   const go = at.map((n, a) => from[a] + way[a] * t - n);
   if (!flat) go[2] = Math.max(go[2], space.low - box[2][0]);
   const off = [0, 1].map(a => Math.abs((box[a][0] + box[a][1]) / 2 + go[a] - space.mid[a]));
-  return {position: go.map((n, a) => obj.pose.position[a] + n), leaving: Math.max(...off) > 0.45 * space.side};
+  return {position: go.map((n, a) => obj.pose.position[a] + n), leaving: Math.max(...off) > (state.room ? 0.9 : 0.45) * space.side};   // 🧱 a wall holds what is only pushed against it
 }
 
 /** 🕶️ The workspace standing in a real room: an XR session's metres and upright y. ``at`` is the point of a surface the middle of the floor stands on, ``heading``
@@ -583,6 +711,7 @@ function serializeWorkspace(state) {
   return {
     schema: WORKSPACE_SCHEMA,
     selected: state.selected,
+    ...floorOf(state),
     objects: state.objects.map(obj => ({
       id: obj.id,
       label: obj.label,
@@ -596,7 +725,9 @@ function serializeWorkspace(state) {
 
 function validateWorkspaceData(data, isValidMeshObj) {
   if (!data || typeof data !== "object" || data.schema !== WORKSPACE_SCHEMA) return false;
-  if (!Array.isArray(data.objects) || data.objects.length < 1 || data.objects.length > WORKSPACE_MAX_OBJECTS) return false;
+  if (!Array.isArray(data.objects) || data.objects.length < 1 || data.objects.length > maxObjects(data)) return false;
+  if (Object.hasOwn(data, "room") && !validRoom(data.room)) return false;
+  if (Object.hasOwn(data, "grid") && data.grid !== true) return false;
   const ids = new Set();
   for (const obj of data.objects) {
     if (!obj || typeof obj !== "object") return false;
@@ -606,6 +737,7 @@ function validateWorkspaceData(data, isValidMeshObj) {
     if (!isValidMeshObj(obj.shape)) return false;
     if (Object.hasOwn(obj,"kind") && (obj.kind !== "bell" || Object.hasOwn(obj,"dial") || Object.hasOwn(obj,"value"))) return false;
     if ((Object.hasOwn(obj, "dial") || Object.hasOwn(obj, "value")) && !(typeof obj.dial === "string" && obj.dial.length >= 2 && obj.dial.length <= 12 && enters(obj.dial, obj.value))) return false;
+    if (Object.hasOwn(obj, "paint") && !(typeof obj.paint === "string" && /^#[0-9a-f]{6}$/i.test(obj.paint))) return false;
     const pose = obj.pose;
     if (!pose || typeof pose !== "object") return false;
     if (!Array.isArray(pose.position) || pose.position.length !== 3 || !pose.position.every(Number.isFinite)) return false;
@@ -613,7 +745,7 @@ function validateWorkspaceData(data, isValidMeshObj) {
     if (!Number.isFinite(pose.scale) || pose.scale < 0.1 || pose.scale > 10) return false;
     ids.add(obj.id);
   }
-  return typeof data.selected === "string" && ids.has(data.selected);
+  return typeof data.selected === "string" && ids.has(data.selected) && (!data.room || validRoomLayout(data));
 }
 
 function hydrateWorkspace(data) {
@@ -626,6 +758,7 @@ function hydrateWorkspace(data) {
     schema: WORKSPACE_SCHEMA,
     selected: data.selected,
     nextId: Math.max(maxNum + 1, data.objects.length + 1),
+    ...floorOf(data),
     objects: data.objects.map(obj => ({
       id: obj.id,
       label: obj.label,
@@ -705,6 +838,11 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         f'<button type="button" class="ui-button" id="model-redo" disabled>{esc["ws_redo"]}</button>'
         f'<button type="button" class="ui-button" id="model-reset-pose">{esc["ws_reset"]}</button>{carriers}'
         '</div>' + bell +
+        f'<div class="ui-model-ws-actions" role="group" aria-label="{esc["ws_arrange"]}">'
+        f'<button type="button" class="ui-button" id="model-furnish">{esc["ws_furnish"]}</button>'
+        f'<button type="button" class="ui-button" id="model-here" aria-pressed="false">{esc["ws_here"]}</button>'
+        f'<button type="button" class="ui-button" id="model-grid" aria-pressed="false">{esc["ws_grid"]}</button>'
+        '</div>'
         '<div class="ui-model-stage-wrap">'
         f'<svg id="model-stage" viewBox="-10 -10 20 20" role="group" aria-label="{esc["ws_stage_label"]}">'
         '<rect class="ui-model-stow-rim" x="-9.6" y="-9.6" width="19.2" height="19.2" rx="1.2"></rect>'
