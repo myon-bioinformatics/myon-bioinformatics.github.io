@@ -313,8 +313,12 @@ def _imported(page, action, file, *, chooser_trace=None):
     chooser.set_files(file)
 
 
-def test_studio_toon_in_the_manuscript_preview_and_offline_html(browser, studio_origin, tmp_path):
+def test_studio_toon_in_the_manuscript_preview_and_offline_html(request, tmp_path):
     """The draft 🗃️ 例の工房 gives, a PNG, and a refused image. Only the editor needs Pyodide."""
+    # In the Pages lane inspect the actual staged artifact, not a second local build.
+    staged_origin = os.environ.get("STUDIO_ORIGIN")
+    browser = request.getfixturevalue("staged_chromium" if staged_origin else "browser")
+    studio_origin = staged_origin or request.getfixturevalue("studio_origin")
     manual = SITE_READ("docs/site.md#examples")
     example = manual.split("### 📽️ 画像とスライド\n")[1].split("````markdown\n")[1].split("\n````")[0]
     png = "data:image/png;base64," + base64.b64encode(_rgba_png(320, 180, level=0)).decode()
@@ -5878,7 +5882,10 @@ def test_virtual_toys_group_uses_existing_quiz_and_preserves_old_routes(staged_c
         assert not errors, errors
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
-@pytest.mark.parametrize("width,theme", [(390, "modern"), (1280, "github-like")])
+@pytest.mark.parametrize("width,theme", [
+    (390, "modern"), (320, "terminal"), (320, "github-like"),
+    (1280, "terminal"), (1280, "github-like"),
+])
 def test_switching_tools_audits_all_workshops(molecule_chromium, request, width, theme):
     """#442: one pass over every current workshop, with BTK's active-view audit.
 
@@ -5905,8 +5912,12 @@ def test_switching_tools_audits_all_workshops(molecule_chromium, request, width,
         expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
         settings.locator(":scope > summary").click()
         names = page.locator("body > section[data-ui-view]").evaluate_all("nodes=>nodes.map(n=>n.id).filter(id=>id!=='home')")
-        from scripts.front_page import portal_tools
+        from scripts.front_page import PORTAL, portal_tools
         assert len(names) == len(set(names)) and set(names) == {tool["id"] for tool in portal_tools()}, names
+        home_links = page.locator("#home a[href^='#']").evaluate_all("nodes=>nodes.map(n=>n.getAttribute('href'))")
+        expected_links = [card["links"][0][1].rsplit("#", 1)[-1] for card in PORTAL]
+        assert home_links == ["#" + name for name in expected_links], home_links
+        assert len(expected_links) == len(set(expected_links)) and set(expected_links) <= set(names), expected_links
         for name in names:
             row = {"view": name, "width": width, "theme": theme, "ok": False}
             start_errors = len(errors)
