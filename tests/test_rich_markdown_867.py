@@ -115,3 +115,34 @@ def test_module_loads_package_dir_and_registers_submodule_imports(tmp_path, monk
         sys.modules.pop("tmp_pkg_867.sub", None)
         sys.modules.pop("tmp_pkg_867", None)
 
+
+
+def test_long_workshop_introduction_has_one_exact_source_and_explicit_topics():
+    import re
+
+    def intro(tool):
+        page = RICH.read("docs/site.md#" + tool).partition("\n")[2]
+        fence, = RICH._app_fences(page, re.escape(tool))
+        source = page[:fence.start()].strip()
+        full = RICH.render_fragment(source, build_time={}).strip()
+        return source, full, RICH.app_intro_topics(source, full, tool)
+
+    source, full, compact = intro("round-face-studio")
+    assert len(source) == 246
+    selected = re.findall(r'data-source-sentence="(\d+)" data-intro-topic="([^"]+)"', compact)
+    assert selected == [("1", "できること"), ("2", "使い方"), ("4", "反映・保存")]
+    sentences = re.findall(r'<span class="app-intro-sentence"[^>]*>(.*?)</span>', compact)
+    assert len(sentences) == 7 and "<p>" + "".join(sentences) + "</p>" == full
+    assert '<code>face</code>' in sentences[2]
+    assert "保存されません" in sentences[5]
+    assert 'aria-controls="round-face-studio-intro-source"' in compact
+    assert 'id="round-face-studio-intro-source"' in compact
+    for tool in ("rotation-studio", "pdf-studio"):
+        short, original, shown = intro(tool)
+        assert len(short) < 110 and shown == original
+    for other in (source.replace("。", "。\n\n", 1), "English text. " * 25, source.replace("顔", "[顔](#face)", 1),
+                  "これは説明です。" * 20):
+        fragment = RICH.render_fragment(other, build_time={}).strip()
+        assert RICH.app_intro_topics(other, fragment, "probe") == fragment
+    assert RICH.app_intro_topics(source, full.replace("丸顔", "別の顔", 1), "probe") != compact
+    assert RICH.app_intro_topics(source, full.replace("丸顔", "別の顔", 1), "probe") == full.replace("丸顔", "別の顔", 1)
