@@ -1574,7 +1574,7 @@ def examples_html(value):
     return row + mark(given)   # 📍 the last mark is the one the fences below it go by
 
 
-def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes=False):
+def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes=False, figure_display="fit"):
     """Use the same small provider composition in the build and editor room."""
     from pswlib import render_market as market
 
@@ -1611,7 +1611,7 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
     kinds = {"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": _reviewed_equation, "calculation": calculation, "song": song, "examples": examples_html, "readings": _readings_table, **_studio_renderers(md, _studio_html)}
     composed.update(market.fence_renderers(
         markdown=md, toon=_toon_codec(), ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks,
-        kinds=kinds, moods=_emoji_for, units=is_unit, unit_si=unit_si, figure_spacing="narrow",
+        kinds=kinds, moods=_emoji_for, units=is_unit, unit_si=unit_si, figure_spacing="narrow", figure_display=figure_display,
     ))
     return composed
 
@@ -2171,13 +2171,15 @@ def figure_strips(fragment):
 
 
 def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bool = False,
-                    drawn: dict | None = None, heading_ids: bool = False, blocks: bool = True, ffss_all_axes=False) -> str:
+                    drawn: dict | None = None, heading_ids: bool = False, blocks: bool = True, ffss_all_axes=False,
+                    figure_display="fit") -> str:
     """Render Markdown with the existing fence owners, optionally recording output for the live editor."""
     import ascii_artist as aa
     import markdown as md
 
     extras = summoned() if build_time is None else build_time
-    renderers = extras | _fence_renderers(md, ascii_artist=aa, dragowing=_dragowing(), blocks=blocks, ffss_all_axes=ffss_all_axes)
+    renderers = extras | _fence_renderers(md, ascii_artist=aa, dragowing=_dragowing(), blocks=blocks,
+                                         ffss_all_axes=ffss_all_axes, figure_display=figure_display)
     toon = renderers["toon"]
 
     def published_toon(body):
@@ -3745,7 +3747,7 @@ def panel(ui):
     picker = library_picker(ui, [(page_key(path), label) for path, label in entries], id="rich-markdown-case",
                             selected=page_key(SOURCE), library=library)
     drawn_html = "".join(fragments.values())
-    shared_css = market.fragment_css(drawn_html, ascii_artist=aa) + notation_css(drawn_html, md, typed=True)
+    shared_css = market.fragment_css(drawn_html, ascii_artist=aa, figure_display="fit") + notation_css(drawn_html, md, typed=True)
     # A new table may be typed into a document before any selected preset has one.
     if market.table_scroll_css() not in shared_css:
         shared_css += market.table_scroll_css()
@@ -4755,7 +4757,9 @@ ESTIMATE_TRANSITION_CSS = (
 
 def estimate_transition_html(source, ui):
     from pswlib import parts as psw_parts, render_market as market
-    fragment = market.scroll_markdown_tables(render_fragment(source, build_time={}, ffss_all_axes=True))
+    # This authored row has one shared, native-width scroll region, not a size control per figure.
+    fragment = market.scroll_markdown_tables(render_fragment(source, build_time={}, ffss_all_axes=True,
+                                                            figure_display="native"))
     figures = re.compile(r'(?:' + _NATIVE_DRAW_FIGURE_START + r'.*?</figure>\s*)+', re.S)
     fragment, chart_regions = figures.subn(
         lambda match: psw_parts.scroll_html(match[0], label="図（横送り）", kind="row"), fragment)

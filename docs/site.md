@@ -11376,7 +11376,7 @@ panel:
 | └ `active` の1件 | `id`・`kind`（`hard`・`typical`）・`unit`・`source`・`lower`・`upper`（ない側は `null`）・`lower_closed`・`upper_closed`（`false` の端は白抜き） | |
 | └ `candidates` の1件 | `value`（数か、`lower`・`upper`・`lower_closed`・`upper_closed` の幅）・`status`（`rejected`・`outside_reference`・`not_excluded`・`undetermined`・`conflict`）・`violated_hard`・`outside_typical` | |
 | └ `skipped` の1件 | `id`・`reason` | |
-| `spatial` | | `anchors`（512 まで）、`elements`（256 まで。この2つのどちらかは要る）、`dims`（2）、`title`、`x_title`、`y_title`、`z_title`、`show_anchors`（`true`）、`anchor_labels`（`true`）、`margin`（余白 px）、`timeline`、`aspect`（立体だけ。箱の辺の比 `x`・`y`・`z`、省くとデータの実寸比）、`legend_orientation`（凡例の並び `h`・`v`） |
+| `spatial` | | `anchors`（512 まで）、`elements`（256 まで。この2つのどちらかは要る）、`dims`（2）、`title`、`x_title`、`y_title`、`z_title`、`show_anchors`（`true`）、`anchor_labels`（`true`）、`margin`（余白 px）、`timeline`、`aspect`（立体だけ。箱の辺の比 `x`・`y`・`z`、省くとデータの実寸比）、`legend_orientation`（凡例の並び `h`・`v`）、`width`・`height`（平面だけ。描画前の原寸 240〜4096 px）、`font_size`（平面だけ。原寸の文字 8〜48 px）、`spacing`（`narrow`・`normal`・`wide`） |
 | └ `elements` の1件 | `type` と、`line`・`polyline`（2点以上）・`polygon`（3点以上）・`bezier`（2〜16点）は `points`、`circle`・`ellipse`（平面だけ）は `center`・`rx` | `name`、`color`（`#RRGGBB`）、`dash`（`solid`）、`width`（2 px）、`fill`（平面の `polygon` だけ `true`。平面だけ）、`fillcolor`、`opacity`（0.35）、`closed`（`line`・`polyline`・`bezier`）、`steps`（`bezier` は 24、2〜256。`circle`・`ellipse` は 48、8〜256）、`ry`（省くと `rx`） |
 | └ 点の書き方 | 座標の並び、`anchors` の名前、または `anchor`（名前）と省ける `offset`（ずらす量） | |
 :::
@@ -19243,6 +19243,7 @@ words:
     reset: さいしょから
   _図:
     plan: うえから見たちず
+    plan_detail: 🔍 おおきく見る（よこへうごかす）
     poses: 🖼️ しせいと五感
     original: 📄 もとのデータ
 ```
@@ -23770,6 +23771,7 @@ words:
   ready: 計算・図の更新完了
   original: 📄 場面のデータ
   plan: 🗺️ 会場の見取図
+  plan_detail: 🔍 図を原寸で拡大（横へ移動）
   poses: 🖼️ 姿勢と五感の模式図
 ```
 
