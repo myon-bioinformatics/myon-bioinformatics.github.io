@@ -20603,6 +20603,30 @@ words:
   board_ready: ✅ 盤面を更新しました。
   board_occupied: 駒があります。交換・置換を明示的に選んでください。
   board_error: 盤面を変更できませんでした。元の配置は維持しています。
+  card_title: 🃏 色と数字のカード遊び
+  card_note: 2人で端末を交代し、色または数字が一致する札を1枚出します。引くと次の手番です。特殊カードや得点はありません。交代時は手札を隠し、見せるを押してから選んでください。手札やゲームは自動保存しません。
+  card_hand: 自分の手札
+  card_new: 新しいゲーム
+  card_reveal: 手札を見せる
+  card_hide: 手札を隠す
+  card_discard: 選んだ札を出す
+  card_draw: 1枚引く
+  card_pass: 手番を渡す
+  card_cancel: 選択を取消
+  card_color_red: 赤
+  card_color_blue: 青
+  card_color_green: 緑
+  card_color_amber: 琥珀色
+  card_not_started: まだゲームを始めていません。
+  card_top_label: "場の札：{card}"
+  card_counts: "1人目 {first} 枚、2人目 {second} 枚、山札 {draw} 枚"
+  card_playing: "{player}人目の手番"
+  card_handoff: "{player}人目へ端末を渡してください。手札は隠れています。"
+  card_won: "{player}人目の手札がなくなりました。終了です。"
+  card_blocked: 出せる札も引ける札もありません。終了です。
+  card_pending: ⏳ カードを処理中…
+  card_ready: ✅ カードを更新しました。
+  card_error: カードを変更できませんでした。元の状態は維持しています。
   preview: 立体プレビュー
   source: メッシュ TOON / JSON
   apply: ▶️ プレビュー更新
