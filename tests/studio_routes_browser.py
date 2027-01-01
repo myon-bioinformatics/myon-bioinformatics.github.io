@@ -969,6 +969,148 @@ def test_studio_has_one_tools_destination(browser, studio_origin, mobile, route)
         page.context.close()
 
 
+@pytest.mark.parametrize("width", [320, 390, 1280])
+@pytest.mark.parametrize("theme", ["terminal", "github-like"])
+def test_long_workshop_intro_discloses_one_source(staged_chromium, request, width, theme):
+    """The actual face panel keeps three topics, the explicit caveat, full source and one real reader."""
+    from pswlib.assets import asset_text
+    from pswlib.chrome import READ_ALOUD_JS
+    from scripts.cli_support import rich_markdown as rich
+
+    def function(source, name, end):
+        first = source.index("export function " + name)
+        return source[first:source.index(end, first)].replace("export function", "function", 1)
+
+    reader = function(READ_ALOUD_JS, "readAloudBlocks", "// One preference")
+    exporter = function(asset_text("chrome.js"), "pageMarkdown", "/** Native field hints")
+    read = "(el)=>{" + reader + ";return readAloudBlocks(el).map(row=>row.text)}"
+    export = "(el)=>{" + exporter + ";return pageMarkdown(el)}"
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}, has_touch=width < 500) as context:
+        page = context.new_page()
+        # Only the device audio boundary is stubbed; the deployed PSWB reader, DOM,
+        # sentence traversal, navigation, operation bar and highlights stay real.
+        page.add_init_script(r"""
+        const state=window.voiceFixture={spoken:[],stops:0,paused:false,active:null};
+        const synth=new EventTarget(),voice={voiceURI:'fixture-ja',name:'Device Japanese',lang:'ja-JP',localService:true};
+        synth.getVoices=()=>[voice];
+        Object.defineProperty(synth,'paused',{get:()=>state.paused});
+        synth.speak=utter=>{
+          if(!utter.voice?.localService)throw Error('not a device voice');
+          if(!utter.text)return;
+          state.spoken.push(utter.text);state.active=utter;queueMicrotask(()=>utter.onstart?.());
+        };
+        synth.cancel=()=>{state.stops++;state.active=null;state.paused=false};
+        synth.pause=()=>{state.paused=true};synth.resume=()=>{state.paused=false};
+        Object.defineProperty(window,'speechSynthesis',{value:synth,configurable:true});
+        Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class{constructor(text){this.text=text}},configurable:true});
+        """)
+        assert page.goto(origin + "/tools/#round-face-studio").ok
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        settings.locator(":scope > summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        settings.locator("[data-ui-read-voice]").select_option("fixture-ja")
+        settings.locator(":scope > summary").click()
+        article = page.locator("#round-face-studio-panel .tool-manuscript[data-at=top]>article")
+        para = article.locator(".app-intro-topics>p")
+        toggle = article.locator("details>summary")
+        expect(toggle).to_be_visible()
+        before_markup = article.evaluate("el=>el.innerHTML")
+        full = para.text_content()
+        sentences = re.findall(r".*?。", full)
+        assert len(sentences) == 7
+        assert article.evaluate(read) == [sentences[i] for i in (0, 1, 3, 5)]
+        export_compact = article.evaluate(export)
+        face = page.locator("#round-face-studio-panel [data-face-preview]")
+        compact_height, compact_face = article.bounding_box()["height"], face.bounding_box()["y"]
+        # Compare the same real app with the former, unmodified original paragraph.
+        source = rich.read("docs/site.md#round-face-studio").partition("\n")[2]
+        source = source[:rich._app_fences(source, "round-face-studio")[0].start()].strip()
+        original = rich.render_fragment(source, build_time={}).strip()
+        article.evaluate("(el,html)=>el.innerHTML=html", original)
+        old_height, old_face = article.bounding_box()["height"], face.bounding_box()["y"]
+        assert article.evaluate(export) == export_compact
+        if width < 500:
+            assert compact_height < old_height and compact_face < old_face
+        article.evaluate("(el,html)=>el.innerHTML=html", before_markup)
+        if width < 500:
+            toggle.tap()
+        else:
+            toggle.focus()
+            page.keyboard.press("Enter")
+        expect(article.locator("details")).to_have_attribute("open", "")
+        assert para.inner_text() == full and article.evaluate(read) == sentences
+        assert article.evaluate(export) == export_compact
+        para.evaluate("el=>el.setAttribute('data-ui-reading','')")
+        toggle.click()
+        assert para.inner_text() == full
+        expect(toggle.locator(".app-intro-wait")).to_be_visible()
+        expect(toggle.locator(".app-intro-more")).to_be_hidden()
+        para.evaluate("el=>el.removeAttribute('data-ui-reading')")
+        expect(toggle.locator(".app-intro-wait")).to_be_hidden()
+        expect(toggle.locator(".app-intro-more")).to_be_visible()
+        assert article.evaluate(read) == [sentences[i] for i in (0, 1, 3, 5)]
+        assert article.evaluate(export) == export_compact
+        assert para.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+        page.emulate_media(media="print")
+        assert para.evaluate("el=>[...el.children].every(n=>getComputedStyle(n).display!=='none')")
+        assert toggle.evaluate("el=>getComputedStyle(el.parentElement).display==='none'")
+        page.emulate_media(media="screen")
+        # Start from a genuinely expanded description. Advance to the originally
+        # omitted third sentence without synthesizing or altering the source DOM.
+        toggle.click()
+        panel = page.locator("[data-ui-read]")
+        page.locator("[data-ui-read-start]").click()
+        expect(panel).to_have_attribute("data-state", "reading")
+        page.wait_for_function("voiceFixture.spoken.length>0")
+        def move(action):
+            count = page.evaluate("voiceFixture.spoken.length")
+            panel.locator("[data-read=" + action + "]").click()
+            page.wait_for_function("n=>voiceFixture.spoken.length>n", arg=count)
+            return page.evaluate("voiceFixture.spoken.at(-1)")
+        for _ in range(30):
+            if page.evaluate("voiceFixture.spoken.at(-1)") == sentences[2]:
+                break
+            move("next")
+        else:
+            pytest.fail("the original third sentence was not reached by the real reader")
+        supports_ranges = page.evaluate("typeof Highlight==='function' && !!globalThis.CSS?.highlights")
+        def check_active(sentence):
+            expect(para).to_have_attribute("data-ui-reading", "")
+            assert page.evaluate("voiceFixture.spoken.at(-1)") == sentence
+            if supports_ranges:
+                ranges = page.evaluate("""() => {
+                    const h=globalThis.CSS?.highlights?.get('pswb-read-sentence');
+                    return h?[...h].map(r=>({text:r.toString(),visible:[...r.getClientRects()].some(b=>b.width&&b.height)})):[]
+                }""")
+                assert "".join(r["text"] for r in ranges) == sentence
+                assert all(r["visible"] for r in ranges)
+        check_active(sentences[2])
+        stops, spoken = page.evaluate("[voiceFixture.stops,voiceFixture.spoken.length]")
+        toggle.focus()
+        page.keyboard.press("Enter")
+        expect(article.locator("details")).not_to_have_attribute("open", "")
+        expect(toggle.locator(".app-intro-wait")).to_be_visible()
+        assert para.inner_text() == full and article.evaluate(export) == export_compact
+        assert page.evaluate("[voiceFixture.stops,voiceFixture.spoken.length]") == [stops, spoken]
+        check_active(sentences[2])
+        assert move("next") == sentences[3]
+        check_active(sentences[3])
+        expect(toggle.locator(".app-intro-wait")).to_be_visible()
+        assert move("back") == sentences[2]
+        check_active(sentences[2])
+        assert para.inner_text() == full
+        panel.locator("[data-read=stop]").click()
+        expect(panel).to_have_attribute("data-state", "off")
+        expect(para).not_to_have_attribute("data-ui-reading", "")
+        expect(toggle.locator(".app-intro-wait")).to_be_hidden()
+        expect(toggle.locator(".app-intro-more")).to_be_visible()
+        assert article.evaluate(read) == [sentences[i] for i in (0, 1, 3, 5)]
+        assert article.evaluate(export) == export_compact
+        if supports_ranges:
+            assert page.evaluate("!CSS.highlights.has('pswb-read-sentence')")
+
+
 @pytest.mark.parametrize("width", [320, 1280])
 @pytest.mark.parametrize("theme", ["terminal", "github-like"])
 def test_workshop_draws_round_face_header_preference(staged_chromium, request, width, theme):
