@@ -233,7 +233,7 @@ jobs:
 
       - name: Build Tone and archify once for this pin
         if: steps.pinned-modules.outputs.cache-hit != 'true'
-        run: python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --only tone archify-viewer -v assets=.test-deps/pinned-modules
+        run: python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --only tone archify-viewer three -v assets=.test-deps/pinned-modules
 
       - name: Put the pinned Tone and archify into the site
         run: cp -R .test-deps/pinned-modules/. _site/tools/vendor/
