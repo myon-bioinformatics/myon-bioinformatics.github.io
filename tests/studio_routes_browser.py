@@ -3358,9 +3358,9 @@ AIR_JS = """() => {
 FINDER_JS = """export const HandLandmarker = {async createFromOptions(files, options) { window.finder = {files, options, times: []}; return {detectForVideo(picture, at) {
     finder.times.push(at);
     if (!window.palm) return {landmarks: [], handedness: []};
-    const {x, y, shut} = palm, put = (dx, dy) => ({x: 1 - x + dx * .075, y: y + dy * .1, z: 0}), points = Array.from({length: 21}, () => put(0, .8));
+    const {x, y, shut, label = 'Left'} = palm, put = (dx, dy) => ({x: 1 - x + dx * .075, y: y + dy * .1, z: 0}), points = Array.from({length: 21}, () => put(0, .8));
     points[0] = put(0, 1.6); points[9] = put(0, .6); points[5] = put(-.3, .6); points[17] = put(.3, .6); points[4] = put(shut ? -.08 : -.4, 0); points[8] = put(shut ? .08 : .4, 0);
-    return {landmarks: [points], handedness: [[{score: .97}]]};
+    return {landmarks: [points], handedness: [[{categoryName: label, score: .97}]]};
 }}; }};"""
 
 
@@ -3404,9 +3404,9 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
 
         cam = gif_recorder.GifCamera(page)
 
-        def hand(at, shut=False):
-            """The hand, with the mark at ``at`` of the view (the picture's middle 70% covers it), for a few samples."""
-            page.evaluate("hand => { palm = hand; }", dict(x=(at[0] - .5) * .7 + .5, y=(at[1] - .5) * .7 + .5, shut=shut))
+        def hand(at, shut=False, label="Left"):
+            """The labelled hand, with the mark at ``at`` of the view, for a few samples."""
+            page.evaluate("hand => { palm = hand; }", dict(x=(at[0] - .5) * .7 + .5, y=(at[1] - .5) * .7 + .5, shut=shut, label=label))
             count = page.evaluate("finder.times.length")
             page.wait_for_function("count => finder.times.length >= count + 4", arg=count)
             cam.snap()
@@ -3438,8 +3438,26 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         page.evaluate("document.querySelector('#model-redo').click()")
         assert pose()["pose"] == moved["pose"]
 
-        # 🫥 gone while it holds: after a moment the solid is where it was
+        # A different open hand can replace the only detector result while
+        # carrying. It is loss, not permission to commit the foreign release.
         here = solid()
+        foreign = [here[0] - .12, here[1]]
+        carry(here, foreign)
+        page.evaluate("""() => {
+            const dot = document.querySelector('#model-air-dot');
+            window.foreignMiss = false;
+            window.foreignObserver = new MutationObserver(() => { if (dot.hidden) foreignMiss = true; });
+            foreignObserver.observe(dot, {attributes:true, attributeFilter:['hidden']});
+        }""")
+        hand(foreign, label="Right")
+        page.wait_for_function("foreignMiss")
+        page.wait_for_timeout(600)
+        assert pose()["pose"] == moved["pose"] and pose()["shape"] == moved["shape"]
+        assert math.dist(solid(), here) < .02
+        page.evaluate("foreignObserver.disconnect(); palm = null")
+        page.wait_for_timeout(400)
+
+        # 🫥 gone while it holds: after a moment the solid is where it was
         carry(here, [here[0] - .2, here[1]])
         page.evaluate("palm = null")
         expect(dot).to_be_hidden()

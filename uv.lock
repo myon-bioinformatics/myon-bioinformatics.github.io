@@ -869,7 +869,7 @@ crypto = [
 [[package]]
 name = "pysaiyanweboo"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#4a6a38261f1434487f938a2a74a306790a7ce6c7" }
+source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#16ee06f3d43dbd3791d9bc66a894c1e0362431e3" }
 
 [[package]]
 name = "pytest"
