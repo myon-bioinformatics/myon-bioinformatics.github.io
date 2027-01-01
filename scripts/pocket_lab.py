@@ -34,9 +34,10 @@ TOOL = "simulation"
 ROOM = "tools/simulation/python.json"   # 🐍 fetched when a condition is moved (the first figures are drawn from the build's answers)
 MODULES = {"plotly": "./vendor/plotly.js", "tone": "./vendor/tone-studio.min.js", "records": "./vendor/pswb/js/records.js",
            "room": "./vendor/pswb/js/async-task.js", "hand": "./vendor/pswb/js/hand.js",
-           "tabs": "./vendor/pswb/js/artifact-tabs.js", "pager": "./vendor/pswb/js/pager.js", "ui": "./vendor/pswb/js/ui.js"}
+           "history": "./vendor/pswb/js/input.js", "tabs": "./vendor/pswb/js/artifact-tabs.js", "pager": "./vendor/pswb/js/pager.js", "ui": "./vendor/pswb/js/ui.js"}
 CSS = """
 .pocket-lab{display:grid;gap:16px}
+.pocket-history:has(>button[data-chrome-history-adopted]):not(:has(>button:not([data-chrome-history-adopted]))){display:none!important}
 .pocket-lab .ui-card{min-width:0;display:grid;gap:var(--ui-pocket-space);align-content:start}
 .pocket-lab :is(h2,h3,.pocket-note,.pocket-figure-title,.pocket-check),.pocket-navigation :is(h2,h3){margin:0}
 .pocket-lab .pocket-lead,.ui-studio-lead{margin:0 0 12px}
@@ -563,6 +564,17 @@ document.querySelector("[data-simulation-library]")?.addEventListener("click", e
 const say = (card, text) => { card.querySelector("[role=status]").textContent = text; if (text === words.unavailable) card.dataset.undrawn = ""; };
 const fields = card => [...card.querySelectorAll("input[type=number][data-param]")];
 const params = card => Object.fromEntries(fields(card).map(el => [el.dataset.param, el.valueAsNumber]));
+// Only authored public experiment numbers enter the existing common history. A paired
+// range is a control of the same number, not a second independent history value.
+async function ensureHistory(card) {
+  if (!card || card.inputHistory || card.closest("[hidden],[inert],[aria-hidden=true]")) return;
+  try {
+    const {bindInputHistory} = await lib("history");
+    if (!card.isConnected || card.inputHistory || card.closest("[hidden],[inert],[aria-hidden=true]")) return;
+    card.inputHistory = bindInputHistory(card, fields(card), card.querySelector("[data-pocket-history]"));
+  } catch {} // calculation and native sliders never depend on the optional history loader
+}
+const commitHistory = card => card.inputHistory?.commit();
 const put = (card, given) => {
   for (const el of card.querySelectorAll("[data-param]")) if (el.dataset.param in given) el.value = given[el.dataset.param];
   card.magsafePose?.();
@@ -766,6 +778,7 @@ for (const card of cards) {
   bindMagsafe(card, given => {
     clearTimeout(waiting);
     put(card, given);
+    commitHistory(card);
     run(card);
   }).catch(() => {}); // the native numbers still operate if the optional hand module is unavailable
   card.addEventListener("input", event => {
@@ -777,9 +790,13 @@ for (const card of cards) {
     clearTimeout(waiting);
     waiting = setTimeout(() => run(card), 250);
   });
+  card.addEventListener("change", event => {
+    if (event.target.matches("input[type=range][data-param]")) commitHistory(card);
+  });
   card.querySelector("[data-reset]").addEventListener("click", () => {
     for (const el of card.querySelectorAll("[data-param]")) el.value = el.defaultValue;
     card.magsafePose?.();
+    commitHistory(card);
     clearTimeout(waiting);
     run(card);
   });
@@ -795,13 +812,16 @@ for (const card of cards) {
 for (const button of root.closest("main").querySelectorAll("[data-quiz-open-case]")) button.addEventListener("click", () => {
   const card = cards.find(card => card.dataset.sim === button.dataset.quizOpenCase), given = JSON.parse(button.dataset.quizOpenParams);
   chooseExperiment(button.dataset.quizOpenCase);
-  if (card && Object.keys(given).length) { put(card, given); run(card); }
+  // Apply immediately. If optional history is still loading, it starts from
+  // the latest native values when bound, never replays this older intent.
+  if (card && Object.keys(given).length) { put(card, given); commitHistory(card); run(card); }
   document.querySelector(`[data-library-of][data-library-case="${button.dataset.quizOpenCase}"]`).scrollIntoView();
 });
 const current = () => cards.filter(card => card.dataset.sim === picker.value);
 // the switch shows the topic after this listener: a figure is drawn into a place that already has its width
-const drawVisible = () => setTimeout(() => current().forEach(open));
+const drawVisible = () => setTimeout(() => current().forEach(card => { ensureHistory(card); open(card); }));
 picker.addEventListener("change", () => { syncNavigation(); drawVisible(); });
+document.addEventListener("ui-chrome-view", () => current().forEach(ensureHistory));
 document.addEventListener("ui-chrome-action", event => { if (event.detail?.key === "simulation-before") current().filter(card => card.pocket?.before).forEach(card => run(card)); });
 syncNavigation();
 if (cards.length) drawVisible(); else picker.dispatchEvent(new Event("change", {bubbles:true}));
@@ -1062,9 +1082,13 @@ def _card(topic, words, answer, note, shown=True):
     button = lambda name, attribute: f'<button type="button" class="ui-button" {attribute}{psw_theme.design_label_attrs(words[name])}>{esc(words[name])}</button>'
     inputs = "".join(
         f'<label><span><span{psw_theme.design_label_attrs(row["label"])}>{esc(row["label"])}</span>{_unit(row.get("unit"))}</span>'
-        + "".join(f'<input {"class=" + chr(34) + "ui-input" + chr(34) + " " if kind == "number" else ""}type="{kind}" data-param="{esc(row["name"])}" value="{esc(row["value"])}" '
+        + "".join(f'<input {"class=" + chr(34) + "ui-input" + chr(34) + " " if kind == "number" else ""}type="{kind}" data-param="{esc(row["name"])}" value="{esc(row["value"])}" {"data-ui-history-input required " if kind == "number" else ""}'
                   f'min="{esc(row["min"])}" max="{esc(row["max"])}" step="{esc(row["step"])}" aria-label="{esc(row["label"])}{"" if kind == "number" else " ↔️"}">'
                   for kind in ("number", "range")) + "</label>" for row in spec["params"])
+    history = ('<div class="ui-studio-row pocket-history" data-pocket-history>' + "".join(
+        f'<button type="button" class="ui-button" data-chrome-history="{act}" disabled>{label}</button>'
+        for act, label in (("undo", "1つ戻す"), ("undo-2", "2つ戻す"), ("redo", "1つ進む"),
+                           ("redo-2", "2つ進む"), ("hold", "一時保持"), ("restore", "呼び戻す"))) + '</div>')
     figures = _rich().figure_strip([
         (f'<p class="pocket-figure-title">📈 {esc(one["title"])}</p><div class="pocket-view" data-figure role="img" aria-label="{esc(topic["title"])}: {esc(one["title"])}"></div>', "pocket-figure")
         for one in answer["figures"]])
@@ -1090,7 +1114,7 @@ def _card(topic, words, answer, note, shown=True):
             f'<h2{psw_theme.design_label_attrs(topic["title"])}>{esc(topic["title"])}</h2><p class="pocket-note">{esc(note)}</p>'
             f'<div class="pocket-workspace" data-ui-design-workspace><div class="pocket-conditions" data-ui-design-region="conditions" data-ui-design-movable>'
             f'<div class="pocket-prose">{_rich().render_fragment(topic["prose"], build_time={})}</div>{said("conditions")}<div class="ui-studio-row pocket-params">{inputs}</div>'
-            f'<div class="ui-studio-row">{button("reset", "data-reset")}{saved("csv")}{extra}'
+            f'{history}<div class="ui-studio-row">{button("reset", "data-reset")}{saved("csv")}{extra}'
             f'<p class="ui-studio-status" role="status" aria-live="polite"></p></div></div>'
             f'<div class="pocket-observation ui-studio-output" data-ui-studio-output data-ui-design-region="observation">{said("observation")}{pose}{figure_nav}{figures}'
             f'{said("calculation")}<div data-calculation>{answer["html"]}</div></div></div></section>')
