@@ -7740,6 +7740,91 @@ def test_algorithm_workshop_draws_natural_log_limit(staged_chromium, request, wi
 
 
 
+@pytest.mark.parametrize("width", [320, 390, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_algorithm_workshop_rank_matrices_native_preview_preserves_detail(staged_chromium, request, width, scheme):
+    """Four actual implicit matrix records; the same native detail and print SVG, no hidden accessible duplicate."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    theme = "github-like" if scheme == "light" else "modern"
+    with staged_chromium.new_context(viewport={"width": width, "height": 848}, color_scheme=scheme) as context:
+        page = context.new_page()
+        assert page.goto(f"{origin}/tools/#pyramid-sort-wave").ok
+        math_replay = page.locator("#pyramid-math-replay")
+        expect(math_replay).to_be_visible()
+        menu = page.locator('.ui-chrome [data-menu="settings"]')
+        if not menu.evaluate("e=>e.open"):
+            menu.locator("> summary").click()
+        page.select_option(".ui-chrome [data-ui-theme-switch]", theme)
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        if menu.evaluate("e=>e.open"):
+            menu.locator("> summary").click()
+        math_replay.locator("> summary").click()
+        normal_padding = math_replay.evaluate("e=>getComputedStyle(e,'::details-content').paddingInline")
+        summary = math_replay.locator(":scope > .fold-tabs > details > summary").filter(has_text="行列の低ランク近似")
+        summary.click()
+        topic = summary.locator("..")
+        expect(topic).to_have_attribute("data-rank-topic", "")
+        figures = topic.locator("figure[data-rank-native]")
+        expect(figures).to_have_count(4)
+        for i, title in enumerate(("元の行列", "ランク 1", "ランク 2", "ランク 3")):
+            figure = figures.nth(i)
+            figure.evaluate("e=>e.closest('.markdown-card').scrollIntoView({block:'nearest',inline:'center'})")
+            compact = figure.locator(":scope>svg[data-rank-compact]")
+            original = figure.locator(":scope>svg:not([data-rank-compact])")
+            toggle = figure.locator(":scope>.ui-figure-size>input")
+            expect(toggle).to_have_count(1)
+            expect(toggle).not_to_be_checked()
+            expect(compact).to_be_visible()
+            expect(original).to_be_hidden()
+            expect(figure.get_by_role("img", name=title, exact=True)).to_have_count(1)
+            wide_html = original.evaluate("e=>e.outerHTML")
+            report = compact.evaluate("""s=>{
+                const b=s.getBoundingClientRect(), view=s.viewBox.baseVal;
+                const text=[...s.querySelectorAll('text')].map(t=>{const r=t.getBoundingClientRect(),m=t.getScreenCTM();
+                    return {font:parseFloat(getComputedStyle(t).fontSize)*Math.hypot(m.a,m.b),
+                            box:r.toJSON()};});
+                return {box:b.toJSON(),view:[view.width,view.height],
+                    figure:s.closest('figure').clientWidth,text};
+            }""")
+            box = report["box"]
+            assert report["view"] == [280, 360] and box["width"] <= report["figure"]+1, report
+            assert box["left"] >= -2 and box["right"] <= width+2, report
+            assert all(t["font"] >= 14-0.01 for t in report["text"]), report
+            labels = [t["box"] for t in report["text"]]
+            for j, label in enumerate(labels):
+                assert min(label["width"], label["height"]) > 0
+                assert label["left"] >= box["left"]-1 and label["right"] <= box["right"]+1, report
+                assert label["top"] >= box["top"]-1 and label["bottom"] <= box["bottom"]+1, report
+                assert not any(min(label["right"], other["right"])-max(label["left"], other["left"]) > 1
+                    and min(label["bottom"], other["bottom"])-max(label["top"], other["top"]) > 1
+                    for other in labels[j+1:]), report
+            toggle.check()
+            expect(original).to_be_visible()
+            expect(compact).to_be_hidden()
+            expect(figure.get_by_role("img", name=title, exact=True)).to_have_count(1)
+            expect(original).to_have_attribute("viewBox", "0 0 700 500")
+            assert abs(original.bounding_box()["width"]-700) <= 1
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            toggle.uncheck()
+            page.emulate_media(media="print")
+            expect(original).to_be_visible()
+            expect(compact).to_be_hidden()
+            assert original.evaluate("e=>e.outerHTML") == wide_html
+            print_box = original.bounding_box()
+            assert abs(print_box["width"]-700) <= 1 and abs(print_box["height"]-500) <= 1, print_box
+            page.emulate_media(media="screen")
+        # Switching topics must restore the previous fold, not alter the
+        # explicitly sized series elsewhere in this same workshop.
+        math_replay.locator(":scope > .fold-tabs > details > summary").filter(has_text="極限への数値的な収束").click()
+        expect(topic).not_to_have_attribute("open", "")
+        assert math_replay.evaluate("e=>getComputedStyle(e,'::details-content').paddingInline") == normal_padding
+        series = math_replay.locator(".compact-math-series svg")
+        expect(series).to_have_count(2)
+        for svg in series.all():
+            expect(svg).to_have_attribute("viewBox", "0 0 300 260")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+
 @pytest.mark.parametrize("width", [320, 1280])
 def test_mathematics_and_statistical_physics_crosslinks(staged_chromium, request, width):
     """Both views reach the same pinned calculation without inventing a page."""
