@@ -536,7 +536,7 @@ def test_error_overlays_match_closed_form_and_provider_observations() -> None:
                 assert abs(names["推力"]) < 1e-12
 
     for spec, given, before, expected_traces in (
-        (central, {"n": 2}, {"n": 3}, (4,)),
+        (central, {"n": 2}, {"n": 3}, (4, 2, 4)),
         (dome, {"φ": 90}, {"φ": 51.8}, (4, 4)),
     ):
         names, run = lab.worked(spec, given)
@@ -549,10 +549,40 @@ def test_error_overlays_match_closed_form_and_provider_observations() -> None:
             assert sum(trace["line"]["dash"] == "dot" for trace in traces) == len(traces)//2
             for trace in traces:
                 assert len(trace["x"]) == len(trace["y"]) and all(x is not None for x in trace["y"])
+        if spec is central:
+            gap_figure, orbit_figure = (item["figure"] for item in result["figures"][1:])
+            assert gap_figure["data"][-1]["y"] == lab._short(run.column("radius_error_m*1000000", names))
+            assert _aoi("1 m -> µm") == pytest.approx(1_000_000)
+            assert orbit_figure["layout"]["yaxis"]["scaleanchor"] == "x"
+            assert orbit_figure["layout"]["yaxis"]["scaleratio"] == 1
+            assert orbit_figure["layout"]["xaxis"]["constrain"] == "domain"
+            previous_names, previous_run = lab.worked(spec, before)
+            for traces, had, one in ((orbit_figure["data"][:2], previous_names, previous_run),
+                                      (orbit_figure["data"][2:], names, run)):
+                for trace, prefix in zip(traces, ("numeric", "exact"), strict=True):
+                    assert trace["x"] == lab._short(one.column(prefix + "_x_m", had))
+                    assert trace["y"] == lab._short(one.column(prefix + "_y_m", had))
         rows = list(csv.reader(StringIO(lab.csv_text(spec, given))))
         assert len(rows) == len(run.rows) + 1
         assert [[float(cell) for cell in row] for row in rows[1:]] == [
             list(row) for row in zip(*(run.column(column["key"], names) for column in [spec["x"], *spec["lines"]]), strict=True)]
+
+
+def test_grouped_phase_axes_keep_coordinates_and_reject_incompatible_scale() -> None:
+    lab, specs = _estimates()
+    spec = specs["central-force"]
+    names, run = lab.worked(spec)
+    for phase in ({**spec["phase"], "series": []},
+                  {**spec["phase"], "y": {"label": "時間", "unit": "s"}}):
+        with pytest.raises(ValueError, match="phase needs a series"):
+            lab.line_figures({**spec, "phase": phase}, names, run)
+    # The same generic grouping accepts different units when not asked to force equal spacing.
+    phase = {**spec["phase"], "equal": False, "y": {"label": "時間", "unit": "s"}}
+    phase["series"] = [{"across": "numeric_x_m", "up": "time_s", "label": "位置と時刻"}]
+    figure = lab.line_figures({**spec, "phase": phase}, names, run)[-1]["figure"]
+    assert "scaleanchor" not in figure["layout"]["yaxis"]
+    assert figure["data"][0]["x"] == lab._short(run.column("numeric_x_m", names))
+    assert figure["data"][0]["y"] == lab._short(run.column("time_s", names))
 
 
 def test_new_angle_topics_assumptions_and_remaining_values() -> None:

@@ -1997,11 +1997,18 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
     assert record["research"]["candidates"] == long_question.split()[:10]
     assert record["research"]["terms"] == ["温度"]
     assert page.evaluate("window.evidenceTerms.splice(0)") == [["温度", "ja"]]
-    for question in ("比較して詳しく教えてください。おすすめは何ですか？", "Monday January 1 2027 at 10:30 AM"):
+    for question in ("比較して詳しく教えてください。おすすめは何ですか？", "Monday January 1 2027 at 10:30 AM", "午前10時30分", "10:30 AM"):
         draft.fill(question)
         page.locator("#search-concept-extract").click()
         expect(candidate_view).to_be_hidden()
         expect(concepts).to_have_value("")
+        assert page.evaluate("window.evidenceTerms") == []
+    for question, terms in (("午前10時30分からの会議", ["会議"]), ("10:30 AM meeting", ["meeting"]),
+                            ("午前勤務と午後勤務", ["午前勤務", "午後勤務"]), ("AM radio", ["AM", "radio"])):
+        draft.fill(question)
+        page.locator("#search-concept-extract").click()
+        expect(concepts).to_have_value("\n".join(terms))
+        expect(candidate_view.get_by_role("button")).to_have_count(len(terms))
         assert page.evaluate("window.evidenceTerms") == []
     draft.fill("C と R の違いは？")
     page.locator("#search-concept-extract").click()

@@ -147,7 +147,12 @@ if (root) {
     const locale = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(question) ? "ja" : "en";
     // Dates/times alone are not concept words. Preserve offsets and the actual
     // question; users may still enter a date or identifier into the search box.
-    const text = question.replace(/\p{Nd}{4}[-/]\p{Nd}{1,2}[-/]\p{Nd}{1,2}(?:T\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?Z?)?|(?:令和|平成|昭和|大正|明治)?\p{Nd}{1,4}\s*(?:年度|年|月|日|時|分|秒)(?!\p{L})(?:\s*\p{Nd}{1,4}\s*(?:年度|年|月|日|時|分|秒)(?!\p{L}))*(?:\s*[（(][月火水木金土日](?:曜(?:日)?)?[）)])?|第\s*\p{Nd}{1,4}\s*(?:回|章|節)(?![\p{Script=Han}\p{Script=Katakana}])/gu, part => " ".repeat(part.length));
+    const withoutClockQualifiers = question
+      // A qualifier is structural only when attached to an explicit clock.
+      // Do not blacklist morning work or AM radio as subject words.
+      .replace(/(?:午前|午後)\s*\p{Nd}{1,2}\s*時(?![間限代])(?:\s*\p{Nd}{1,2}\s*分(?![割野析]))?(?:\s*\p{Nd}{1,2}\s*秒)?/gu, part => " ".repeat(part.length))
+      .replace(/\b(?:0?[1-9]|1[0-2]):[0-5]\d(?::[0-5]\d)?\s*(?:AM|PM)\b/giu, part => " ".repeat(part.length));
+    const text = withoutClockQualifiers.replace(/\p{Nd}{4}[-/]\p{Nd}{1,2}[-/]\p{Nd}{1,2}(?:T\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?Z?)?|(?:令和|平成|昭和|大正|明治)?\p{Nd}{1,4}\s*(?:年度|年|月|日|時|分|秒)(?!\p{L})(?:\s*\p{Nd}{1,4}\s*(?:年度|年|月|日|時|分|秒)(?!\p{L}))*(?:\s*[（(][月火水木金土日](?:曜(?:日)?)?[）)])?|第\s*\p{Nd}{1,4}\s*(?:回|章|節)(?![\p{Script=Han}\p{Script=Katakana}])/gu, part => " ".repeat(part.length));
     const content = text
       // Remove complete, conventional request phrases rather than rejecting
       // their individual kanji (e.g. 詳) in every subject.
