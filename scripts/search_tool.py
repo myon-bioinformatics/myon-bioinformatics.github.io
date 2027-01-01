@@ -145,31 +145,75 @@ if (root) {
   // Native word boundaries provide editable candidates, not an inferred ontology or factual answer.
   const candidateTerms = question => {
     const locale = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(question) ? "ja" : "en";
-    const rows = typeof Intl.Segmenter === "function"
-      ? [...new Intl.Segmenter(locale, {granularity:"word"}).segment(question)].filter(row => row.isWordLike)
-      : question.split(/[\s、。?!？！，,]+/u).map(segment => ({segment}));
+    // Dates/times alone are not concept words. Preserve offsets and the actual
+    // question; users may still enter a date or identifier into the search box.
+    const withoutClockQualifiers = question
+      // A qualifier is structural only when attached to an explicit clock.
+      // Do not blacklist morning work or AM radio as subject words.
+      .replace(/(?:午前|午後)\s*\p{Nd}{1,2}\s*時(?![間限代])(?:\s*\p{Nd}{1,2}\s*分(?![割野析]))?(?:\s*\p{Nd}{1,2}\s*秒)?/gu, part => " ".repeat(part.length))
+      .replace(/\b(?:0?[1-9]|1[0-2]):[0-5]\d(?::[0-5]\d)?\s*(?:AM|PM)\b/giu, part => " ".repeat(part.length));
+    const text = withoutClockQualifiers.replace(/\p{Nd}{4}[-/]\p{Nd}{1,2}[-/]\p{Nd}{1,2}(?:T\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?Z?)?|(?:令和|平成|昭和|大正|明治)?\p{Nd}{1,4}\s*(?:年度|年|月|日|時|分|秒)(?!\p{L})(?:\s*\p{Nd}{1,4}\s*(?:年度|年|月|日|時|分|秒)(?!\p{L}))*(?:\s*[（(][月火水木金土日](?:曜(?:日)?)?[）)])?|第\s*\p{Nd}{1,4}\s*(?:回|章|節)(?![\p{Script=Han}\p{Script=Katakana}])/gu, part => " ".repeat(part.length));
+    const content = text
+      // Remove complete, conventional request phrases rather than rejecting
+      // their individual kanji (e.g. 詳) in every subject.
+      .replace(/(?:比較して|比べて)?(?:詳しく|具体的に)?(?:教えて|説明して)(?:ください|下さい)?(?=$|[。！？!?、,\s])|おすすめは何ですか/gu, part => " ".repeat(part.length))
+      // A complete English date with a year is structural too; month/day
+      // words outside that bounded phrase can still be feature candidates.
+      .replace(/\b(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+)?(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}(?:st|nd|rd|th)?(?:,\s*|\s+)\d{4}(?:\s+at\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)?\b/giu, part => " ".repeat(part.length));
+    // An isolated Latin letter usually carries no useful search meaning, but
+    // a directly named language or explicitly contrasted pair can be subject.
+    const labels = new Set(), normalized = text.normalize("NFKC");
+    for (const m of normalized.matchAll(/(?<![a-zA-Z0-9])([A-Z])(?=言語|\s+language\b)/gu)) labels.add(m[1]);
+    if (/比較|違い|比べ|対比|\b(?:vs|versus|compare|comparison|difference)\b/iu.test(normalized)) {
+      for (const m of normalized.matchAll(/(?<![a-zA-Z0-9])([A-Z])(?:言語)?\s*(?:と|や|vs\.?|VS\.?|versus|and)\s*([A-Z])(?![a-zA-Z0-9])/gu)) {
+        labels.add(m[1]); labels.add(m[2]);
+      }
+    }
+    const native = typeof Intl.Segmenter === "function";
+    const rows = native
+      ? [...new Intl.Segmenter(locale, {granularity:"word"}).segment(content)].filter(row => row.isWordLike)
+      : [...content.matchAll(/[\p{L}\p{N}]+/gu)].map(match => ({segment:match[0],index:match.index}));
     // Adjacent ideographs often form a single concept (e.g. a metric or a condition).
     // Never join across particles, spaces or punctuation, or guess a synonym.
-    const compound = /^[\p{Script=Han}\p{Script=Katakana}]+$/u, words = [];
+    const compound = /^[\p{Script=Han}\p{Script=Katakana}]+$/u, number = /^\p{Nd}+$/u;
+    const dateCounter = /^(?:年度|年|月|日|時|分|秒)$/u, words = [];
     let previous = null;
     for (const row of rows) {
       const word = row.segment, last = words.at(-1);
-      if (locale === "ja" && previous && Number.isInteger(row.index)
-          && previous.index + previous.segment.length === row.index
-          && compound.test(last) && compound.test(word)) words[words.length - 1] += word;
+      const adjacent = locale === "ja" && previous && Number.isInteger(row.index)
+          && previous.index + previous.segment.length === row.index;
+      // A separated date counter is not an independent keyword, but do not
+      // tear meaningful adjacent words such as 3年生 or 3分割 into fragments.
+      if (adjacent && last === previous.segment && number.test(last) && dateCounter.test(word)) {
+        previous = null; continue;
+      }
+      if (adjacent && compound.test(word) && (compound.test(last) ||
+          (last === previous.segment && number.test(last) && word.length > 1))) words[words.length - 1] += word;
       else words.push(word);
       previous = row;
     }
-    const filler = /^(?:why|what|how|the|is|are|do|does|a|an|of|to|in|than|and|or|because)$/i;
-    return [...new Set(words.filter(word => word.length <= 80 && (locale === "ja"
-      ? /[\p{Script=Han}\p{Script=Katakana}a-z0-9]/iu.test(word) && !filler.test(word)
-      : word.length > 1 && !filler.test(word))))].slice(0, 32);
+    // Lexical eligibility, not a model confidence or a calibrated probability.
+    // Keep the spelling from the question and deduplicate by normalized spelling.
+    const seen = new Set(), eligible = [];
+    for (const word of words) {
+      const key = word.normalize("NFKC").toLowerCase();
+      const explicitLabel = labels.has(word.normalize("NFKC"));
+      if (word.length > 80 || !/[\p{L}]/u.test(key) || (!explicitLabel && fillerTerm(key)) || seen.has(key)) continue;
+      if (locale === "ja" && !/[\p{Script=Han}\p{Script=Katakana}a-z]/iu.test(key)) continue;
+      if (!native && locale === "ja" && /\p{Script=Hiragana}/u.test(key)) continue; // no dictionary boundary: abstain
+      if (word.length === 1 && !/\p{Script=Han}/u.test(key) && !explicitLabel) continue;
+      seen.add(key); eligible.push(word);
+    }
+    // Comparison context can be selected manually, but never displaces a
+    // substantive candidate or fills an otherwise empty list.
+    const primary = eligible.filter(word => !contextTerm(word));
+    if (!primary.length) return [];
+    const picked = new Set([...primary, ...eligible.filter(contextTerm)].slice(0, 10));
+    return eligible.filter(word => picked.has(word)); // deterministic source order
   };
-  const suggestedTerms = words => {
-    // Keep comparison modifiers locally; they are not useful as stand-alone article titles.
-    const modifier = /^(?:同じ|他|他の|異なる|same|other|different)$/i;
-    return words.filter(word => !modifier.test(word)).slice(0, 4);
-  };
+  const fillerTerm = word => /^(?:why|what|how|who|when|where|which|the|is|are|was|were|be|been|being|do|does|did|have|has|had|a|an|of|to|in|than|and|or|because|that|this|these|those|will|would|should|could|can|may|might|must|not|no|yes|you|your|me|my|we|our|they|their|it|its|he|she|with|for|from|at|on|by|as|about|please|tell|explain|show|thanks|thank|何|何か|誰|どれ|どこ|どちら|これ|それ|あれ|ここ|そこ|お願い|教え|下さい)$/i.test(word);
+  const contextTerm = word => /^(?:同じ|他|他の|異なる|違う|違い|比べる|比較|差|same|other|different|more|less|most|least|compare|comparison|versus|vs)$/i.test(word.normalize("NFKC"));
+  const suggestedTerms = words => words.filter(word => !contextTerm(word)).slice(0, 4);
   const chosenTerms = () => [...new Set(concepts.value.split(/[\n、,]+/u).map(term => term.trim()).filter(Boolean))];
   const showCandidates = () => {
     // 📚 候補は行で選び、選んだものだけを検索欄へ入れる。未選択の候補は端末内に残す
@@ -209,7 +253,9 @@ if (root) {
   concepts.addEventListener("input", () => { showCandidates(); clearResearch(); });
   $("search-concept-extract").addEventListener("click", () => {
     candidates ??= candidateTerms(draft.value.trim());
-    concepts.value = suggestedTerms(candidates).join("\n"); showCandidates(); clearResearch();
+    if (!chosenTerms().length) concepts.value = suggestedTerms(candidates).join("\n");
+    showCandidates(); clearResearch();
+    if (!candidates.length) evidenceStatus.textContent = cfg.words.concept_empty;
   });
   const requestEvidence = (term, lang, terms) => new Promise((resolve, reject) => {
     const claimed = !document.dispatchEvent(new CustomEvent("ui-workshop-evidence", {
