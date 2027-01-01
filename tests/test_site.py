@@ -8964,7 +8964,7 @@ def test_a_source_that_loses_its_sentence_holds_the_estimate(guide):
     assert public_program["amount_owner"] == "application-assistance" and public_program["amounts"] == []
     assert [source["observation"] for source in public_program["sources"]] == ["same", "unmatched"]
     assert tool.results(tool.Guide(published), state)["likely"][0]["amounts"] == []
-    cards = tool.view(tool.Guide(published), state, tool.guide_words())["cards"]
+    cards = tool.view(tool.Guide(published), state, tool.guide_words(), today=__import__("datetime").date(2027, 1, 1))["cards"]
     assert "data-guide-detail" in cards and "data-guide-source-state=\"unmatched\"" in cards
     assert "ページの基準日: 基準日未確認（最新とは限りません）" in cards   # 🧭 an empty as_of is shown unverified, never silently current (#1100)
     assert "200,000" not in cards and "20万円" not in cards
@@ -8988,7 +8988,7 @@ def test_the_source_monitor_keeps_previous_evidence_when_pdf_crypto_is_unavailab
     monkeypatch.setitem(sys.modules, "pypdf", SimpleNamespace(PdfReader=inaccessible))
     result = tool.observe(data, previous, lambda _: tool.page_text(b"%PDF-encrypted fixture"), "2027-01-08")
     evidence = result[source["url"]]
-    assert evidence == {"state": "unread", "on": "2027-01-08", "found": ["対象条件"], "missing": [], "error": "ModuleNotFoundError"}
+    assert evidence == {"state": "unread", "on": "2027-01-08", "found": ["対象条件"], "missing": [], "error": "ModuleNotFoundError", "matched_on": "2026-12-30"}
     public = tool.published(data, result)["programs"][0]["sources"][0]
     assert public["seen"] == "" and public["observation"] == "unread"
     monkeypatch.setitem(sys.modules, "pypdf", SimpleNamespace(PdfReader=lambda _: SimpleNamespace(pages=[SimpleNamespace(extract_text=lambda: "Ո଒ͷհޢΛ")])))
@@ -9016,7 +9016,7 @@ def test_the_source_monitor_distinguishes_unreadable_from_a_missing_quote(monkey
     for raw, kind in ((maintenance, "SourceMaintenanceError"), (b"<script>document.write('x')</script><!-- hidden -->", "SourceUnreadableTextError"),
                       ("<p>&nbsp;�</p>".encode(), "SourceUnreadableTextError")):
         unread = observe(raw)
-        assert unread == {"state": "unread", "on": "2027-01-08", "found": [quote], "missing": [], "error": kind}
+        assert unread == {"state": "unread", "on": "2027-01-08", "found": [quote], "missing": [], "error": kind, "matched_on": "2026-12-30"}
         public = tool.published(data, {url: unread})["programs"][0]
         assert public["sources"][0]["seen"] == "" and not public["held"]
         assert observe(raw, {})["state"] == "unread"
@@ -9036,10 +9036,12 @@ def test_the_source_monitor_distinguishes_unreadable_from_a_missing_quote(monkey
     assert observe(b"%PDF-readable")["state"] == "same"
 
 
-def test_procedure_copy_keeps_source_observation_warnings(guide):
+def test_procedure_copy_keeps_source_observation_warnings(guide, monkeypatch):
     """Copied summaries keep the card's applicable source warning, not another region's."""
     from copy import deepcopy
+    from datetime import date
     tool, _ = guide
+    monkeypatch.setattr(tool, "jst_day", lambda: date(2027, 1, 1))
     words = tool.guide_words()
     full = tool.tables(ROOT)
 
@@ -9107,6 +9109,108 @@ def test_procedure_copy_keeps_source_observation_warnings(guide):
     assert words["unread"] not in tool.summary(selected, other, words)
     assert tool.kept(state) == tool.kept(deepcopy(state))
     assert canary not in tool.kept(state)
+
+
+def test_frozen_source_receipt_ages_in_existing_guide_room(guide, monkeypatch):
+    """Fake official receipts and dates, not real law or financial changes."""
+    import datetime
+    p, _ = guide
+    words = p.guide_words()
+    src=lambda i: {'url':f'https://example.test/{i}', 'title':f'Source {i}', 'as_of':'', 'checked':'2026-12-30','quotes':[f'条件{i}']}
+    main,local,other=map(src,('main','local','other'))
+    form=lambda tag:{'url':f'https://example.test/form/{tag}','label':'Form'}
+    place=lambda ident, source:{'id':ident,'sources':[source],'until':'','copay':'','limit':'','apply':'','change':'','form':form(ident)}
+    program=lambda ident,sources,places=[]:{'id':ident,'name':ident,'emoji':'🧭','kind':'money','plain':'example','needs':['event = yes'],'amounts':[{'expr':'123','unit':'円','label':'amount','note':'test'}],'sources':sources,'places':places,'relations':[],'deadline':'date','form':form(ident),'docs':['doc'],'where':'office','check':['check'],'words':['example']}
+    data={'events':[{'id':'event','emoji':'🧭','label':'demo'},{'id':'unused','emoji':'','label':'unused'}],'facts':[{'id':'city','kind':'choice','choices':'local:Local|other:Other','cuts':'','ask':'City','note':'','unit':'','cost':1}],'says':[],
+    'programs':[program('localized',[main],[place('local',local),place('other',other)]),program('national',[main])]}
+    unused=program('unrelated',[src(i) for i in range(337)]);unused['needs']=['unused = yes'];data['programs'].append(unused)
+    all_sources={one['url']:one for p in data['programs'] for one in [*p['sources'],*(one for a in p['places'] for one in a['sources'])]}
+    assert len(all_sources)==340
+    receipt=lambda one,day:{'state':'same','on':day,'found':one['quotes'],'missing':[]}
+    before={url:receipt(one,'2026-12-30') for url,one in all_sources.items()}
+    before[main['url']]=receipt(main,'2027-01-09');before[other['url']]=receipt(other,'2027-01-09')
+    state={'facts':{'event':'yes','city':'local'},'skipped':[],'asked':None}
+    select=lambda got,id:next(r for list_ in (got['likely'],got['confirm']) for r in list_ if r['id']==id)
+    card=lambda got,id:got['shown']['cards'].split('data-program="'+id+'"',1)[1].split('</article>',1)[0]
+    date=datetime.date.fromisoformat
+    monkeypatch.setitem(p._GUIDES, 'guide', p.Guide(p.published(data,before)))
+    assert p._GUIDES['guide'].freshness_days==10
+    a=p.act(state,None,words,today=date('2027-01-09'))
+    b=p.act(state,None,words,today=date('2027-01-10'))
+    assert '123円' in card(a,'localized') and words['stale'] not in card(a,'localized')
+    assert '123円' not in card(b,'localized') and words['stale'] in card(b,'localized') and words['held_stale'] in card(b,'localized')
+    assert words['stale'] in b['summary'] and words['held_stale'] in b['summary'] and 'form/local' in b['summary']
+    assert '123円' in card(b,'national') and words['stale'] not in card(b,'national')
+    assert b['review_day']=='2027-01-10'
+    assert '123円' in card(p.act(state,{'kind':'answer','fact':'city','value':'other'},words,today=date('2027-01-10')),'localized')
+    assert p._GUIDES['guide'].programs['localized']['places'][0]['sources'][0]['matched_on']=='2026-12-30'
+    # Retry after prior matched: attempt is newer but does not reset last successful match.
+    def fetch_fail(url):raise TimeoutError()
+    failed=p.observe(data,before,fetch_fail,'2027-01-09',limit=340)
+    assert failed[local['url']]['state']=='unread' and failed[local['url']]['matched_on']=='2026-12-30'
+    p._GUIDES['guide']=p.Guide(p.published(data,failed))
+    unread=p.act(state,None,words,today=date('2027-01-10'))
+    assert words['stale'] in card(unread,'localized') and words['unread'] in card(unread,'localized') and '2026-12-30' in card(unread,'localized') and '2027-01-09' in card(unread,'localized')
+    assert words['unread'] in unread['summary'] and words['stale'] in unread['summary']
+    changed={**before,local['url']:{'state':'changed','on':'2027-01-08','found':[],'missing':local['quotes']}}
+    sticky=p.observe(data,changed,fetch_fail,'2027-01-09',limit=340)
+    assert sticky[local['url']]['state']=='changed'
+    p._GUIDES['guide']=p.Guide(p.published(data,sticky))
+    assert words['held'] in card(p.act(state,None,words,today=date('2027-01-10')),'localized')
+    # Unknown last match is not fabricated.
+    unseen={**before,local['url']:{'state':'unread','on':'2027-01-09','found':local['quotes'],'missing':[]}}
+    p._GUIDES['guide']=p.Guide(p.published(data,unseen))
+    u=p.act(state,None,words,today=date('2027-01-10'))
+    assert words['unread'] in card(u,'localized') and words['stale'] not in card(u,'localized') and '123円' in card(u,'localized')
+    # At most 150 per day. Simulate 313 synchronized matches, 27 fresh, one missed round.
+    urls=list(all_sources); queue={url:receipt(all_sources[url],'2026-12-30' if i<313 else '2027-01-05') for i,url in enumerate(urls)}
+    for day,n in [('2027-01-06',150),('2027-01-07',150),('2027-01-08',13)]:
+     after=p.observe(data,queue,lambda url:p.plain(all_sources[url]['quotes'][0]),day)
+     assert sum(after[u]!=queue[u] for u in queue)==n
+     pub=p.published(data,after);assert pub['source_freshness_days']==10
+     assert not any(p.source_is_stale(one,10,date(day)) for row in pub['programs'] for one in [*row['sources'],*(one for place in row.get('places',[]) for one in place['sources'])])
+     queue=after
+
+    for bad in ("", "not-a-date", "2027-02-31","2026-12-3","2027-02-01"):
+     corrupt={**before,local['url']:{**before[local['url']],"on":bad}}
+     p._GUIDES['guide']=p.Guide(p.published(data,corrupt))
+     u=p.act(state,None,words,today=date('2027-01-10'))
+     assert words['receipt_date_unknown'] in card(u,'localized') and words['receipt_date_unknown'] in u['summary'], bad
+     assert words['stale'] not in card(u,'localized') and '123円' in card(u,'localized'), bad
+     assert words['matched'] not in card(u,'localized') and words['observed'] not in card(u,'localized'), bad
+     en={k:v for k,v in words.items() if k not in p.FRESHNESS_WORD_FALLBACK}
+     u=p.act(state,None,en,today=date('2027-01-10'))
+     assert p.FRESHNESS_WORD_FALLBACK['receipt_date_unknown'] in card(u,'localized'), bad
+
+
+    # Invalid attempt dates are immediately due; they neither abort the scheduled
+    # pass nor postpone a real observation indefinitely. A known change stays held.
+    valid = {url: receipt(one, '2027-01-09') for url, one in all_sources.items()}
+    local_url = local['url']
+    for bad in ("", "not-a-date", "2027-02-31", "2026-12-3", "2027-02-01"):
+        malformed = {**valid, local_url: {**valid[local_url], "on": bad}}
+        calls = []
+        def match(url):
+            calls.append(url)
+            return p.plain(all_sources[url]["quotes"][0])
+        got = p.observe(data, malformed, match, "2027-01-10")
+        assert calls == [local_url]
+        assert got[local_url] == receipt(local, "2027-01-10")
+        assert all(got[url] == valid[url] for url in valid if url != local_url)
+        got = p.observe(data, malformed, fetch_fail, "2027-01-10")
+        assert got[local_url]["state"] == "unread" and "matched_on" not in got[local_url]
+        malformed[local_url] = {"state": "changed", "on": bad, "found": [], "missing": local["quotes"]}
+        got = p.observe(data, malformed, fetch_fail, "2027-01-10")
+        assert got[local_url]["state"] == "changed"
+        # A prior valid complete match survives a malformed attempt date, while
+        # a malformed last-match date is never promoted to a successful receipt.
+        malformed[local_url] = {"state": "unread", "on": bad, "matched_on": "2027-01-08",
+                                "found": local["quotes"], "missing": []}
+        got = p.observe(data, malformed, fetch_fail, "2027-01-10")
+        assert got[local_url]["matched_on"] == "2027-01-08"
+        malformed[local_url] = {**malformed[local_url], "on": "2027-01-10", "matched_on": bad}
+        got = p.observe(data, malformed, fetch_fail, "2027-01-10")
+        assert "matched_on" not in got[local_url]
 
 
 def test_the_answers_are_kept_only_as_a_file_and_open_again(guide):

@@ -8423,6 +8423,75 @@ def test_procedure_guide_leads_from_words_to_a_likely_procedure(staged_chromium,
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_procedure_guide_leads_from_words_receipt_refresh_keeps_copy_current(staged_chromium, width):
+    """The real room rechecks its summary at a JST date boundary without adding answer history."""
+    origin = os.environ["STUDIO_ORIGIN"] + "/tools/"
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}) as context:
+        page = context.new_page()
+        # Only the clipboard boundary is stubbed. The real Python room, route
+        # listener, click handler, source receipts and answer state stay intact.
+        page.add_init_script("""(() => {
+            window.guideCopyWrites = [];
+            Object.defineProperty(navigator, "clipboard", {configurable: true,
+                value: {writeText: async text => {guideCopyWrites.push(text);}}});
+        })()""")
+        assert page.goto(origin + "#pdf-studio").ok
+        guide = page.locator("#procedure-guide-panel")
+        page.locator("#procedure-guide-fold > summary").click()
+        guide.locator("#procedure-guide-text").fill("去年入院して病院代が30万円かかった")
+        guide.locator("#procedure-guide-go").click()
+        card = guide.locator('[data-program="iryohi-kojo"]')
+        expect(card).to_have_attribute("data-truth", "unknown", timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        copy = guide.locator("#procedure-guide-copy")
+        # Deliberately invoke the click without a focus event, so the copy guard
+        # itself (rather than the separate focus refresh) is under test.
+        copy.evaluate("button=>button.click()")
+        page.wait_for_function("guideCopyWrites.length===1")
+        before = page.evaluate("guideCopyWrites[0]")
+        assert "医療費控除" in before
+        page.evaluate("""() => {
+            const RealDate=window.Date, tomorrow=RealDate.now()+86400000;
+            window.guideNativeDate=RealDate;
+            window.Date=class extends RealDate {
+                constructor(...args){super(...(args.length?args:[tomorrow]));}
+                static now(){return tomorrow;}
+            };
+        }""")
+        # replaceState does not invoke the existing router: it lets the actual
+        # focus handler be tested with a still-mounted panel and sibling hash.
+        started = page.evaluate("""() => {
+            history.replaceState(history.state, "", "#pdf-studio-other");
+            window.dispatchEvent(new Event("focus"));
+            return document.querySelector("#procedure-guide-panel").hasAttribute("aria-busy");
+        }""")
+        assert not started
+        assert page.evaluate("guideCopyWrites") == [before]
+        # An explicit PDF query is a valid focus refresh target. The room itself
+        # still observes its real date; only the page's date is advanced here.
+        started = page.evaluate("""() => {
+            history.replaceState(history.state, "", "#pdf-studio?procedure=iryohi-kojo");
+            window.dispatchEvent(new Event("focus"));
+            return document.querySelector("#procedure-guide-panel").hasAttribute("aria-busy");
+        }""")
+        assert started
+        expect(guide).not_to_have_attribute("aria-busy", "true", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        page.evaluate('history.replaceState(history.state, "", "#pdf-studio")')
+        copy.evaluate("button=>button.click()")
+        expect(guide.locator("#procedure-guide-status")).to_have_text(
+            "照合期限を再確認しました。もう一度操作してください。", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        assert page.evaluate("guideCopyWrites") == [before]
+        page.evaluate("window.Date=window.guideNativeDate; delete window.guideNativeDate")
+        copy.evaluate("button=>button.click()")
+        page.wait_for_function("guideCopyWrites.length===2", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        assert page.evaluate("guideCopyWrites") == [before, before]
+        guide.locator("#procedure-guide-back").click()
+        expect(guide.locator("#procedure-guide-question")).to_be_hidden(timeout=WARM_PYODIDE_TIMEOUT_MS)
+        expect(guide.locator("#procedure-guide-back")).to_be_disabled()
+        expect(guide.locator("[data-guide-event]:checked")).to_have_count(0)
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
 @pytest.mark.parametrize("width,theme", [(320, "modern"), (1280, "github-like")])
 def test_procedure_guide_leads_from_words_search_target(staged_chromium, width, theme):
     """A target opens only its informational card; no personal answer, estimate, or form draft is changed."""

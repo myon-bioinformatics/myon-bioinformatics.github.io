@@ -14,10 +14,20 @@ import operator
 import re
 import unicodedata
 from pathlib import Path
+from datetime import date, datetime, timedelta, timezone
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = "procedure-guide"
 ROOM = "tools/procedure-guide/python.json"
+SOURCE_RECHECK_DAYS, SOURCE_BATCH_LIMIT = 7, 150
+SOURCE_SCHEDULE_GRACE_DAYS = 1
+FRESHNESS_WORD_FALLBACK = {
+  "held_stale": "⏸ Source receipt expired (estimate on hold)",
+  "stale": "⚠️ The previous matching receipt is older than the refresh allowance; this is not evidence of a rule change.",
+  "matched": "Last successful match",
+  "copy_refreshed": "Source receipt dates refreshed. Please try the operation again.",
+  "receipt_date_unknown": "⚠️ The automated observation date is unknown or invalid; freshness is unconfirmed."
+}
 OPEN = 10 ** 12            # ♾️ the far end of「◯円以上」; an estimate that reaches it is shown open-ended
 KINDS = {"money": "💰", "tax": "🧾", "relief": "🪶", "service": "🤝", "duty": "⏰"}
 
@@ -107,6 +117,7 @@ class Guide:
         self.events = {row["id"]: row for row in data["events"]}
         self.facts = {row["id"]: {**row, "options": self._options(row)} for row in data["facts"]}
         self.says, self.programs = data["says"], {row["id"]: row for row in data["programs"]}
+        self.freshness_days = data.get("source_freshness_days")
         self.cuts = {name: self._cuts(row) for name, row in self.facts.items()}
         self.atoms = list(dict.fromkeys(atom for row in data["programs"] for need in row["needs"] for atom in self._atoms(need)))
         known = {**self.events, **self.facts}
@@ -191,7 +202,7 @@ class Guide:
         """Whether what happened (the first need) already fits; a procedure nobody hinted at waits behind the list of events."""
         return any(holds(atom, facts) is True for atom in self._atoms(program["needs"][0]))
 
-    def next_question(self, facts: dict, skipped, truth=None):
+    def next_question(self, facts: dict, skipped, truth=None, *, today=None):
         """The question whose answer decides the most undecided procedures on average, less the trouble of answering it. With nothing left
         to decide, the facts an estimate of a likely procedure still lacks. None when neither is left to ask."""
         truth = truth or self.truth(facts)
@@ -216,7 +227,7 @@ class Guide:
         wanted = {}
         for name, said in truth.items():
             if said == "true":
-                for row in [] if self.programs[name].get("held") else self.amounts(self.programs[name], facts)[:1]:
+                for row in [] if source_hold(self, self.programs[name], facts, today or jst_day()) else self.amounts(self.programs[name], facts)[:1]:
                     for fact in estimate(row["expr"], facts, self.cuts)[1]:
                         if fact not in skipped:
                             wanted[fact] = wanted.get(fact, 0) + 1
@@ -312,8 +323,45 @@ def said_value(guide: Guide, fact: str, value) -> str:
     return shown(value, row["unit"]) if isinstance(value, (int, float)) else str(value)
 
 
-def results(guide: Guide, state: dict) -> dict:
+def jst_day():
+    return datetime.now(timezone(timedelta(hours=9))).date()
+
+
+def receipt_day(value):
+    try:
+        day = date.fromisoformat(value)
+        return day if day.isoformat() == value else None
+    except (TypeError, ValueError):
+        return None
+
+
+def source_rows_for(program, facts):
+    place = next((one for one in program.get("places", ()) if one["id"] == facts.get("city")), None)
+    return [*program["sources"], *(place["sources"] if place else [])]
+
+
+def valid_receipt(value, today):
+    day = receipt_day(value)
+    return day if day and day <= today else None
+
+
+def source_is_stale(source, days, today):
+    matched = valid_receipt(source.get("matched_on"), today)
+    return bool(matched and days is not None and (today - matched).days > days)
+
+
+def source_hold(guide, program, facts, today):
+    rows = source_rows_for(program, facts)
+    if program.get("held") or any(row.get("changed") for row in rows):
+        return "changed"
+    if any(source_is_stale(row, guide.freshness_days, today) for row in rows) and (program.get("amount_owner") or guide.amounts(program, facts)):
+        return "stale"
+    return ""
+
+
+def results(guide: Guide, state: dict, *, today=None) -> dict:
     """The answer as data: the likely ones, the ones to confirm, the ones taken away with why, and the next question."""
+    today = today or jst_day()
     facts, truth = state["facts"], guide.truth(state["facts"])
     likely, confirm, away = [], [], []
     for name, said in truth.items():
@@ -322,11 +370,11 @@ def results(guide: Guide, state: dict) -> dict:
             why = next(need for need in program["needs"] if not guide._soft(need) and all(holds(atom, facts) is False for atom in guide._atoms(need)))
             away.append({"id": name, "fact": condition(guide._atoms(why)[0])[0]})
             continue
-        place = next((one for one in program.get("places", ()) if one["id"] == facts.get("city")), None)
-        held = bool(program.get("held") or (place and any(one.get("changed") for one in place["sources"])))
+        hold = source_hold(guide, program, facts, today)
+        held = bool(hold)
         amounts = [] if held or program.get("estimate_review") else [{**row, **dict(zip(("range", "lacks"), estimate(row["expr"], facts, guide.cuts)))} for row in guide.amounts(program, facts)]
         zero = bool(amounts) and all(one["range"] is not None and one["range"][1] <= 0 for one in amounts)
-        row = {"id": name, "amounts": amounts, "zero": zero, "open": guide.open_facts(program, facts), "exceptions": guide.exceptions(program, facts), "held": held}
+        row = {"id": name, "amounts": amounts, "zero": zero, "open": guide.open_facts(program, facts), "exceptions": guide.exceptions(program, facts), "held": held, "hold": hold}
         started = guide.started(program, facts)
         if said == "true" and not program.get("places") and not program.get("estimate_review"):
             likely.append(row)
@@ -335,20 +383,28 @@ def results(guide: Guide, state: dict) -> dict:
     likely.sort(key=lambda row: (row["held"], row["zero"], guide.programs[row["id"]]["kind"] != "duty", -(row["amounts"][0]["range"] or (0,))[0] if row["amounts"] else 0))
     confirm.sort(key=lambda row: (len(row["exceptions"]), len(row["open"]), row["zero"]))
     asked = state["asked"]
-    question = {"fact": asked, "for": "picked", "count": 0} if asked in guide.facts else guide.next_question(facts, state["skipped"], truth)
+    question = {"fact": asked, "for": "picked", "count": 0} if asked in guide.facts else guide.next_question(facts, state["skipped"], truth, today=today)
     if not any(facts.get(name) for name in guide.events):
         question = None
     return {"likely": likely, "confirm": confirm, "away": away, "question": question,
             "waiting": sum(said == "unknown" for said in truth.values()) - sum(truth[row["id"]] == "unknown" for row in confirm)}
 
 
-def source_warning_states(source_rows):
+def source_warning_states(source_rows, days=None, today=None):
     """Unverified observations shown beside a candidate, not a detected amendment."""
-    return sorted({source.get("observation", "unverified") for source in source_rows} - {"same", "changed"})
+    today = today or jst_day()
+    states = {source.get("observation", "unverified") for source in source_rows} - {"same", "changed"}
+    if any(source_is_stale(source, days, today) for source in source_rows):
+        states.add("stale")
+    if any((source.get("observation") == "same" or source.get("matched_on")) and not valid_receipt(source.get("matched_on"), today) or source.get("observed_on") and not valid_receipt(source.get("observed_on"), today) for source in source_rows):
+        states.add("receipt_date_unknown")
+    return sorted(states)
 
 
-def view(guide: Guide, state: dict, words: dict, *, preview: str | None = None) -> dict:
+def view(guide: Guide, state: dict, words: dict, *, preview: str | None = None, today=None) -> dict:
     """The page's pieces by element: the question, the cards, what was taken away and what was understood."""
+    words = FRESHNESS_WORD_FALLBACK | words
+    today = today or jst_day()
     e = lambda value: html.escape(str(value), quote=True)
     link = lambda row, mark: f'<a class="ui-button" target="_blank" rel="noopener noreferrer" href="{e(row["url"])}">{mark} {e(row["label"])} ↗</a>'
     act = lambda label, **action: f'<button type="button" class="ui-button" data-guide="{e(json.dumps(action, ensure_ascii=False))}">{e(label)}</button>'
@@ -358,7 +414,7 @@ def view(guide: Guide, state: dict, words: dict, *, preview: str | None = None) 
         money = "".join(f'<p class="guide-amount"><small>{e(one["label"])}</small> <strong>{e(amount_text(one["range"], one["unit"]))}</strong></p>'
                         for one in row["amounts"] if one["range"] is not None and (sure or one["range"][1] > 0))
         ask = [fact for fact in (row["open"] or (row["amounts"][0]["lacks"] if row["amounts"] else [])) if fact in guide.facts][:3]
-        mark = words["held"] if row["held"] else words["zero"] if row["zero"] else words["likely"] if sure else words["confirm"]
+        mark = words["held_stale"] if row.get("hold") == "stale" else words["held"] if row["held"] else words["zero"] if row["zero"] else words["likely"] if sure else words["confirm"]
         related = "".join(f'<li>{e({"either": words["either"], "first": words["first"]}[one["kind"]])}: {e(guide.programs[one["with"]]["name"])}。{e(one["note"])}</li>'
                           for one in program["relations"] if one["with"] in guide.programs)
         place = next((one for one in program.get("places", ()) if one["id"] == state["facts"].get("city")), None)
@@ -368,15 +424,16 @@ def view(guide: Guide, state: dict, words: dict, *, preview: str | None = None) 
             there += f'<p class="guide-mark">{e(words["local_confirm"])}</p>'
         source_rows = [*program["sources"], *(place["sources"] if place else [])]
         sources = "".join(f'<li><a target="_blank" rel="noopener noreferrer" href="{e(one["url"])}">{e(one["title"])}</a><br><small>'
-                          + f'{e(words["as_of"])}: {e(one["as_of"] or words["as_of_unknown"])}・{e(words["checked"])}: {e(one.get("seen") or one["checked"])}'
+                          + f'{e(words["as_of"])}: {e(one["as_of"] or words["as_of_unknown"])}・{e(words["checked"])}: {e(one["seen"] if valid_receipt(one.get("seen"), today) else one["checked"])}'
                           + (f'・{e(words[one.get("observation", "unverified")])}' if one.get("observation", "unverified") != "same" else "")
-                          + (f'・{e(words["observed"])}: {e(one["observed_on"])}' if one.get("observed_on") and not one.get("seen") else "")
+                          + (f'・{e(words["matched"])}: {e(one["matched_on"])}' if valid_receipt(one.get("matched_on"), today) and not valid_receipt(one.get("seen"), today) else "")
+                          + (f'・{e(words["observed"])}: {e(one["observed_on"])}' if valid_receipt(one.get("observed_on"), today) and not valid_receipt(one.get("seen"), today) else "")
                           + "</small></li>" for one in source_rows)
         return (f'<article class="ui-card guide-card" data-program="{e(row["id"])}" data-truth="{"true" if sure else "unknown"}"><p class="guide-mark">{e(mark)}</p>'
                 f'<h3>{e(program["emoji"])} {e(program["name"])}</h3><p>{KINDS[program["kind"]]} {e(program["plain"])}</p>'
                  + "".join(f'<p class="guide-exception">❗ {e(one)}</p>' for one in row["exceptions"]) + f'{there}{money}'
                 + ("".join(f'<p class="guide-mark" data-guide-source-state="{e(status)}">{e(words[status])}</p>'
-                           for status in source_warning_states(source_rows)))
+                           for status in source_warning_states(source_rows, guide.freshness_days, today)))
                 + (f'<p class="guide-mark">{e(program["estimate_review"])}</p>' if program.get("estimate_review") else "")
                 + (f'<button type="button" class="ui-button" data-guide-detail>{e(words["medical_detail"])}</button>'
                    if program.get("amount_owner") == "application-assistance" and not row["held"] else "")
@@ -394,10 +451,11 @@ def view(guide: Guide, state: dict, words: dict, *, preview: str | None = None) 
         program = guide.programs.get(preview)
         if program is None:
             return {"selected": ""}
+        hold = source_hold(guide, program, state["facts"], today)
         return {"selected": card({"id": preview, "amounts": [], "open": [], "exceptions": [],
-                                  "held": bool(program.get("held")), "zero": False}, False)}
+                                  "held": bool(hold), "hold": hold, "zero": False}, False)}
 
-    got = results(guide, state)
+    got = results(guide, state, today=today)
     question = got["question"]
     if question:
         row = guide.facts[question["fact"]]
@@ -458,13 +516,14 @@ def opened(guide: Guide, text: str) -> dict:
             "skipped": [fact for fact in skipped if isinstance(fact, str) and fact in guide.facts and fact not in held["facts"]]}
 
 
-def act(state: dict, action: dict | None, words: dict) -> dict:
+def act(state: dict, action: dict | None, words: dict, *, today=None) -> dict:
     """🧭 One press, in the page's Python room (the tables stand beside this file as procedures.json)."""
     if "guide" not in _GUIDES:
         _GUIDES["guide"] = Guide(json.loads((Path(__file__).parent / "procedures.json").read_text(encoding="utf-8")))
     guide = _GUIDES["guide"]
+    today = today or jst_day()
     if (action or {}).get("kind") == "preview":
-        return view(guide, start(), words, preview=str(action.get("id", "")))
+        return {**view(guide, start(), words, preview=str(action.get("id", "")), today=today), "review_day": today.isoformat()}
     said = ""
     if (action or {}).get("kind") == "open":
         try:
@@ -475,24 +534,26 @@ def act(state: dict, action: dict | None, words: dict) -> dict:
         state = step(guide, state, action)
     events = [name for name in guide.events if state["facts"].get(name) == "yes"]
     lost = (action or {}).get("kind") == "consult" and not events
-    return {"state": state, "shown": view(guide, state, words), "summary": summary(guide, state, words), "said": words["not_read"] if lost else said, "events": events}
+    return {"state": state, "shown": view(guide, state, words, today=today), "summary": summary(guide, state, words, today=today), "review_day": today.isoformat(), "said": words["not_read"] if lost else said, "events": events}
 
 
-def summary(guide: Guide, state: dict, words: dict) -> str:
+def summary(guide: Guide, state: dict, words: dict, *, today=None) -> str:
     """📋 The likely and the open ones as plain text, to take to the counter; no answer is written in it."""
-    got, lines = results(guide, state), []
+    words = FRESHNESS_WORD_FALLBACK | words
+    today = today or jst_day()
+    got, lines = results(guide, state, today=today), []
     for mark, rows in ((words["likely"], got["likely"]), (words["confirm"], got["confirm"])):
         for row in rows:
             program = guide.programs[row["id"]]
             place = next((one for one in program.get("places", ()) if one["id"] == state["facts"].get("city")), None)
             details = [program["estimate_review"]] if program.get("estimate_review") else []
             source_rows = [*program["sources"], *(place["sources"] if place else [])]
-            details.extend(words[status] for status in source_warning_states(source_rows))
+            details.extend(words[status] for status in source_warning_states(source_rows, guide.freshness_days, today))
             if program.get("places"):
                 details.append(words["local_confirm"])
             if place:
                 details.append(f'📍 {said_value(guide, "city", place["id"])}')
-            lines += [f'{words["held"] if row["held"] else mark} {program["name"]}', *(f'  ❗ {one}' for one in (*row["exceptions"], *details)), *(f'  {one["label"]}: {amount_text(one["range"], one["unit"])}' for one in row["amounts"] if one["range"] is not None and (mark == words["likely"] or one["range"][1] > 0)),
+            lines += [f'{words["held_stale"] if row.get("hold") == "stale" else words["held"] if row["held"] else mark} {program["name"]}', *(f'  ❗ {one}' for one in (*row["exceptions"], *details)), *(f'  {one["label"]}: {amount_text(one["range"], one["unit"])}' for one in row["amounts"] if one["range"] is not None and (mark == words["likely"] or one["range"][1] > 0)),
                       f'  ⏰ {program["deadline"]}', f'  🏛️ {program["where"]}', f'  📎 {"、".join(program["docs"])}', f'  📄 {(place or program)["form"]["url"]}']
     return "\n".join([*lines, words["premise"]])
 
@@ -505,7 +566,9 @@ import {downloadText} from "./vendor/pswb/js/records.js";
 const root = document.getElementById("procedure-guide-panel");
 const cfg = JSON.parse(document.getElementById("procedure-guide-config").textContent);
 const $ = id => root.querySelector("#procedure-guide-" + id);
-let state = cfg.initial, past = [], room, booting, turn = 0, summary = "";
+let state = cfg.initial, past = [], room, booting, turn = 0, summary = "", summaryDay = "", previewDay = "";
+const dayFormat = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"});
+const todayJST = () => {const p = Object.fromEntries(dayFormat.formatToParts(new Date()).map(p=>[p.type,p.value])); return `${p.year}-${p.month}-${p.day}`;};
 const say = text => { $("status").textContent = text; };
 let previewTurn = 0, lastRoute, routeOpened = false;
 const boot = () => {                                   // 🐍 warmed by the first touch, before the first question is sent
@@ -513,7 +576,7 @@ const boot = () => {                                   // 🐍 warmed by the fir
   return booting ??= Promise.resolve(room.ready || room.boot()).catch(error => { room = booting = undefined; throw error; });
 };
 const draw = (got, focus) => {
-  state = got.state; summary = got.summary;
+  state = got.state; summary = got.summary; summaryDay = got.review_day;
   for (const [id, shown] of Object.entries(got.shown)) $(id).innerHTML = shown;
   for (const box of root.querySelectorAll("[data-guide-event]")) box.checked = got.events.includes(box.value);
   root.dataset.started = String(got.events.length > 0);
@@ -521,7 +584,7 @@ const draw = (got, focus) => {
   $("keep").disabled = !got.events.length;
   if (focus) { $("question").focus({preventScroll: true}); $("question").scrollIntoView({block: "nearest"}); }
 };
-const clearPreview = () => { ++previewTurn; $("selected").replaceChildren(); $("selection").hidden = true; };
+const clearPreview = () => { ++previewTurn; previewDay = ""; $("selected").replaceChildren(); $("selection").hidden = true; };
 const act = async (action, {from = state, keep = true, focus = true} = {}) => {
   clearPreview();
   const mine = ++turn;
@@ -533,6 +596,7 @@ const act = async (action, {from = state, keep = true, focus = true} = {}) => {
     if (keep) past.push(state);
     draw(got, focus);
     say(got.said);
+    return got;
   } catch (error) {
     if (mine === turn) say(cfg.words.failed);
   } finally {
@@ -540,8 +604,21 @@ const act = async (action, {from = state, keep = true, focus = true} = {}) => {
   }
 };
 // The existing view router owns the hash. Read only its explicit, known procedure target.
+let reviewPending;
+const ensureFreshReview = (preview=false, notify=true) => {
+  const day = preview ? previewDay : summaryDay;
+  if (!day || day === todayJST()) return true;
+  if (!reviewPending) {
+    if (preview) lastRoute = undefined;
+    const pending = preview ? route({quiet:true}) : act(null, {keep:false, focus:false}), mine = turn, selection = previewTurn;
+    reviewPending = pending.then(got => {
+      if (got && notify && mine === turn && selection === previewTurn) say(cfg.words.copy_refreshed);
+    }).finally(() => { reviewPending = undefined; });
+  }
+  return false;
+};
 const routeWindow = window.parent;
-const route = async () => {
+const route = async (options={}) => {
   if (!root.isConnected || lastRoute === routeWindow.location.hash) return;
   lastRoute = routeWindow.location.hash;
   clearPreview();
@@ -561,17 +638,29 @@ const route = async () => {
     await boot();
     const got = JSON.parse(await room.call("invoke_json", ["procedure_guide", "act", JSON.stringify({args: [cfg.initial, {kind: "preview", id}, cfg.words]})]));
     if (mine !== previewTurn) return;
-    $("selected").innerHTML = got.selected;
-    $("selection").scrollIntoView({block: "nearest"});
+    $("selected").innerHTML = got.selected; previewDay = got.review_day;
+    if (!options.quiet) $("selection").scrollIntoView({block: "nearest"});
+    return got;
   } catch (error) {
     if (mine === previewTurn) $("selected").textContent = cfg.words.failed;
   }
 };
 routeWindow.addEventListener("hashchange", route);
 routeWindow.document.addEventListener("ui-chrome-view", route);
+const refreshVisible = () => {
+  if (!root.isConnected || !root.getClientRects().length || document.visibilityState === "hidden" || !/^#pdf-studio(?:\?|$)/.test(routeWindow.location.hash) || root.hasAttribute("aria-busy")) return;
+  if (!$("selection").hidden && previewDay) ensureFreshReview(true, false);
+  else if (summaryDay) ensureFreshReview(false, false);
+};
+window.addEventListener("focus", refreshVisible);
+document.addEventListener("visibilitychange", refreshVisible);
+root.addEventListener("focusin", refreshVisible);
 addEventListener("pagehide", () => {
   routeWindow.removeEventListener("hashchange", route);
   routeWindow.document.removeEventListener("ui-chrome-view", route);
+  window.removeEventListener("focus", refreshVisible);
+  document.removeEventListener("visibilitychange", refreshVisible);
+  root.removeEventListener("focusin", refreshVisible);
 }, {once: true});
 route();
 for (const kind of ["focusin", "pointerdown"]) root.addEventListener(kind, () => boot().catch(() => {}), {once: true});
@@ -586,6 +675,7 @@ root.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
   if (button.hasAttribute("data-guide-detail")) {
+    if (!ensureFreshReview($("selection").contains(button))) return;
     const detail = document.getElementById("application-assistance");
     if (detail) {detail.open = true; detail.querySelector("summary")?.focus({preventScroll: true}); detail.scrollIntoView({block: "start"});}
     return;
@@ -596,7 +686,7 @@ root.addEventListener("click", event => {
   if (button === $("reset")) { past = []; $("text").value = ""; return act(null, {from: cfg.initial, keep: false}); }
   if (button === $("keep")) return room.call("invoke_json", ["procedure_guide", "kept", JSON.stringify({args: [state]})])
     .then(text => { downloadText("procedure-guide.toon", JSON.parse(text), "text/plain;charset=utf-8"); say(cfg.words.answers_kept); }, () => say(cfg.words.failed));
-  if (button === $("copy")) copyText(summary).then(() => say(cfg.words.copied), () => say(cfg.words.not_copied));
+  if (button === $("copy") && ensureFreshReview()) copyText(summary).then(() => say(cfg.words.copied), () => say(cfg.words.not_copied));
 });
 $("open").addEventListener("change", async ({target}) => {      // 📂 only a file the person chose; it is read here and sent nowhere
   const [file] = target.files;
@@ -652,8 +742,9 @@ def published(data: dict, observed: dict) -> dict:
         state = seen.get("state", "unverified")
         if state == "same" and not set(one.get("quotes", ())) <= set(seen.get("found", ())):
             state = "unverified"
+        matched = seen.get("on", "") if state == "same" else seen.get("matched_on", "") if set(one.get("quotes", ())) <= set(seen.get("found", ())) else ""
         return {**{key: value for key, value in one.items() if key != "quotes"},
-                "seen": seen.get("on", "") if state == "same" else "", "observed_on": seen.get("on", ""),
+                "matched_on": matched, "seen": seen.get("on", "") if state == "same" else "", "observed_on": seen.get("on", ""),
                 "observation": state, "changed": state == "changed"}
     rows = [{**{key: value for key, value in row.items() if key != "tests"}, "sources": list(map(source, row["sources"])),
              **({"places": [{**place, "sources": list(map(source, place["sources"]))} for place in row["places"]]} if row.get("places") else {})} for row in data["programs"]]
@@ -664,7 +755,9 @@ def published(data: dict, observed: dict) -> dict:
         if row["id"] == "iryohi-kojo":
             row["amounts"] = []
             row["amount_owner"] = "application-assistance"
-    return {**data, "programs": [{**row, "held": any(one["changed"] for one in row["sources"])} for row in rows]}
+    count = len({address(one) for row in rows for one in source_rows_for(row, {})} | {address(one) for row in rows for place in row.get("places", ()) for one in place["sources"]})
+    freshness = SOURCE_RECHECK_DAYS + max(0, (count - 1) // SOURCE_BATCH_LIMIT) + SOURCE_SCHEDULE_GRACE_DAYS
+    return {**data, "source_freshness_days": freshness, "programs": [{**row, "held": any(one["changed"] for one in row["sources"])} for row in rows]}
 
 
 # ── 🔁 is the rule still the one that was read? (the daily "Update repos API" run) ─────────────────────────────────────
@@ -709,22 +802,29 @@ def page_text(raw: bytes, content_type: str = "") -> str:
     return visible
 
 
-def observe(data: dict, before: dict, fetch, today: str, limit: int = 150, days: int = 7) -> dict:
+def observe(data: dict, before: dict, fetch, today: str, limit: int = SOURCE_BATCH_LIMIT, days: int = SOURCE_RECHECK_DAYS) -> dict:
     """Read each official page again and look for the sentences the rules rest on. ``same``: all are there. ``changed``: one that a run had
     found before is gone, so the rule may have been amended. ``unmatched``: one was never found (the wording or the page's form, not an
     amendment). ``unread``: the page did not answer, which keeps what the last run found. ``now`` is what the page says where a missing sentence
     began (or how the page begins), so the next reader sees the amendment or the misreading. The oldest are read first, ``limit`` at a time, and a
     page read within ``days`` waits (one that did not answer or match, only until the next day), so the file changes only where there is
     something to say."""
-    from datetime import date
+    today_day = date.fromisoformat(today)
     wanted = {}
     for row in data["programs"]:
         for one in [*row["sources"], *(source for place in row.get("places", ()) for source in place["sources"])]:
             wanted.setdefault(address(one), set()).update(one["quotes"])
     after = {url: before[url] for url in wanted if url in before}
-    due = sorted((after.get(url, {}).get("on", ""), url) for url in wanted
-                 if set(after.get(url, {}).get("found", [])) | set(after.get(url, {}).get("missing", [])) != wanted[url]
-                 or (date.fromisoformat(today) - date.fromisoformat(after[url]["on"])).days >= (days if after[url]["state"] == "same" else 1))
+    def due_for(url):
+        row = after.get(url, {})
+        observed_day = valid_receipt(row.get("on"), today_day)
+        matched_day = valid_receipt(row.get("matched_on"), today_day)
+        if (set(row.get("found", ())) | set(row.get("missing", ())) != wanted[url]
+                or observed_day is None or ("matched_on" in row and matched_day is None)
+                or (today_day - observed_day).days >= (days if row.get("state") == "same" else 1)):
+            return (observed_day.isoformat() if observed_day else "", url)
+        return None
+    due = sorted(item for url in wanted if (item := due_for(url)) is not None)
     for _, url in due[:limit]:
         had = after.get(url, {})
         try:
@@ -732,6 +832,9 @@ def observe(data: dict, before: dict, fetch, today: str, limit: int = 150, days:
         except Exception as error:   # a page that does not answer today says nothing about the rule
             after[url] = {"state": "changed" if had.get("state") == "changed" else "unread", "on": today, "found": sorted(set(had.get("found", [])) & wanted[url]),
                           "missing": sorted(wanted[url] - set(had.get("found", []))), "error": type(error).__name__}
+            matched = had.get("on") if had.get("state") == "same" else had.get("matched_on")
+            if valid_receipt(matched, today_day) and wanted[url] <= set(had.get("found", [])):
+                after[url]["matched_on"] = matched
             continue
         found = {quote for quote in wanted[url] if plain(quote) in text}
         missing = wanted[url] - found
@@ -771,7 +874,7 @@ def python_sources(root: Path = ROOT) -> dict[str, str]:
 def guide_words() -> dict:
     """The questions and labels live in the single application workshop's manuscript."""
     from scripts.cli_support import rich_markdown as rich
-    return rich.app_words(rich.read("docs/site.md#pdf-studio"), "pdf-studio")[1]
+    return FRESHNESS_WORD_FALLBACK | rich.app_words(rich.read("docs/site.md#pdf-studio"), "pdf-studio")[1]
 
 
 def guide_parts() -> tuple[str, str, dict]:
