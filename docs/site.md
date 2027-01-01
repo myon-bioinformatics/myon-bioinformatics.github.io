@@ -19742,7 +19742,7 @@ reader: null
 
 ---
 
-🖼️ PDF と、✂️ で切った画像を置いた形です。2ページ目は読めず、`read` が false になっています。
+🖼️ PDF と、✂️ で切った画像を置いた形です。2ページ目は画像を描けず、`image` と `read` が false、`failure` が render になっています。文字レイヤーは残って本文に入ります。
 
 ```text
 entries[2]:
@@ -19766,12 +19766,13 @@ entries[2]:
     text: null
 source_index: 0
 research: null
-prepared[2]{page,textLayer,width,height,image,read}:
-  1,"Meeting starts at 10:00",450,180,true,true
-  2,"",450,180,true,false
-markdown: "Meeting starts at 10:00"
-lines[1]{text,mark,keep,drop}:
+prepared[2]{page,textLayer,width,height,image,read,failure}:
+  1,"Meeting starts at 10:00",450,180,true,true,null
+  2,"Bring the documents",450,180,false,false,render
+markdown: "Meeting starts at 10:00\nBring the documents"
+lines[2]{text,mark,keep,drop}:
   "Meeting starts at 10:00",keep,null,null
+  "Bring the documents",keep,null,null
 reader:
   quant: Q8_0
   weights: "https://example.com/model.gguf"
@@ -23993,6 +23994,8 @@ words:
   loading: モデルを読んでいます。
   preparing: PDF のページを用意しています。
   failed: 読めませんでした。置いたものはそのままです。
+  page_unread: ⚠️ {pages}ページ目は画像を読めませんでした。文字レイヤーだけを使っています。
+  page_no_text: ⚠️ {pages}ページ目は文字レイヤーがなく、画像も読めませんでした。OCR で文字を読める形に直して置き直してください。
   ready: 置きました。判断するときだけモデルを読みます。
   memory: メモリが4 GiB未満か、量が分からない端末のため、画像と PDF は読みません。置いたものはそのままです。
   judged: 行を判定しました。
@@ -24087,9 +24090,9 @@ blocks[1]:
     one: true
     items[4]{text,note}:
       📎 テキスト・HTML,置いた文字を行ごとに判定します。HTML は見えている文字だけを取り出し、script は動かしません。
-      🖼️ 画像・PDF,"「⚖️ 資料の行を判定」を押したときだけ、文字を読み取るモデル（計約 2.28 GB）を取ります。メモリが4 GiB未満か、量が分からない端末では読みません。\n\n画像は ✂️ で範囲を切ると、その範囲だけを読みます。PDF はページごとに、文字の情報とページの画像を合わせて読みます。途中で失敗しても、読み終えたページの文字は残ります。"
+      🖼️ 画像・PDF,"「⚖️ 資料の行を判定」を押したときだけ、文字を読み取るモデル（計約 2.28 GB）を取ります。メモリが4 GiB未満か、量が分からない端末では読みません。\n\n画像は ✂️ で範囲を切ると、その範囲だけを読みます。PDF はページごとに、文字の情報とページの画像を合わせて読みます。途中で失敗しても、読み終えたページの文字は残ります。ページの画像を描けないときは、そのページの文字の情報だけを使って続け、読めなかったページを知らせます。文字の情報もないページは、OCR で文字を読める形に直して置き直してください。"
       🔎 根拠の集め方,"Wikipedia の記事の抜粋（出典リンク付き、CC BY-SA）と、Wikidata の概念の候補を取ります。記事にほかの検索概念を含む行があればその行を、なければ冒頭を出します。\n\n候補は質問の単語をそのまま使います。言い換えや比べる相手は、検索概念の欄に足せます。平均と最大、対象の集団、単位、因果関係は、出典で確かめてください。"
-      📜 TOON の読み方,"判定していない行のスコアは null です。source_index は entries の何番目（0 から）を選んでいるかで、資料がなければ null です。ページの read は、成功が true、失敗が false、まだなら null です。\n\nresearch には、質問・検索概念・観点・結果と出典が入ります。"
+      📜 TOON の読み方,"判定していない行のスコアは null です。source_index は entries の何番目（0 から）を選んでいるかで、資料がなければ null です。ページの read は、成功が true、失敗が false、まだなら null です。failure は、問題がなければ null、画像を描けなければ render、ページ自体を開けなければ page、文字の情報を取れなければ text、読み取りモデルで失敗したら read です。\n\nresearch には、質問・検索概念・観点・結果と出典が入ります。"
 ```
 
 ## 💡 ヒント
