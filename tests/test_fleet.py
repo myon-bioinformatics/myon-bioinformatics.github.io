@@ -628,8 +628,8 @@ def test_pages_clipboard_reuses_build_attempt_artifacts_and_checkout():
     other_engines = clipboard.split("- name: Prepare Firefox or WebKit", 1)[1].split("- name:", 1)[0]
     assert "if: matrix.browser != 'chromium'" in other_engines
     assert "pages-clipboard-install" in other_engines
-    assert clipboard.index("Prepare Chromium for the staged-site checks") < clipboard.index("timeout-minutes: 10")
-    assert clipboard.index("pages-clipboard-install") < clipboard.index("timeout-minutes: 10")
+    assert clipboard.index("Prepare Chromium for the staged-site checks") < clipboard.index("timeout-minutes: 16")
+    assert clipboard.index("pages-clipboard-install") < clipboard.index("timeout-minutes: 16")
     assert "run: python3 -S -m scripts.ci_checks pages-clipboard" in clipboard
 
 
