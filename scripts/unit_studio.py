@@ -124,15 +124,21 @@ input.addEventListener("keydown", event => {
 });
 // Both modes use the same input and calculator; neither handwriting module is
 // fetched by a PC-only visitor. The recognizer is loaded only when requested.
-let handBinding;
+let handBinding, handTracking;
 const mountHandwriting = () => {
-  if (home.dataset.uiDesign !== "reading" || handBinding) return;
+  if (home.dataset.uiDesign !== "reading") { handTracking?.stop(); return; }
+  if (handBinding) return;
   const hand = home.querySelector("[data-unit-handwriting]");
   handBinding = import("./vendor/pswb/js/handwriting.js").then(({bindHandwriting}) => {
-    bindHandwriting(hand, input, async ({ink, w, h, box}) => {
+    const binding = bindHandwriting(hand, input, async ({ink, w, h, box}) => {
       const {readLatin} = await import("./vendor/kana-power-number.mjs");
       return readLatin(ink, w, h, box, "number");
     }, {validate: text => /^-?\d+(?:\.\d+)?$/.test(text)});
+    // The optional camera gesture control cannot prevent ordinary handwriting.
+    import("./handwriting-text.mjs").then(({bindHandGestures}) => {
+      if (hand.isConnected) handTracking = bindHandGestures(hand,binding,{input,view:"unit-studio",
+        active:()=>home.dataset.uiDesign==="reading"&&home.isConnected&&!home.closest("[hidden]")});
+    }).catch(()=>{});
   }).catch(() => {
     hand.querySelector("[data-hand-status]").textContent = "手書き入力を準備できませんでした。キーボードで入力できます。";
     handBinding = undefined;
@@ -209,10 +215,15 @@ home.addEventListener("click", event => {
 """
 # 📐 ⚙️ 画面デザイン (docs/site.md#unit-studio design): only the gap and the answer's size change; the input, answer and list stay.
 CSS = ("[data-unit-handwriting]{display:none}"
-       "[data-ui-design=reading] [data-unit-handwriting]{display:block;border:1px solid #8884;border-radius:8px;padding:8px;margin-block:8px}"
+       "[data-ui-design=reading] [data-unit-handwriting]{display:block;position:relative;border:1px solid #8884;border-radius:8px;padding:8px;margin-block:8px}"
        "[data-unit-handwriting] canvas{display:block;width:min(100%,320px);height:auto;touch-action:none;background:white;border:1px solid #8888;border-radius:8px}"
        "#unit-hand-target{display:flex;flex-wrap:wrap;gap:4px;min-width:0}#unit-hand-target button{min-width:44px;min-height:44px}"
        "#unit-hand-target button[aria-pressed=true]{outline:2px solid var(--ui-accent)}"
+       "[data-unit-handwriting][data-hand-gesture-on]{overflow:clip}"
+       "[data-hand-gesture-ready] #unit-hand-target{max-height:128px;overflow-y:auto;align-content:start;scrollbar-gutter:stable}"
+       "[data-unit-handwriting] [data-hand-gesture-cursor]{position:absolute;transform:translate(-50%,-50%);width:24px;height:24px;z-index:1;color:var(--ui-fg)}"
+       "[data-unit-handwriting] [data-hand-gesture-cursor][hidden]{display:none}"
+       "[data-hand-gesture-controls]{flex-wrap:wrap;gap:8px}"
        "[data-ui-design=reading] .unit-studio-pad{gap:4px}"
        "[data-ui-design=reading] .unit-studio-pad .ui-button{min-width:0;min-height:48px}"
        "[data-ui-design=reading] [data-unit-studio-workspace]>#unit-studio-keys{grid-template-columns:minmax(0,1fr)}"

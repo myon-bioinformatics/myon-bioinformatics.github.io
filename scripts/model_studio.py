@@ -145,9 +145,12 @@ const historyBlocked = () => !workspace || !!(held || gliding) || $("apply").dis
 function refreshHistoryButtons() {
   const blocked = historyBlocked();
   const undo = workspace?.history.length ?? 0, redo = workspace?.future?.length ?? 0;
-  undoBtn.disabled = blocked || undo < 1; undo2Btn.disabled = blocked || undo < 2;
-  redoBtn.disabled = blocked || redo < 1; redo2Btn.disabled = blocked || redo < 2;
-  holdBtn.disabled = blocked; restoreBtn.disabled = blocked || !workspaceCheckpoint;
+  // The common header observes disabled changes. During a live hand move only write actual transitions,
+  // not six identical attributes on every freshly painted view.
+  for (const [button, disabled] of [[undoBtn, blocked || undo < 1], [undo2Btn, blocked || undo < 2],
+    [redoBtn, blocked || redo < 1], [redo2Btn, blocked || redo < 2], [holdBtn, blocked], [restoreBtn, blocked || !workspaceCheckpoint]]) {
+    if (button.disabled !== disabled) button.disabled = disabled;
+  }
   // The immersive AR overlay cannot show the top-level chrome. Lend its own controls back while inside it.
   for (const [button, key] of [[undoBtn, "undo"], [undo2Btn, "undo-2"], [redoBtn, "redo"], [redo2Btn, "redo-2"], [holdBtn, "hold"], [restoreBtn, "restore"]]) {
     // Keep the original immersive spatial view unobstructed: only its pre-existing local undo/redo travel.

@@ -3597,7 +3597,17 @@ def test_the_workshop_shows_one_topic_at_a_time_with_its_calculation(page, width
     nav.locator("[data-pick-category='health']").click()
     dose, field = pocket.locator("[data-sim='oral-dose']"), pocket.locator("[data-sim='oral-dose'] input[type=number][data-param=D]")
     main, regions = pocket.locator("main[data-ui-design]"), dose.locator("[data-ui-design-workspace] > [data-ui-design-region]")
+    previous_dose = field.input_value()
     field.fill("120")
+    # Finish the user's pending native edit first: blur commits the second history entry.
+    # The following receipt is layout-only; all 28 native controls, including history, remain in its strict inventory.
+    undo_two = dose.locator('[data-chrome-history="undo-2"]')
+    expect(undo_two).to_be_disabled()
+    field.blur()
+    expect(undo_two).to_be_enabled()
+    expect(field).to_have_value("120")
+    expect(dose.locator('input[type=range][data-param=D]')).to_have_value("120")
+    field.evaluate("e=>{window.layoutInputEvents=0;for(const type of ['input','change'])e.addEventListener(type,()=>layoutInputEvents++)}")
     with preserved_native_controls(dose, attributes=("data-param", "data-reset", "data-csv", "data-chrome-io")) as native:
         for design, order in (("textual", ["observation", "conditions"]), ("compact", ["conditions", "observation"]), ("iconic", ["conditions", "observation"])):
             choose(page, '[data-chrome-choice="simulation-design"]', design)
@@ -3612,6 +3622,15 @@ def test_the_workshop_shows_one_topic_at_a_time_with_its_calculation(page, width
             else:
                 assert second["y"] >= first["y"] + first["height"] - 1
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), design
+    assert page.evaluate("layoutInputEvents") == 0
+    # Pure layout did not insert a history step: one native undo reaches the actual preceding value.
+    history = page.locator('.ui-chrome [data-menu="more"]')
+    history.locator('summary').click()
+    history.locator('[data-chrome-history-act="undo"]').click()
+    expect(field).to_have_value(previous_dose)
+    history.locator('[data-chrome-history-act="redo"]').click()
+    expect(field).to_have_value("120")
+    history.locator('summary').click()
     choose(page, '[data-chrome-choice="simulation-design"]', "textual")
     page.reload()
     expect(pocket.locator('main[data-ui-design="textual"]')).to_be_visible()
