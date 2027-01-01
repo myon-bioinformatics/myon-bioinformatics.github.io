@@ -879,6 +879,23 @@ const home = document.getElementById("molecule-view").closest("main") ?? documen
 const $ = id => home.querySelector("#molecule-" + id);
 const view = $("view"), status = $("status"), airBar = $("air"), airPress = $("air-press"), airOut = $("air-out");
 const official = $("official-source"), officialLinks = $("official-links");
+const fileInput = $("file"), fileLive = () => home.isConnected && !home.closest("[hidden]");
+let fileReady = false, pendingFile = null, activeFile = null;
+// The visible file input can be used while the shared report tabs import is pending.
+function chooseLocalFile() {
+  activeFile = null;
+  const file = fileInput.files[0];
+  pendingFile = file && fileLive() ? {file} : null;
+  if (fileReady) readPendingFile();
+}
+fileInput.addEventListener("change", chooseLocalFile);
+chooseLocalFile();   // also retain a file selected before this module began
+for (const name of ["ui-view-loading", "ui-chrome-view"]) document.addEventListener(name, event => {
+  if ((event.detail?.name && event.detail.name !== "molecule") || !fileLive()) {
+    if (pendingFile || activeFile) fileInput.value = "";   // allow an explicit re-selection after cancellation
+    pendingFile = activeFile = null;
+  }
+});
 let viewer = null, spinning = false, shown = null, room = null, links = [], linked = false, glow = [];
 let bin = null, kind = null, kinds = [];
 const colors = Object.fromEntries(input.labels.filter(row => row[2]).map(([key, , color]) => [key, color]));
@@ -1109,7 +1126,8 @@ const pick = mark => {                    // pressing the chosen bar again lets 
   else kind = kind === kinds[point][0] ? null : kinds[point][0];
   light();
 };
-async function show(text, format, name, pdbId = null) {
+async function show(text, format, name, pdbId = null, current = () => true) {
+  if (!current()) return;
   stopAir(); airPress.disabled = true;
   say("⏳ " + name);
   openReport("source");
@@ -1122,6 +1140,7 @@ async function show(text, format, name, pdbId = null) {
   }
   let module;
   try { module = await load(); } catch { throw Error(words.viewer_load_failed); }
+  if (!current()) return;
   const {createViewer, getColorFromStyle} = module;
   if (!viewer) {
     const en = (home.closest?.("[lang]")?.lang || "ja") !== "ja";
@@ -1191,19 +1210,26 @@ async function show(text, format, name, pdbId = null) {
       });
   }
 }
-const guarded = task => task().catch(error => {
+const guarded = (task, current = () => true) => task().catch(error => {
+  if (!current()) return;
   const message = "⚠️ " + (error && error.message || error);
   say(message);
   if (!viewer) { view.dataset.state = "unavailable"; view.textContent = message; view.setAttribute("aria-label", message); }
 });
 $("open")?.addEventListener("click", () => $("file")?.click());
-$("file").addEventListener("change", () => guarded(async () => {
-  const file = $("file").files[0];
-  if (!file) return;
-  const format = input.formats[file.name.split(".").pop().toLowerCase()];
-  if (!format) throw Error(word("unsupported", {name: file.name}));
-  await show(await file.text(), format, file.name);
-}));
+async function readPendingFile() {
+  const request = pendingFile;
+  pendingFile = null;
+  if (!request || !fileLive()) return;
+  activeFile = request;
+  const current = () => activeFile === request && fileLive(), {file} = request;
+  await guarded(async () => {
+    const format = input.formats[file.name.split(".").pop().toLowerCase()];
+    if (!format) throw Error(word("unsupported", {name: file.name}));
+    await show(await file.text(), format, file.name, null, current);
+  }, current);
+  if (activeFile === request) activeFile = null;
+}
 $("case").addEventListener("change", () => {   // 📚 a PDB ID picked at the top is fetched as one typed
   if (!$("case").value) return;
   $("id").value = $("case").value;
@@ -1389,6 +1415,8 @@ $("png").addEventListener("click", () => {
   const link = Object.assign(document.createElement("a"), {href, download: "molecule.png"});
   link.click();
 });
+fileReady = true;
+readPendingFile();   // consume the latest retained selection exactly once after binding
 """
 MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480px);min-height:280px;'
                 'border:1px solid var(--ui-border,#8888);border-radius:8px;overflow:hidden}'

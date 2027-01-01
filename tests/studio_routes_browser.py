@@ -292,6 +292,13 @@ def _history_action(page, key):
     return drawer.locator(f'[data-chrome-history-act="{key}"]')
 
 
+def _model_history(page, key):
+    _history_action(page, key).click()
+    drawer = page.locator('.ui-chrome [data-menu="more"]')
+    if drawer.get_attribute("open") is not None:
+        drawer.locator(":scope > summary").click()
+
+
 def _imported(page, action, file, *, chooser_trace=None):
     row = _studio_action(page, "open", action)
     with page.expect_file_chooser() as chosen:
@@ -2970,7 +2977,7 @@ def test_model_studio_spatial_workspace_drag_stow_recall_and_rotary_dial(molecul
         page.locator("#model-cmd").fill("並べて 4")
         page.locator("#model-cmd-run").click()
         expect(status).to_have_text("✅ 有効な物体を等間隔に並べました。")
-        page.locator("#model-undo").click()
+        _model_history(page, "undo")
         expect(status).to_have_text("↩️ 1つ前の操作に戻しました。")
 
         # ☎️ With a plain solid selected the shared dial's digits are its angle.
@@ -3203,6 +3210,72 @@ def test_model_studio_replays_recorded_marker_samples(molecule_chromium, width):
         assert not errors
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width", [320, 390, 1280])
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_model_studio_common_domain_history_and_ram_hold(molecule_chromium, width, theme):
+    """The top header controls the existing scene stack, not a second input history or a card/clock."""
+    with molecule_chromium.new_context(viewport={"width": width, "height": 900}, has_touch=width <= 390,
+                                      is_mobile=width <= 390, color_scheme=theme) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.goto(f"{os.environ['STUDIO_ORIGIN']}/tools/#model-studio")
+        expect(page.locator("#model-status")).to_have_text("✅ 描画しました。", timeout=30000)
+        initial = workspace_record(page)
+        drawer = page.locator('.ui-chrome [data-menu="more"]')
+        def shut():
+            if drawer.get_attribute("open") is not None:
+                drawer.locator(":scope > summary").click()
+        def add():
+            shut()
+            page.locator("#model-add-obj").click()
+            return workspace_record(page)
+        for key in ("undo", "undo-2", "redo", "redo-2", "restore"):
+            expect(_history_action(page, key)).to_be_disabled()
+        expect(_history_action(page, "hold")).to_be_enabled()
+        expect(page.locator("#model-undo")).to_be_hidden()
+        one = add()
+        assert len(one["objects"]) == len(initial["objects"]) + 1
+        expect(_history_action(page, "undo-2")).to_be_disabled()
+        # Even direct dispatch on the disabled menu action cannot partly undo an operation.
+        page.locator('[data-chrome-history-act="undo-2"]').dispatch_event("click")
+        assert workspace_record(page) == one
+        _history_action(page, "undo").click()
+        assert workspace_record(page) == initial
+        expect(_history_action(page, "redo-2")).to_be_disabled()
+        _history_action(page, "redo").click()
+        assert workspace_record(page) == one
+        two = add()
+        expect(_history_action(page, "undo-2")).to_be_enabled()
+        saved_storage = page.evaluate("JSON.stringify({...localStorage})")
+        _history_action(page, "hold").click()
+        assert page.evaluate("JSON.stringify({...localStorage})") == saved_storage
+        expect(_history_action(page, "restore")).to_be_enabled()
+        three = add()
+        _history_action(page, "undo-2").click()
+        assert workspace_record(page) == one
+        _history_action(page, "redo-2").click()
+        assert workspace_record(page) == three
+        _history_action(page, "restore").click()
+        assert workspace_record(page) == two
+        _history_action(page, "undo").click()
+        assert workspace_record(page) == three
+        _history_action(page, "redo").click()
+        assert workspace_record(page) == two
+        # Only the current workspace record persists; hold/stack must not gain a storage entry.
+        assert set(page.evaluate("Object.keys(localStorage)")) == set(json.loads(saved_storage))
+        shut()
+        page.evaluate("location.hash = 'unit-studio'")
+        expect(page.locator("#model-source")).to_be_hidden(timeout=10000)
+        page.evaluate("location.hash = 'model-studio'")
+        expect(page.locator("#model-stage")).to_be_visible(timeout=30000)
+        expect(_history_action(page, "restore")).to_be_disabled()
+        assert workspace_record(page) == two
+        assert not errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
 @pytest.mark.parametrize("width", [390, 1280])
 def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chromium, width):
     """✋ The same workspace under a finger (390, real touch events) and a mouse (1280): held, turned and resized in the 3D view, thrown away, called back
@@ -3270,18 +3343,34 @@ def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chrom
         first, start = middle(0), seen()
         cam.snap()
         # ✋ carried: while it is held its middle stays by the finger, and only its place changes
-        near, was = drag(start, (56, 32), look=lambda: (seen(), view.evaluate(WAS_JS)))
+        # Observe only the canonical history controls, not normal mesh repaint or menu DOM.
+        page.evaluate("""() => {
+          window.historyDisabledRecords=[];
+          window.historyDisabledObserver=new MutationObserver(records=>historyDisabledRecords.push(...records.map(r=>[r.target.id,r.oldValue])));
+          for(const button of document.querySelectorAll('#model-actions [data-chrome-history]'))historyDisabledObserver.observe(button,{attributes:true,attributeOldValue:true,attributeFilter:['disabled']});
+        }""")
+        def checked_hold():
+            position, ghost = seen(), view.evaluate(WAS_JS)
+            assert len(ghost) == 1  # the actual object, not merely a pinch marker, is held
+            expect(page.locator("#model-hold")).to_be_disabled()
+            expect(page.locator('[data-chrome-history-act="hold"]')).to_be_disabled()
+            page.locator("#model-hold").dispatch_event("click")
+            expect(page.locator("#model-restore")).to_be_disabled()
+            records=page.evaluate("""() => {historyDisabledObserver.disconnect();return historyDisabledRecords;}""")
+            assert ["model-hold", None] in records and all(old is None for _,old in records),records
+            return position, ghost
+        near, was = drag(start, (56, 32), look=checked_hold)
         assert len(was) == 1 and was[0] == pytest.approx(first, abs=.01) and view.evaluate(WAS_JS) == []   # 👻 where it was, for as long as it is held
         assert math.dist(near, (start[0] + 56, start[1] + 32)) < 24, (start, near)
         expect(page.locator("#model-view + #model-status")).to_have_text("✅ 移動しました（原形の座標はそのまま）。")   # said beside the solid
         placed = middle(0)
         assert placed != first and placed[2] == first[2] and source.input_value() == shape
         workspace_op(events, workspace_record(page)["objects"][0], "hand", "move")
-        page.locator("#model-undo").click()
+        _model_history(page, "undo")
         expect(status).to_have_text("↩️ 1つ前の操作に戻しました。")
         assert middle(0) == first
         events.append(dict(type="undo", via="tap"))
-        page.locator("#model-redo").click()
+        _model_history(page, "redo")
         expect(status).to_have_text("↪️ やり直しました。")
         assert middle(0) == placed
         events.append(dict(type="redo", via="tap"))
@@ -3536,7 +3625,7 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width, theme):
         x, y, z = place("座卓")
         assert (x, z) == (pytest.approx(2.8 - .45, abs=.002), 0) and y == pytest.approx(-1.6, abs=.05)
         tidy()
-        page.locator("#model-undo").click()
+        _model_history(page, "undo")
         assert place("座卓") == [-.2, -1.2, 0]
         def flick_table():
             # 💨 flicked away from the viewer in the 3D view
@@ -3550,7 +3639,7 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width, theme):
         cam.hold(600)
         page.wait_for_timeout(1200)   # it has come to rest
         assert place("座卓")[1] > -.6 and tidy() == []
-        page.locator("#model-undo").click()
+        _model_history(page, "undo")
         assert place("座卓") == [-.2, -1.2, 0]   # one flick, one step back
         # Grid fit only at rest; toggling it must keep every room shape ID and transform unchanged.
         before_grid = workspace_record(page)
@@ -3561,7 +3650,7 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width, theme):
         expect(status).to_have_text("💨 滑って止まりました。")
         page.wait_for_timeout(1200)
         assert place("座卓")[1] > -.6 and tidy() == []
-        page.locator("#model-undo").click()
+        _model_history(page, "undo")
         assert place("座卓") == [-.2, -1.2, 0]
         expect(page.locator("#model-grid")).to_have_attribute("aria-pressed", "true")
         page.locator("#model-grid").click()
@@ -3584,7 +3673,7 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width, theme):
         expect(status).to_have_text("🔀 2つの場所を入れ替えました。")
         assert place("机") == chair_place and place("椅子") == desk and tidy() == []
         cam.hold(300)
-        page.locator("#model-undo").click()
+        _model_history(page, "undo")
         assert place("机") == desk and place("椅子") == chair_place
         tap(on_pad(*place("椅子")[:2]))
         here.click()
@@ -3660,7 +3749,7 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width, theme):
         page.locator("#model-cmd").fill("模様替え")
         page.locator("#model-cmd-run").click()
         expect(status).to_contain_text("家具を並べました")
-        page.locator("#model-undo").click()
+        _model_history(page, "undo")
         expect(stage.locator("[data-model-obj]")).to_have_count(1)
         assert workspace_record(page)["objects"][0]["pose"] == before["objects"][0]["pose"] and page.locator("#model-unit").input_value() == "mm"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -3725,7 +3814,7 @@ def test_model_studio_drop_swap_repaints_after_rejected_partner(molecule_chromiu
         assert got["objects"][0]["pose"]["position"]==[2.5,0,0] and got["objects"][1]["pose"]["position"]==[-2,0,0]
         assert [(p["shape"],p["pose"]["rotation"],p["pose"]["scale"]) for p in got["objects"]]==[(p["shape"],p["pose"]["rotation"],p["pose"]["scale"]) for p in before["objects"]]
         drawn_at(2.5)
-        page.locator("#model-undo").click()
+        _model_history(page, "undo")
         assert workspace_record(page)==before
         drawn_at(-2)
 
@@ -3735,7 +3824,7 @@ def test_model_studio_drop_swap_repaints_after_rejected_partner(molecule_chromiu
         stage.evaluate(FLICK_JS,[ax,ay,bx-ax,by-ay,8,"touch" if touch else "mouse"])
         expect(status).to_have_text("🔀 2つの場所を入れ替えました。")
         assert workspace_record(page)==got
-        page.locator("#model-undo").click()
+        _model_history(page, "undo")
         assert workspace_record(page)==before
         drawn_at(-2)
 
@@ -3756,9 +3845,9 @@ def test_model_studio_drop_swap_repaints_after_rejected_partner(molecule_chromiu
         assert stage_x()==pytest.approx(original,abs=.02)
         drawn_at(-2)
         # Import itself records one step; refusal must not add another.
-        page.locator("#model-undo").click()
+        _model_history(page, "undo")
         assert workspace_record(page)==fixture(False)
-        page.locator("#model-redo").click()
+        _model_history(page, "redo")
         assert workspace_record(page)==before
         page.reload()
         expect(status).to_have_text("✅ 描画しました。",timeout=30000)
@@ -3918,7 +4007,16 @@ def test_model_studio_a_bag_is_struck(molecule_chromium, width, motion):
         assert page.evaluate("""()=>{const round=document.querySelector("#model-round");document.dispatchEvent(new CustomEvent("ui-view-loading",{detail:{name:"home"}}));return round.getAttribute("aria-pressed")==="false"}""")
         expect(blows).to_have_text("")
         page.wait_for_timeout(500);expect(blows).to_have_text("");assert workspace_record(page)==kept
-        page.locator("#model-undo").click()
+        # The synthetic loading signal above deliberately tests cancellation, but has no corresponding
+        # ready signal. A real view exit and return is what reactivates the common history controls.
+        page.evaluate("location.hash='home'")
+        page.wait_for_function("uiViews.current==='home'")
+        expect(_history_action(page, "undo")).to_be_disabled()
+        page.evaluate("location.hash='model-studio'")
+        page.wait_for_function("uiViews.current==='model-studio'")
+        expect(blows).to_have_text("")
+        assert workspace_record(page)==kept
+        _model_history(page, "undo")
         expect(page.locator("#model-gym")).to_be_hidden()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
@@ -3962,7 +4060,7 @@ def test_model_studio_tools_are_dialled_and_remember(molecule_chromium, width):
         value = phone.locator("[data-rotary-value]").input_value()
         assert value == before and not reached
         events.append(dict(type="dial", symbol="5", at_stopper=reached, committed=value != before))
-        page.locator("#model-undo").click()
+        _model_history(page, "undo")
         expect(pose).to_contain_text("☎️ 黒電話「1」")
         expect(phone.locator("[data-rotary-value]")).to_have_value("1")
         phone.locator("[data-rotary-value]").fill("119")                           # ⌨️ the exact way in changes the same object
@@ -4398,6 +4496,10 @@ def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
         assert page.evaluate("ar.asked") == [["immersive-ar", ["hit-test", "dom-overlay"], ["domOverlay", "optionalFeatures"]]]   # no camera-access, nothing else
         expect(over.locator("#model-status")).to_be_visible()
         expect(over.locator("#model-voice")).to_be_attached()
+        expect(over.locator("#model-undo")).to_be_visible()
+        expect(over.locator("#model-redo")).to_be_visible()
+        expect(over.locator("#model-hold")).to_be_hidden()
+        expect(page.locator('[data-chrome-history-act="hold"]')).to_be_disabled()
         frames()
         page.evaluate("ar.press('tap', ar.table)")
         release("tap")
@@ -4872,7 +4974,7 @@ def test_model_studio_voice_is_pressed_on_heard_at_once_and_stopped(molecule_chr
         # ↩️ a mishearing goes back by hand or by voice
         speak("2倍")
         expect(pose).to_contain_text("2×")
-        page.locator("#model-undo").click()
+        _model_history(page, "undo")
         assert pose.inner_text() == moved
         speak("左に5")
         assert pose.inner_text() != moved
@@ -6597,6 +6699,78 @@ def test_molecule_viewer_reports_no_webgl_without_raw_exception(molecule_chromiu
           document.body.append(probe); const color = getComputedStyle(probe).color; probe.remove(); return color; }""")
         assert status.evaluate("el=>getComputedStyle(el).color") != muted
         assert view.evaluate("el=>getComputedStyle(el).color") != muted
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_molecule_keeps_latest_early_file_without_loading_after_route_exit(molecule_chromium, width, theme):
+    """Real staged 3Dmol: choose while the shared tabs import is pending, then release it."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    pattern = "**/vendor/pswb/js/artifact-tabs.js"
+
+    def xyz(count):
+        return (f"{count}\nSynthetic molecule\n" + "\n".join(f"C {i} 0 0" for i in range(count)) + "\n").encode()
+
+    for away in (False, True):
+        with molecule_chromium.new_context(viewport={"width": width, "height": 844},
+                                            has_touch=width < 500, is_mobile=width < 500, color_scheme=theme) as context:
+            page = context.new_page()
+            pending, errors, requested = [], [], []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.on("request", lambda request: requested.append(request.url))
+            page.route(pattern, lambda route: pending.append(route))
+            with page.expect_request(pattern):
+                page.goto(f"{origin}/tools/#molecule", wait_until="domcontentloaded")
+            file, view = page.locator("#molecule-file"), page.locator("#molecule-view")
+            expect(file).to_be_attached()
+            assert len(pending) == 1
+            page.evaluate("""() => {
+                window.moleculeAtomWrites=[]; window.earlyView=document.getElementById('molecule-view');
+                new MutationObserver(ms=>moleculeAtomWrites.push(...ms.map(m=>m.target.dataset.atoms)))
+                    .observe(earlyView,{attributes:true,attributeFilter:['data-atoms']});
+            }""")
+            def select(name, count):
+                file.set_input_files({"name": name, "mimeType": "chemical/x-xyz", "buffer": xyz(count)})
+            select("first.xyz", 2)
+            select("latest.xyz", 3)
+            assert file.evaluate("el=>el.files[0].name") == "latest.xyz"
+            expect(view).to_have_attribute("data-state", "idle")
+            assert not any(url.endswith("/vendor/3dmol.mjs") for url in requested)
+            if away:
+                page.evaluate("location.hash='unit-studio'")
+                page.wait_for_function("uiViews.current==='unit-studio' && !document.getElementById('molecule-view')")
+            pending.pop().continue_()
+            page.unroute(pattern)
+            expect(page.locator("#molecule")).to_have_attribute("data-ui-view-ran", "")
+            if away:
+                assert not any(url.endswith("/vendor/3dmol.mjs") for url in requested)
+                assert page.evaluate("earlyView.dataset.atoms===undefined && moleculeAtomWrites.length===0")
+                page.evaluate("location.hash='molecule'")
+                page.wait_for_function("uiViews.current==='molecule' && !!document.getElementById('molecule-view')")
+                assert file.evaluate("el=>el.files.length") == 0
+                select("reselected.xyz", 3)
+            expect(view).to_have_attribute("data-atoms", "3")
+            expect(page.locator("#molecule-air-press")).to_be_enabled()
+            assert page.evaluate("moleculeAtomWrites") == ["3"]
+            if not away:
+                # A newer choice must also win while the previous File.text() is pending.
+                page.evaluate("""() => {
+                    const read = File.prototype.text;
+                    File.prototype.text = function () {
+                        if (this.name !== 'slow.xyz') return read.call(this);
+                        return new Promise(resolve => window.releaseMoleculeRead = () => {
+                            const finished = read.call(this); finished.then(resolve); return finished;
+                        });
+                    };
+                }""")
+                select("slow.xyz", 2)
+                page.wait_for_function("typeof releaseMoleculeRead==='function'")
+                select("newer.xyz", 4)
+                expect(view).to_have_attribute("data-atoms", "4")
+                page.evaluate("async ()=>{await releaseMoleculeRead(); await new Promise(requestAnimationFrame)}")
+                assert page.evaluate("moleculeAtomWrites") == ["3", "4"]
+            assert not any("hand-landmarker" in url for url in requested) and not errors, errors
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")
@@ -11133,6 +11307,17 @@ def test_model_studio_color_number_cards_keep_handoff_private(molecule_chromium,
         expect(hand).to_have_count(0)
         expect(control("new")).to_be_disabled()
         expect(control("discard")).to_be_disabled()
+        stored = page.evaluate("JSON.stringify({...localStorage})")
+        turn_before, counts_before, address = control("turn").inner_text(), control("counts").inner_text(), page.url
+        scene_before = workspace_record(page)
+        _model_history(page, "hold")
+        assert page.evaluate("JSON.stringify({...localStorage})") == stored
+        page.locator("#model-add-obj").click()
+        _model_history(page, "restore")
+        assert workspace_record(page) == scene_before
+        assert control("turn").inner_text() == turn_before and control("counts").inner_text() == counts_before
+        expect(hand).to_have_count(0)
+        assert page.url == address and page.evaluate("cardCameraCalls") == 0
         if width>=500: control("reveal").press("Enter")
         else: click(control("reveal"))
         expect(hand).to_have_count(5, timeout=WARM_PYODIDE_TIMEOUT_MS)
@@ -11375,13 +11560,24 @@ def test_model_studio_manual_board_uses_provider_and_keeps_mesh(molecule_chromiu
         gridded={**free_room,"grid":True}
         assert workspace_record(page)==gridded
         click(6,1); click(4,1)
-        expect(status).to_have_text("✅ 盤面を更新しました。")
+        # Leaving and returning above closes the old worker; its first move can boot Pyodide again.
+        expect(status).to_have_text("✅ 盤面を更新しました。", timeout=PYODIDE_BOOT_TIMEOUT_MS)
         expect(cell(4,1)).to_have_attribute("data-grid-value","7")
         assert workspace_record(page)==gridded
         with page.expect_download() as board_before:
             page.locator("#model-board-save").click()
         before_grid_change=Path(board_before.value.path()).read_bytes()
         assert b"schema: manual-board/1" in before_grid_change
+        _model_history(page, "hold")
+        _model_history(page, "undo")
+        assert workspace_record(page) == free_room
+        _model_history(page, "redo")
+        assert workspace_record(page) == gridded
+        _model_history(page, "restore")
+        assert workspace_record(page) == gridded
+        with page.expect_download() as board_shared_history:
+            page.locator("#model-board-save").click()
+        assert Path(board_shared_history.value.path()).read_bytes() == before_grid_change
         page.locator("#model-grid").click()
         assert workspace_record(page)==free_room
         with page.expect_download() as board_after:
@@ -11436,6 +11632,15 @@ def test_model_studio_manual_board_uses_provider_and_keeps_mesh_timed(molecule_c
         expect(field("turn")).to_be_disabled()
         frozen = field("black-time").inner_text()
         page.clock.run_for(3000)
+        expect(field("black-time")).to_have_text(frozen)
+        _model_history(page, "hold")
+        scene_before = workspace_record(page)
+        page.locator("#model-add-obj").click()
+        _model_history(page, "restore")
+        assert workspace_record(page) == scene_before
+        assert board_projection() == before
+        expect(field("turn")).to_be_disabled()
+        expect(field("clock-status")).to_contain_text("時計は停止中")
         expect(field("black-time")).to_have_text(frozen)
         with page.expect_download() as download:
             field("save").click()
