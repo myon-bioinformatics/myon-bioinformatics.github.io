@@ -20483,6 +20483,25 @@ design[3]{id,label,labels,model-gap,model-source}:
   editing,編集優先（文字・広めの間隔）,words,24px,1.5fr
   inspection,観察優先（広いプレビュー・操作カード）,words,16px,0.65fr
 words:
+  board_title: ♟️ 盤上配置（手動）
+  board_note: 駒を選んで移動・交換・置換します。ルール判定や時間制限はありません。手番はボタンで切り替え、3Dの作業空間とは独立しています。
+  board_white: 白の手番 → 黒へ
+  board_black: 黒の手番 → 白へ
+  board_light: 白
+  board_dark: 黒
+  board_select: 駒を選ぶ
+  board_from: 駒
+  board_to: 移動先の行・列
+  board_move: 移動
+  board_swap: 交換
+  board_replace: 置換（対象の駒を除く）
+  board_cancel: 取消
+  board_open: 📂 盤面 TOON
+  board_save: 💾 盤面 TOON
+  board_pending: ⏳ 処理中…
+  board_ready: ✅ 盤面を更新しました。
+  board_occupied: 駒があります。交換・置換を明示的に選んでください。
+  board_error: 盤面を変更できませんでした。元の配置は維持しています。
   preview: 立体プレビュー
   source: メッシュ TOON / JSON
   apply: ▶️ プレビュー更新

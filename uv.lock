@@ -262,7 +262,7 @@ wheels = [
 [[package]]
 name = "fluid-full-speed-simulation"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation?branch=main#c5cdea0903b68b1adb07fce0e7607ff971696de6" }
+source = { git = "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation?branch=main#6854b3e70b22a24c0fa73305106e6b192d3b8024" }
 
 [[package]]
 name = "gh-identity-dev"

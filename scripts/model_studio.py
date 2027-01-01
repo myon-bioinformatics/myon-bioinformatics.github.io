@@ -1176,16 +1176,18 @@ def model_panel(ui):
     workspace = '<div class="ui-grid" data-model-workspace data-ui-design-workspace>' + rich.region_html(layout["workspace"], {
         "preview": preview, "source": editor,
     }) + '</div>'
+    from scripts import board_studio
+    board, board_script, board_rooms = board_studio.panel(words)
     body = ('<main class="ui-page" id="model-design-panel"' + design["root"] + '><h1>{title}</h1>').format_map(values) + rich.region_html(layout["page"], {
         "library": values["picker"] + design["chooser"], "workspace": workspace,
-    }) + '<noscript><p>{noscript}</p></noscript></main>'.format_map(values)
+    }) + board + '<noscript><p>{noscript}</p></noscript></main>'.format_map(values)
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
         "./vendor/plotly.js", SCRIPT, data={"words": words, "samples": samples, "say": data["say"],
               "tools": [{"name": tool["name"], "dial": tool["dial"], "mesh": tool_mesh([tool[axis] for axis in "xyz"], tool["face"])} for tool in data["tools"]]})
     chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
     page = psw_page.render_document(
         title=title,
-        trusted_html=body + chrome + _psw_shared.module_script(entry),
-        css=psw_sources.bundled_css() + psw_sources.DIAL_CSS + CSS + WORKSPACE_CSS + design["css"] + rich.LIBRARY_PICKER_CSS,
+        trusted_html=body + chrome + _psw_shared.module_script(entry) + board_script,
+        css=psw_sources.bundled_css() + psw_sources.DIAL_CSS + CSS + WORKSPACE_CSS + design["css"] + rich.LIBRARY_PICKER_CSS + board_studio.CSS,
     )
-    return {"tools/#model-studio": psw_page.add_part(page, {"js": rich.document_design_js(design, "model-design-panel")})}   # ⚙️ the shared preference binder
+    return {"tools/#model-studio": psw_page.add_part(page, {"js": rich.document_design_js(design, "model-design-panel")}), **board_rooms}   # ⚙️ the shared preference binder
