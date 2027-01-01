@@ -3439,7 +3439,6 @@ def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
         page.locator("#model-kitchen-set").click()
         expect(status).to_contain_text("本物の火や刃物は使いません")
         expect(cooked).to_have_text("🍳 フライパンは空です。")
-        # a finger that comes while the first picture is still being drawn is given up by the browser
         page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 6")
         page.wait_for_timeout(500)
         expect(fire).to_have_attribute("aria-pressed", "false")
@@ -3461,6 +3460,7 @@ def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
                         page.mouse.down()
                 cam.snap()
             page.wait_for_timeout(150)
+            assert stage.bounding_box() == box   # 📏 what the lines above the pad say has not moved it under the finger
             cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}) if touch else page.mouse.up()
 
         def into_pan(name):

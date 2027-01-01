@@ -24,9 +24,11 @@ WORKSPACE_CSS = """
 .ui-model-voice small{flex:1 1 100%;color:var(--ui-muted,inherit)}
 .ui-model-ws-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem;min-width:0}
 .ui-model-ws-title{font-weight:600;font-size:.95rem}
-.ui-model-pose-out{font-family:var(--ui-font-mono);font-size:.82rem;color:var(--ui-muted,inherit);overflow-wrap:anywhere}
+/* 📏 What these lines say changes while the pad below them is held, so they keep their height: a line more or less would move the floor under the finger. */
+.ui-model-pose-out{flex:1 0 100%;min-width:0;min-height:1.6em;font-family:var(--ui-font-mono);font-size:.82rem;color:var(--ui-muted,inherit);white-space:nowrap;overflow-x:auto;scrollbar-width:none}
 .ui-model-ws-actions{display:flex;flex-wrap:wrap;gap:.35rem;min-width:0}
 .ui-model-ws-actions[hidden]{display:none}
+.ui-model-ws-actions output{flex:1 0 100%;min-width:0;min-height:3.2em;font-size:.85rem;overflow-wrap:anywhere}
 .ui-model-ws-actions .ui-button{min-height:36px;padding:.25rem .55rem;font-size:.85rem;white-space:normal;overflow-wrap:anywhere}
 .ui-model-stage-wrap{position:relative;width:100%;max-width:360px;margin-inline:auto;min-width:0}
 #model-stage{display:block;width:100%;height:auto;aspect-ratio:1/1;border:1px solid var(--ui-border,#8888);border-radius:var(--ui-radius,8px);background:var(--ui-bg,transparent);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
