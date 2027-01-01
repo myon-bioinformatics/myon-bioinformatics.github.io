@@ -765,8 +765,8 @@ function pickObject(state, rays) {
 function dropSwapTarget(state, id, ray) {
   const held = state?.room && findObj(state, id), play = kind => !["bag", "pan", "food", "spoon"].includes(kind);
   if (!held || held.stowed || !play(held.kind) || !ray) return null;
-  const got = pickObject({...state, objects: state.objects.filter(obj => obj.id !== id && play(obj.kind))}, [ray]);
-  return got?.id ?? null;
+  const got = pickObject({...state, objects: state.objects.filter(obj => obj.id !== id)}, [ray]);
+  return got && play(findObj(state, got.id).kind) ? got.id : null;   // an excluded object still occludes pieces behind it
 }
 
 /** Holding: from the state and the point it was taken at, where a ray carries the object. Seen from above it slides at the height it was taken; seen from

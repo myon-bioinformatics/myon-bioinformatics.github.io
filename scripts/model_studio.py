@@ -1001,7 +1001,11 @@ const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, th
     // 🔀 Pinched or flicked onto another piece and let go there: the two change places, each keeping its shape,
     // direction, size and height. A pair that cannot fit in each other's place stays as it stood, with the reason.
     const partner = dropSwapTarget(base, id, last.look(point));
-    if (partner) { workspace = base; choose(id); runOp({type: "swap", id, other: partner}); return; }
+    if (partner) {
+      workspace = base; choose(id);
+      if (!runOp({type: "swap", id, other: partner})?.ok) live(workspace);   // restore the last committed view as well as its state
+      return;
+    }
     choose(id);
     const at = back => followRay(base, last, last.look({...point, x: point.x - vx * back, y: point.y - vy * back}), last.first).position;
     const [now, before] = base.room && Math.hypot(vx, vy) > 200 ? [at(0), at(.05)] : [], put = (position, rest = true) => applyWorkspaceOp(workspace, {type: "move", id, position, rest}, {recordHistory: false});

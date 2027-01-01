@@ -3440,6 +3440,103 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
         assert not errors, errors
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with Plotly")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_drop_swap_repaints_after_rejected_partner(molecule_chromium, width):
+    """Valid drag exchange and refused drop share one committed floor and 3D state."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    with molecule_chromium.new_context(viewport={"width":width,"height":844}, has_touch=touch, is_mobile=touch, reduced_motion="reduce") as context:
+        page = context.new_page()
+        errors = []
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#model-studio")
+        status, view, stage = (page.locator("#model-"+name) for name in ("status","view","stage"))
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        cdp = context.new_cdp_session(page) if touch else None
+
+        def fixture(large):
+            def shape(hx):
+                return dict(type="mesh3d",x=[-hx,hx,hx,-hx,-hx,hx,hx,-hx],y=[-.25,-.25,.25,.25,-.25,-.25,.25,.25],z=[0,0,0,0,1,1,1,1],
+                  i=[0,0,4,4,0,0,1,1,2,2,3,3],j=[1,2,5,6,1,5,2,6,3,7,0,4],k=[2,3,6,7,5,4,6,5,7,6,4,7])
+            return dict(schema="model-workspace/1",selected="obj-1",room=dict(half=3,unit="m"),
+              objects=[dict(id=f"obj-{n}",label=f"Piece {n}",shape=shape(hx),pose=dict(position=[x,0,0],rotation=[0,0,0],scale=1),stowed=False)
+                       for n,x,hx in [(1,-2,1 if large else .25),(2,2.5,.25)]])
+        def load(record):
+            page.locator("#model-file").set_input_files(files=[{"name":"model-workspace.json","mimeType":"application/json","buffer":json.dumps(record).encode()}])
+            expect(status).to_have_text("✅ 作業空間を読み込みました。")
+            assert workspace_record(page)==record
+        def on_pad(x):
+            stage.scroll_into_view_if_needed()
+            box=stage.bounding_box()
+            return box["x"]+(x*7/3+10)/20*box["width"],box["y"]+box["height"]/2
+        def drag(kind,point=None):
+            if touch:
+                cdp.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":[] if point is None else [{"x":point[0],"y":point[1],"id":0}]})
+            elif kind=="touchEnd": page.mouse.up()
+            else:
+                page.mouse.move(*point)
+                if kind=="touchStart": page.mouse.down()
+        def stage_x():
+            return float(stage.locator("[data-model-obj='obj-1'] text").get_attribute("x"))
+        def drawn_at(x):
+            page.wait_for_function("""x=>{const d=document.querySelector('#model-view').data?.filter(d=>d.type==='mesh3d')[0];return !!d&&Math.abs((Math.min(...d.x)+Math.max(...d.x))/2-x)<.03;}""",arg=x)
+
+        before=fixture(False)
+        load(before)
+        drag("touchStart",on_pad(-2))
+        for x in (-1.5,-1,0,.9,1.8,2.5):
+            drag("touchMove",on_pad(x))
+            page.wait_for_timeout(70)
+        page.wait_for_timeout(200)
+        drag("touchEnd")
+        expect(status).to_have_text("🔀 2つの場所を入れ替えました。")
+        got=workspace_record(page)
+        assert got["objects"][0]["pose"]["position"]==[2.5,0,0] and got["objects"][1]["pose"]["position"]==[-2,0,0]
+        assert [(p["shape"],p["pose"]["rotation"],p["pose"]["scale"]) for p in got["objects"]]==[(p["shape"],p["pose"]["rotation"],p["pose"]["scale"]) for p in before["objects"]]
+        drawn_at(2.5)
+        page.locator("#model-undo").click()
+        assert workspace_record(page)==before
+        drawn_at(-2)
+
+        # A fast release exactly over the partner does the same swap, not an extra slide.
+        ax,ay=on_pad(-2)
+        bx,by=on_pad(2.5)
+        stage.evaluate(FLICK_JS,[ax,ay,bx-ax,by-ay,8,"touch" if touch else "mouse"])
+        expect(status).to_have_text("🔀 2つの場所を入れ替えました。")
+        assert workspace_record(page)==got
+        page.locator("#model-undo").click()
+        assert workspace_record(page)==before
+        drawn_at(-2)
+
+        before=fixture(True)
+        load(before)
+        drawn_at(-2)
+        original=stage_x()
+        drag("touchStart",on_pad(-2))
+        drag("touchMove",on_pad(-1))
+        page.wait_for_timeout(200)
+        assert abs(stage_x()-original)>.5
+        drawn_at(-1)
+        drag("touchMove",on_pad(2.5))
+        page.wait_for_timeout(200)
+        drag("touchEnd")
+        expect(status).to_contain_text("壁やほかの家具と重なるため置けません")
+        assert workspace_record(page)==before
+        assert stage_x()==pytest.approx(original,abs=.02)
+        drawn_at(-2)
+        # Import itself records one step; refusal must not add another.
+        page.locator("#model-undo").click()
+        assert workspace_record(page)==fixture(False)
+        page.locator("#model-redo").click()
+        assert workspace_record(page)==before
+        page.reload()
+        expect(status).to_have_text("✅ 描画しました。",timeout=30000)
+        assert workspace_record(page)==before
+        drawn_at(-2)
+        assert not errors, errors
+
+
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
 @pytest.mark.parametrize("width", [390, 1280])
 def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
