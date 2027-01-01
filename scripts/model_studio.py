@@ -990,7 +990,7 @@ def model_panel(ui):
     ).format_map(values) + voice_bar_html(words) + """<div class="ui-model-ar-bar">
 <button type="button" class="ui-button" id="model-room"></button>
 <label for="model-room-size">{room_size} <select id="model-room-size" class="ui-input"><option value="0.4" selected>{room_desk}</option><option value="0">{room_real}</option></select></label>
-<a id="model-room-link" class="ui-button" rel="ar" hidden><img src="{room_icon}" alt="{room_again}" width="40" height="40"></a>
+<a id="model-room-link" class="ui-button" rel="ar" hidden><img src="{room_icon}" alt="{room_again}" width="40" height="40" decoding="async"></a>
 <small id="model-room-note"></small>
 </div>""".format_map(values) + workspace_stage_html(words, data["phrases"], data["tools"]) + '</section>'
     editor = """<section data-ui-design-region="source" data-ui-design-live aria-label="{source}">
