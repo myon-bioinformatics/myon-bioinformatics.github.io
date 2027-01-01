@@ -30,6 +30,9 @@ CSS = """
 #model-view:not([data-state]){touch-action:none}
 #model-view[data-leaving]{opacity:.6}
 [data-ui-design-region=preview]:has(.ui-model-air-dot){position:relative}
+#model-air-tune{flex:1 1 100%;min-width:0}
+#model-air-tune label{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;min-height:44px}
+#model-air-tune :is(input,select){flex:1 1 10rem;min-width:0;max-width:20rem}
 #model-air[data-on]{top:72px;bottom:136px}
 .ui-model-air-dot{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;box-sizing:border-box;border:4px solid var(--ui-accent,#c2410c);border-radius:50%;pointer-events:none;z-index:2}
 .ui-model-air-dot[data-holding]{background:var(--ui-accent,#c2410c);scale:.7}
@@ -264,11 +267,11 @@ function paintStage() {
     g.setAttribute("role", "button");
     g.setAttribute("tabindex", "0");
     g.setAttribute("aria-label", obj.label);
-    if (line) { if (obj.paint && obj.id !== workspace.selected) line.style.stroke = obj.paint; g.appendChild(line); }
+    if (line) { if (obj.paint && obj.id !== workspace.selected) line.style.stroke = cookedPaint(obj); g.appendChild(line); }
     const label = document.createElementNS(SVG_NS, "text");
     label.setAttribute("x", String(roundNum(center[0], 3)));
     label.setAttribute("y", String(roundNum(-center[1], 3)));
-    label.textContent = obj.id.replace("obj-", "#");
+    label.textContent = /^\p{Extended_Pictographic}/u.test(obj.label) ? obj.label.split(" ")[0] : obj.id.replace("obj-", "#");   // 🛋️ its own sign where it has one
     g.appendChild(label);
     groups.push(g);
   }
@@ -293,6 +296,7 @@ function paintStage() {
   undoBtn.disabled = workspace.history.length === 0;
   redoBtn.disabled = !workspace.future?.length;
   gridBtn.setAttribute("aria-pressed", String(Boolean(workspace.grid)));
+  showKitchen(); showGym();
   if ((workspace.room?.unit ?? null) !== roomUnit) { roomUnit = workspace.room?.unit ?? null; unit.value = roomUnit ?? "mm"; }   // 📏 a room is in metres, for its size in AR
   if (!held && !gliding) keepWorkspace(JSON.stringify(serializeWorkspace(workspace)));
   const sel = selectedObj();
@@ -325,7 +329,7 @@ function drawWorkspace3d(startedAt = revision, space) {
   })();
 }
 const lens = () => view._fullLayout?.scene?._scene;
-const paintOf = obj => obj.id === workspace.selected ? "#3b82a0" : obj.paint ?? "#6b7280";
+const paintOf = obj => obj.id === workspace.selected && !obj.heat ? "#3b82a0" : cookedPaint(obj) ?? "#6b7280";   // food shows how far it is
 let eye;
 async function drawOnce(startedAt, space) {
   if (!workspace) return "unavailable";
@@ -359,7 +363,7 @@ async function drawOnce(startedAt, space) {
     delete view.dataset.state;
     view.setAttribute("aria-label", words.preview);
   }
-  const traces = active.map(obj => ({
+  const traces = active.map(seenAs).map(obj => ({
     ...applyPoseToMesh(obj.shape, obj.pose),
     name: obj.label,
     color: paintOf(obj),
@@ -483,7 +487,7 @@ async function enterRoom(shown) {
     inRoom = {look: null, right: () => [1, 0]};
     refreshBellRing();
     session.addEventListener("end", close);
-    for (const node of [status, voiceBar, $("actions")]) { const mark = document.createComment(""); node.before(mark); over.append(node); lent.push(() => mark.replaceWith(node)); }   // the page's own words, voice and buttons come along
+    for (const node of [status, voiceBar, $("actions"), kitchen, gym]) { const mark = document.createComment(""); node.before(mark); over.append(node); lent.push(() => mark.replaceWith(node)); }   // the page's own words, voice and buttons come along
     over.hidden = false;
     over.onbeforexrselect = event => { if (event.target !== over) event.preventDefault(); };   // a press on a button is not a hand in the room
     leave.onclick = () => session.end();
@@ -511,12 +515,12 @@ async function enterRoom(shown) {
     inRoom.right = () => frame && eyes ? frame.spin([eyes[0], eyes[1], eyes[2]]) : [1, 0];
     const draw = () => {
       const floor = held?.space ?? viewRoom(workspace), leaving = Boolean(held?.leaving);
-      const was = past(), drawing = [floor.side, leaving, Boolean(was)].join();
+      const was = past(), drawing = [floor.side, leaving, Boolean(was), swinging && performance.now()].join();
       if (drawnState === workspace && drawnSpace === drawing) return;
       drawnState = workspace; drawnSpace = drawing;
       for (const old of desk.children.splice(0)) { old.geometry.dispose(); old.material.dispose(); }
       const solid = points => new three.BufferGeometry().setAttribute("position", new three.Float32BufferAttribute(points, 3));
-      for (const obj of [...workspace.objects, ...was ? [was] : []]) if (!obj.stowed) {
+      for (const obj of [...workspace.objects.map(seenAs), ...was ? [was] : []]) if (!obj.stowed) {
         const {x, y, z, i, j, k} = applyPoseToMesh(obj.shape, obj.pose), faint = obj === was ? .25 : leaving && obj.id === held.id ? .5 : 1;
         desk.add(new three.Mesh(solid(x.flatMap((n, at) => [n, y[at], z[at]])).setIndex(i.flatMap((n, at) => [n, j[at], k[at]])),
           new three.MeshLambertMaterial({color: paintOf(obj), flatShading: true, side: three.DoubleSide, transparent: faint < 1, opacity: faint, depthWrite: obj !== was})));
@@ -585,11 +589,108 @@ save.addEventListener("click", async event => {
 });
 addObjBtn.addEventListener("click", () => runOp({type: "add_copy"}));
 // 🏠 The manuscript's room and furniture, as one step; pressed again it is the first arrangement once more.
-function furnish() {
+function furnish(id = "home") {
   if (inRoom) { say("ws_err_in_room"); return {ok: false}; }   // its size there was settled when the floor was put down
-  return runOp({type: "furnish", ...input.furniture}, {syncSource: true});
+  const got = runOp({type: "furnish", ...input.rooms[id]}, {syncSource: true});
+  if (id !== "home") say(id === "kitchen" ? "ws_cook_ready" : "ws_gym_ready");
+  return got;
 }
-$("furnish").addEventListener("click", furnish);
+$("furnish").addEventListener("click", () => furnish());
+$("kitchen-set").addEventListener("click", () => furnish("kitchen"));
+$("gym-set").addEventListener("click", () => furnish("gym"));
+// 🥊 The bag: a flick at it is a blow as strong as it is fast, and ends in a swing that is only drawn. What it did is a number for this visit, kept nowhere.
+const gym = $("gym"), roundBtn = $("round"), blowsOut = $("blows"), still = {angle: [0, 0], speed: [0, 0]};
+let swinging = null, blows = null, lastBlow = -Infinity, side = 1;
+const bagOf = state => state.objects.find(o => o.kind === "bag" && !o.stowed);
+const swingNow = () => swinging ? swingAt(swinging.from, (performance.now() - swinging.begun) / 1000) : still;
+const seenAs = obj => swinging && obj.kind === "bag" ? {...obj, pose: hangPose(obj.pose, swingNow().angle)} : obj;
+function rest() { clearTimeout(swinging?.timer); swinging = null; if (workspace) drawWorkspace3d(revision).catch(() => {}); }
+function hit(way, power) {
+  const now = performance.now();
+  if (now - lastBlow < SWING.apart) return;
+  const {swing, points} = strike(swingNow(), way, power);
+  if (!points) return tallyBlows(words.gym_light);
+  lastBlow = now;
+  if (blows) { blows.count++; blows.sum += points; blows.best = Math.max(blows.best, points); }
+  clearTimeout(swinging?.timer);
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    swinging = {from: swing, begun: now};
+    const sway = () => {
+      const {angle, speed} = swingNow();
+      if (Math.hypot(...angle, ...speed.map(v => v / SWING.turn)) < 0.5 || !gym.isConnected || !bagOf(workspace)) return rest();
+      drawWorkspace3d(revision, held?.space).catch(() => {});
+      swinging.timer = setTimeout(sway, 33);
+    };
+    sway();
+  }
+  tallyBlows(words.gym_blow.replace("{n}", points));
+}
+function tallyBlows(text = "") {
+  const left = blows && Math.max(0, Math.ceil((blows.end - performance.now()) / 1000));
+  blowsOut.textContent = blows ? words.gym_tally.replace("{count}", blows.count).replace("{sum}", blows.sum).replace("{best}", blows.best).replace("{left}", left) : text;
+}
+function round30(on) {
+  clearInterval(blows?.timer);
+  const was = blows; blows = null;
+  if (on) {
+    blows = {count: 0, sum: 0, best: 0, end: performance.now() + 30000, timer: setInterval(() => {
+      if (!gym.isConnected || document.hidden) return round30(false);
+      if (performance.now() >= blows.end) return round30(false);
+      tallyBlows();
+    }, 250)};
+    tallyBlows();
+  } else if (was) blowsOut.textContent = words.gym_over.replace("{count}", was.count).replace("{sum}", was.sum).replace("{best}", was.best);
+  roundBtn.setAttribute("aria-pressed", String(Boolean(blows))); roundBtn.textContent = words[blows ? "gym_stop" : "gym_round"];
+}
+roundBtn.addEventListener("click", () => round30(!blows));
+const punch = () => { side = -side; hit([side, .6], .6); };   // 👊 the same bag without a flick
+$("punch").addEventListener("click", punch);
+function showGym() {
+  gym.hidden = !bagOf(workspace);
+  if (gym.hidden && (swinging || blows)) { round30(false); clearTimeout(swinging?.timer); swinging = null; }
+}
+// 🍳 The kitchen: a fire that is on only while it is pressed on and seen, a spoon that goes round, and the food's own colour for how far it is.
+const kitchen = $("kitchen"), fireBtn = $("fire"), cookOut = $("cook");
+let burning = null, stirredAt = -Infinity, round = null, dish = null;
+const aside = change => {   // ⏳ what time does, in the state and in the one a held object is laid over; no step of its own for ↩️
+  for (const one of [held, loose]) if (one?.base) one.base = change(one.base);
+  if (gliding) gliding.end = change(gliding.end);
+  workspace = change(workspace);
+};
+function fire(on) {
+  clearInterval(burning?.timer); burning = null;
+  if (on && panOf(workspace)) {
+    let last = performance.now();
+    burning = {timer: setInterval(() => {
+      if (!workspace || !panOf(workspace) || document.hidden || !kitchen.isConnected || kitchen.closest("main")?.closest("[hidden]")) return fire(false);
+      const now = performance.now(), seconds = Math.min(1, (now - last) / 1000), before = workspace; last = now;
+      aside(state => cookStep(state, seconds, now - stirredAt < 3000));
+      if (workspace !== before) { paintStage(); drawWorkspace3d(revision, held?.space).catch(() => {}); }
+    }, 500)};
+  }
+  fireBtn.setAttribute("aria-pressed", String(Boolean(burning)));
+  fireBtn.textContent = words[burning ? "cook_fire_on" : "cook_fire"];
+}
+const stir = degrees => { stirredAt = performance.now(); aside(state => swirl(state, degrees)); };
+fireBtn.addEventListener("click", () => fire(!burning));
+$("stir").addEventListener("click", () => { settle(); stir(60); paintStage(); drawWorkspace3d(revision).catch(() => {}); });
+function showKitchen() {
+  kitchen.hidden = !panOf(workspace);
+  if (kitchen.hidden) { if (burning) fire(false); dish = null; return; }
+  const food = inPan(workspace), made = dishOf(workspace, input.recipes), text = made ? words.cook_made.replace("{dish}", () => made)
+    : food.length ? food.map(o => `${o.label} ${words["cook_" + fireStage(o.heat ?? 0)]}`).join("　") : words.cook_empty;
+  if (cookOut.textContent !== text) cookOut.textContent = text;
+  if (made && made !== dish) fire(false);   // 🍽️ it is ready: the fire goes out by itself
+  dish = made;
+}
+/** 🥄 The spoon held in the pan: how far it has gone round since the last point, in degrees; a tenth of a turn stirs. */
+function goRound([x, y]) {
+  const pan = panOf(workspace), [dx, dy] = pan ? [x - pan.at[0], y - pan.at[1]] : [9, 9], far = Math.hypot(dx, dy);
+  if (!pan || far > 1.3 * pan.r || far < .1 * pan.r) { round = null; return; }
+  const angle = Math.atan2(dy, dx) * 180 / Math.PI, by = round ? wrapDeg(angle - round.angle) : 0;
+  round = {angle, sum: (round?.sum ?? 0) + by};
+  if (Math.abs(round.sum) >= 36) { stir(round.sum / 2); round.sum = 0; }
+}
 gridBtn.addEventListener("click", () => workspace && runOp({type: "grid", on: !workspace.grid}));
 // 👆 A place in two taps, without dragging: the selected object goes to the spot of the pad touched next, or changes places with the object touched next.
 const arm = on => { here = on; hereBtn.setAttribute("aria-pressed", String(on)); };
@@ -631,6 +732,14 @@ function tell(text) {
   if (!ok) return null;
   if (op.type === "hush") { voice.stop(); return {ok}; }
   if (op.type === "furnish") return furnish();
+  if (op.type === "cook") return furnish("kitchen");
+  if (op.type === "gym") return furnish("gym");
+  if (op.type === "punch") { if (bagOf(workspace)) punch(); else say("ws_err_no_bag"); return {ok: Boolean(bagOf(workspace))}; }
+  if (op.type === "fire" || op.type === "stir") {
+    if (!panOf(workspace)) { say("ws_err_no_pan"); return {ok: false}; }
+    if (op.type === "fire") fire(op.on); else $("stir").click();
+    return {ok: true};
+  }
   return runOp(op);
 }
 cmdForm.addEventListener("submit", event => {
@@ -693,8 +802,11 @@ rotaryApply.addEventListener("click", () => {
   runOp({type: "rotate", rotation: [sel.pose.rotation[0], sel.pose.rotation[1], Number(raw)]});
 });
 // 🗺️ The floor pad is the same desk seen from straight above: a point of it is a ray downwards, for the same hand as the 3D view's (below).
+let padStood = null;   // 📏 how far down the page the pad was when it was taken: words above it that grow or shrink a line do not move what is held
+const padDown = () => stage.getBoundingClientRect().top + scrollY;
 const padAt = ({x, y}) => {
   const {width, height} = stage.getBoundingClientRect();
+  if (padStood !== null) y += padDown() - padStood;
   return [(x / width * 20 - 10) / zoom(), (10 - y / height * 20) / zoom()];
 };
 // The marker and the hand on the pad use the same forgiving floor hit test.
@@ -737,7 +849,7 @@ function sight() {
   return ({x, y}, dx = 0, dy = 0) => viewRay(matrix, (x + dx + own.left - box.left) / box.width * 2 - 1, 1 - (y + dy + own.top - box.top) / box.height * 2);
 }
 const ring = [[0, 0], ...[0, 1, 2, 3, 4, 5, 6, 7].map(n => [16 * Math.cos(n * Math.PI / 4), 16 * Math.sin(n * Math.PI / 4)])];
-const under = (look, point) => workspace && look && pickObject(workspace, ring.map(([dx, dy]) => look(point, dx, dy)));
+const under = (look, point) => workspace && look && pickObject({...workspace, objects: workspace.objects.map(seenAs)}, ring.map(([dx, dy]) => look(point, dx, dy)));
 const above = () => inRoom || (lens()?.getCamera().eye.z ?? 1) >= 0 ? -1 : 1;   // clockwise on the screen, seen from above, is a turn below zero
 const rightward = () => {   // the axis and sign that points right on the screen
   if (inRoom) { const [x, y] = inRoom.right(); return Math.abs(x) >= Math.abs(y) ? [0, Math.sign(x) || 1] : [1, Math.sign(y)]; }
@@ -830,28 +942,31 @@ const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, th
     const look = seen(), got = look && (under(look, point) ?? near(point));
     if (!got) return false;
     bellMotion.reset();
-    held = {...got, look, base: workspace, first: look(point), space: viewRoom(workspace), leaving: false};
+    held = {...got, look, base: workspace, first: look(point), space: viewRoom(workspace), leaving: false, kind: workspace.objects.find(o => o.id === got.id).kind};
     refreshBellRing();
     taken(true);
     return this.took = true;
   },
   move(point) {
+    if (held.kind === "bag") return;   // it hangs where it hangs: only how fast it is let go counts
     const {position, leaving} = followRay(held.base, held, held.look(point), held.first), away = out(point, position, leaving);
     if (held.leaving !== away) { held.leaving = away; mark(away); say(away ? "ws_let_go" : "ws_held"); }
     if (position) {
+      if (held.kind === "spoon") goRound(held.at.map((n, a) => n + position[a] - held.base.objects.find(o => o.id === held.id).pose.position[a]));
       const got = applyWorkspaceOp(held.base, {type: "move", id: held.id, position});
       held.blocked = got.ok ? null : got.errorKey;
       if (got.ok) live(got.state, held.space); else sayWsMessage(got.errorKey);
     }
   },
   spread({scale, turn}) {
+    if (held.kind === "bag") return;
     bellMotion.reset();
     const got = resized(held.base, held.id, scale, turn);
     held.blocked = got.ok ? null : got.errorKey;
     if (got.ok) live(got.state, held.space); else sayWsMessage(got.errorKey);
   },
   motion(point,timestamp) {
-    if (!this.took || held?.blocked || !bellReady() || held?.base?.objects.find(o => o.id === held.id)?.kind !== "bell") { bellMotion.reset(); return; }
+    if (!this.took || held?.blocked || !bellReady() || held.kind !== "bell") { bellMotion.reset(); return; }
     const {width,height} = surface.getBoundingClientRect(), size = Math.min(width,height);
     if (!(size > 0)) { bellMotion.reset(); return; }
     if (bellMotion.sample({x:point.x/size,y:point.y/size},timestamp)) ringBell();
@@ -861,6 +976,12 @@ const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, th
     const last = held, {id, base, leaving} = held; held = null;
     refreshBellRing();
     mark(false); taken(false);
+    if (last.kind === "bag" && !(tap && here)) {
+      if (tap) runOp({type: "select", id});
+      const at = back => followRay(base, last, last.look({...point, x: point.x - vx * back, y: point.y - vy * back}), last.first).position, [to, from] = [at(0), at(.02)];
+      hit(to && from ? [to[0] - from[0], to[1] - from[1]] : [0, 1], tap ? .1 : Math.hypot(vx, vy) / (8 * Math.min(surface.clientWidth, surface.clientHeight)));
+      return;
+    }
     if (tap) { workspace = base; chosen(id); return; }
     if (leaving || !base.room && throws(Math.hypot(vx, vy))) { workspace = base; choose(id); runOp({type: "stow", id}, {syncSource: true}); return; }   // it is kept where it stood
     choose(id);
@@ -870,7 +991,7 @@ const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, th
     if (now && before) {
       // Keep the collision-tested sweep, then fit to a free square only at rest.
       // Interpolating directly to a snapped endpoint can pass through another piece.
-      const speed = now.map((n, a) => (n - before[a]) / .05), got = put(slideTo(workspace, id, speed), false);
+      const speed = now.map((n, a) => (n - before[a]) / .05), got = put(slideTo(workspace, id, speed), last.kind === "food");   // what lands in the pan is settled there
       if (got.ok) { glide(id, got.state, settleFlick(got.state, id, stood, speed)); say("ws_slid"); }
       else { live(workspace); sayWsMessage(got.errorKey); }
       return;
@@ -904,7 +1025,7 @@ const padHand = holding({
   near(point) { const at = padAt(point), id = !here && floorHit(...at); return id ? {id, at: [...at, 0]} : null; },
   out(point, position) { const half = floorHalf(workspace); return [...padAt(point), ...workspace.room ? [] : position.slice(0, 2)].some(n => Math.abs(n) > half); },
   mark: on => { stage.dataset.stowArmed = String(on); },
-  taken: on => { if (on) stage.dataset.dragging = "true"; else delete stage.dataset.dragging; },
+  taken: on => { padStood = on ? padDown() : null; if (on) stage.dataset.dragging = "true"; else delete stage.dataset.dragging; },
   throws: () => false,
 });
 bindHand(stage, padHand);
@@ -1018,24 +1139,30 @@ function showAir(state) {
   airPress.textContent = words["air_" + (on ? state : "start")];
   airOut.textContent = words["air_" + {live: "how", unavailable: "unavailable", failed: "failed"}[state]] ?? "";
 }
+// 🎚️ The reader's own fit, kept with the page's other fields: how much of the picture reaches the edges, how much trembling is taken out, and which camera looks.
+const airTune = Object.fromEntries(["reach", "steady", "side"].map(key => [key, $("air-" + key)])), airCalm = airDots.map(() => null);
 const airAt = p => {   // the middle of the picture reaches every edge, so no arm has to
-  const {width, height} = view.getBoundingClientRect(), wide = n => (n - .5) / .7 + .5;
+  const {width, height} = view.getBoundingClientRect(), wide = n => (n - .5) / airTune.reach.value + .5;
   return {x: wide(p.x) * width, y: wide(p.y) * height};
 };
-const airCamera = handCamera({
-  root: airBar, view: "model-studio", active: () => airWanted, tracker: airDots.map(() => trackedHand(boundHand.hand, {project: airAt, joins: true})),
+const airHands = airDots.map((_, n) => trackedHand(boundHand.hand, {project: p => airAt(airCalm[n] ?? p), joins: true}));
+const airCameras = Object.fromEntries([["user", true], ["environment", false]].map(([side, mirror]) => [side, handCamera({   // the one that faces the person is a mirror, the one on the back is not
+  root: airBar, view: "model-studio", mirror, active: () => airWanted, tracker: airHands,
   detect: (picture, at) => finder.detectForVideo(picture, at),
   seen(p, n) {
     const airDot = airDots[n];
     airDot.hidden = !p;
+    airCalm[n] = p && calmPlace(airCalm[n], p, Number(airTune.steady.value));
     if (!p) return;
-    const {x, y} = airAt(p);
+    const {x, y} = airAt(airCalm[n]);
     airDot.style.left = view.offsetLeft + Math.min(view.clientWidth, Math.max(0, x)) + "px"; airDot.style.top = view.offsetTop + Math.min(view.clientHeight, Math.max(0, y)) + "px";
     airDot.toggleAttribute("data-holding", p.holding);
   },
   changed: showAir,
-});
+})]));
+let airCamera = airCameras.user;
 function stopAir(){ ++airEpoch; airWanted=false; airCamera.stop(); showAir("idle"); }
+airTune.side.addEventListener("input", () => { if (airWanted) stopAir(); });   // the other camera is another press, and its own permission
 airPress.addEventListener("click", async () => {
   if (airWanted) { stopAir(); return; }
   const mine=++airEpoch,controller=new AbortController();airController=controller;airWanted=true;showAir("loading");
@@ -1044,7 +1171,7 @@ airPress.addEventListener("click", async () => {
   catch { if(mine===airEpoch&&airWanted)showAir("failed"); return; }
   if(mine!==airEpoch||!airWanted||!airBar.isConnected||airBar.closest("[hidden]")||document.hidden){controller.abort();if(mine===airEpoch)stopAir();return;}
   finder=next;
-  if(!await airCamera.start()&&mine===airEpoch&&airWanted)showAir("unavailable");
+  if(!await (airCamera=airCameras[airTune.side.value]).start()&&mine===airEpoch&&airWanted)showAir("unavailable");
 });
 for(const name of ["ui-view-loading","ui-chrome-view"])document.addEventListener(name,event=>{
   if(airWanted&&((event.detail?.name&&event.detail.name!=="model-studio")||!airBar.isConnected||airBar.closest("[hidden]")))stopAir();
@@ -1190,14 +1317,21 @@ def tool_mesh(size, face, around=16):
 
 
 def parts_mesh(parts, around=12):
-    """🪑 Furniture from the manuscript's plain parts, each a closed solid of its own standing on ``z``: a box ``w`` × ``d`` × ``h``, or a round one of that width and depth."""
+    """🪑 Furniture from the manuscript's plain parts, each a closed solid of its own standing on ``z``: a box ``w`` × ``d`` × ``h``, a round one of that width and depth, or a ring of it."""
     points, faces = [], []
     for part in parts:
-        if min(part["w"], part["d"], part["h"]) <= 0 or part["shape"] not in ("box", "round"):
+        if min(part["w"], part["d"], part["h"]) <= 0 or part["shape"] not in ("box", "round", "ring"):
             raise ValueError("invalid part")
         edge = ([(-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)] if part["shape"] == "box"
                 else [(math.cos(math.tau * n / around) / 2, math.sin(math.tau * n / around) / 2) for n in range(around)])
         start, count = len(points), len(edge)
+        if part["shape"] == "ring":   # the wall of a pan: outer and inner edge, below and above
+            points += [(part["x"] + by * a * part["w"], part["y"] + by * b * part["d"], part["z"] + up) for up in (0, part["h"]) for by in (1, .94) for a, b in edge]
+            for n in range(count):
+                after, low_in, high, high_in = (n + 1) % count, count, 2 * count, 3 * count
+                for a, b, c, d in ((n, after, high + after, high + n), (low_in + after, low_in + n, high_in + n, high_in + after), (high + n, high + after, high_in + after, high_in + n), (after, n, low_in + n, low_in + after)):
+                    faces += [(start + a, start + b, start + c), (start + a, start + c, start + d)]
+            continue
         points += [(part["x"] + a * part["w"], part["y"] + b * part["d"], part["z"] + up) for up in (0, part["h"]) for a, b in edge]
         for n in range(count):
             after = (n + 1) % count
@@ -1206,13 +1340,13 @@ def parts_mesh(parts, around=12):
     return {"type": "mesh3d", **{axis: [round(point[n], 4) for point in points] for n, axis in enumerate("xyz")}, **{key: [one[n] for one in faces] for n, key in enumerate("ijk")}}
 
 
-def furniture(data):
-    """🏠 The room and its pieces as the page takes them: the manuscript's ``room``, ``furniture`` (where each stands) and ``parts`` (what it is made of)."""
-    made = {piece["id"] for piece in data["furniture"]}
-    if {part["of"] for part in data["parts"]} != made:
+def furnished_rooms(data):
+    """🏠 The rooms and their pieces as the page takes them: the manuscript's ``rooms``, ``furniture`` (where each stands, and what it is for) and ``parts`` (what it is made of)."""
+    if {part["of"] for part in data["parts"]} != {piece["id"] for piece in data["furniture"]}:
         raise ValueError("every part belongs to a piece, and every piece has parts")
-    return {"room": data["room"], "pieces": [{**{key: piece[key] for key in ("name", "paint", "x", "y", "turn")}, "mesh": parts_mesh([part for part in data["parts"] if part["of"] == piece["id"]])}
-                                             for piece in data["furniture"]]}
+    return {room["id"]: {"room": {"half": room["half"], "unit": room["unit"]}, "pieces": [
+        {**{key: piece[key] for key in ("name", "paint", "x", "y", "turn")}, **({"kind": piece["kind"]} if piece["kind"] else {}), "mesh": parts_mesh([part for part in data["parts"] if part["of"] == piece["id"]])}
+        for piece in data["furniture"] if piece["room"] == room["id"]]} for room in data["rooms"]}
 
 
 def bell_mesh(profile, around=16):
@@ -1272,7 +1406,12 @@ def model_panel(ui):
         '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}">'
         '<div id="model-view" data-state="pending" role="img" aria-label="{preview}">{ready}</div>'
     ).format_map(values) + voice_bar_html(words) + """<div id="model-air" class="ui-model-voice" role="group" aria-label="{air_start}">
-<button type="button" class="ui-button" id="model-air-press" aria-pressed="false"></button><output id="model-air-out" aria-live="polite"></output><small>{air_note}</small></div>
+<button type="button" class="ui-button" id="model-air-press" aria-pressed="false"></button><output id="model-air-out" aria-live="polite"></output><small>{air_note}</small>
+<details id="model-air-tune"><summary>{air_tune}</summary>
+<label>{air_reach} <input type="range" id="model-air-reach" min="0.4" max="1" step="0.05" value="0.7" data-ui-draft="portfolio-hand-reach"></label>
+<label>{air_steady} <input type="range" id="model-air-steady" min="0" max="0.9" step="0.1" value="0.5" data-ui-draft="portfolio-hand-steady"></label>
+<label>{air_side} <select class="ui-input" id="model-air-side" data-ui-draft="portfolio-hand-side"><option value="user">{air_front}</option><option value="environment">{air_back}</option></select></label>
+<small>{air_tune_note}</small></details></div>
 <span id="model-air-dot" class="ui-model-air-dot" aria-hidden="true" hidden></span><span id="model-air-dot-2" class="ui-model-air-dot" aria-hidden="true" hidden></span>
 """.format_map(values) + """<div class="ui-model-ar-bar">
 <button type="button" class="ui-button" id="model-room"></button>
@@ -1310,7 +1449,7 @@ def model_panel(ui):
     }) + board + '<noscript><p>{noscript}</p></noscript></main>'.format_map(values)
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
         "./vendor/plotly.js", SCRIPT, data={"words": words, "samples": samples, "say": data["say"],
-              "tools": tools, "bellTones": bell["partials"], "furniture": furniture(data)})
+              "tools": tools, "bellTones": bell["partials"], "rooms": furnished_rooms(data), "recipes": data["recipes"]})
     chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
     page = psw_page.render_document(
         title=title,

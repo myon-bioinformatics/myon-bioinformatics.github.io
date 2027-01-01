@@ -3229,6 +3229,18 @@ def test_model_studio_solids_are_held_thrown_called_back_and_kept(molecule_chrom
         assert not errors, errors
 
 
+# 📍 The pixel where a drawn solid stands: its middle, at a share of its height, through the live scene's own matrices. 💨 And one quick stroke over a surface.
+SEEN_JS = """(el, [n, up]) => { const s = el._fullLayout.scene._scene, c = s.glplot.cameraParams, b = s.container.getBoundingClientRect(), d = el.data[n], mean = a => a.reduce((x, y) => x + y) / a.length;
+    const [low, high] = [Math.min(...d.z), Math.max(...d.z)]; let p = [mean(d.x), mean(d.y), low + (high - low) * up].map((n, a) => n * s.dataScale[a]).concat(1);
+    for (const m of [c.model, c.view, c.projection]) p = [0, 1, 2, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r] * p[3]);
+    return [b.x + (p[0] / p[3] + 1) / 2 * b.width, b.y + (1 - p[1] / p[3]) / 2 * b.height]; }"""
+FLICK_JS = """(el, [x, y, dx, dy, ms, kind]) => { const at = n => ({bubbles: true, cancelable: true, pointerId: 7, pointerType: kind, isPrimary: true, button: 0, clientX: x + dx * n / 4, clientY: y + dy * n / 4});
+    const wait = ms => { const end = performance.now() + ms; while (performance.now() < end); };
+    el.dispatchEvent(new PointerEvent("pointerdown", at(0)));
+    for (let n = 1; n <= 4; n++) { wait(ms); el.dispatchEvent(new PointerEvent("pointermove", at(n))); }
+    wait(ms / 2); el.dispatchEvent(new PointerEvent("pointerup", at(4))); }"""
+
+
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
 @pytest.mark.parametrize("width", [390, 1280])
 def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
@@ -3306,16 +3318,9 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
             # 💨 flicked away from the viewer in the 3D view
             view.scroll_into_view_if_needed()
             page.wait_for_timeout(200)
-            x, y = view.evaluate("""el => { const s = el._fullLayout.scene._scene, c = s.glplot.cameraParams, b = s.container.getBoundingClientRect(), d = el.data[5], mean = a => a.reduce((x, y) => x + y) / a.length;
-                let p = [mean(d.x), mean(d.y), Math.max(...d.z)].map((n, a) => n * s.dataScale[a]).concat(1);
-                for (const m of [c.model, c.view, c.projection]) p = [0, 1, 2, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r] * p[3]);
-                return [b.x + (p[0] / p[3] + 1) / 2 * b.width, b.y + (1 - p[1] / p[3]) / 2 * b.height]; }""")
+            x, y = view.evaluate(SEEN_JS, [5, 1])
             # A flick lasts less than one drawing of this software-rendered view, so it is made in one go; its speed comes from the events' own times.
-            view.evaluate("""(el, [x, y, kind]) => { const at = n => ({bubbles: true, cancelable: true, pointerId: 7, pointerType: kind, isPrimary: true, button: 0, clientX: x, clientY: y - 10 * n});
-                const wait = ms => { const end = performance.now() + ms; while (performance.now() < end); };
-                el.dispatchEvent(new PointerEvent("pointerdown", at(0)));
-                for (let n = 1; n <= 4; n++) { wait(8); el.dispatchEvent(new PointerEvent("pointermove", at(n))); }
-                wait(4); el.dispatchEvent(new PointerEvent("pointerup", at(4))); }""", [x, y, "touch" if touch else "mouse"])
+            view.evaluate(FLICK_JS, [x, y, 0, -40, 8, "touch" if touch else "mouse"])
         flick_table()
         expect(status).to_have_text("💨 滑って止まりました。")
         cam.hold(600)
@@ -3410,6 +3415,159 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
         name = f"model-room-kit-{width}"
+        gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
+    """🍳 The same desk with a pan: food put in it with a finger (390) or a mouse (1280) changes colour only while the fire, off until pressed, is on; the spoon going round
+    turns what is in the pan; the written dish comes out and the fire goes out; another view puts it out too.
+    Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-kitchen-<width>-<UTC>.gif."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch) as context:
+        page = context.new_page()
+        errors = []
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#model-studio")
+        status, view, stage, fire, cooked = (page.locator("#model-" + name) for name in ("status", "view", "stage", "fire", "cook"))
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        expect(page.locator("#model-kitchen")).to_be_hidden()
+        cam, cdp = gif_recorder.GifCamera(page), context.new_cdp_session(page) if touch else None
+        page.locator("#model-kitchen-set").click()
+        expect(status).to_contain_text("本物の火や刃物は使いません")
+        expect(cooked).to_have_text("🍳 フライパンは空です。")
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 6")
+        page.wait_for_timeout(500)
+        expect(fire).to_have_attribute("aria-pressed", "false")
+
+        def pieces():
+            return {row["label"].split(" ", 1)[1]: row for row in workspace_record(page)["objects"]}
+
+        def carry(*spots):
+            stage.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")   # clear of the bar at the foot of the page
+            page.wait_for_timeout(200)
+            box = stage.bounding_box()
+            path = [(box["x"] + (x * 14 + 10) / 20 * box["width"], box["y"] + (10 - y * 14) / 20 * box["height"]) for x, y in spots]   # half a metre to the wall
+            for n, (x, y) in enumerate(path):
+                if touch:
+                    cdp.send("Input.dispatchTouchEvent", {"type": "touchMove" if n else "touchStart", "touchPoints": [{"x": x, "y": y, "id": 0}]})
+                else:
+                    page.mouse.move(x, y)
+                    if not n:
+                        page.mouse.down()
+                cam.snap()
+            page.wait_for_timeout(150)
+            assert stage.bounding_box() == box   # 📏 what the lines above the pad say has not moved it under the finger
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}) if touch else page.mouse.up()
+
+        def into_pan(name):
+            x, y, _ = pieces()[name]["pose"]["position"]
+            carry((x, y), (x / 2, y / 2), (.02, 0), (.05, .08))
+
+        into_pan("トマト")
+        expect(cooked).to_contain_text("🍅 トマト 生")
+        into_pan("卵")
+        expect(cooked).to_contain_text("🥚 卵 生")
+        assert all(row["heat"] == 0 for row in pieces().values() if row.get("kind") == "food")
+        colours = "el => el.data.filter(d => d.type === 'mesh3d').map(d => d.color)"
+        cold = view.evaluate(colours)
+        fire.click()
+        expect(fire).to_have_text("🔥 火を消す")
+        # 🥄 the spoon goes round in the pan, and what is in it with the spoon
+        before = pieces()["卵"]["pose"]["position"]   # the tomato, first in, lies in the middle
+        x, y, _ = pieces()["木べら"]["pose"]["position"]
+        carry((x, y), (.2, .1), *[(.05 + .07 * math.cos(math.radians(a)), .1 + .07 * math.sin(math.radians(a))) for a in range(0, 361, 30)])
+        assert math.dist(before, pieces()["卵"]["pose"]["position"]) > .01
+        page.locator("#model-stir").click()
+        expect(cooked).to_have_text("🍽️ 🍳 トマトと卵の炒めもののできあがり", timeout=30000)
+        expect(fire).to_have_attribute("aria-pressed", "false")
+        food = pieces()
+        assert 10 <= food["トマト"]["heat"] < 25 and food["玉ねぎ"]["heat"] == 0 and food["きのこ"]["heat"] == 0
+        page.wait_for_timeout(300)
+        warm = view.evaluate(colours)
+        assert [a == b for a, b in zip(cold, warm)][:3] == [True, False, False] and len(warm) == 6
+        cam.hold(600)
+        kept = workspace_record(page)
+        page.wait_for_timeout(1200)
+        assert workspace_record(page) == kept   # with the fire out nothing goes on
+        fire.click()
+        expect(fire).to_have_attribute("aria-pressed", "true")
+        page.evaluate("location.hash = 'home'")
+        page.wait_for_timeout(900)
+        page.evaluate("location.hash = 'model-studio'")
+        expect(fire).to_have_attribute("aria-pressed", "false")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
+        name = f"model-kitchen-{width}"
+        gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width, motion", [(390, "no-preference"), (1280, "reduce")])
+def test_model_studio_a_bag_is_struck(molecule_chromium, width, motion):
+    """🥊 A hanging bag: a quick stroke (a finger at 390, a mouse at 1280) is a blow, a quicker one a stronger one, and it swings in the 3D view and comes back to where it
+    hangs; the desk itself does not change. Where motion is reduced only the number is shown. A button strikes too, and a round counts and ends.
+    Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-bag-<width>-<UTC>.gif."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch, reduced_motion=motion) as context:
+        page = context.new_page()
+        errors = []
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#model-studio")
+        status, view, blows, timed = (page.locator("#model-" + name) for name in ("status", "view", "blows", "round"))
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        expect(page.locator("#model-gym")).to_be_hidden()
+        page.locator("#model-gym-set").click()
+        expect(status).to_contain_text("周りに人や物がないか")
+        kept = workspace_record(page)
+        cam = gif_recorder.GifCamera(page)
+        # the widest the bag's foot has been from where it hangs, over every drawing
+        page.wait_for_function("document.querySelector('#model-view').data[0].color !== undefined && document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 1")
+        foot = "el => { const d = el.data[0], n = d.z.reduce((low, z, at) => z < d.z[low] ? at : low, 0); return [d.x[n], d.y[n], d.z[n]]; }"
+        home = view.evaluate(foot)
+
+        def strike(ms):
+            view.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+            page.wait_for_timeout(200)
+            x, y = view.evaluate(SEEN_JS, [0, .4])
+            view.evaluate(FLICK_JS, [x, y, 48, 0, ms, "touch" if touch else "mouse"])
+            text = blows.inner_text()
+            assert "強さ" in text, text
+            return int(text.split("強さ")[1])
+
+        weak = strike(20)
+        far = 0
+        for _ in range(12):
+            far = max(far, math.dist(home, view.evaluate(foot)))
+            cam.snap()
+            page.wait_for_timeout(60)
+        assert (far > .05) == (motion == "no-preference"), far
+        assert workspace_record(page) == kept   # only drawn
+        strong = strike(5)
+        assert 0 < weak < strong <= 100
+        cam.hold(400)
+        if motion == "no-preference":
+            page.wait_for_function("home => { const d = document.querySelector('#model-view').data[0]; return Math.max(...d.x) < .2 && Math.max(...d.y) < .2 && Math.min(...d.x) > -.2; }", arg=home, timeout=20000)
+        timed.click()
+        expect(timed).to_have_attribute("aria-pressed", "true")
+        expect(blows).to_contain_text("のこり")
+        for n in range(1, 4):
+            page.locator("#model-punch").click()
+            expect(blows).to_contain_text(f"{n}回")
+            page.wait_for_timeout(200)
+        timed.click()
+        expect(blows).to_have_text("🏁 3回　合計 180　最大 60")
+        assert workspace_record(page) == kept
+        page.locator("#model-undo").click()
+        expect(page.locator("#model-gym")).to_be_hidden()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
+        name = f"model-bag-{width}"
         gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
         assert not errors, errors
 
@@ -4021,7 +4179,7 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         status, view, press, dot, out = (page.locator("#model-" + name) for name in ("status", "view", "air-press", "air-dot", "air-out"))
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         expect(press).to_have_text("✋ 手をかざして動かす")
-        expect(page.locator("#model-air small")).to_contain_text("表示・保存・送信しません")
+        expect(page.locator("#model-air > small")).to_contain_text("表示・保存・送信しません")
         assert not asked and page.evaluate("air.asked.length") == 0
         press.click()
         expect(press).to_have_text("🔴 手を見ています（押すと止まる）", timeout=30000)
@@ -4150,10 +4308,26 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         expect(press).to_have_text("✋ 手をかざして動かす")
         expect(dot).to_be_hidden()
         assert page.evaluate("air.tracks.every(track => track.readyState === 'ended')")
+        # 🎚️ the reader's own fit: a hand has further to go while it is looked at, and the camera on the back, which is no mirror, is another press
+        page.evaluate("palm = null")
+        press.click()
+        expect(press).to_have_text("🔴 手を見ています（押すと止まる）")
+        reach, side = page.locator("#model-air-reach"), page.locator("#model-air-side")
+        reach.evaluate("el => { el.value = 1; el.dispatchEvent(new Event('input', {bubbles: true})); }")
+        hand([.9, .5])
+        box, mark = view.bounding_box(), dot.bounding_box()
+        assert mark["x"] + mark["width"] / 2 - box["x"] == pytest.approx((.4 * .7 + .5) * box["width"], abs=4)
+        side.evaluate("el => { el.value = 'environment'; el.dispatchEvent(new Event('input', {bubbles: true})); }")
+        expect(press).to_have_attribute("aria-pressed", "false")
+        assert page.evaluate("air.tracks.every(track => track.readyState === 'ended')") and page.evaluate("air.asked.length") == 2
         press.click()   # again, and away from the studio: it stops by itself
         expect(press).to_have_text("🔴 手を見ています（押すと止まる）")
+        assert page.evaluate("air.asked.at(-1).video.facingMode") == {"ideal": "environment"}
+        hand([.9, .5])
+        mark = page.locator(".ui-model-air-dot:not([hidden])").bounding_box()
+        assert mark["x"] + mark["width"] / 2 - box["x"] == pytest.approx((.5 - .4 * .7) * box["width"], abs=4)
         page.evaluate("location.hash = 'home'")
-        page.wait_for_function("air.tracks.length === 2 && air.tracks.every(track => track.readyState === 'ended') && finders.length===2 && finders.every(one=>one.closed===1)")
+        page.wait_for_function("air.tracks.length === 3 && air.tracks.every(track => track.readyState === 'ended') && finders.length===3 && finders.every(one=>one.closed===1)")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1") and not errors, errors
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
         name = f"model-air-{width}"
