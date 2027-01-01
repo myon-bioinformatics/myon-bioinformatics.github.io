@@ -162,7 +162,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: 515634f168e77504a24cc4148074330c428f3f7a # 📌 one MAKIMONO pin with ci.yml and scripts/chat.py LAB_COMMIT
+          ref: ed1e07678aa084231b96383452cb9bfc92687331 # 📌 one MAKIMONO pin with ci.yml and scripts/chat.py LAB_COMMIT
           path: .test-deps/makimono
           persist-credentials: false
           sparse-checkout: |
