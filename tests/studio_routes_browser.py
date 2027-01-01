@@ -3208,7 +3208,7 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
             box = stage.bounding_box()
             return box["x"] + (x * 2.5 + 10) / 20 * box["width"], box["y"] + (10 - y * 2.5) / 20 * box["height"]
 
-        def press(path, still=True):
+        def press(path):
             kinds = ["touchStart", *["touchMove"] * (len(path) - 1)]
             for kind, (x, y) in zip(kinds, path):
                 if touch:
@@ -3217,10 +3217,8 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
                     page.mouse.move(x, y)
                     if kind == "touchStart":
                         page.mouse.down()
-                if still:
-                    cam.snap()
-            if still:
-                page.wait_for_timeout(200)
+                cam.snap()
+            page.wait_for_timeout(200)
             cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}) if touch else page.mouse.up()
 
         def line(start, end, steps=8):
@@ -3251,7 +3249,12 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
             let p = [mean(d.x), mean(d.y), Math.max(...d.z)].map((n, a) => n * s.dataScale[a]).concat(1);
             for (const m of [c.model, c.view, c.projection]) p = [0, 1, 2, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r] * p[3]);
             return [b.x + (p[0] / p[3] + 1) / 2 * b.width, b.y + (1 - p[1] / p[3]) / 2 * b.height]; }""")
-        press(line((x, y), (x, y - 40), 4), still=False)
+        # A flick lasts less than one drawing of this software-rendered view, so it is made in one go; its speed comes from the events' own times.
+        view.evaluate("""(el, [x, y, kind]) => { const at = n => ({bubbles: true, cancelable: true, pointerId: 7, pointerType: kind, isPrimary: true, button: 0, clientX: x, clientY: y - 10 * n});
+            const wait = ms => { const end = performance.now() + ms; while (performance.now() < end); };
+            el.dispatchEvent(new PointerEvent("pointerdown", at(0)));
+            for (let n = 1; n <= 4; n++) { wait(8); el.dispatchEvent(new PointerEvent("pointermove", at(n))); }
+            wait(4); el.dispatchEvent(new PointerEvent("pointerup", at(4))); }""", [x, y, "touch" if touch else "mouse"])
         expect(status).to_have_text("💨 滑って止まりました。")
         cam.hold(600)
         page.wait_for_timeout(1200)   # it has come to rest
