@@ -3242,12 +3242,13 @@ FLICK_JS = """(el, [x, y, dx, dy, ms, kind]) => { const at = n => ({bubbles: tru
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
-@pytest.mark.parametrize("width", [390, 1280])
-def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
+@pytest.mark.parametrize("width", [320, 390, 1280])
+@pytest.mark.parametrize("theme", ["github-like", "terminal"])
+def test_model_studio_a_room_is_rearranged(molecule_chromium, width, theme):
     """🏠 The same desk with walls and furniture: a finger (390, real touches) or a mouse (1280, where motion is reduced) pushes a piece against a wall, flicks another across
     the floor, and without dragging two taps or the arrow keys place and exchange; squares are kept, ↩️ goes back, a reload and a file have the same room.
     Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-room-kit-<width>-<UTC>.gif."""
-    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    origin, touch = os.environ["STUDIO_ORIGIN"], width < 500
     with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch, reduced_motion="no-preference" if touch else "reduce") as context:
         page = context.new_page()
         errors = []
@@ -3256,6 +3257,11 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
         page.goto(f"{origin}/tools/#model-studio")
         status, view, stage, pose = (page.locator("#model-" + name) for name in ("status", "view", "stage", "pose-summary"))
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        settings.locator("> summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        settings.locator("> summary").click()
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
         before = workspace_record(page)
         cam, cdp = gif_recorder.GifCamera(page), context.new_cdp_session(page) if touch else None
 
@@ -3328,9 +3334,11 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
         assert place("座卓")[1] > -.6 and tidy() == []
         page.locator("#model-undo").click()
         assert place("座卓") == [-.2, -1.2, 0]   # one flick, one step back
-        # Grid fit only at rest; the swept path and the optional final square are both safe.
+        # Grid fit only at rest; toggling it must keep every room shape ID and transform unchanged.
+        before_grid = workspace_record(page)
         page.locator("#model-grid").click()
         expect(page.locator("#model-grid")).to_have_attribute("aria-pressed", "true")
+        assert workspace_record(page) == {**before_grid, "grid": True}
         flick_table()
         expect(status).to_have_text("💨 滑って止まりました。")
         page.wait_for_timeout(1200)
@@ -3339,6 +3347,7 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
         assert place("座卓") == [-.2, -1.2, 0]
         expect(page.locator("#model-grid")).to_have_attribute("aria-pressed", "true")
         page.locator("#model-grid").click()
+        assert workspace_record(page) == before_grid
         # 👆 two taps and no dragging: another object changes places, an empty spot takes it
         tap(on_pad(*place("ベッド")[:2]))
         expect(pose).to_contain_text("ベッド")
@@ -3365,10 +3374,13 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width):
         expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
         assert place("椅子")[:2] == [pytest.approx(.4, abs=.05), pytest.approx(.3, abs=.05)]
         # 🧩 squares, and ⌨️ one square at a time with the piece still in focus
+        free_record = workspace_record(page)
         page.locator("#model-grid").click()
+        assert workspace_record(page) == {**free_record, "grid": True}
         expect(page.locator("#model-grid")).to_have_attribute("aria-pressed", "true")
         press(line(on_pad(*place("椅子")[:2]), on_pad(1.33, .47)))
         assert place("椅子")[:2] == [1.4, .4]
+        assert [(row["id"], row["shape"]) for row in workspace_record(page)["objects"]] == [(row["id"], row["shape"]) for row in free_record["objects"]]
         chair = stage.locator(f"[data-model-obj='{pieces()['椅子']['id']}']")
         chair.focus()
         page.keyboard.press("ArrowLeft")
@@ -10857,6 +10869,28 @@ def test_model_studio_manual_board_uses_provider_and_keeps_mesh(molecule_chromiu
         expect(board.locator("text[data-grid-cell-glyph]")).to_have_count(31)
         assert page.locator("#model-source").input_value() == mesh
         assert page.locator("#model-pose-summary").inner_text() == pose
+        # The discrete manual-board/1 record is intentionally not a model-workspace/1 mesh conversion.
+        # In the same host, drawing and modifying a furnished workspace cannot mutate its separate manual board.
+        page.locator("#model-furnish").click()
+        expect(page.locator("#model-status")).to_contain_text("家具を並べました")
+        free_room=workspace_record(page)
+        assert free_room["schema"]=="model-workspace/1" and len(free_room["objects"])==8
+        page.locator("#model-grid").click()
+        gridded={**free_room,"grid":True}
+        assert workspace_record(page)==gridded
+        click(6,1); click(4,1)
+        expect(status).to_have_text("✅ 盤面を更新しました。")
+        expect(cell(4,1)).to_have_attribute("data-grid-value","7")
+        assert workspace_record(page)==gridded
+        with page.expect_download() as board_before:
+            page.locator("#model-board-save").click()
+        before_grid_change=Path(board_before.value.path()).read_bytes()
+        assert b"schema: manual-board/1" in before_grid_change
+        page.locator("#model-grid").click()
+        assert workspace_record(page)==free_room
+        with page.expect_download() as board_after:
+            page.locator("#model-board-save").click()
+        assert Path(board_after.value.path()).read_bytes()==before_grid_change
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors
 
