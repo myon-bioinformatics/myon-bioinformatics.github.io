@@ -1758,7 +1758,7 @@ programs[21]:
     sources[2]:
       - url: "https://www.mext.go.jp/a_menu/shotou/career/05010502/017.htm"
         title: 就学援助制度について（文部科学省）
-        as_of: 令和8年度予算額の記載（ページ全体の基準日未確認）
+        as_of: ""
         checked: 2026-12-31
         quotes[3]: 認定基準は各市町村が規定,新入学児童生徒学用品費等,お住まいの市町村にお問い合わせください
       - url: "https://www.mext.go.jp/content/20260708-mxt_shuugaku-000050859_32.pdf"
@@ -1815,7 +1815,7 @@ programs[21]:
         quotes[2]: 所得制限が撤廃され,国籍・在留資格等の要件
       - url: "https://www.mext.go.jp/a_menu/shotou/mushouka/1342600.htm"
         title: 高等学校等就学支援金制度に関するQ&A（文部科学省）
-        as_of: 令和8年4月制度改正の記載（ページ更新日未確認）
+        as_of: ""
         checked: 2026-12-31
         quotes[3]: "私立高校（全日制）の場合、45万7,200円",就学支援金の支給は申し込みが行われた月からの開始,高校等を既に卒業した生徒
       - url: "https://www.mext.go.jp/a_menu/shotou/mushouka/index.htm"
