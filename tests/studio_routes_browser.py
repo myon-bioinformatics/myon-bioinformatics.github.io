@@ -4050,6 +4050,28 @@ def test_the_workshop_draws_and_recalculates_in_the_page(molecule_chromium, widt
         assert lines.evaluate("g => g.data.map(one => one.line.dash)") == ["dot", "dot", "solid", "solid"]
         assert lines.evaluate("g => Math.max(...g.data[2].y)") == 200 and "はじめの温度" in heat.inner_text()
 
+        choose_library(page, "simulation-case", "central-force")
+        central = page.locator('[data-sim="central-force"]')
+        central_plots = central.locator("[data-figure].js-plotly-plot")
+        expect(central_plots).to_have_count(3, timeout=30000)
+        central_tabs = central.locator("[data-pocket-figure-nav] [data-ui-artifact-tab]")
+        expect(central_tabs).to_have_count(3)
+        central_tabs.last.click()
+        expect(central_tabs.last).to_have_attribute("aria-current", "page")
+        orbit = central_plots.last
+        initial = orbit.evaluate("g=>g.data.map(t=>[t.x,t.y])")
+        assert len(initial) == 2 and all(x[0] == 1 and y[0] == 0 for x, y in initial)
+        assert orbit.evaluate("g=>g.layout.yaxis.scaleanchor === 'x' && g.layout.yaxis.scaleratio === 1")
+        assert central_plots.nth(1).evaluate("g=>g.data[0].y[0] === 0 && g.layout.yaxis.title.text.includes('µm')")
+        answered(central, "n", "2")
+        page.wait_for_function("()=>document.querySelectorAll('[data-sim=central-force] [data-figure]')[2]?.data?.length===4")
+        assert orbit.evaluate("g=>g.data.map(t=>t.line.dash)") == ["dot", "dot", "solid", "solid"]
+        assert orbit.evaluate("g=>g.data.slice(0,2).map(t=>[t.x,t.y])") == initial
+        assert orbit.evaluate("g=>g.data.slice(2).every(t=>t.x[0]===1 && t.y[0]===0)")
+        assert orbit.evaluate("g=>g.data[2].x.at(-1)!==g.data[0].x.at(-1)")
+        expect(central_tabs).to_have_count(3)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
         choose_library(page, "simulation-case", "dilution")
         dilution = page.locator('[data-sim="dilution"]')
         expect(dilution.locator("[data-figure].js-plotly-plot")).to_have_count(1)
