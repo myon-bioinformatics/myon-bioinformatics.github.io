@@ -48,6 +48,7 @@ WORKSPACE_CSS = """
 .ui-model-obj{cursor:grab}
 .ui-model-obj polygon,.ui-model-obj polyline{fill:color-mix(in srgb,var(--ui-muted,#64748b) 30%,transparent);stroke:var(--ui-muted,#475569);stroke-width:.18;stroke-linejoin:round}
 .ui-model-obj[data-selected="true"] polygon,.ui-model-obj[data-selected="true"] polyline{fill:color-mix(in srgb,var(--ui-accent,#3b82a0) 35%,transparent);stroke:var(--ui-accent,#3b82a0);stroke-width:.26}
+.ui-model-was{fill:none;stroke:var(--ui-muted,#475569);stroke-width:.14;stroke-dasharray:.5 .4;stroke-linejoin:round;pointer-events:none}
 .ui-model-obj text{font-size:.78px;fill:var(--ui-fg,currentColor);text-anchor:middle;dominant-baseline:central;pointer-events:none}
 .ui-model-stowed{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;padding:.4rem .5rem;border:1px dashed var(--ui-border,#888);border-radius:var(--ui-radius,8px);font-size:.85rem}
 .ui-model-stowed[hidden]{display:none}

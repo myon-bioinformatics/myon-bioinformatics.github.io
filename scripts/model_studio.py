@@ -29,11 +29,11 @@ CSS = """
 #model-format:empty{display:none}
 #model-view:not([data-state]){touch-action:none}
 #model-view[data-leaving]{opacity:.6}
-[data-ui-design-region=preview]:has(#model-air-dot){position:relative}
+[data-ui-design-region=preview]:has(.ui-model-air-dot){position:relative}
 #model-air[data-on]{top:72px;bottom:136px}
-#model-air-dot{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;box-sizing:border-box;border:4px solid var(--ui-accent,#c2410c);border-radius:50%;pointer-events:none;z-index:2}
-#model-air-dot[data-holding]{background:var(--ui-accent,#c2410c);scale:.7}
-#model-air-dot[hidden]{display:none}
+.ui-model-air-dot{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;box-sizing:border-box;border:4px solid var(--ui-accent,#c2410c);border-radius:50%;pointer-events:none;z-index:2}
+.ui-model-air-dot[data-holding]{background:var(--ui-accent,#c2410c);scale:.7}
+.ui-model-air-dot[hidden]{display:none}
 #model-source{width:100%;box-sizing:border-box;resize:vertical;font-family:var(--ui-font-mono)}
 /* Observation desk: the existing input, toolbar and status form one card.
    Both live regions retain their native nodes and DOM order. */
@@ -127,7 +127,7 @@ async function decodeToon(text) {
 const keys = ["type", "x", "y", "z", "i", "j", "k"];
 """ + VALIDATE + r"""
 """ + WORKSPACE_JS + r"""
-let saved, workspace, plotly, webgl, revision = 0, syncingDials = false, resetWorkspaceOnRender = false, drawn, held = null, drag = null;
+let saved, workspace, plotly, webgl, revision = 0, syncingDials = false, resetWorkspaceOnRender = false, drawn, held = null, drag = null, loose = null;
 const [keptWorkspace, keepWorkspace] = keeper("pswb-drafts:myon-portable-model-desk");   // ♻️ the workspace as this browser last had it
 const unit = $("unit"), ground = $("ground"), inspectBtn = $("inspect");
 const saveGlb = $("save-glb"), saveStl = $("save-stl"), saveWs = $("save-workspace"), metrics = $("metrics");
@@ -233,14 +233,26 @@ function showDial(sel) {
   }
 }
 const SVG_NS = "http://www.w3.org/2000/svg";
+// 👻 Where the object in hand was, whoever holds it (a finger, a mouse, a hand, the room, the wheel or the floor pad); nothing until it has changed.
+function past() {
+  const from = held?.base ? held : drag ?? loose, now = from && workspace?.objects.find(o => o.id === from.id);
+  const pose = now && (from.startPose ?? from.base.objects.find(o => o.id === from.id).pose);
+  return pose && !now.stowed && JSON.stringify(pose) !== JSON.stringify(now.pose) ? {...now, pose} : null;
+}
+function outline(obj) {   // seen from above
+  const {hull, center} = meshFootprint2d(obj.shape, obj.pose), line = hull.length && document.createElementNS(SVG_NS, hull.length >= 3 ? "polygon" : "polyline");
+  line && line.setAttribute("points", hull.map(([x, y]) => `${roundNum(x, 3)},${roundNum(-y, 3)}`).join(" "));
+  return [line, center];
+}
 function paintStage() {
   if (!workspace || !stageObjects) return;
   leaveRoom();
   const active = workspace.objects.filter(o => !o.stowed);
   const stowed = workspace.objects.filter(o => o.stowed);
-  const groups = [];
+  const groups = [], was = past(), trace = was && outline(was)[0];
+  if (trace) { trace.setAttribute("class", "ui-model-was"); groups.push(trace); }
   for (const obj of active) {
-    const fp = meshFootprint2d(obj.shape, obj.pose);
+    const [line, center] = outline(obj);
     const g = document.createElementNS(SVG_NS, "g");
     g.setAttribute("class", "ui-model-obj");
     g.setAttribute("data-model-obj", obj.id);
@@ -248,18 +260,10 @@ function paintStage() {
     g.setAttribute("role", "button");
     g.setAttribute("tabindex", "0");
     g.setAttribute("aria-label", obj.label);
-    if (fp.hull.length >= 3) {
-      const poly = document.createElementNS(SVG_NS, "polygon");
-      poly.setAttribute("points", fp.hull.map(([x, y]) => `${roundNum(x, 3)},${roundNum(-y, 3)}`).join(" "));
-      g.appendChild(poly);
-    } else if (fp.hull.length >= 1) {
-      const line = document.createElementNS(SVG_NS, "polyline");
-      line.setAttribute("points", fp.hull.map(([x, y]) => `${roundNum(x, 3)},${roundNum(-y, 3)}`).join(" "));
-      g.appendChild(line);
-    }
+    if (line) g.appendChild(line);
     const label = document.createElementNS(SVG_NS, "text");
-    label.setAttribute("x", String(roundNum(fp.center[0], 3)));
-    label.setAttribute("y", String(roundNum(-fp.center[1], 3)));
+    label.setAttribute("x", String(roundNum(center[0], 3)));
+    label.setAttribute("y", String(roundNum(-center[1], 3)));
     label.textContent = obj.id.replace("obj-", "#");
     g.appendChild(label);
     groups.push(g);
@@ -359,6 +363,8 @@ async function drawOnce(startedAt, space) {
   const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]];   // 🟩 the edge of the floor: beyond it a held object is put away
   traces.push({type: "scatter3d", mode: "lines", x: corners.map(([a]) => mid[0] + a * half), y: corners.map(([, b]) => mid[1] + b * half), z: corners.map(() => low),
     line: {color: "#888888", width: 4}, hoverinfo: "skip", showlegend: false});
+  const was = past();
+  if (was) traces.push({...applyPoseToMesh(was.shape, was.pose), name: "👻", color: paintOf(was), opacity: .25, flatshading: true, hoverinfo: "skip"});
   await plotly.renderFigure(view, {
     data: traces,
     layout: {autosize: true, margin: {l: 0, r: 0, b: 0, t: 0}, showlegend: false, uirevision: "model-studio", scene: {aspectmode: "data",
@@ -497,14 +503,15 @@ async function enterRoom(shown) {
     inRoom.right = () => frame && eyes ? frame.spin([eyes[0], eyes[1], eyes[2]]) : [1, 0];
     const draw = () => {
       const floor = held?.space ?? viewRoom(workspace), leaving = Boolean(held?.leaving);
-      if (drawnState === workspace && drawnSpace === floor.side + String(leaving)) return;
-      drawnState = workspace; drawnSpace = floor.side + String(leaving);
+      const was = past(), drawing = [floor.side, leaving, Boolean(was)].join();
+      if (drawnState === workspace && drawnSpace === drawing) return;
+      drawnState = workspace; drawnSpace = drawing;
       for (const old of desk.children.splice(0)) { old.geometry.dispose(); old.material.dispose(); }
       const solid = points => new three.BufferGeometry().setAttribute("position", new three.Float32BufferAttribute(points, 3));
-      for (const obj of workspace.objects) if (!obj.stowed) {
-        const {x, y, z, i, j, k} = applyPoseToMesh(obj.shape, obj.pose), away = leaving && obj.id === held.id;
+      for (const obj of [...workspace.objects, ...was ? [was] : []]) if (!obj.stowed) {
+        const {x, y, z, i, j, k} = applyPoseToMesh(obj.shape, obj.pose), faint = obj === was ? .25 : leaving && obj.id === held.id ? .5 : 1;
         desk.add(new three.Mesh(solid(x.flatMap((n, at) => [n, y[at], z[at]])).setIndex(i.flatMap((n, at) => [n, j[at], k[at]])),
-          new three.MeshLambertMaterial({color: paintOf(obj), flatShading: true, side: three.DoubleSide, transparent: away, opacity: away ? .5 : 1})));
+          new three.MeshLambertMaterial({color: paintOf(obj), flatShading: true, side: three.DoubleSide, transparent: faint < 1, opacity: faint, depthWrite: obj !== was})));
       }
       const half = floor.side * .45, [mx, my] = floor.mid;
       desk.add(new three.LineLoop(solid([[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [mx + a * half, my + b * half, floor.low])), new three.LineBasicMaterial({color: "#cccccc"})));
@@ -689,6 +696,7 @@ stage.addEventListener("pointerdown", event => {
     id,
     startWorld: [wx, wy],
     startPose: clonePose(obj.pose),
+    space: viewRoom(workspace),
     history: pushHistory(workspace),
     moved: false,
     stowArmed: false,
@@ -720,6 +728,7 @@ stage.addEventListener("pointermove", event => {
   ];
   clearMetrics();
   paintStage();
+  drawWorkspace3d(revision, drag.space).catch(() => {});
 });
 const finishDrag = event => {
   if (!drag || event.pointerId !== drag.pointerId || !workspace) return;
@@ -797,8 +806,8 @@ function choose(id) {   // the held object becomes the selected one, and its sha
   workspace = {...workspace, selected: id};
   syncSourceFromSelected();
 }
-let over = null, loose = null, settling;
-const settle = () => { clearTimeout(settling); if (!loose) return; const {id, scale} = loose; loose = held = null; choose(id); paintStage(); say(scale ? "ws_scaled" : "ws_rotated"); };
+let over = null, settling;
+const settle = () => { clearTimeout(settling); if (!loose) return; const {id, scale} = loose; loose = held = null; choose(id); paintStage(); drawWorkspace3d(revision).catch(() => {}); say(scale ? "ws_scaled" : "ws_rotated"); };
 const boundHand = bindHand(view, {
   grab(point) {
     settle();
@@ -927,13 +936,14 @@ document.addEventListener("visibilitychange", () => {if (document.hidden) finish
 window.addEventListener("pagehide", () => finishMarker("marker_stopped"));
 markerUI("marker_idle");
 
-// ✋ A bare hand before the camera, off until pressed: thumb and index finger closed hold what is under the mark, like a finger on the glass. The detector is this site's own
+// ✋ A bare hand before the camera, off until pressed: thumb and index finger closed hold what is under the mark, like a finger on the glass, and the other hand is the second
+// finger: apart is larger, round is a turn. The detector is this site's own
 // copy and comes with the press; the picture is read on the device, and neither shown, kept nor sent.
-const airBar = $("air"), airPress = $("air-press"), airOut = $("air-out"), airDot = $("air-dot");
+const airBar = $("air"), airPress = $("air-press"), airOut = $("air-out"), airDots = [$("air-dot"), $("air-dot-2")];
 let airWanted = false, finder;
 function showAir(state) {
   const on = ["loading", "requesting", "live"].includes(state);
-  if (!on) { airWanted = false; airDot.hidden = true; }
+  if (!on) { airWanted = false; for (const dot of airDots) dot.hidden = true; }
   airBar.toggleAttribute("data-on", on); airPress.setAttribute("aria-pressed", String(on));
   airPress.textContent = words["air_" + (on ? state : "start")];
   airOut.textContent = words["air_" + {live: "how", unavailable: "unavailable", failed: "failed"}[state]] ?? "";
@@ -943,9 +953,10 @@ const airAt = p => {   // the middle of the picture reaches every edge, so no ar
   return {x: wide(p.x) * width, y: wide(p.y) * height};
 };
 const airCamera = handCamera({
-  root: airBar, view: "model-studio", tracker: trackedHand(boundHand.hand, {project: airAt}),
+  root: airBar, view: "model-studio", tracker: airDots.map(() => trackedHand(boundHand.hand, {project: airAt, joins: true})),
   detect: (picture, at) => finder.detectForVideo(picture, at),
-  seen(p) {
+  seen(p, n) {
+    const airDot = airDots[n];
     airDot.hidden = !p;
     if (!p) return;
     const {x, y} = airAt(p);
@@ -957,7 +968,7 @@ const airCamera = handCamera({
 async function findHands() {
   const at = name => new URL("./vendor/hand-landmarker/" + name, import.meta.url).href, {HandLandmarker} = await import("./vendor/hand-landmarker/vision_bundle.mjs");
   return HandLandmarker.createFromOptions({wasmLoaderPath: at("vision_wasm_internal.js"), wasmBinaryPath: at("vision_wasm_internal.wasm")},
-    {baseOptions: {modelAssetPath: at("hand_landmarker.task"), delegate: "CPU"}, runningMode: "VIDEO", numHands: 1});
+    {baseOptions: {modelAssetPath: at("hand_landmarker.task"), delegate: "CPU"}, runningMode: "VIDEO", numHands: 2});
 }
 airPress.addEventListener("click", async () => {
   if (airWanted) { airCamera.stop(); return showAir("idle"); }
@@ -1135,7 +1146,7 @@ def model_panel(ui):
         '<div id="model-view" data-state="pending" role="img" aria-label="{preview}">{ready}</div>'
     ).format_map(values) + voice_bar_html(words) + """<div id="model-air" class="ui-model-voice" role="group" aria-label="{air_start}">
 <button type="button" class="ui-button" id="model-air-press" aria-pressed="false"></button><output id="model-air-out" aria-live="polite"></output><small>{air_note}</small></div>
-<span id="model-air-dot" aria-hidden="true" hidden></span>
+<span id="model-air-dot" class="ui-model-air-dot" aria-hidden="true" hidden></span><span id="model-air-dot-2" class="ui-model-air-dot" aria-hidden="true" hidden></span>
 """.format_map(values) + """<div class="ui-model-ar-bar">
 <button type="button" class="ui-button" id="model-room"></button>
 <label for="model-room-size">{room_size} <select id="model-room-size" class="ui-input"><option value="0.4" selected>{room_desk}</option><option value="0">{room_real}</option></select></label>
