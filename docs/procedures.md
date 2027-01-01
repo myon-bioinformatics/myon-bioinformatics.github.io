@@ -569,8 +569,8 @@ programs[12]:
         quotes[5]: "85,800円＋(総医療費－286,000円)×1％","270,300円＋(総医療費※2－901,000円)×1％","自己負担額が21,000円以上の場合のみ合算できます。",70歳以上の方は自己負担額をすべて合算できます。,年間上限41万円を適用し、令和9年8月以降に償還払いします。
       - url: "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iryouhoken/juuyou/kougakuiryou/index.html"
         title: 高額療養費制度を利用される皆さまへ｜厚生労働省
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 2026年12月22日更新
+        checked: 2026-12-31
         quotes[2]: 自己負担は約9.3万円まで抑えられます。,年間とは、８月から翌年７月までを指します。
       - url: "https://www.mhlw.go.jp/content/001726232.pdf"
         title: 高額療養費制度の見直しについて（厚生労働省）
@@ -1759,7 +1759,7 @@ programs[21]:
       - url: "https://www.mext.go.jp/a_menu/shotou/career/05010502/017.htm"
         title: 就学援助制度について（文部科学省）
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[3]: 認定基準は各市町村が規定,新入学児童生徒学用品費等,お住まいの市町村にお問い合わせください
       - url: "https://www.mext.go.jp/content/20260708-mxt_shuugaku-000050859_32.pdf"
         title: 就学援助実施状況等調査（令和7年度の認定基準）
@@ -1816,7 +1816,7 @@ programs[21]:
       - url: "https://www.mext.go.jp/a_menu/shotou/mushouka/1342600.htm"
         title: 高等学校等就学支援金制度に関するQ&A（文部科学省）
         as_of: ""
-        checked: 2026-12-30
+        checked: 2026-12-31
         quotes[3]: "私立高校（全日制）の場合、45万7,200円",就学支援金の支給は申し込みが行われた月からの開始,高校等を既に卒業した生徒
       - url: "https://www.mext.go.jp/a_menu/shotou/mushouka/index.htm"
         title: 高校生等への修学支援（文部科学省）
@@ -2227,7 +2227,7 @@ programs[21]:
         quotes[2]: 医師又は歯科医師の診断書,世帯の全員の住民票の写し
       - url: "https://www.fukushi.metro.tokyo.lg.jp/shisetsu/jigyosyo/shinsho/teate/toku_ji"
         title: 特別児童扶養手当｜東京都福祉局
-        as_of: ""
+        as_of: 2026年7月24日更新
         checked: 2026-12-31
         quotes[1]: おおむね身体障害者手帳1級～3級程度（下肢障害については4級の一部を含む。）
     relations: []
@@ -3451,7 +3451,7 @@ programs[20]:
         quotes[3]: 14日以内に、お住まいの市町村の国民健康保険の窓口,他の医療保険（健康保険）に加入している方、その被扶養者,後期高齢者医療制度に加入している方
       - url: "https://www.city.hiroshima.lg.jp/living/hoken-nenkin/1021143/1025565/1003463.html"
         title: 国民健康保険の加入・脱退などの届出（広島市の例）
-        as_of: ""
+        as_of: 2026年2月4日更新
         checked: 2026-12-31
         quotes[2]: 勤務先などの健康保険資格喪失証明書,さかのぼって納めることになります(最長2年間)
     relations[1]{with,kind,note}:
@@ -5703,8 +5703,8 @@ programs[26]:
         quotes[3]: 知った日から3年以内に相続登記の申請をすることが義務付けられました,10万円以下の過料の適用対象となる,遺産分割が成立した日から3年以内に
       - url: "https://houmukyoku.moj.go.jp/nagoya/page000489.html"
         title: 相続・遺言に関する手続のご案内（名古屋法務局）
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 2026年9月28日更新
+        checked: 2026-12-31
         quotes[1]: 令和6年4月1日より前の相続等は令和9年3月31日まで
       - url: "https://www.moj.go.jp/MINJI/minji05_00602.html"
         title: 相続人申告登記について（法務省）
@@ -6217,8 +6217,8 @@ programs[24]:
         quotes[2]: 年末残高等×0.7％（24.5万円）,昭和57年1月1日以後に建築されたものであること。
       - url: "https://www.mlit.go.jp/report/press/house02_hh_000241.html"
         title: 住宅ローン減税等の延長・拡充が閣議決定されました（国土交通省）
-        as_of: ""
-        checked: 2026-12-30
+        as_of: 令和8年4月追記（報道発表 令和7年12月26日）
+        checked: 2026-12-31
         quotes[1]: 控除期間を13年間に拡充する
       - url: "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2030.htm"
         title: No.2030 還付申告
