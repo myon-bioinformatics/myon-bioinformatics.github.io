@@ -127,11 +127,10 @@ def editor_html():
     <button class="ui-button" type="button" id="song-save-toon" data-chrome-io="{w("song_export_toon")}" title="{w("song_export_toon")}">💾 TOON</button>
     <label class="ui-button" title="{w("song_import_toon")}">📂 TOON<input type="file" id="song-open-toon" accept=".toon,text/plain" data-chrome-io="{w("song_import_toon")}" hidden></label>
   </div>
-""" + artifact_tabs_html(label=WORDS["studio_track_choose"], rail_id="song-track-tabs") + f"""
+""" + artifact_tabs_html(label=WORDS["studio_track_choose"], rail_id="song-track-tabs", add=("song-track-add", WORDS["song_add_track"])) + f"""
   <div class="listen-grid" data-song-tracks role="group" aria-label="{w("studio_track_choose")}">
 """ + "".join(_track_fieldset(index, track) for index, track in enumerate(song()["tracks"])) + f"""  </div>
   <div class="ui-studio-row">
-    <button class="ui-button" type="button" id="song-track-add" title="{w("song_add_track")}"{design_label_attrs("➕ " + WORDS["song_add_track"])}>➕ {w("song_add_track")}</button>
     <label title="{w("song_stamp_title")}"><input type="checkbox" switch id="song-key-stamp"> {w("song_stamp")}</label>
     <label title="{w("song_pc_title")}"><input type="checkbox" switch id="song-pc-keys" checked> {w("song_pc")}</label>
     <small class="ui-muted" id="song-pc-hint"><kbd>1</kbd>〜<kbd>9</kbd> 🎵 <kbd>0</kbd> ⏸ <kbd>⇧</kbd> ♭⭕🎚</small>
@@ -775,7 +774,7 @@ if (editor) {
         label:box.querySelector("[data-track-name]").value.trim()||box.dataset.songTrack||word("song_track_default",{n:index+1})}));
       // An invalid local draft is not a second identity model: refuse its ambiguous rail rather than invent IDs.
       if(items.some(item=>!item.id)||new Set(items.map(item=>item.id)).size!==items.length)return{items:[],selected:null};
-      return {items,selected:(boxes.includes(current)?current:boxes[0])?.dataset.trackId??null};
+      return {items,selected:(boxes.includes(current)?current:boxes[0])?.dataset.trackId??null,canAdd:boxes.length<16};
     },
     select:id=>{
       const box=trackBoxes().find(node=>node.dataset.trackId===id);if(!box)return;
@@ -783,7 +782,8 @@ if (editor) {
       const grid=box.parentElement,b=box.getBoundingClientRect(),r=grid.getBoundingClientRect();
       if(b.left<r.left)grid.scrollLeft+=b.left-r.left;
       else if(b.right>r.right)grid.scrollLeft+=b.right-r.right;
-    }
+    },
+    add:()=>addTrackFromRail(),
   });
   const touch = box => {
     if (!box || box === current) return;
@@ -979,12 +979,13 @@ if (editor) {
     syncChannels();
     keepDraft();
   });
-  $("song-track-add")?.addEventListener("click", () => {
+  function addTrackFromRail() {
     if (trackBoxes().length >= 16) return $("song-status").textContent = words.song_track_limit;
-    addTrackBox({}).scrollIntoView({block: "nearest", inline: "nearest"});   // ↔️ on a phone the tracks stand sideways
+    const box=addTrackBox({});touch(box);   // the new tab is current, never an implicit change to checked input routes
+    box.scrollIntoView({block: "nearest", inline: "nearest"});   // ↔️ on a phone the tracks stand sideways
     keepDraft();
     $("song-status").textContent = words.song_track_added;
-  });
+  }
   // 🧾 The song as an original: what song_toon writes (appearance only where one is set) and the 📝 draft keeps.
   // A track's 🎛 pad is kept by the draft; an original keeps it only where the pad holds a 🎙 recording (``recorded``).
   const scoreDocument = recorded => ({
