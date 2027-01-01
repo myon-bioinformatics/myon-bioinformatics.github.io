@@ -3548,18 +3548,18 @@ def test_model_studio_the_real_detector_follows_a_hand_and_calls_nobody(molecule
         expect(page.locator("#model-status")).to_have_text("✅ 描画しました。", timeout=30000)
         page.evaluate("async data => { window.filmed = new Image(); filmed.src = data; await filmed.decode(); }", "data:image/jpeg;base64," + base64.b64encode(picture).decode())
         page.on("request", lambda request: asked.append(request.url))
-        press, dot = page.locator("#model-air-press"), page.locator("#model-air-dot")
+        press, dot = page.locator("#model-air-press"), page.locator(".ui-model-air-dot:not([hidden])")   # the mark of whichever hand the detector says it is
         press.click()
         expect(press).to_have_text("🔴 手を見ています（押すと止まる）", timeout=90000)
         places = []
         for x in (40, 240):   # the hand on the left of the picture, then on the right
             page.evaluate("x => air.show(filmed, x, 60, 360)", x)
             page.wait_for_timeout(1500)
-            expect(dot).to_be_visible(timeout=30000)
+            expect(dot).to_have_count(1, timeout=30000)
             places.append(dot.bounding_box()["x"])
         assert places[0] - places[1] > 100   # seen as in a mirror
         page.evaluate("air.shown = null")
-        expect(dot).to_be_hidden(timeout=30000)
+        expect(dot).to_have_count(0, timeout=30000)
         press.click()
         expect(press).to_have_text("✋ 手をかざして動かす")
         assert any(url.endswith("/hand_landmarker.task") for url in asked)
