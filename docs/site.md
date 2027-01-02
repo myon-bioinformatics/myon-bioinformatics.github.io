@@ -20700,7 +20700,7 @@ hints[7]{target,title,text}:
 ```toon
 app: model-studio
 layout:
-  page[2]: library,workspace
+  page[4]: library,workspace,board,interaction
   workspace[2]: preview,source
 sample:
   type: mesh3d
@@ -20855,7 +20855,7 @@ recipes[5]{name,foods,toss}:
   🍲 全部入り炒め,トマト 卵 玉ねぎ きのこ,0
 phrases[11]: 戻ってきて,模様替え,机と椅子を入れ替えて,黒電話,しまって,右に1,45度回して,2倍,x=1 y=0,等間隔に並べて,元に戻す
 design[3]{id,label,labels,model-gap,model-source}:
-  standard,標準（プレビュー・アイコン）,iconic,16px,1fr
+  standard,標準（プレビュー・アイコン）,iconic,16px,0.75fr
   editing,編集優先（文字・広めの間隔）,words,24px,1.5fr
   inspection,観察優先（広いプレビュー・操作カード）,words,16px,0.65fr
 words:
@@ -20962,7 +20962,11 @@ words:
   state_open: 非閉立体 / 反転 / 非多様体
   state_not_ready: 不可（退化面など）
   save_workspace: 💾 作業空間 TOON
-  ws_title: 作業空間（位置・回転・倍率・退避）
+  ws_title: 作業空間
+  editor_title: メッシュ編集
+  ws_actions_title: 物体の操作
+  ws_precision_title: 数値・文字で操作
+  interaction_title: 手・声・ARの操作
   ws_stage_label: 作業空間の床パッド（ドラッグで移動、外へ出すと退避）
   ws_rim_label: 外へドラッグで退避
   ws_stowed_label: 退避中の物体（クリックで呼び戻し）
@@ -20976,7 +20980,7 @@ words:
   ws_hold: 📌 今の状態を一時保持
   ws_restore: ↩️ 一時保持した状態に戻す
   ws_reset: 🔁 原点へ
-  ws_arrange: 並べ方
+  ws_arrange: 場面・配置
   ws_furnish: 🏠 模様替え（家具を並べる）
   ws_furnished: 🏠 家具を並べました。つかんで置き、はじくと壁か隣の家具まで滑ります。前の並びには ↩️ で戻れます。
   ws_here: 👆 次に触った所へ
@@ -21457,7 +21461,7 @@ blocks[3]:
       🧾,計画・📂,計画を TOON で保存し、TOON・JSON を開く（画像や音声は選び直す）,""
   - type: notice
     title: 🎨 見た目
-    text: "トラックを選び、🎨 色・フォント・サイズを変えます。🌐 全体は全トラック共通です。原稿では video: の appearance に書けます。📝 🔊 🎞 🎨 ➕ の札は1つずつ開きます。⚙️ 画面デザインの「編集優先」は、トラックを広げて文字ラベルを出します。"
+    text: "トラックを選び、🎨 色・フォント・サイズを変えます。🌐 全体は全トラック共通です。原稿では video: の appearance に書けます。📝 🔊 🎞 🎨 ➕ は共通タブで切り替え、追加したトラックも個別のタブで編集します。タブの切替は再生内容を変えず、追加トラックの並べ替えは計画の順序に反映します。⚙️ 画面デザインの「編集優先」は、トラックを広げて文字ラベルを出します。"
 ```
 
 ### 🗺️ Archify の図を動画にする
@@ -21479,9 +21483,9 @@ blocks[1]:
 ```toon
 hints[5]{target,title,text}:
   "#motion-draw",🎨 コマにする,原稿の見出しと図が、読み上げ・映像・GIF に一度に入ります。
-  "[data-motion-gif]>summary",🎞 GIF,🎨 のあと開いて ▶ つくる を押すと、見出しを字幕にした GIF ができます。
-  "[data-video-sound]>summary",🔊 サウンド,1行ずつ、字幕と読み上げ音声が進みます。
-  "[data-video-visual]>summary",🎞 映像,追加した画像と GIF が、タイムラインのコマになります。
+  "#video-track-tabs [data-ui-artifact-tab=gif-maker]",🎞 GIF,🎨 のあと開いて ▶ つくる を押すと、見出しを字幕にした GIF ができます。
+  "#video-track-tabs [data-ui-artifact-tab=sound]",🔊 サウンド,1行ずつ、字幕と読み上げ音声が進みます。
+  "#video-track-tabs [data-ui-artifact-tab=visual]",🎞 映像,追加した画像と GIF が、タイムラインのコマになります。
   "#video-export",💾 WebM,動画ファイルが要るときに書き出します。確認だけなら ▶ で足ります。
 ```
 
