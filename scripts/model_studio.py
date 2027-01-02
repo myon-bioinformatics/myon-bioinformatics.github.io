@@ -482,9 +482,15 @@ async function exportMesh(fmt, button, doneKey) {
 const room = $("room"), roomSize = $("room-size"), roomLink = $("room-link"), roomMask = $("room-mask"), quickLook = document.createElement("a").relList?.supports?.("ar") === true;
 let roomMasked = true, roomEpoch = 0, roomSession = null, roomEnding = false;
 const roomActive = () => home.isConnected && !home.closest("[hidden]");
+function paintRoomMask() {
+  const label = words[roomMasked ? "room_mask_on" : "room_mask_off"];
+  roomMask.setAttribute("aria-pressed", String(roomMasked));
+  roomMask.setAttribute("aria-label", label); roomMask.title = label;
+  roomMask.textContent = roomMask.closest("#model-room-over") ? words[roomMasked ? "room_mask_on_short" : "room_mask_off_short"] : label;
+}
 function setRoomMask(on) {
   roomMasked = on; if (on) roomEpoch++;
-  roomMask.setAttribute("aria-pressed", String(on)); roomMask.textContent = words[on ? "room_mask_on" : "room_mask_off"];
+  paintRoomMask();
 }
 // An immersive session may show the real room before this page can render. The
 // virtual room is the masked mode; never promise a camera mask inside an OS viewer.
@@ -555,6 +561,7 @@ async function enterRoom(shown) {
     refreshBellRing();
     refreshHistoryButtons();
     for (const back of lent) back();
+    paintRoomMask();
     over.hidden = true; again.onclick = leave.onclick = over.onbeforexrselect = null;
     renderer?.setAnimationLoop(null); renderer?.dispose();
     drawWorkspace3d(revision).catch(() => {}); say("room_left");
@@ -566,7 +573,9 @@ async function enterRoom(shown) {
     inRoom = {look: null, right: () => [1, 0], refit: () => {}};
     refreshBellRing();
     refreshHistoryButtons();
-    for (const node of [status, voiceBar, $("actions"), $("places"), $("flow"), kitchen, gym, roomMask]) { const mark = document.createComment(""); node.before(mark); over.append(node); lent.push(() => mark.replaceWith(node)); }   // the page's own words, voice and buttons come along
+    const maskMark = document.createComment(""); roomMask.before(maskMark);
+    again.parentElement.append(roomMask); lent.push(() => maskMark.replaceWith(roomMask)); paintRoomMask();
+    for (const node of [status, voiceBar, $("actions"), $("places"), $("flow"), kitchen, gym]) { const mark = document.createComment(""); node.before(mark); over.append(node); lent.push(() => mark.replaceWith(node)); }   // the page's own words, voice and buttons come along
     over.hidden = false;
     over.onbeforexrselect = event => { if (event.target !== over) event.preventDefault(); };   // a press on a button is not a hand in the room
     leave.onclick = stopSystemRoom;

@@ -21196,6 +21196,8 @@ words:
   room_note_live: 端末のARで床や机に置き、そのままつかんで動かします。動かした結果は工房に残ります。マスクONは工房の仮想表示です。マスクOFFを選ぶと端末ARで周囲が見えることがあります。端末AR中にマスクONにすると仮想表示へ戻ります。カメラの映像はこのページに届きません。
   room_mask_on: マスクON（仮想表示）
   room_mask_off: マスクOFF（端末ARの周囲表示を許可）
+  room_mask_on_short: マスクON
+  room_mask_off_short: マスクOFF
   room_mask_blocked: 周囲を表示しない仮想表示です。端末ARを開く場合はマスクOFFを自分で選んでください。
   room_mask_failed: 端末ARを終了できませんでした。端末側の終了操作で仮想表示に戻ってください。
   room_making: ⏳ 部屋に置く形を作っています…（初回は少しかかります）

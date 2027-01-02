@@ -5114,6 +5114,13 @@ def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
         assert len(modules) == 1
         assert page.evaluate("ar.asked") == [["immersive-ar", ["hit-test", "dom-overlay"], ["domOverlay", "optionalFeatures"]]]   # no camera-access, nothing else
         expect(over.locator("#model-status")).to_be_visible()
+        expect(over.locator("#model-room-mask")).to_have_accessible_name("マスクOFF（端末ARの周囲表示を許可）")
+        expect(over.locator("#model-room-mask")).to_have_text("マスクOFF")
+        assert page.evaluate("""() => {
+          const ids=["model-room-again","model-room-leave","model-room-mask"], items=ids.map(id=>document.getElementById(id));
+          const row=items[0].parentElement, r=row.getBoundingClientRect();
+          return items.every(item=>{const b=item.getBoundingClientRect();return item.parentElement===row && b.left>=r.left && b.right<=r.right && b.height>=44;});
+        }""")
         expect(over.locator("#model-voice")).to_be_attached()
         expect(over.locator("#model-undo")).to_be_visible()
         expect(over.locator("#model-redo")).to_be_visible()
@@ -5130,9 +5137,17 @@ def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
 
         def left_behind():
             """The picture where only the solid's first place is: its left part, seen from where the viewer stands."""
-            ahead, over_by = [-.12, -.64, -.68], math.hypot(.7, .8)   # from the eye at 1.4 m, which looks at the table
-            deep, up = (.64 * .7 + .68 * .8) / over_by, (-.64 * .8 + .68 * .7) / over_by
+            # Sample the upper-left visible part of the original pyramid, not
+            # the lower part obscured by the bottom room controls on a phone.
+            ahead, over_by = [-.12, -.54, -.68], math.hypot(.7, .8)   # from the eye at 1.4 m, which looks at the table
+            deep, up = (-ahead[1] * .7 - ahead[2] * .8) / over_by, (ahead[1] * .8 - ahead[2] * .7) / over_by
             x, y = width / 2 + ahead[0] / deep * 422 / math.tan(.5), 422 - up / deep * 422 / math.tan(.5)
+            # Test the actual visible Three.js projection, not a changing
+            # opaque DOM overlay message covering the known pixel.
+            assert page.evaluate("""([x,y]) => {
+              const over=document.querySelector("#model-room-over");
+              return [-4,0,4].every(dx=>[-4,0,4].every(dy=>!over.contains(document.elementFromPoint(x+dx,y+dy))));
+            }""", [x, y]), "the projected object sample is occluded by AR controls"
             return page.screenshot(clip=dict(x=x - 4, y=y - 4, width=8, height=8))
 
         slide("one", body, [.2, .76, -.78])

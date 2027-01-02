@@ -50,6 +50,10 @@ WORKSPACE_CSS = """
 #model-room-over{gap:.25rem}
 #model-room-over .ui-model-ws-actions:not([hidden]){display:flex;flex-wrap:nowrap;align-items:center;overflow-x:auto;min-width:0;padding:.25rem .5rem}
 #model-room-over .ui-model-ws-actions>*{flex:0 0 auto}
+/* Keep the live message visible without consuming another bottom control row.
+   A compact mask lives in the existing action row; the room stays visible. */
+#model-room-over #model-status{position:absolute;top:max(.75rem,env(safe-area-inset-top));left:.75rem;right:.75rem}
+#model-room-over #model-voice{gap:.25rem}
 #model-room-over #model-next-how{display:none}
 .ui-model-grid{stroke:color-mix(in srgb,var(--ui-border,#888) 45%,transparent);stroke-width:.06}
 .ui-model-axis{stroke:color-mix(in srgb,var(--ui-muted,#888) 70%,transparent);stroke-width:.09}
