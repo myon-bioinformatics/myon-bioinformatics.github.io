@@ -106,7 +106,7 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     assert not parts(write(report, gains, [], {'all': 0, 'manuscript': 0}), 'progress')    # 📊 no bar without a maximum
     weight, saved = parts(text, 'stats')                                                # 🔢 the numbers are tiles, not a sentence
     assert weight['items'] == [['公開するファイルの合計', honesty._size(report['bytes'])],
-                               ['いちばん重いページ', honesty._size(len(GOOD.encode())), 'index.html']]
+                               ['このビルドでいちばん重いページ', honesty._size(len(GOOD.encode())), 'index.html']]
     assert saved['items'] == [['手引きの見本', 2, '個'], ['原稿', '110', '字'], ['HTML', '1,150', '字'], ['倍率', '約 10', '倍']]
     assert not parts(text, 'list')
     assert '単体では描けなかった種類: `app`・`xyz`。' in text
@@ -404,3 +404,119 @@ def test_toon_usage_counts_renderable_fences_not_literal_examples():
         assert not _honesty_toon_kinds(literal)
     assert _honesty_toon_kinds('~~~toon\n' + caption + '~~~\n\n```toon\n' +
                                caption + '```\n') == {'caption': 2}
+
+
+def test_pages_root_observation_is_bounded_initial_html_only(monkeypatch):
+    from email.message import Message
+    from io import BytesIO
+    from urllib.error import HTTPError, URLError
+    from http.client import IncompleteRead
+    from scripts import repos_catalog
+
+    url = 'https://example.github.io/repo/'
+    body = '<!doctype html><html lang="ja"><img src="other.png">絵</html>'.encode()
+    calls = []
+
+    class Response(BytesIO):
+        def __init__(self, data, *, kind='text/html', encoding='identity', length=None, status=200, final=url):
+            super().__init__(data)
+            self.status, self.final = status, final
+            self.headers = Message()
+            self.headers['Content-Type'] = kind
+            self.headers['Content-Encoding'] = encoding
+            if length is not None:
+                self.headers['Content-Length'] = str(length)
+
+        def geturl(self):
+            return self.final
+
+    class Opener:
+        def open(self, request, timeout):
+            calls.append((request.full_url, request.get_header('Accept-encoding'), timeout))
+            if isinstance(result, Exception):
+                raise result
+            return result
+
+    def opener(handler):
+        # Neither same-domain nor outside redirects can expand the target scope.
+        assert handler.redirect_request(None, None, 302, '', {}, url + 'redirect') is None
+        return Opener()
+
+    monkeypatch.setattr(repos_catalog, 'build_opener', opener)
+    result = Response(body, length=len(body))
+    observed = repos_catalog.observe_pages_root(url)
+    assert observed['status'] == 'ok' and observed['url'] == url and observed['observedAt'].endswith('Z')
+    assert observed['bytes'] == len(body) and observed['gzipBytes'] == len(gzip.compress(body, mtime=0))
+    assert calls == [(url, 'identity', repos_catalog.PAGES_ROOT_TIMEOUT)]
+    for value, status in [
+        (Response(body, status=206), 'unexpected_response'),
+        (Response(body, final=url + 'other'), 'unexpected_response'),
+        (Response(body, kind='image/png'), 'unexpected_response'),
+        (Response(body, encoding='gzip'), 'unexpected_response'),
+        (Response(body, length=len(body) + 1), 'unexpected_response'),
+        (Response(b''), 'unexpected_response'),
+        (HTTPError(url, 302, 'Moved', {}, None), 'redirect'),
+        (HTTPError(url, 404, 'Missing', {}, None), 'http_error'),
+        (URLError('unavailable'), 'unavailable'),
+        (IncompleteRead(b'partial'), 'unavailable'),
+    ]:
+        result = value
+        observed = repos_catalog.observe_pages_root(url)
+        assert observed['status'] == status and 'bytes' not in observed and 'gzipBytes' not in observed
+    monkeypatch.setattr(repos_catalog, 'PAGES_ROOT_LIMIT', len(body))
+    result = Response(body)
+    assert repos_catalog.observe_pages_root(url)['bytes'] == len(body)
+    for value in [Response(body + b'x'), Response(body, length=len(body) + 1)]:
+        result = value
+        assert repos_catalog.observe_pages_root(url)['status'] == 'too_large'
+
+
+def test_honesty_observes_only_active_public_pages_and_keeps_scope_separate(monkeypatch):
+    from scripts import repos_catalog
+
+    monkeypatch.setattr(repos_catalog, 'fetch_all_repos', lambda owner: [
+        {'name': 'example.github.io', 'has_pages': True},
+        {'name': 'parent', 'has_pages': True},
+        {'name': 'unavailable', 'has_pages': True},
+        {'name': 'no-pages'}, {'name': 'archived', 'archived': True, 'has_pages': True},
+        {'name': 'private', 'private': True, 'has_pages': True},
+        {'name': 'fork', 'fork': True, 'has_pages': True},
+    ])
+    monkeypatch.setattr(repos_catalog, '_search', lambda query: [])
+    monkeypatch.setattr(repos_catalog, '_optional', lambda path: None)
+    seen = []
+    def page(url):
+        seen.append(url)
+        data = {'url': url, 'observedAt': '2027-01-02T18:00:00Z'}
+        if url.endswith('/unavailable/'):
+            return {**data, 'status': 'http_error', 'httpStatus': 404}
+        return {**data, 'status': 'ok', 'bytes': 5_155_000 if url.endswith('/parent/') else 344_000, 'gzipBytes': 2000}
+    monkeypatch.setattr(repos_catalog, 'observe_pages_root', page)
+    observation = repos_catalog.build_honesty('example')
+    rows = {row['name']: row for row in observation['repos']}
+    assert set(seen) == {'https://example.github.io/', 'https://example.github.io/parent/', 'https://example.github.io/unavailable/'}
+    assert len(seen) == 3 and 'pageRoot' not in rows['no-pages'] and 'pageRoot' not in rows['archived']
+    assert 'private' not in rows and 'fork' not in rows
+    report = honesty.measure({'index.html': GOOD.encode(), 'tools/index.html': BARE.encode()})
+    def render(given):
+        return write(report, [], [], {'all': 23, 'manuscript': 1}, observed=given)
+    drawn = render(observation)
+    assert '静的 HTML・メタ情報だけの点検' in drawn and '画像疎通・言語切替・RTL・コントラスト・実描画や操作後の可視性はこの点検では未計測' in drawn
+    assert 'このビルドでいちばん重いページ' in drawn
+    assert '入口の取得成功 2 / 3 件' in drawn
+    assert '取得できた入口の中で最大: `parent`（5,155,000 B、gzip 2,000 B）' in drawn
+    assert '| `parent` | 5,155,000 | 2,000 | 2027-01-02T18:00:00Z |' in drawn
+    assert '| `unavailable` | HTTP エラー (404) | 2027-01-02T18:00:00Z |' in drawn
+    assert '通信量ではありません' in drawn and '未取得は 0 B や正常とはみなしません' in drawn
+    assert '道具 23 個のうち、原稿（Markdown＋TOON）だけで出来ているのは 1 個。残り 22 個は' in drawn
+    assert '入口 HTML の実測は未観測' in render({'repos': [{'name': 'legacy'}]})
+    assert '取得成功 0 / 1 件' in render({'repos': [rows['unavailable']]})
+    assert '入口の中で最大' not in render({'repos': [rows['unavailable']]})
+
+    # Same canonical HTML/terminal renderer the workshop uses, not only the manuscript text.
+    from scripts.cli_support import rich_markdown as rich
+    page = rich.render_fragment(drawn, build_time={})
+    terminal = rich.render_terminal(drawn, color=False)
+    for projection in (page, terminal):
+        assert '5,155,000' in projection and '2,000' in projection and 'HTTP エラー (404)' in projection
+        assert '入口の取得成功 2 / 3 件' in projection and '未取得は 0 B や正常とはみなしません' in projection

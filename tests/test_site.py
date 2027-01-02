@@ -4222,7 +4222,9 @@ def test_the_honesty_page_says_what_this_build_measured():
     assert f'CI を取得できたのは {seen_ci} / {len(rows)} 件' in panel
     assert honesty_json["generatedAt"] in panel and '観測原本' in panel
     assert '対象外・取得不能・未観測を正常やゼロ件とはみなしません' in panel
-    assert '自己計測の報告を挿入する前の公開ファイル' in panel
+    assert '今回の Portfolio ビルド内にある公開ファイルだけを、自己計測の報告を挿入する前に数えています。' in panel
+    assert '姉妹 Pages の容量は下の別観測です。' in panel and 'このビルドでいちばん重いページ' in panel
+    assert '静的 HTML・メタ情報だけの点検です。' in panel and '実描画や操作後の可視性はこの点検では未計測です。' in panel
     assert '📦 移管中' not in panel and '✅ 移管完了' in panel
     for label in ('markdown#271', 'Err-o-RoadRunner#262', 'Ironmate#451', 'MAKIMONO#400', 'CaChereCyCle#94'):
         assert f'<span>{label}</span>' in panel

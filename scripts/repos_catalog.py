@@ -5,9 +5,14 @@
 pull requests, recent CI failures, whether a tests folder exists, and code-scanning counts when GitHub
 exposes them. The portfolio only draws that JSON."""
 
-import argparse, base64, json, os, re, stat, tempfile
+import argparse, base64, gzip, json, os, re, stat, tempfile
+from concurrent.futures import ThreadPoolExecutor
+from time import monotonic
+from http.client import HTTPException
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import gh_identity
 from cli_args import github_links
@@ -16,6 +21,9 @@ TIMEOUT_SECONDS = 30
 MAX_FAILED_JOB_RUNS = 5
 MAX_DEPLOY_JOB_RUNS = 3
 SUMMARY_LIMIT = 300
+PAGES_ROOT_LIMIT = 16 * 1024 * 1024
+PAGES_ROOT_TIMEOUT = 10
+PAGES_ROOT_WORKERS = 4
 HEADING_RE = re.compile(r"^(#{1,3})\s+(.+?)\s*#*\s*$")
 HR_RE = re.compile(r"^\s*([-*_])\1{2,}\s*$")
 FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
@@ -124,6 +132,52 @@ def pages_url(owner, repo):
     if repo.get("archived") or not repo.get("has_pages"):
         return None
     return github_links(f"{owner}/{repo['name']}")["pages"]
+
+
+class _PagesRootNoRedirect(HTTPRedirectHandler):
+    """Only the discovered canonical GitHub Pages root; never fetch a redirected third-party page."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def observe_pages_root(url):
+    """One initial HTML response, independent of its subresources and the browser DOM."""
+    row = {"url": url, "observedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    deadline = monotonic() + PAGES_ROOT_TIMEOUT
+    request = Request(url, headers={"Accept": "text/html, application/xhtml+xml",
+                                    "Accept-Encoding": "identity", "User-Agent": "portfolio-honesty"})
+    try:
+        with build_opener(_PagesRootNoRedirect()).open(request, timeout=PAGES_ROOT_TIMEOUT) as response:
+            if response.status != 200 or response.geturl() != url:
+                return {**row, "status": "unexpected_response", "httpStatus": response.status}
+            if (response.headers.get_content_type() not in {"text/html", "application/xhtml+xml"}
+                    or response.headers.get("Content-Encoding", "identity").lower() != "identity"):
+                return {**row, "status": "unexpected_response", "httpStatus": response.status}
+            length = response.headers.get("Content-Length")
+            if length is not None and length.isdecimal() and int(length) > PAGES_ROOT_LIMIT:
+                return {**row, "status": "too_large"}
+            data = bytearray()
+            while True:
+                if monotonic() >= deadline:
+                    return {**row, "status": "unavailable"}
+                chunk = response.read(min(64 * 1024, PAGES_ROOT_LIMIT + 1 - len(data)))
+                if not chunk:
+                    break
+                data.extend(chunk)
+                if len(data) > PAGES_ROOT_LIMIT:
+                    return {**row, "status": "too_large"}
+            if (not data or (length is not None and (not length.isdecimal() or int(length) != len(data)))
+                    or monotonic() >= deadline):
+                return {**row, "status": "unexpected_response"}
+            return {**row, "status": "ok", "bytes": len(data),
+                    "gzipBytes": len(gzip.compress(data, mtime=0))}
+    except HTTPError as error:
+        error.close()
+        return {**row, "status": "redirect" if 300 <= error.code < 400 else "http_error",
+                "httpStatus": error.code}
+    except (URLError, OSError, ValueError, HTTPException):
+        return {**row, "status": "unavailable"}
 
 
 def build(owner):
@@ -333,6 +387,13 @@ def build_honesty(owner, *, now=None):
         row["tests"] = tests is not None
         alerts = _optional(f"repos/{owner}/{name}/code-scanning/alerts?state=open&per_page=100")
         row["codeScanning"] = len(alerts) if isinstance(alerts, list) else None
+    # 🌐 Only public, active repositories with canonical Pages roots. No images,
+    # subordinate pages or script requests; unreachable roots remain observable gaps.
+    roots = [(repo["name"], url) for repo in repos if (url := pages_url(owner, repo))]
+    if roots:
+        with ThreadPoolExecutor(max_workers=PAGES_ROOT_WORKERS) as pool:
+            for (name, _), observation in zip(roots, pool.map(observe_pages_root, (url for _, url in roots)), strict=True):
+                by_repo[name]["pageRoot"] = observation
     rows = [by_repo[repo["name"]] for repo in sorted(repos, key=lambda repo: repo["name"].lower())]
     totals = {key: sum(row[key] for row in rows) for key in
               ("openIssues", "openPulls", "staleIssues14", "staleIssues30", "stalePulls14", "stalePulls30")}

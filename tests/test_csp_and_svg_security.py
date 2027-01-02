@@ -89,8 +89,10 @@ class CspAndSvgSecurityTests(unittest.TestCase):
 
     def test_board_studio_svg_is_valid_xml_without_dangerous_elements_or_refs(self) -> None:
         from scripts import board_studio
+        from scripts.cli_support import rich_markdown as rich
 
-        svg = board_studio.shown(board_studio.initial_record())["svg"]
+        start = rich.app_data(rich.read("docs/site.md#model-studio"), "model-studio")["board_start"]
+        svg = board_studio.shown(board_studio.initial_record(start))["svg"]
         root = ET.fromstring(svg)
         self.assertEqual(_local_tag(root.tag), "svg")
         forbidden_tags = {"script", "foreignobject", "iframe", "a", "object", "embed"}

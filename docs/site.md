@@ -20745,6 +20745,21 @@ sample:
   i[6]: 0,0,0,1,2,3
   j[6]: 2,3,1,2,3,0
   k[6]: 1,2,4,4,4,4
+board_start:
+  turn: white
+  ranks[4]:
+    - side: black
+      row: 0
+      pieces[8]: rook,knight,bishop,queen,king,bishop,knight,rook
+    - side: black
+      row: 1
+      pieces[8]: pawn,pawn,pawn,pawn,pawn,pawn,pawn,pawn
+    - side: white
+      row: 6
+      pieces[8]: pawn,pawn,pawn,pawn,pawn,pawn,pawn,pawn
+    - side: white
+      row: 7
+      pieces[8]: rook,knight,bishop,queen,king,bishop,knight,rook
 library[4]{case,note}:
   json,四角錐の JSON で、表示と編集を試せる
   toon,同じ四角錐を TOON の短い書き方で読む
