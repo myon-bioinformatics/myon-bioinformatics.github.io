@@ -3939,6 +3939,8 @@ def share_site_scripts(front: str, tools: str) -> tuple[str, str, dict[str, byte
 
 SITE_CHROME_CSS_FILE = 'assets/site-chrome.css'
 _STYLE = re.compile(r'<style>(.*?)</style>', re.S)
+# 🖨️ Paper carries the page, not the chrome that stays on screen: top bar, side dock and bottom bar.
+CHROME_PRINT_CSS = '@media print{#tools-chrome,.ui-world-side,.ui-door-foot,#door{display:none!important}}'
 
 
 def _head_span(page: str, label: str) -> tuple[int, int]:
@@ -3985,7 +3987,7 @@ def share_site_styles(front: str, tools: str) -> tuple[str, str, dict[str, bytes
         if any(page[a.end():b.start()] for a, b in zip(blocks, blocks[1:])):
             raise ValueError(f'shared <style> blocks are not contiguous in {label}')
     span = ''.join(shared_texts)
-    css = '\n'.join(m.group(1) for m in shared_f)
+    css = '\n'.join([*(m.group(1) for m in shared_f), CHROME_PRINT_CSS])
     return (
         front.replace(span, f'<link rel="stylesheet" href="./{SITE_CHROME_CSS_FILE}">', 1),
         tools.replace(span, f'<link rel="stylesheet" href="../{SITE_CHROME_CSS_FILE}">', 1),

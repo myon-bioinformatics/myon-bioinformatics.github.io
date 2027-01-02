@@ -6487,9 +6487,10 @@ def test_model_studio_without_speech_recognition_keeps_hands_and_words(molecule_
 def test_model_studio_says_it_cannot_draw_without_webgl(molecule_chromium, failure, width):
     """🧊 #627: in a browser without WebGL the studio says it cannot draw (and still keeps 💾), never "描画しました" over Plotly's notice."""
     origin = os.environ["STUDIO_ORIGIN"]
-    with molecule_chromium.new_context(viewport={"width": width, "height": 800}) as context:
+    with molecule_chromium.new_context(viewport={"width": width, "height": 800}, accept_downloads=True) as context:
         page = context.new_page()
         errors, modules = [], []
+        page.route("**/pyodide*", lambda route: route.abort())
         if failure == "webgl":
             page.add_init_script("""{const get = HTMLCanvasElement.prototype.getContext;
                 HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); };}""")
@@ -6499,7 +6500,11 @@ def test_model_studio_says_it_cannot_draw_without_webgl(molecule_chromium, failu
         page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.js") else None)
         page.goto(f"{origin}/tools/#model-studio")
         status = page.locator("#model-status")
-        expect(status).to_have_text("編集と 💾 保存は続けられます。", timeout=30000)
+        # Preserve #1268's specific warning and make the existing actionable fallback explicit.
+        guidance = "編集と 💾 保存は続けられます。"
+        warning = "このブラウザでは立体を表示できません（WebGL が必要です）。別のブラウザや端末でお試しください。"
+        expected = f"{warning} {guidance}" if failure == "webgl" else guidance
+        expect(status).to_have_text(expected, timeout=30000)
         assert page.locator("#model-save").evaluate("el => el.hidden") is False
         view = page.locator("#model-view")
         expect(view).to_have_attribute("data-state", "unavailable")
@@ -6507,6 +6512,20 @@ def test_model_studio_says_it_cannot_draw_without_webgl(molecule_chromium, failu
         assert view.inner_text() != status.inner_text()
         expect(view).to_have_attribute("aria-label", view.inner_text())
         assert page.locator("#model-view").bounding_box()["height"] >= 240
+        # Even with WebGL or Plotly missing, the accepted edited mesh remains downloadable.
+        source = page.locator("#model-source")
+        edited = json.loads(source.input_value())
+        edited["z"][-1] += 0.25
+        source.fill(json.dumps(edited))
+        page.locator("#model-apply").click()
+        expect(status).to_have_text(expected, timeout=30000)
+        expect(view).to_have_attribute("data-state", "unavailable")
+        save = page.locator('#tools-chrome [data-menu="save"]')
+        save.locator(":scope > summary").click()
+        with page.expect_download(timeout=30000) as download:
+            save.locator('[data-chrome-io-row]').get_by_role("button", name="💾 メッシュ TOON").click()
+        assert download.value.suggested_filename == "mesh3d.json"
+        assert json.loads(Path(download.value.path()).read_bytes()) == edited
         assert bool(modules) == (failure == "module") and not errors
 
 
@@ -10436,7 +10455,7 @@ def test_video_mp4_uses_real_native_mime_or_keeps_webm(staged_chromium, request,
             # Actual native export completed; its notification is available across tool views.
             bell = page.locator('#tools-chrome .ui-world-tools details[data-menu="tool"]').filter(has=page.locator('summary', has_text="🔔"))
             bell.locator("summary").click()
-            expect(bell.locator("[data-notification-operations]")).to_contain_text("✅ 動画・GIF工房：書き出し")
+            expect(bell.locator("[data-notification-operations]")).to_contain_text("✅ 動画・GIF工房：MP4書き出し")
             bell.locator("summary").click()
             dimensions = page.evaluate("""async ([bytes]) => {
               const video=document.createElement('video'), url=URL.createObjectURL(new Blob(
