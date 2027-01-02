@@ -22,11 +22,20 @@ def _search_text(value):
     return unicodedata.normalize("NFKC", value).casefold()
 
 def _https(url):
-    if not isinstance(url, str):
+    if not isinstance(url, str) or not url or not url.startswith("https://"):
+        return False
+    if any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F or unicodedata.category(ch) == "Cc" for ch in url):
         return False
     try:
         p = urlsplit(url)
-        return p.scheme == "https" and bool(p.hostname) and not p.username and not p.password
+        _ = p.port
+        return (
+            p.scheme == "https"
+            and bool(p.netloc)
+            and bool(p.hostname)
+            and p.username is None
+            and p.password is None
+        )
     except ValueError:
         return False
 

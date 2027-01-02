@@ -248,8 +248,8 @@ def task_queue_replay(manuscript, words):
     from tempfile import TemporaryDirectory
     from scripts.cli_support import load_module, rich_markdown as rich
 
-    case = rich.app_data(manuscript, "pyramid-sort-wave")["task_replay"]
-    tasks, actions = case["tasks"], case["actions"]
+    task_plan = rich.app_data(manuscript, "pyramid-sort-wave")["task_replay"]
+    tasks, actions = task_plan["tasks"], task_plan["actions"]
     if not 1 <= len(tasks) <= 8 or not 1 <= len(actions) <= 24:
         raise ValueError("task replay must be a small synthetic demonstration")
     TaskQueue = load_module("portfolio_task_queue", ROOT / "vendor/queryulib/task_queue.py").TaskQueue
@@ -272,9 +272,9 @@ def task_queue_replay(manuscript, words):
                              {"dependencies": queue.dependencies(identity)})
             events.append({"kind": kind, "task_id": task_id, "state": state})
             table = {"type": "table", "headers": ["Task / 作業", "Priority / 優先度", "State / 状態", "Prerequisites / 前提"],
-                     "rows": [[row["id"], str(row["priority"]), row["state"] + " #" + str(row["attempt"]),
-                               ", ".join(dep["prerequisite_id"] + ":" + dep["state"] for dep in row["dependencies"]) or "—"]
-                              for row in state]}
+                     "rows": [[task_state["id"], str(task_state["priority"]), task_state["state"] + " #" + str(task_state["attempt"]),
+                               ", ".join(dep["prerequisite_id"] + ":" + dep["state"] for dep in task_state["dependencies"]) or "—"]
+                              for task_state in state]}
             cards.append("**" + _replay_word(words, "task_" + kind, prefix=f"{len(cards)}. ", task_id=task_id, **slots)
                          + "**\n\n" + rich.toon_fence("blocks", [table]).rstrip())
 
