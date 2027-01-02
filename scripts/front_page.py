@@ -347,6 +347,8 @@ def _markdown_source(root: Path, relative: str) -> str:
 
 
 MANUSCRIPT = 'docs/site.md'
+FRONT_DATA = 'docs/front-profile-projects.toon'
+FRONT_SCHEMA = 'portfolio-front/1'
 
 
 def structured(kind: str, name: str, url: str, description: str) -> str:
@@ -364,7 +366,7 @@ def _sections(text: str) -> list[str]:
 def manuscript(root: Path | None = None) -> dict:
     """📝 The front page's manuscript (``docs/site.md``): its first ``##`` section is the intro; each later ``##`` section is prose
     and one ``toon`` block whose top-level keys are page data (``profile``: the Profile section; ``projects``: the curation of
-    the Projects cards). Returns ``{'intro': str, **data}``; a key written twice, a data section without exactly one TOON
+    the Projects cards), or the explicit paired references to the reviewed native profile/project source. Returns ``{'intro': str, **data}``; a key written twice, a data section without exactly one TOON
     block, or invalid TOON is an error."""
     base = Path(__file__).resolve().parents[1] if root is None else Path(root)
     intro, *rest = _sections(_markdown_source(base, MANUSCRIPT))
@@ -376,6 +378,24 @@ def manuscript(root: Path | None = None) -> dict:
         if not isinstance(value, dict) or not value or set(value) & set(data):
             raise ValueError(f'{MANUSCRIPT}: {heading} names new page data as TOON keys')
         data |= value
+    # The repository's two front data sections have one native authoritative source.
+    # An explicit legacy inline manuscript remains a valid standalone input, never a fallback
+    # when either declared source reference is present.
+    referenced = {'profile_source', 'projects_source'} & data.keys()
+    if referenced:
+        if (referenced != {'profile_source', 'projects_source'}
+                or data['profile_source'] != FRONT_DATA or data['projects_source'] != FRONT_DATA
+                or {'profile', 'projects'} & data.keys()):
+            raise ValueError(f'{MANUSCRIPT}: profile and projects must use the one reviewed native source')
+        target = base.resolve() / FRONT_DATA
+        if not target.is_file() or target.resolve() != target:
+            raise ValueError(f'{FRONT_DATA}: expected a regular reviewed source')
+        rich = _rich_markdown()
+        native = rich._toon().parse_toon(rich.manuscript_source(FRONT_DATA, base))
+        if not isinstance(native, dict) or set(native) != {'schema', 'profile', 'projects'} or native['schema'] != FRONT_SCHEMA:
+            raise ValueError(f'{FRONT_DATA}: expected {FRONT_SCHEMA}')
+        data = {key.removesuffix('_source') if key in referenced else key:
+                native[key.removesuffix('_source')] if key in referenced else value for key, value in data.items()}
     profile = data.get('profile')
     text = lambda value: isinstance(value, str) and bool(value)
     if not isinstance(profile, dict) or set(profile) != {'name', 'headline', 'about', 'motto', 'links', 'skills', 'career', 'currentFocus'} \
@@ -394,10 +414,15 @@ def manuscript(root: Path | None = None) -> dict:
             or not isinstance(profile['currentFocus'], list) or not all(text(line) for line in profile['currentFocus']):
         raise ValueError(f'{MANUSCRIPT}: profile is name, headline, about, motto, links, skills, career, currentFocus')
     projects = data.get('projects')
+    def topics(value):
+        return (isinstance(value, list) and all(isinstance(topic, str) and topic.split() == [topic] for topic in value)
+                if referenced else isinstance(value, str))
+
     if not isinstance(projects, list) or not all(
-            isinstance(row, dict) and row.get('name') and all(isinstance(value, str) for value in row.values()) for row in projects):
-        raise ValueError(f'{MANUSCRIPT}: projects is a table of name, emoji, desc, topics (spaces between them)')
-    return data | {'projects': [{**row, 'topics': row['topics'].split()} if 'topics' in row else row for row in projects]}
+            isinstance(row, dict) and isinstance(row.get('name'), str) and row['name'] and all(
+                topics(value) if key == 'topics' else isinstance(value, str) for key, value in row.items()) for row in projects):
+        raise ValueError(f'{FRONT_DATA if referenced else MANUSCRIPT}: invalid projects record')
+    return data if referenced else data | {'projects': [{**row, 'topics': row['topics'].split()} if 'topics' in row else row for row in projects]}
 
 
 def _portal() -> list[dict]:

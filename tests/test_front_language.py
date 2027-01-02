@@ -77,6 +77,7 @@ def test_front_translations_read_the_manuscript_once_for_every_label(tmp_path, m
     import pytest
     (tmp_path / 'docs').mkdir()
     source = tmp_path / 'docs/site.md'
+    (tmp_path / 'docs/front-profile-projects.toon').write_bytes((ROOT / 'docs/front-profile-projects.toon').read_bytes())
     original = (ROOT / 'docs/site.md').read_text(encoding='utf-8')
     source.write_text(original.replace('🧰 Functions & options', '🧰 Changed & options', 1)
                       .replace('Functions & options', 'Changed & options', 1), encoding='utf-8')

@@ -78,7 +78,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 - **Vendor lock**（[`.github/workflows/vendor-lock.yml`](.github/workflows/vendor-lock.yml)）— `vendor.lock.json` の固定ベースライン検証と定期同期確認。
 - **Stagehand v4 dual-SDK reference**（[`.github/workflows/stagehand-v4-reference.yml`](.github/workflows/stagehand-v4-reference.yml)）— Stagehand v4 参照ワークフロー。
 
-🚀 リポジトリの棚は、公開中のリポジトリ 1 つにゲーム機（🎮）1 台です。画面にはそのリポジトリの絵文字（`docs/site.md` の 📦 Projects の `emoji`、なければ 🎮）か動く見本を出します。アーカイブ済みの公開リポジトリはカタログに残っても、棚には出しません。
+🚀 リポジトリの棚は、公開中のリポジトリ 1 つにゲーム機（🎮）1 台です。画面にはそのリポジトリの絵文字（`docs/front-profile-projects.toon` の `projects` の `emoji`、なければ 🎮）か動く見本を出します。アーカイブ済みの公開リポジトリはカタログに残っても、棚には出しません。
 
 ## 🧰 Tools
 
@@ -489,7 +489,7 @@ uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat
 
 **🌍 ワールド**は [1 つの画面のパネル](https://myon-bioinformatics.github.io/tools/#worlds) です。フッターの 🛗 1 つで、エリアも階も移動します。一覧は「エリア › 階」で、どのエリアにいても同じです（例：`🌍 村 › 🌲 森`、`🏫 Quiz School › 校庭`、`🗼 パラレル東京`）。🌐 を切り替えると一覧も 11 言語で読めます（`🌍 Village › 🌲 Forest`。階の名前は `docs/world-text.md` の原稿（`WORLD_TEXT`））。エリアは村（`#world`）、Quiz School（`#school`）、パラレル東京（`#tokyo`）、Reverse London（`#london`）、Fake Paris（`#paris`）、せやかて大阪（`#osaka`）、世界の尾張（`#nagoya`）です。この一覧は `scripts/world_shell.py` の `places()` 1 か所（`SPACES` と各ワールドの階）から作り、🪐 のカードと 🚪 は親エリアの1項目だけを表示し、個別のエリアや階は 🛗 から選びます。ワールドの上部には、エリアや道具の一覧を別に持ちません。ページを読み直さず、直リンクやブラウザの「戻る」でも空間を切り替えられます。⭐ はヘッダーの 1 つだけです。各空間の ☰ で ☆ を付けた場所は「エリア › 場所」（例：`🗼 パラレル東京 › 神田`）として道具や見出しと同じ ⭐ に並び、そこで ★ を外せば空間の ☆ も外れます（PySaiyanWeBoo の `ui-chrome-fav`）。村のRPGや街の範囲指定、フェイクパリの消防ヒーロー活動（定型会話・ドロップ/宝箱・消火ミッション・緑化）、せやかて大阪の西の名探偵調査（定型会話・ドロップ/宝箱・シャドウ現場検証・ロジックバースト・緑化）など、その場の操作は各空間に残しています。
 
-**🐉 竜と秘宝**で、竜のいるフロアの宝箱と竜からもらえる秘宝の場所、取得条件、収集状況を確認できます。宝箱を開けたり竜との絆を最大まで深めたりすると、取得済みになります。世界の尾張では 🛗 から名古屋の街歩きへ移動できます。どのエリアも Markdown＋TOON の原稿1つです（村 `docs/world-overworld.md`、世界の尾張 `docs/world-nagoya.md`、東京・ロンドン・パリ・大阪 `docs/world-cities.md`）。`##` ごとに1フロアか、遊びの一部（人・宝・クエスト・お店、消火、探偵）を書きます。[ワールド探索ガイド](docs/world-guide.md)
+**🐉 竜と秘宝**で、竜のいるフロアの宝箱と竜からもらえる秘宝の場所、取得条件、収集状況を確認できます。宝箱を開けたり竜との絆を最大まで深めたりすると、取得済みになります。世界の尾張では 🛗 から名古屋の街歩きへ移動できます。どのエリアも Markdown＋TOON の原稿1つです（村 `docs/world-overworld.md`、世界の尾張 `docs/world-nagoya.md`、東京・ロンドン・パリ・大阪 `docs/world-cities.md`）。`##` ごとに1フロアか、遊びの一部（人・宝・クエスト・お店、消火、探偵）を書きます。[ワールド探索ガイド](https://myon-bioinformatics.github.io/docs/world-guide.md)
 
 村・リバースロンドン・世界の尾張の冒険は、このブラウザに自動で残ります（ワールドごとに `ui-world-rpg:<id>`。主人公の経験値・HP・MP は 3 つで共通）。読み直しても続きから遊べます。別のブラウザへ移すのは **ヘッダーの ⚙️ 📜 復活の呪文** 1 つだけで、このサイトの設定・下書きなどと全ワールドの冒険（経験値、装備、討伐やクエストの進捗、リバースロンドンと世界の尾張の宝箱と竜の発見・絆）が 1 つの呪文に入ります。バッグは各ワールドの `ui-world:<id>` が持ち、同じ呪文で一緒に移ります。現在位置と戦闘途中の状態は入りません。ワールドは読めない冒険（項目が変わる前のものや別のワールドのもの）を読まず、はじめから始めます。
 
