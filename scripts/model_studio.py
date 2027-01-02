@@ -227,8 +227,8 @@ const sayWsMessage = key => {
     redone: "ws_redone", restored: "ws_restored", selected: "ws_selected", shape_updated: "ws_shape_updated",
     no_undo: "ws_err_no_undo", no_redo: "ws_err_no_redo", none_stowed: "ws_err_none_stowed",
     already_stowed: "ws_err_already_stowed", too_many_objects: "ws_err_too_many", room_space: "ws_err_room_space",
-    none_active: "ws_err_none_active", furnished: "ws_furnished", swapped: "ws_swapped", swap_two: "ws_err_swap", salted: "cook_salted", oiled: "cook_oiled", flame_1: "cook_flame_1", flame_2: "cook_flame_2", flame_3: "cook_flame_3", zip_closed: "zip_closed", zip_open: "zip_opened", zip_part: "zip_part",
-    no_pan: "ws_err_no_pan", salt_none: "cook_salt_none", salt_full: "cook_salt_full", oil_done: "cook_oil_done", no_pouch: "ws_err_no_pouch", zip_shut: "zip_shut", grid_on: "ws_grid_on", grid_off: "ws_grid_off",
+    none_active: "ws_err_none_active", furnished: "ws_furnished", swapped: "ws_swapped", swap_two: "ws_err_swap", salted: "cook_salted", tossed: "cook_tossed", beating: "cook_beating", beaten: "cook_beaten", cracked: "cook_cracked", put_in: "cook_put", oil_0: "cook_oil_0", oil_1: "cook_oil_1", oil_2: "cook_oil_2", oil_3: "cook_oil_3", flame_1: "cook_flame_1", flame_2: "cook_flame_2", flame_3: "cook_flame_3", zip_closed: "zip_closed", zip_open: "zip_opened", zip_part: "zip_part",
+    no_pan: "ws_err_no_pan", salt_none: "cook_salt_none", salt_full: "cook_salt_full", oil_full: "cook_oil_full", oil_none: "cook_oil_none", toss_none: "cook_toss_none", beat_done: "cook_beat_done", beat_none: "cook_beat_none", put_which: "cook_put_which", put_done: "cook_put_done", no_bowl: "ws_err_no_bowl", no_pouch: "ws_err_no_pouch", zip_shut: "zip_shut", grid_on: "ws_grid_on", grid_off: "ws_grid_off",
   };
   if (map[key]) say(map[key]);
 };
@@ -268,7 +268,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 function past() {
   const from = held?.base ? held : loose, now = from && workspace?.objects.find(o => o.id === from.id);
   const pose = now && from.base.objects.find(o => o.id === from.id).pose;
-  return pose && !now.stowed && JSON.stringify(pose) !== JSON.stringify(now.pose) ? {...now, pose} : null;
+  return pose && !now.stowed && JSON.stringify(pose) !== JSON.stringify(now.pose) ? dressed({...now, pose}) : null;
 }
 const zoom = () => WORKSPACE_FLOOR_HALF / floorHalf(workspace);   // the pad's floor is always as wide as the pad shows it
 function outline(obj) {   // seen from above
@@ -285,7 +285,7 @@ function paintStage() {
   if (!workspace || !stageObjects) return;
   leaveRoom();
   refreshBellRing();
-  const active = workspace.objects.filter(o => !o.stowed);
+  const active = workspace.objects.filter(o => !o.stowed).map(dressed);
   const stowed = workspace.objects.filter(o => o.stowed);
   const groups = [], trims = trimmings(workspace).filter(one => one.flat), was = past(), trace = was && outline(was)[0];
   if (trace) { trace.setAttribute("class", "ui-model-was"); groups.push(trace); }
@@ -359,7 +359,7 @@ function drawWorkspace3d(startedAt = revision, space) {
   })();
 }
 const lens = () => view._fullLayout?.scene?._scene;
-const paintOf = obj => obj.id === workspace.selected && !obj.heat ? "#3b82a0" : cookedPaint(obj) ?? "#6b7280";   // food shows how far it is
+const paintOf = obj => obj.id === workspace.selected && !obj.heat && !obj.beat ? "#3b82a0" : cookedPaint(obj) ?? "#6b7280";   // food shows how far it is
 let eye;
 async function drawOnce(startedAt, space) {
   if (!workspace) return "unavailable";
@@ -399,7 +399,7 @@ async function drawOnce(startedAt, space) {
     color: paintOf(obj),
     flatshading: true,
   }));
-  for (const {shape, paint, opacity, name} of trimmings(workspace)) traces.push({...shape, name, color: paint, opacity, flatshading: true, hoverinfo: "skip"});
+  for (const {shape, paint, opacity, name} of trimmings(seenNow())) traces.push({...shape, name, color: paint, opacity, flatshading: true, hoverinfo: "skip"});
   const {mid, side, low, high} = space ?? viewRoom(workspace), half = side * .45, axis = range => ({range, showspikes: false});
   const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]];   // 🟩 the edge of the floor: beyond it a held object is put away
   traces.push({type: "scatter3d", mode: "lines", x: corners.map(([a]) => mid[0] + a * half), y: corners.map(([, b]) => mid[1] + b * half), z: corners.map(() => low),
@@ -485,7 +485,7 @@ room.addEventListener("click", async () => {
   const light = hex => [1, 3, 5].map(at => (parseInt(hex.slice(at, at + 2), 16) / 255) ** 2.2);   // a surface's colour is linear there
   leaveRoom(); room.disabled = true; say("room_making");
   try {
-    const made = await askMesh("mesh-export", {mesh: shown.map(obj => ({mesh: applyPoseToMesh(obj.shape, obj.pose), color_rgba: [...light(paintOf(obj)), 1]})),
+    const made = await askMesh("mesh-export", {mesh: shown.map(dressed).map(obj => ({mesh: applyPoseToMesh(obj.shape, obj.pose), color_rgba: [...light(paintOf(obj)), 1]})),
       format: "usdz", unit: unit.value, ground: true, name: "workspace", fit: Number(roomSize.value) || null});
     const raw = Uint8Array.from(atob(made.base64), ch => ch.charCodeAt(0));
     if (!quickLook) { downloadText(made.filename, raw, made.type); return say("room_saved"); }
@@ -550,7 +550,7 @@ async function enterRoom(shown) {
     inRoom.right = () => frame && eyes ? frame.spin([eyes[0], eyes[1], eyes[2]]) : [1, 0];
     const draw = () => {
       const floor = held?.space ?? viewRoom(workspace), leaving = Boolean(held?.leaving);
-      const was = past(), drawing = [floor.side, leaving, Boolean(was), swinging && performance.now()].join();
+      const was = past(), drawing = [floor.side, leaving, Boolean(was), (swinging || flying) && performance.now()].join();
       if (drawnState === workspace && drawnSpace === drawing) return;
       drawnState = workspace; drawnSpace = drawing;
       for (const old of desk.children.splice(0)) { old.geometry.dispose(); old.material.dispose(); }
@@ -561,7 +561,7 @@ async function enterRoom(shown) {
         const faint = obj === was ? .25 : leaving && obj.id === held.id ? .5 : 1;
         put(applyPoseToMesh(obj.shape, obj.pose), paintOf(obj), faint, obj !== was);
       }
-      for (const {shape, paint, opacity} of trimmings(workspace)) put(shape, paint, opacity, opacity === 1);
+      for (const {shape, paint, opacity} of trimmings(seenNow())) put(shape, paint, opacity, opacity === 1);
       const half = floor.side * .45, [mx, my] = floor.mid;
       desk.add(new three.LineLoop(solid([[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [mx + a * half, my + b * half, floor.low])), new three.LineBasicMaterial({color: "#cccccc"})));
     };
@@ -641,7 +641,22 @@ let swinging = null, blows = null, lastBlow = -Infinity, side = 1, restOnReturn=
 const activityVisible=el=>el.isConnected&&!document.hidden&&!el.closest("[hidden]");
 const bagOf = state => state.objects.find(o => o.kind === "bag" && !o.stowed);
 const swingNow = () => swinging ? swingAt(swinging.from, (performance.now() - swinging.begun) / 1000) : still;
-const seenAs = obj => swinging && obj.kind === "bag" ? {...obj, pose: hangPose(obj.pose, swingNow().angle)} : obj;
+const seenAs = obj => swinging && obj.kind === "bag" ? {...obj, pose: hangPose(obj.pose, swingNow().angle)} : flying?.ids.includes(obj.id) ? aloft(dressed(obj)) : dressed(obj);
+const seenNow = () => ({...workspace, objects: workspace.objects.map(seenAs)});
+// 🍳 Tossed food goes up out of the pan, over once, and down again. Only drawn: where it lies is settled from the start.
+let flying = null;
+const aloft = obj => { const part = Math.min(1, (performance.now() - flying.begun) / 450), up = flying.high * 4 * part * (1 - part), {position: [x, y, z], rotation: [a, b, c]} = obj.pose; return {...obj, pose: {...obj.pose, position: [x, y, z + up], rotation: [wrapDeg(a + 360 * part), b, c]}}; };
+function hop(ids) {
+  stirredAt = performance.now();   // what has just been in the air does not burn
+  clearTimeout(flying?.timer); flying = null;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  flying = {ids, begun: performance.now(), high: .12 * (findObj(workspace, panOf(workspace)?.id)?.pose.scale ?? 1)};
+  const fly = () => {
+    if (performance.now() - flying.begun > 450 || !activityVisible(kitchen)) flying = null; else flying.timer = setTimeout(fly, 33);
+    drawWorkspace3d(revision, held?.space).catch(() => {});
+  };
+  fly();
+}
 function rest() { clearTimeout(swinging?.timer); swinging = null; if(!activityVisible(gym)){restOnReturn=true;return;} restOnReturn=false;if (workspace) drawWorkspace3d(revision).catch(() => {}); }
 function hit(way, power) {
   if(!workspace||!bagOf(workspace)||!activityVisible(gym))return;
@@ -689,7 +704,7 @@ function showGym() {
   if (gym.hidden) { if(swinging||blows){round30(false);clearTimeout(swinging?.timer);swinging=null;}restOnReturn=false; }
 }
 // 🍳 The kitchen: a fire that is on only while it is pressed on and seen, a spoon that goes round, and the food's own colour for how far it is.
-const kitchen = $("kitchen"), fireBtn = $("fire"), cookOut = $("cook"), oilBtn = $("oil"), zipBtn = $("zip"), flameInput = $("flame"), flameOut = $("flame-out");
+const kitchen = $("kitchen"), fireBtn = $("fire"), cookOut = $("cook"), oilBtn = $("oil"), zipBtn = $("zip"), flameInput = $("flame"), flameOut = $("flame-out"), oilInput = $("oil-level"), oilOut = $("oil-level-out"), nextBtn = $("next"), nextHow = $("next-how");
 let burning = null, stirredAt = -Infinity, round = null, dish = null;
 const aside = change => {   // ⏳ what time does, in the state and in the one a held object is laid over; no step of its own for ↩️
   for (const one of [held, loose]) if (one?.base) one.base = change(one.base);
@@ -710,13 +725,17 @@ function fire(on) {
   fireBtn.setAttribute("aria-pressed", String(Boolean(burning)));
   fireBtn.textContent = words[burning ? "cook_fire_on" : "cook_fire"];
   showFlame();
+  if (workspace) showKitchen();   // 👉 whether it burns is part of what comes next
 }
 // 🎚️ The knob of the stove: off at its left stop, and how strong the fire is beyond it. The level is the pan's; whether it burns is this page's alone.
 function showFlame() {
   const level = burning && workspace && panOf(workspace) ? findObj(workspace, panOf(workspace).id).flame ?? 2 : 0;
-  if (flameInput.value !== String(level)) flameInput.value = String(level);
-  flameInput.closest("[data-ui-dial]")?.style.setProperty("--ui-dial-angle", dialAngle(level, 0, 3) + "deg");
-  flameInput.setAttribute("aria-valuetext", flameOut.textContent = words["flame_" + level]);
+  turned(flameInput, level, flameOut, words["flame_" + level]);
+}
+function turned(knob, level, out, text) {
+  if (knob.value !== String(level)) knob.value = String(level);
+  knob.closest("[data-ui-dial]")?.style.setProperty("--ui-dial-angle", dialAngle(level, 0, 3) + "deg");
+  knob.setAttribute("aria-valuetext", out.textContent = text);
 }
 function setFlame(level) {
   if (!level) { fire(false); return {ok: true}; }
@@ -726,6 +745,18 @@ function setFlame(level) {
 }
 flameInput.addEventListener("input", () => { if (workspace) setFlame(Number(flameInput.value)); });
 oilBtn.addEventListener("click", () => runOp({type: "oil"}));
+oilInput.addEventListener("input", () => { if (workspace) { const to = Number(oilInput.value); runOp({type: "oil", to}, firstTurn()); showKitchen(); } });
+$("beat").addEventListener("click", () => runOp({type: "beat"}));
+const flip = () => { const got = runOp({type: "toss"}); if (got?.ok) hop(got.detail.ids); return got; };
+$("toss").addEventListener("click", flip);
+// 👉 One button, or the word, for whatever comes next: the same operations as by hand.
+function advance() {
+  const next = workspace && nextStep(workspace, input.recipes, Boolean(burning));
+  if (!next || next.step === "wait") { say(panOf(workspace) ? next ? "next_how_wait" : "next_none" : "ws_err_no_pan"); return {ok: Boolean(next)}; }
+  if (next.step === "fire") { fire(true); return {ok: true}; }
+  return next.step === "toss" ? flip() : runOp({type: next.step, ...next.id ? {id: next.id} : {}, ...next.step === "oil" ? {to: 2} : {}});
+}
+nextBtn.addEventListener("click", advance);
 $("salt").addEventListener("click", () => runOp({type: "salt"}));
 zipBtn.addEventListener("click", () => { const pouch = workspace && pouches(workspace).find(o => !o.stowed); runOp({type: "zip", to: pouch?.zip === 1 ? 0 : 1}); });
 const stir = degrees => { stirredAt = performance.now(); aside(state => swirl(state, degrees)); };
@@ -734,15 +765,20 @@ $("stir").addEventListener("click", () => { settle(); stir(60); paintStage(); dr
 function showKitchen() {
   kitchen.hidden = !panOf(workspace);
   if (kitchen.hidden) { if (burning) fire(false); dish = null; return; }
-  const food = inPan(workspace), made = dishOf(workspace, input.recipes), pouch = pouches(workspace).find(o => !o.stowed);
-  const text = made ? words.cook_made.replace("{dish}", () => made).replace("{taste}", () => words["taste_" + tasteOf(workspace)])
-    : food.length ? food.map(o => `${o.label} ${words["cook_" + fireStage(o.heat ?? 0)]}${o.salt ? ` 🧂${o.salt}` : ""}`).join("　") : words.cook_empty;
-  oilBtn.setAttribute("aria-pressed", String(Boolean(findObj(workspace, panOf(workspace).id).oil)));
+  const food = inPan(workspace), made = dishOf(workspace, input.recipes), {oil = 0} = findObj(workspace, panOf(workspace).id), next = nextStep(workspace, input.recipes, Boolean(burning)), pouch = pouches(workspace).find(o => !o.stowed);
+  const text = made ? words.cook_made.replace("{dish}", () => made).replace("{taste}", () => words["taste_" + tasteOf(workspace)] + (oil === 3 ? words.taste_oily : ""))
+    : food.length ? food.map(o => `${o.label} ${words["cook_" + fireStage(o.heat ?? 0)]}${o.toss ? ` 🍳${o.toss}` : ""}${o.salt ? ` 🧂${o.salt}` : ""}`).join("　") : words.cook_empty;
+  oilBtn.setAttribute("aria-pressed", String(Boolean(oil)));
+  turned(oilInput, oil, oilOut, words["oil_" + oil]);
+  const ahead = next ? "👉 " + words["next_" + next.step].replace("{food}", () => next.id ? findObj(workspace, next.id).label : "") : words.next_none;   // always a line, so the pad below stays where it is
+  nextBtn.disabled = !next || next.step === "wait";
+  if (nextBtn.textContent !== ahead) { nextBtn.textContent = ahead; nextHow.textContent = next ? words["next_how_" + next.step] : ""; }
   zipBtn.hidden = !pouch; zipBtn.setAttribute("aria-pressed", String(pouch?.zip === 1)); zipBtn.textContent = words[pouch?.zip === 1 ? "zip_release" : "zip_close"];
   showFlame();
   if (cookOut.textContent !== text) cookOut.textContent = text;
-  if (made && made !== dish) fire(false);   // 🍽️ it is ready: the fire goes out by itself
+  const ready = made && made !== dish;
   dish = made;
+  if (ready) fire(false);   // 🍽️ it is ready: the fire goes out by itself
 }
 // Leave immediately; do not rely on a timer noticing a hidden or detached view.
 function stopActivities(){
@@ -756,12 +792,13 @@ for(const name of ["ui-view-loading","ui-chrome-view"])document.addEventListener
 });
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopActivities();else showActivities();});
 window.addEventListener("pagehide",stopActivities);
-/** 🥄 The spoon held in the pan: how far it has gone round since the last point, in degrees; a tenth of a turn stirs. */
+/** 🥄 The spoon held in the pan: how far it has gone round since the last point, in degrees; a tenth of a turn stirs. In the bowl three turns beat an egg. */
 function goRound([x, y]) {
-  const pan = panOf(workspace), [dx, dy] = pan ? [x - pan.at[0], y - pan.at[1]] : [9, 9], far = Math.hypot(dx, dy);
+  const bowl = bowlOf(workspace), inside = Boolean(bowl) && Math.hypot(x - bowl.at[0], y - bowl.at[1]) < 1.3 * bowl.r, pan = inside ? bowl : panOf(workspace), [dx, dy] = pan ? [x - pan.at[0], y - pan.at[1]] : [9, 9], far = Math.hypot(dx, dy);
   if (!pan || far > 1.3 * pan.r || far < .1 * pan.r) { round = null; return; }
   const angle = Math.atan2(dy, dx) * 180 / Math.PI, by = round ? wrapDeg(angle - round.angle) : 0;
   round = {angle, sum: (round?.sum ?? 0) + by};
+  if (Math.abs(round.sum) >= 36 && inside) { if (inBowl(workspace).some(o => o.beat < 1)) season({type: "beat", by: Math.abs(round.sum) / 1080}); round.sum = 0; }
   if (Math.abs(round.sum) >= 36) { stir(round.sum / 2); round.sum = 0; }
 }
 gridBtn.addEventListener("click", () => workspace && runOp({type: "grid", on: !workspace.grid}));
@@ -832,6 +869,8 @@ function tell(text) {
   if (op.type === "gym") return furnish("gym");
   if (op.type === "punch") { if (bagOf(workspace)) punch(); else say("ws_err_no_bag"); return {ok: Boolean(bagOf(workspace))}; }
   if (op.type === "flame") return setFlame(op.level) ?? null;
+  if (op.type === "toss") return flip() ?? null;
+  if (op.type === "next") return advance();
   if (op.type === "fire" || op.type === "stir") {
     if (!panOf(workspace)) { say("ws_err_no_pan"); return {ok: false}; }
     if (op.type === "fire") fire(op.on); else $("stir").click();
@@ -1028,27 +1067,34 @@ function ringBell() {
   bellStatus.textContent = words.bell_rung;
 }
 
-// 🧂 🫗 A shaker or a bottle is held above everything. Over the pan it tips: oil runs at once, salt falls when it is shaken. One hold is one step for ↩️, and it stands where it stood again.
-const pours = kind => kind === "salt" || kind === "oil", overPan = ([x, y], reach) => { const pan = workspace && panOf(workspace); return Boolean(pan) && Math.hypot(x - pan.at[0], y - pan.at[1]) < reach * pan.r; };
+// 🧂 🫗 🥣 A shaker, a bottle, a bowl or a pan with food in it is held above everything. Over the pan the first three tip: oil runs, more the longer it is held there, the bowl
+// is emptied, salt falls when it is shaken. Food is tossed when its pan is shaken. One hold is one step for ↩️, and what was used stands where it stood again.
+const pours = kind => ["salt", "oil", "bowl", "full"].includes(kind), overPan = ([x, y], reach) => { const pan = workspace && panOf(workspace); return Boolean(pan) && Math.hypot(x - pan.at[0], y - pan.at[1]) < reach * pan.r; };
 const floorUnder = ({from, way}) => { const t = -from[2] / way[2]; return t > 0 && Number.isFinite(t) ? [from[0] + way[0] * t, from[1] + way[1] * t] : null; };
-function season(type, first = true) {   // by whichever hand: laid under what is held, or a step of its own
-  if (!held?.base) return runOp({type}, {recordHistory: first});
-  const got = applyWorkspaceOp(held.base, {type}, {recordHistory: !held.used});
+function season(op, first = true) {   // by whichever hand: laid under what is held, or a step of its own
+  if (!held?.base) return runOp(op, {recordHistory: first});
+  const got = applyWorkspaceOp(held.base, op, {recordHistory: !held.used});
   sayWsMessage(got.ok ? got.messageKey : got.errorKey);
   if (!got.ok) return got;
   held.base = got.state; held.used = true;
-  const laid = applyWorkspaceOp(workspace, {type}, {recordHistory: false});
+  const laid = applyWorkspaceOp(workspace, op, {recordHistory: false});
   if (laid.ok) live(laid.state, held.space);
   return got;
 }
 function pour([x, y, z]) {
-  const over = overPan([x, y], 1.5), first = over && !held.over;
+  const over = held.kind !== "full" && overPan([x, y], 1.5), first = over && !held.over;
   const up = applyWorkspaceOp(held.base, {type: "move", id: held.id, position: [x, y, z + LIFT]}, {recordHistory: !held.used});
-  held.over = over; held.blocked = up.ok ? null : up.errorKey;
+  if (held.kind !== "full") held.over = over;
+  held.blocked = up.ok ? null : up.errorKey;
   if (!up.ok) return sayWsMessage(up.errorKey);
-  const tipped = over ? applyWorkspaceOp(up.state, {type: "rotate", id: held.id, rotation: [0, 120, 0]}, {recordHistory: false}) : up;
+  const tipped = over ? applyWorkspaceOp(up.state, {type: "rotate", id: held.id, rotation: [0, held.kind === "bowl" ? 70 : 120, 0]}, {recordHistory: false}) : up;
   live((tipped.ok ? tipped : up).state, held.space);
-  if (first && held.kind === "oil") season("oil"); else if (first) say("cook_shake");
+  if (first && held.kind === "salt") say("cook_shake");
+  else if (first && held.kind === "bowl" && inBowl(held.base).length) season({type: "put"});
+  else if (first && held.kind === "oil") {
+    const mine = held, drip = () => { if (held === mine && mine.over && season({type: "oil"}).ok) mine.drip = setTimeout(drip, 900); };
+    clearTimeout(mine.drip); drip();
+  }
 }
 
 // ✋ One way of holding for every surface. A surface says how a point becomes a ray (look), what a rough touch means (near), what lies outside it (out), how it shows
@@ -1062,8 +1108,8 @@ const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, th
     const look = seen(), got = look && (under(look, point) ?? near(point));
     if (!got) return false;
     bellMotion.reset();
-    const pouch = closedPouch(workspace, got.id) ?? findObj(workspace, got.id), first = look(point), spot = floorUnder(first);   // 🤐 what is in a closed pouch is held by the pouch
-    held = {...got, id: pouch.id, look, base: workspace, first, space: viewRoom(workspace), leaving: false, kind: pouch.kind};
+    const pouch = closedPouch(workspace, got.id) ?? findObj(workspace, inBowl(workspace).some(o => o.id === got.id) ? bowlOf(workspace).id : got.id), first = look(point), spot = floorUnder(first);   // 🤐 what is in a closed pouch is held by the pouch, 🥣 and what is in the bowl by the bowl
+    held = {...got, id: pouch.id, look, base: workspace, first, space: viewRoom(workspace), leaving: false, kind: pouch.kind === "pan" && pouch.id === panOf(workspace).id && inPan(workspace).length ? "full" : pouch.kind};
     const pull = pouch.kind === "pouch" && spot && alongTrack(zipTrack(pouch), spot);
     if (pull && pull.off < ZIP.near * pouch.pose.scale && pull.part > -.1 && pull.part < 1.1) held.zip = {from: pouch.zip, part: pull.part, to: pouch.zip};
     refreshBellRing();
@@ -1086,24 +1132,28 @@ const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, th
     if (position && pours(held.kind)) pour(position);
     else if (position) {
       if (held.kind === "spoon") goRound(held.at.map((n, a) => n + position[a] - held.base.objects.find(o => o.id === held.id).pose.position[a]));
-      const got = applyWorkspaceOp(held.base, {type: "move", id: held.id, position, passing: true});
+      const got = applyWorkspaceOp(held.base, {type: "move", id: held.id, position, passing: true}, {recordHistory: !held.used});
       held.blocked = got.ok ? null : got.errorKey;
       if (got.ok) live(got.state, held.space); else sayWsMessage(got.errorKey);
     }
   },
   spread({scale, turn}) {
-    if (held.kind === "bag" || held.zip || pours(held.kind)) return;
+    if (held.kind === "bag" || held.zip || pours(held.kind) && held.kind !== "full") return;
     bellMotion.reset();
     const got = resized(held.base, held.id, scale, turn);
     held.blocked = got.ok ? null : got.errorKey;
     if (got.ok) live(got.state, held.space); else sayWsMessage(got.errorKey);
   },
   motion(point,timestamp) {
-    const salting = held?.kind === "salt" && held.over;
-    if (!this.took || held?.blocked || !salting && (!bellReady() || held.kind !== "bell")) { bellMotion.reset(); return; }
+    const salting = held?.kind === "salt" && held.over, tossing = held?.kind === "full";
+    if (!this.took || held?.blocked && !tossing || !salting && !tossing && (!bellReady() || held.kind !== "bell")) { bellMotion.reset(); return; }
     const {width,height} = surface.getBoundingClientRect(), size = Math.min(width,height);
     if (!(size > 0)) { bellMotion.reset(); return; }
-    if (bellMotion.sample({x:point.x/size,y:point.y/size},timestamp)) salting ? season("salt") : ringBell();
+    if (bellMotion.sample({x:point.x/size,y:point.y/size},timestamp)) {
+      if (salting) season({type: "salt"});
+      else if (!tossing) ringBell();
+      else { const got = season({type: "toss"}); if (got.ok) { held.over = true; hop(got.detail.ids); } }   // its pan goes back to the stove
+    }
   },
   drop({vx, vy, tap, ...point}) {
     bellMotion.reset();
@@ -1152,7 +1202,7 @@ const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, th
     }
     if (last.blocked) { live(workspace); sayWsMessage(last.blocked); return; }
     const got = put(stood);
-    if (got.ok) { live(got.state); say("ws_moved"); }
+    if (got.ok) { live(got.state); say(findObj(base, id).beat === 0 && findObj(got.state, id).beat ? "cook_cracked" : "ws_moved"); }
     else { live(got.errorKey === "zip_shut" ? base : workspace); sayWsMessage(got.errorKey); }
   },
   cancel() { bellMotion.reset(); const {base} = held; held = null; mark(false); taken(false); live(base); },
@@ -1305,7 +1355,7 @@ function airSalt(shake, p, at) {
   if (!shake.motion.sample({x: p.x, y: p.y}, performance.now())) return;
   const look = inRoom?.look ?? sight(), spot = look && floorUnder(look(at));
   if (!spot || !overPan(spot, 2)) return say("cook_salt_where");
-  if (season("salt", !shake.used)?.ok) shake.used = true;
+  if (season({type: "salt"}, !shake.used)?.ok) shake.used = true;
 }
 const airAt = p => {   // the middle of the picture reaches every edge, so no arm has to
   const {width, height} = view.getBoundingClientRect(), wide = n => (n - .5) / airTune.reach.value + .5;
@@ -1521,7 +1571,7 @@ def furnished_rooms(data):
     if {part["of"] for part in data["parts"]} != {piece["id"] for piece in data["furniture"]}:
         raise ValueError("every part belongs to a piece, and every piece has parts")
     return {room["id"]: {"room": {"half": room["half"], "unit": room["unit"]}, "pieces": [
-        {**{key: piece[key] for key in ("name", "paint", "x", "y", "turn")}, **({"kind": piece["kind"]} if piece["kind"] else {}), "mesh": parts_mesh([part for part in data["parts"] if part["of"] == piece["id"]])}
+        {**{key: piece[key] for key in ("name", "paint", "x", "y", "turn")}, **({"egg": {"kind": "food", "beat": 0}}.get(piece["kind"], {"kind": piece["kind"]}) if piece["kind"] else {}), "mesh": parts_mesh([part for part in data["parts"] if part["of"] == piece["id"]])}
         for piece in data["furniture"] if piece["room"] == room["id"]]} for room in data["rooms"]}
 
 
