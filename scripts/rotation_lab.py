@@ -10,14 +10,26 @@ def read_record():
     return rich.locked_record("vendor/rotor-replay.md", "aoi-rotor-replay/1")[0]
 
 
-def comparisons(record, words):
-    """Draw exact provided samples without independently calculating a curve."""
+def comparison_metrics(rows):
+    """Only the exact provider fields and their corresponding unit labels may be arranged."""
+    allowed = {"kinetic_energy_j": "energy_axis", "energy_lost_j": "loss_axis"}
+    if (not isinstance(rows, list) or len(rows) != len(allowed)
+            or any(not isinstance(row, dict) or set(row) != {"field", "axis"}
+                   or not isinstance(row["field"], str) or row["field"] not in allowed
+                   or row["axis"] != allowed[row["field"]] for row in rows)
+            or {row["field"] for row in rows} != set(allowed)):
+        raise ValueError("rotation metrics must name each provider field and its unit label once")
+    return tuple((row["field"], row["axis"]) for row in rows)
+
+
+def comparisons(record, words, metrics):
+    """Draw exact provided samples in authored order without independently calculating a curve."""
     from scripts.cli_support import rich_markdown as rich
 
     figures = []
     for model in record["models"]:
         shape = words[model["assumptions"]["id"]]
-        for field, axis in (("kinetic_energy_j", "energy_axis"), ("energy_lost_j", "loss_axis")):
+        for field, axis in comparison_metrics(metrics):
             series = [{"name": words[case["id"]], "x": [r["time_s"] for r in case["rows"]],
                        "y": [r[field] for r in case["rows"]]} for case in model["cases"]]
             figures.append(f"**{shape}**\n\n" + rich.toon_fence("multi-series", {
@@ -200,8 +212,12 @@ def rotation_panel(ui):
         from scripts.cli_support import rich_markdown as rich
         own = _own_words(words, "comparisons", "time_axis", "energy_axis", "loss_axis",
                          *(key for key in words if key.startswith("complex_")))
+        data = rich.app_data(rich.read("docs/site.md#rotation-studio"), "rotation-studio")
         cyclic, assets[CYCLIC_ASSET] = cyclotomic_comparison(words)
-        figures = rich.figure_css_once(comparisons(record, words) + cyclic)
+        figures = rich.figure_css_once(rich.region_html(data["results"], {
+            "comparisons": comparisons(record, words, data["metrics"]),
+            "cyclotomic": cyclic,
+        }))
         return _in_english(rotor_replay_html(title=title, element_id="rotation-studio-demo", record=record,
                                              design=True, show_title=False, words=own)
                            + f"<style>{style}{rich.notation_css(figures, markdown)}{market.table_scroll_css()}</style>" + figures, words)

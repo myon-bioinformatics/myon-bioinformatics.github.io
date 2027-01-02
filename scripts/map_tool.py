@@ -1,6 +1,7 @@
 """Portfolio map links and local pins: PySaiyanWeBoo's coordinates part (places, 📌 pins, share) fed with the representative places of its
 manuscript (docs/site.md#maps), and the way from a sheet of Parallel Tokyo to the map."""
 import html
+import math
 import re
 from pathlib import Path
 from urllib.parse import urlencode
@@ -15,15 +16,39 @@ def manuscript(text):
     places = data.get('places')
     if not isinstance(places, list) or not places or not all(isinstance(row, dict) and set(row) == {'id', 'label', 'lat', 'lon'} for row in places):
         raise ValueError(f'{MANUSCRIPT}: app: maps carries places[n]{{id,label,lat,lon}}')
-    if set(data) - {'graph'} != {'words', 'places', 'tokyo', 'layout', 'design', 'route'} or not isinstance(data['tokyo'], str) or not isinstance(data['route'], dict):
+    if set(data) - {'graph'} != {'words', 'places', 'tokyo', 'layout', 'design', 'route', 'defaults'} or not isinstance(data['tokyo'], str) or not isinstance(data['route'], dict):
         raise ValueError(f'{MANUSCRIPT}: words, places and tokyo (the link\'s text) in app: maps')
+    map_defaults(data)
     return title, words, [dict(row, label=str(row['label'])) for row in places], data['tokyo'], data['route']
+
+
+def map_defaults(data):
+    """Authored opening locations and radii, not new coordinate calculations."""
+    defaults = data.get("defaults")
+    names = ("point", "route_start", "route_end")
+    radii = ("radius_m", "route_radius_m")
+    if not isinstance(defaults, dict) or set(defaults) != set(names + radii):
+        raise ValueError("maps defaults must name the point, route endpoints and radii")
+    if not all(isinstance(defaults[name], str) and defaults[name] for name in names) or not all(
+            (type(defaults[name]) is int or type(defaults[name]) is float and math.isfinite(defaults[name]))
+            and defaults[name] > 0 for name in radii):
+        raise ValueError("maps defaults must carry named locations and positive finite radii")
+    return defaults
+
+
+def _default_place(places, ident):
+    matches = [row for row in places if row["id"] == ident]
+    if len(matches) != 1:
+        raise ValueError(f"maps defaults must name one known place: {ident}")
+    return matches[0]
 
 
 ROOT = Path(__file__).resolve().parents[1]
 MANUSCRIPT = 'docs/site.md#maps'
 from scripts.cli_support import rich_markdown as _rich   # 📝 the site's rich Markdown, one per process (#622)
-TITLE, WORDS, PLACES, TOKYO, ROUTE_WORDS = manuscript(_rich.read(MANUSCRIPT))
+_MANUSCRIPT_TEXT = _rich.read(MANUSCRIPT)
+TITLE, WORDS, PLACES, TOKYO, ROUTE_WORDS = manuscript(_MANUSCRIPT_TEXT)
+DEFAULTS = map_defaults(_rich.app_data(_MANUSCRIPT_TEXT, "maps"))
 COORDINATES_MODULE = '<script type="module" src="./vendor/pswb/js/coordinates.js"></script>'   # 🧰 from tools/ (the screen)
 
 
@@ -39,22 +64,21 @@ def route_spec(cities):
     stations = [dict(id='tokyo-' + p['id'], label=p['label'] + '駅', lat=p['lat'], lon=p['lon'])
                 for p in tokyo['place']['points'] if p['category'] == 'station']
     places = [*PLACES, *stations]
-    start, end = (next(row for row in places if row['id'] == key)
-                  for key in ('tokyo-station', 'tokyo-shimbashi'))
+    start, end = (_default_place(places, DEFAULTS[key]) for key in ('route_start', 'route_end'))
     point = lambda row: {key: row[key] for key in ('label', 'lat', 'lon')}
-    return {'id': 'map-reference', 'point': point(start), 'end': point(end), 'radius': 350,
+    return {'id': 'map-reference', 'point': point(start), 'end': point(end), 'radius': DEFAULTS['route_radius_m'],
             'places': places, 'landmarks': [p['id'] for p in places if p['id'].endswith('-station') or p in stations],
             'words': {k: v for k, v in ROUTE_WORDS.items() if k != 'legacy'}}
 
 
 def map_spec(places=None):
-    """📍 The coordinates part's spec: the manuscript's places (Tokyo Station by id; custom lists start at their first point), 📌 pins and share on."""
+    """📍 The coordinates part's spec: the manuscript's places (authored default by id; custom lists start at their first point), 📌 pins and share on."""
     if places is None:
         places = PLACES
-        point = next(row for row in places if row['id'] == 'tokyo-station')
+        point = _default_place(places, DEFAULTS['point'])
     else:
         point = places[0]
-    return {'id': 'map', 'point': {'lat': point['lat'], 'lon': point['lon'], 'label': point['label']}, 'radius': 100, 'pins': 'portfolio-map-pins/1', 'share': True,
+    return {'id': 'map', 'point': {'lat': point['lat'], 'lon': point['lon'], 'label': point['label']}, 'radius': DEFAULTS['radius_m'], 'pins': 'portfolio-map-pins/1', 'share': True,
             'places': places, 'words': WORDS}
 
 

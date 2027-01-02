@@ -1004,6 +1004,30 @@ def test_the_table_of_figures_that_become_frames_is_what_the_catalogue_s_figures
     assert table == pictured
 
 
+def test_motion_native_track_defaults_are_the_actual_shared_appearance_projection() -> None:
+    from pswlib.element_appearance import TRACK_COLORS
+
+    rows = rich_markdown.app_data(rich_markdown.read(motion_lab.MANUSCRIPT), "motion")["trackDefaults"]
+    colors, sizes = motion_lab.video_track_defaults(rows)
+    assert rows == [
+        {"id": "speech", "palette": 0, "size": 36},
+        {"id": "sfx", "palette": 2, "size": None},
+        {"id": "gif", "palette": 1, "size": None},
+    ]
+    assert colors == motion_lab.VIDEO_TRACK_COLORS == {"speech": TRACK_COLORS[0], "sfx": TRACK_COLORS[2], "gif": TRACK_COLORS[1]}
+    assert sizes == motion_lab.VIDEO_TRACK_SIZES == {"speech": 36}
+    module = motion_lab.studio_js()
+    assert f"const VIDEO_TRACK_COLORS = {json.dumps(colors)}, VIDEO_TRACK_SIZES = {json.dumps(sizes)};" in module
+    changed = [{**row, "palette": 3, "size": 48} if row["id"] == "speech" else row for row in rows]
+    assert motion_lab.video_track_defaults(changed) == ({**colors, "speech": TRACK_COLORS[3]}, {"speech": 48})
+    for invalid in (None, rows[:-1], rows[::-1], [rows[0], rows[0], rows[2]],
+                    [{**rows[0], "palette": True}, *rows[1:]], [{**rows[0], "palette": len(TRACK_COLORS)}, *rows[1:]],
+                    [{**rows[0], "size": False}, *rows[1:]], [{**rows[0], "size": 97}, *rows[1:]],
+                    [{**rows[0], "unknown": 1}, *rows[1:]]):
+        with pytest.raises(ValueError):
+            motion_lab.video_track_defaults(invalid)
+
+
 def test_the_video_block_s_examples_set_every_track_and_every_appearance_field() -> None:
     from pswlib import element_appearance
 

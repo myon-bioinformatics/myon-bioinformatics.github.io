@@ -1,14 +1,72 @@
 """The rehearsal UI only: Aoi computes the state and DRAW draws it."""
 import html
 import json
+import math
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = "stick-studio"
 ROOM = "tools/stick-studio/python.json"
-# 💡 The plan's lights: DRAW's generic figure_illumination arguments by the select's value (off is the figure as built).
-LIGHTS = {"off": None, "hue": {}, "palette": {"colors": ["#ffffff", "#4d7cff", "#ff9d2e", "#39e58c"]}, "cycle": {"cycle_s": 12}}
+def light_settings(data, words, draw=None):
+    """One authored decoration catalogue for both DRAW renderers, the picker and the guide examples."""
+    rows = data.get("light_presets")
+    if not isinstance(rows, list) or len(rows) != 4 or not all(isinstance(row, dict) and isinstance(row.get("id"), str) for row in rows):
+        raise ValueError("stick-studio light_presets must contain four named modes")
+    if {row["id"] for row in rows} != {"off", "hue", "palette", "cycle"}:
+        raise ValueError("stick-studio light_presets must name each existing mode once")
+    if draw is None:
+        from scripts.cli_support import rich_markdown as rich
+        draw = rich._dragowing()
+    check = draw.static_svg().check_illumination
+    presets, notes = {}, {}
+    for row in rows:
+        name = row["id"]
+        fields = {"id"} | ({"colors"} if name == "palette" else {"cycle_s"} if name == "cycle" else set())
+        if set(row) != fields:
+            raise ValueError("stick-studio light_presets must carry only the mode's parameters")
+        note = words["light_note_" + name]
+        if name == "palette":
+            colors = row["colors"]
+            if not isinstance(colors, list) or not colors or not all(
+                    isinstance(c, dict) and set(c) == {"hex", "label"} and isinstance(c["label"], str) and c["label"].strip()
+                    for c in colors):
+                raise ValueError("stick-studio light_presets palette must carry named hex colors")
+            try:
+                checked, _ = check(colors=[c["hex"] for c in colors])
+            except ValueError as error:
+                raise ValueError(f"stick-studio light_presets: {error}") from error
+            presets[name] = {"colors": checked}
+            note = note.format(colors="・".join(c["label"] for c in colors))
+        elif name == "cycle":
+            seconds = row["cycle_s"]
+            if seconds is None:
+                raise ValueError("stick-studio light_presets cycle must have a period")
+            try:
+                check(cycle_s=seconds)
+            except ValueError as error:
+                raise ValueError(f"stick-studio light_presets: {error}") from error
+            presets[name] = {"cycle_s": seconds}
+            note = note.format(seconds=f"{seconds:g}")
+        else:
+            presets[name] = None if name == "off" else {}
+        notes[name] = note
+    return presets, notes
+
+
+def light_examples(data, words, draw=None):
+    presets, notes = light_settings(data, words, draw)
+    return {"tool": TOOL, "into": "#stick-studio-light", "groups": [
+        {"title": words["light"], "rows": [{"write": name, "shows": words["light_" + name], "note": notes[name]} for name in presets]}]}
+
+
+def _light_options(light, presets):
+    # Unlit calculations and the initial render have no decoration; all other modes come from the page's native data.
+    if presets is None and light == "off":
+        return None
+    if presets is None or light not in presets:
+        raise ValueError("light is one of " + ", ".join(repr(name) for name in (presets or {"off": None})))
+    return presets[light]
 
 SCRIPT = r"""import {pythonRoom} from "./vendor/pswb/js/async-task.js";
 const root = document.getElementById("stick-studio-panel");
@@ -59,16 +117,17 @@ async function act(action, reset = false) {
     if (!currentRoom.ready) await currentRoom.boot();
     if (version !== generation) return;
     // 🌗 The same Python, words and DRAW figure as the first paint: it follows the page's light or dark by itself.
-    const got = JSON.parse(await currentRoom.call("invoke_json", ["stick_studio", "act", JSON.stringify({args: [reset ? cfg.initial : state, action, cfg.words, $("light").value]})]));
+    const got = JSON.parse(await currentRoom.call("invoke_json", ["stick_studio", "act", JSON.stringify({args: [reset ? cfg.initial : state, action, cfg.words, $("light").value, cfg.light_presets]})]));
     if (version !== generation) return;
     draw(got);
     const light = $("light").value;
     if (light !== sceneLight) {
-      const lit = light === "off" ? unlit : JSON.parse(await currentRoom.call("invoke_json", ["stick_studio", "lit", JSON.stringify({args: [unlit, light]})]));
+      const lit = light === "off" ? unlit : JSON.parse(await currentRoom.call("invoke_json", ["stick_studio", "lit", JSON.stringify({args: [unlit, light, null, cfg.light_presets]})]));
       if (version !== generation) return;
       scenes.forEach((figure, i) => { figure.innerHTML = lit[i]; });
       sceneLight = light;
     }
+    $("light-note").textContent = cfg.light_notes[light];
     settledStatus = $("status").textContent = cfg.words.ready;
   } catch(error) {
     if (version !== generation) return;
@@ -144,9 +203,8 @@ def python_sources():
             **{f"ssislib/{name}": (ROOT / "vendor/ssislib" / name).read_text(encoding="utf-8")
                for name in ("__init__.py", "vacuum_validation.py", "sound_intensity_reference.py")}}
 
-def _drawn(got, draw, light="off"):
-    if light not in LIGHTS:
-        raise ValueError("light is one of " + ", ".join(repr(name) for name in LIGHTS))
+def _drawn(got, draw, light="off", presets=None):
+    options = _light_options(light, presets)
     role = next(a["role"] for a in got["state"]["actors"] if a["id"] == got["state"]["selected"])
     label = f'{role} / {got["step"]["cue"]}'
     drawings = []
@@ -165,22 +223,21 @@ def _drawn(got, draw, light="off"):
                                       "figure dimensions leave insufficient room for automatic axis labels") or w == 2048:
                     raise
         pan = ' data-stick-pan=""' if w != width else ""
-        if LIGHTS[light] is not None:   # 💡 display only: the same record and geometry, DRAW's night colours and glow
-            spec = draw.figure_illumination(spec, **LIGHTS[light])
+        if options is not None:   # 💡 display only: the same record and geometry, DRAW's night colours and glow
+            spec = draw.figure_illumination(spec, **options)
         drawings.append(f'<div data-stick-drawing="{kind}"{pan}>{draw.figure_themed_svg(spec, label=label)}</div>')
     got["svg"] = "".join(drawings)
     return got
 
-def lit(figures, light, draw=None):
+def lit(figures, light, draw=None, presets=None):
     """💡 The built posture scenes in the chosen light: DRAW's illumination for any finished SVG."""
-    if light not in LIGHTS:
-        raise ValueError("light is one of " + ", ".join(repr(name) for name in LIGHTS))
-    if LIGHTS[light] is None:
+    options = _light_options(light, presets)
+    if options is None:
         return figures
     if draw is None:   # in the page's Python room; a caller outside it hands in DRAW, as for _drawn
         import dragowing as draw
     shine = draw.static_svg().illuminate_svg
-    return [shine(svg, id_prefix=f"scene-{at}", **LIGHTS[light]) for at, svg in enumerate(figures)]
+    return [shine(svg, id_prefix=f"scene-{at}", **options) for at, svg in enumerate(figures)]
 
 def initial_result(state=None):
     from scripts.cli_support import rich_markdown as rich
@@ -191,11 +248,11 @@ def initial_result(state=None):
         state = rich.locked_record("vendor/stick-experience.md")[0]["experience"]
     return _drawn(model.project_experience(state), rich._dragowing())
 
-def act(state, action, words, light="off"):
+def act(state, action, words, light="off", presets=None):
     """🧍 One press, in the page's Python room: Aoi moves the state, DRAW draws it, and ``shown`` says it."""
     import dragowing
     import stick_layout
-    got = _drawn(stick_layout.project_experience(state if action is None else stick_layout.apply_experience(state, action)), dragowing, light)
+    got = _drawn(stick_layout.project_experience(state if action is None else stick_layout.apply_experience(state, action)), dragowing, light, presets)
     return dict(state=got["state"], turns=got["attention"]["can_turn"], sound=got["sound"]["status"], shown=shown(got, words))
 
 def shown(got, words):
@@ -236,28 +293,57 @@ def stick_scene(title):
             render_market.fragment_css(fragment, ascii_artist=ascii_artist))
 
 
+
+def movement_buttons(data, words, can_turn):
+    """Project authored movement controls into the existing Aoi action records and PSWB buttons."""
+    rows = data.get("movement_controls")
+    fields = {"id", "kind", "dx_m", "dy_m", "turn_deg"}
+    required = {"left", "right", "forward", "back", "turn_left", "turn_right", "focus", "reset"}
+    if not isinstance(rows, list) or len(rows) != len(required) or not all(
+            isinstance(row, dict) and set(row) == fields and isinstance(row["id"], str) for row in rows):
+        raise ValueError("stick-studio movement_controls must contain eight complete action rows")
+    if {row["id"] for row in rows} != required:
+        raise ValueError("stick-studio movement_controls must name each existing control once")
+    e = lambda value: html.escape(str(value), quote=True)
+    buttons = []
+    for row in rows:
+        key = row["id"]
+        kind = key if key in ("focus", "reset") else "move"
+        values = [row[name] for name in ("dx_m", "dy_m", "turn_deg")]
+        valid_values = (all(type(v) is int or type(v) is float and math.isfinite(v) for v in values)
+                        if kind == "move" else all(v is None for v in values))
+        if row["kind"] != kind or not valid_values:
+            raise ValueError("stick-studio movement_controls has an invalid action")
+        if kind == "move":
+            action = dict(kind=kind, dx_m=values[0], dy_m=values[1], turn_deg=values[2])
+        elif kind == "focus":
+            action = {"kind": kind}
+        else:
+            action = "reset"
+        action = action if isinstance(action, str) else json.dumps(action, separators=(",", ":"))
+        disabled = " disabled" if key == "focus" and not can_turn else ""
+        buttons.append(f'<button type="button" class="ui-button" id="stick-studio-{key}" data-stick-control data-stick-action="{e(action)}"{disabled}>{e(words[key])}</button>')
+    return "".join(buttons)
+
 def stick_panel(ui):
     from pswlib import shared as _psw_shared
     from pswlib import sources as psw_sources
     from pswlib import page as psw_page
     from pswlib import forms as psw_forms
     from scripts.cli_support import rich_markdown as rich
-    title, words, _ = rich.app_words(rich.read("docs/site.md#stick-studio"), TOOL)
+    manuscript = rich.read("docs/site.md#stick-studio")
+    title, words, _ = rich.app_words(manuscript, TOOL)
+    data = rich.app_data(manuscript, TOOL)
     e = lambda value: html.escape(str(value), quote=True)
     w = lambda key: e(words[key])
     got = initial_result()
     state = got["state"]
     def opt(value, label, selected):
         return f'<option value="{e(value)}"{" selected" if value == selected else ""}>{e(label)}</option>'
-    def button(key, act):
-        action = act if isinstance(act,str) else json.dumps(act,separators=(",",":"))
-        disabled = " disabled" if key == "focus" and not got["attention"]["can_turn"] else ""
-        return f'<button type="button" class="ui-button" id="stick-studio-{key}" data-stick-control data-stick-action="{e(action)}"{disabled}>{w(key)}</button>'
-    def move(x=0,y=0,t=0):
-        return dict(kind="move",dx_m=x,dy_m=y,turn_deg=t)
     roles = "".join(opt(a["id"],a["role"],state["selected"]) for a in state["actors"])
     steps = "".join(opt(i,f'{i+1}. {s["cue"]}',state["step"]) for i,s in enumerate(state["steps"]))
-    lights = "".join(opt(name, words["light_" + name], "off") for name in LIGHTS)
+    presets, notes = light_settings(data, words)
+    lights = "".join(opt(name, words["light_" + name], "off") for name in presets)
     said = shown(got, words)
     link = rich.locked_record("vendor/stick-experience.md")[2]
     poses, poses_css = stick_scene(words["poses"])
@@ -268,8 +354,7 @@ def stick_panel(ui):
             f'<p>{w("position")}: <output id="stick-studio-position">{said["position"]}</output></p>'
             f'<p>{w("focus")}: <output id="stick-studio-focus-name">{said["focus-name"]}</output></p></div>'
             f'<div><h2>{w("movement")}</h2><div class="stick-controls">'
-            + button("left",move(x=-.5))+button("right",move(x=.5))+button("forward",move(y=.5))+button("back",move(y=-.5))
-            + button("turn_left",move(t=45))+button("turn_right",move(t=-45))+button("focus",{"kind":"focus"})+button("reset","reset")
+            + movement_buttons(data, words, got["attention"]["can_turn"])
             + '</div></div>'
             # The initial plan fits the phone at its own font size; detail can be panned locally.
             '<div class="stick-plan">'
@@ -281,13 +366,15 @@ def stick_panel(ui):
             f'<p id="stick-studio-status" role="status"></p><p><a href="{e(link)}">{w("original")}</a></p></div></section>')
     # 🗂️ the plan and the posture scenes are each a page wide: a tab shows one of them
     body = (f'<main class="ui-page" id="stick-studio-panel" data-step="{state["step"]}" data-selected="{e(state["selected"])}"><h1>{e(title)}</h1>'
-            f'<div class="stick-controls"><label for="stick-studio-light">{w("light")}</label><select class="ui-input" id="stick-studio-light" data-stick-control>{lights}</select></div>'
+            f'<div class="stick-controls"><label for="stick-studio-light">{w("light")}</label><select class="ui-input" id="stick-studio-light" data-stick-control aria-describedby="stick-studio-light-note">{lights}</select>'
+            f'<small id="stick-studio-light-note" role="status">{e(notes["off"])}</small></div>'
             + psw_page.tabs_html([(words["plan"], rehearsal), (words["poses"], poses)], id=TOOL)
             + f'<noscript>{w("noscript")}</noscript></main>')
     rooms = rich.room_bundles(python_sources(), ROOM)
     cfg = _psw_shared.script_json(dict(initial=state,turns=got["attention"]["can_turn"],
                           pyodide=rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
-                          sources=["./"+path.removeprefix("tools/") for path in rooms],words=words))
+                          sources=["./"+path.removeprefix("tools/") for path in rooms],words=words,
+                          light_presets=presets, light_notes=notes))
     page = psw_page.render_document(title=title, css=psw_sources.bundled_css()+psw_page.tabs_css()+CSS+poses_css,
         trusted_html=body+f'<script type="application/json" id="stick-studio-config">{cfg}</script>'+_psw_shared.module_script(SCRIPT))
     return {"tools/#stick-studio":page, **rich.room_files(rooms)}

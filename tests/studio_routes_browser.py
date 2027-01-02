@@ -11549,6 +11549,22 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
         pick("light").select_option("off")
         expect(night).to_have_count(0, timeout=WARM_PYODIDE_TIMEOUT_MS)
         expect(scenes).to_have_count(5)
+        expect(pick("light-note")).to_have_text("ページの明暗に合わせた図")
+        if width == 320 and scheme == "dark":
+            # Actual room: authored period reaches both surfaces; reduced motion stops decoration only.
+            before = [pick(name).inner_text() for name in ("position", "rows", "sound", "focus-name")]
+            pick("light").select_option("cycle")
+            expect(pick("light-note")).to_have_text("12秒で色相が1周。動きを減らす設定では止まる", timeout=WARM_PYODIDE_TIMEOUT_MS)
+            decorated = studio.locator("[data-illumination]")
+            expect(decorated).to_have_count(7)
+            assert decorated.evaluate_all("els=>els.every(e=>e.style.animationDuration==='12s')")
+            page.emulate_media(reduced_motion="reduce")
+            assert decorated.evaluate_all("els=>els.every(e=>getComputedStyle(e).animationName==='none')")
+            assert [pick(name).inner_text() for name in ("position", "rows", "sound", "focus-name")] == before
+            pick("light").select_option("off")
+            expect(decorated).to_have_count(0, timeout=WARM_PYODIDE_TIMEOUT_MS)
+            expect(pick("light-note")).to_have_text("ページの明暗に合わせた図")
+            assert [pick(name).inner_text() for name in ("position", "rows", "sound", "focus-name")] == before
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors, errors
 

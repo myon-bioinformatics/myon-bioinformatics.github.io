@@ -1542,6 +1542,12 @@ layout[1]: coordinates
 design[2]{id,label,labels,map-space}:
   standard,標準（コンパクト）,iconic,16px
   reading,読みやすさ優先（縦並び・広めの間隔）,words,24px
+defaults:
+  point: tokyo-station
+  radius_m: 100
+  route_start: tokyo-station
+  route_end: tokyo-shimbashi
+  route_radius_m: 350
 words:
   title: 地点
   lead: 地図アプリで開く・共有する操作は ⋮ にあります。
@@ -19303,16 +19309,8 @@ examples:
 見取図と「姿勢と五感」の場面の色だけが変わります。位置・視野の表・音の値は同じです。
 
 ```toon
-examples:
-  tool: stick-studio
-  into: "#stick-studio-light"
-  groups[1]:
-    - title: 💡 図の光
-      rows[4]{write,shows,note}:
-        off,ふつうの図,ページの明暗に合わせた図
-        hue,🌃 イルミネーション（色はそのまま）,夜の地に、もとの色相のまま光る
-        palette,🎨 イルミネーション（色を替える）,白・青・橙・緑を、色が出た順に使う
-        cycle,🔁 イルミネーション（色がめぐる）,12秒で色相が1周。動きを減らす設定では止まる
+gather:
+  examples: stick-lights
 ```
 ::::
 
@@ -21366,6 +21364,10 @@ hints[3]{target,title,text}:
 ```toon
 app: motion
 layout[2]: preview,tracks
+trackDefaults[3]{id,palette,size}:
+  speech,0,36
+  sfx,2,null
+  gif,1,null
 library[2]{case,note}:
   0,3場面で、読み上げ・グラフ・コマの流れが分かる
   1,会話の画面モックを3コマで動かす
@@ -24362,6 +24364,10 @@ hints[3]{target,title,text}:
 
 ```toon
 app: pixel-toy
+layout:
+  shelf[2]: random,fixed
+  random[6]: heading,new,status,target,quiz,noscript
+  fixed[2]: target,quiz
 words:
   random_title: 一期一会のかたち
   random_new: 🆕 新しい問題
@@ -24467,6 +24473,26 @@ hints[2]{target,title,text}:
 
 ```toon
 app: stick-studio
+light_presets[4]:
+  - id: off
+  - id: hue
+  - id: palette
+    colors[4]{hex,label}:
+      "#ffffff",白
+      "#4d7cff",青
+      "#ff9d2e",橙
+      "#39e58c",緑
+  - id: cycle
+    cycle_s: 12
+movement_controls[8]{id,kind,dx_m,dy_m,turn_deg}:
+  left,move,-0.5,0,0
+  right,move,0.5,0,0
+  forward,move,0,0.5,0
+  back,move,0,-0.5,0
+  turn_left,move,0,0,45
+  turn_right,move,0,0,-45
+  focus,focus,null,null,null
+  reset,reset,null,null,null
 words:
   role: 体験する人物
   step: 段取り
@@ -24503,6 +24529,10 @@ words:
   light_hue: 🌃 イルミネーション（色はそのまま）
   light_palette: 🎨 イルミネーション（色を替える）
   light_cycle: 🔁 イルミネーション（色がめぐる）
+  light_note_off: ページの明暗に合わせた図
+  light_note_hue: 夜の地に、もとの色相のまま光る
+  light_note_palette: "{colors}を、色が出た順に使う"
+  light_note_cycle: "{seconds}秒で色相が1周。動きを減らす設定では止まる"
 ```
 
 ## ❓ 使い方
@@ -24515,7 +24545,7 @@ words:
 | 合図へ視線を向ける | 合図の相手のほうを向きます |
 | 音の強さレベル | 距離に応じた模式値です。音源がないとき、自分の声、0.5 m より近いときは数値を出しません |
 | 最初から | 最初の配置と段取りに戻します |
-| 💡 図の光 | 見取図を夜のイルミネーション風にします。色はそのまま光らせる・決まった色に替える・色がめぐる、から選びます。位置や数値は変わりません |
+| 💡 図の光 | 見取図と「姿勢と五感」の全5場面を夜のイルミネーション風にします。色相・決まった色・色がめぐる設定は選択欄の説明に出ます。装飾の光だけで、位置・視野・音の値や台本のスポットライトの合図は変わりません |
 | 🖼️ 姿勢と五感の模式図 | 上の札で切り替えます。場面を選び、位置と視線の向き、五感の場所を見比べます |
 
 ### 📏 図と数値の前提
@@ -24596,6 +24626,10 @@ hints[2]{target,title,text}:
 ```toon
 app: rotation-studio
 layout[3]: head,controls,stage
+metrics[2]{field,axis}:
+  kinetic_energy_j,energy_axis
+  energy_lost_j,loss_axis
+results[2]: comparisons,cyclotomic
 design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size}:
   standard,A · 標準,iconic,0.75rem,0.45rem,1rem
   compact,B · 文字操作・コンパクト,words,0.35rem,0.3rem,0.9rem

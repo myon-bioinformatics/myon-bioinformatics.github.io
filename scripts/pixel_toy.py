@@ -116,20 +116,24 @@ def _picture_choices(quiz, record):
     return quiz
 
 
-def _random_panel(words):
+def _random_panel(words, order, region_html):
     # A canonical quiz remains inert until the browser has generated the
     # first problem. Each new problem clones it, then PSWB binds the session.
     spec = dict(id="pixel-toy-random", title=words["answer"], questions=[dict(
         kind="choice", question=words["random_question"], answer=0,
         choices=[f'{words["random_card"]} {letter}' for letter in "ABC"],
         explain=words["random_explain"], hint=words["random_hint"])])
-    return (f'<li><section class="ui-card" id="pixel-toy-random"><h3>{html.escape(words["random_title"])}</h3>'
-            f'<button type="button" class="ui-button" data-random-new disabled>{html.escape(words["random_new"])}</button>'
-            f'<p data-random-status role="status">{html.escape(words["random_loading"])}</p>'
-            f'<figure class="pixel-toy-target"><div data-random-target role="img" aria-label="{html.escape(words["target"], quote=True)}"></div>'
-            f'<figcaption>{html.escape(words["target"])}</figcaption></figure>'
-            f'<div data-random-quiz></div><template data-random-template>{quiz_html(spec)}</template>'
-            f'<noscript>{html.escape(words["random_noscript"])}</noscript></section></li>')
+    regions = {
+        "heading": f'<h3>{html.escape(words["random_title"])}</h3>',
+        "new": f'<button type="button" class="ui-button" data-random-new disabled>{html.escape(words["random_new"])}</button>',
+        "status": f'<p data-random-status role="status">{html.escape(words["random_loading"])}</p>',
+        "target": (f'<figure class="pixel-toy-target"><div data-random-target role="img" aria-label="{html.escape(words["target"], quote=True)}"></div>'
+                   f'<figcaption>{html.escape(words["target"])}</figcaption></figure>'),
+        "quiz": f'<div data-random-quiz></div><template data-random-template>{quiz_html(spec)}</template>',
+        "noscript": f'<noscript>{html.escape(words["random_noscript"])}</noscript>',
+    }
+    return ('<li><section class="ui-card" id="pixel-toy-random">'
+            + region_html(order, regions) + '</section></li>')
 
 
 RANDOM_SCRIPT = r"""/* The toy's content generator: connected random shapes, not a renderer or grader.
@@ -296,8 +300,10 @@ def pixel_toy_panel(ui):
     manuscript = rich.read(f"docs/site.md#{APP}")
     title, words, _ = rich.app_words(manuscript, APP)
     data = rich.app_data(manuscript, APP)
+    layout = rich.app_layout(manuscript, APP, "shelf", "random", "fixed")
     records = puzzle_records(data)
-    fixed = [_random_panel(words)]
+    random = _random_panel(words, layout["random"], rich.region_html)
+    fixed = []
     component = None
     for record in records:
         key, criterion = record["id"], record["criterion"]
@@ -311,11 +317,14 @@ def pixel_toy_panel(ui):
         else:
             quiz = quiz_html(spec)
         fixed.append(f'<li><section class="ui-card" id="pixel-toy-{key}">'
-                     + _target_picture(record["target"], record["target_label"], words["target"])
-                     + _picture_choices(quiz, record) + "</section></li>")
+                     + rich.region_html(layout["fixed"], {
+                         "target": _target_picture(record["target"], record["target_label"], words["target"]),
+                         "quiz": _picture_choices(quiz, record),
+                     }) + "</section></li>")
     assert component is not None
     # ↔️ The made-up puzzle, then the fixed ones, go sideways in PSWB's ui-shelf-row (as rich_markdown.figure_strip), not down the page.
+    shelf = rich.region_html(layout["shelf"], {"random": random, "fixed": "".join(fixed)})
     body = (f'<main class="ui-page" id="pixel-toy-panel"><h1>{html.escape(title)}</h1><h2 id="pixel-toy-fixed">{html.escape(words["fixed"])}</h2>'
-            f'<ul class="ui-shelf-row" tabindex="0" aria-labelledby="pixel-toy-fixed">{"".join(fixed)}</ul></main>')
+            f'<ul class="ui-shelf-row" tabindex="0" aria-labelledby="pixel-toy-fixed">{shelf}</ul></main>')
     page = psw_page.render_document(title=title, trusted_html=body, css=psw_sources.bundled_css() + CSS)
     return psw_page.add_part(page, {"css": component["css"], "js": component["js"] + "\n" + _random_script(words, [row["id"] for row in data["palettes"]])})
