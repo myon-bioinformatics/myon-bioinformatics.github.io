@@ -6450,12 +6450,15 @@ def test_model_studio_says_it_cannot_draw_without_webgl(molecule_chromium, failu
         page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.js") else None)
         page.goto(f"{origin}/tools/#model-studio")
         status = page.locator("#model-status")
-        expect(status).to_have_text("編集と 💾 保存は続けられます。", timeout=30000)
+        # #1268: the WebGL reason stays on the status line; a missing drawing module still says editing and 💾 go on.
+        expect(status).to_have_text("このブラウザでは立体を表示できません（WebGL が必要です）。別のブラウザや端末でお試しください。"
+                                    if failure == "webgl" else "編集と 💾 保存は続けられます。", timeout=30000)
         assert page.locator("#model-save").evaluate("el => el.hidden") is False
         view = page.locator("#model-view")
         expect(view).to_have_attribute("data-state", "unavailable")
         expect(view).to_contain_text("WebGL が必要です" if failure == "webgl" else "描画の部品を読み込めませんでした")
-        assert view.inner_text() != status.inner_text()
+        # With WebGL off, the status line repeats the view's reason on purpose (#1268).
+        assert (view.inner_text() == status.inner_text()) == (failure == "webgl")
         expect(view).to_have_attribute("aria-label", view.inner_text())
         assert page.locator("#model-view").bounding_box()["height"] >= 240
         assert bool(modules) == (failure == "module") and not errors
@@ -10387,7 +10390,7 @@ def test_video_mp4_uses_real_native_mime_or_keeps_webm(staged_chromium, request,
             # Actual native export completed; its notification is available across tool views.
             bell = page.locator('#tools-chrome .ui-world-tools details[data-menu="tool"]').filter(has=page.locator('summary', has_text="🔔"))
             bell.locator("summary").click()
-            expect(bell.locator("[data-notification-operations]")).to_contain_text("✅ 動画・GIF工房：書き出し")
+            expect(bell.locator("[data-notification-operations]")).to_contain_text("✅ 動画・GIF工房：MP4書き出し")
             bell.locator("summary").click()
             dimensions = page.evaluate("""async ([bytes]) => {
               const video=document.createElement('video'), url=URL.createObjectURL(new Blob(
