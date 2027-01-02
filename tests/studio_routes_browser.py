@@ -3956,12 +3956,12 @@ SHAKE_JS = """(el, [[x0, y0], [x1, y1], kind]) => { const box = el.getBoundingCl
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
-@pytest.mark.parametrize("width", [390, 1280])
+@pytest.mark.parametrize("width", [320, 390, 1280])
 def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
     """🧂 The kitchen's hands: a shaker held over the pan and shaken (and, before the camera, the thumb on the middle finger shaken) salts what is in it, one hold one step back; the oil runs
     when its bottle is over the pan; the knob sets the fire; the pouch's zip is pulled shut along its track, then what is in it goes with it and nothing gets in. A reload has it all.
     The detector's answers are made up here. Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-season-<width>-<UTC>.gif."""
-    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    origin, touch = os.environ["STUDIO_ORIGIN"], width < 900
     with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch) as context:
         page = context.new_page()
         errors = []
@@ -3996,7 +3996,7 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
                         page.mouse.down()
                 cam.snap()
             page.wait_for_timeout(150)
-            assert stage.bounding_box() == pytest.approx(box, abs=1)   # an emoji of another font may be a fraction of a pixel taller
+            assert stage.bounding_box() == box   # the two-line status reserve keeps the pad fixed under the hand
             cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}) if touch else page.mouse.up()
 
         pan = (.05, .1)
@@ -4005,7 +4005,7 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
         # 🫗 over the pan it runs; let go there, the bottle stands where it stood
         before = pieces()
         carry(place("油さし"), (-.1, .3), (.02, .15), pan)
-        expect(status).to_have_text("🫗 油をひきました。焦げにくくなります。")
+        expect(page.locator("#model-view + #model-status")).to_have_text("🫗 油をひきました。焦げにくくなります。")
         assert pieces()["フライパン"]["oil"] is True and pieces()["油さし"] == before["油さし"]
         expect(page.locator("#model-oil")).to_have_attribute("aria-pressed", "true")
         # 🧂 by the shaker: one hold, however many pinches, is one step
@@ -4016,7 +4016,7 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
         assert pinches >= 2 and "salt" not in pieces()["卵"] and pieces()["塩入れ"] == before["塩入れ"]
         page.wait_for_function("document.querySelector('#model-view').data.some(d => d.name === '🧂')")
         cam.hold(400)
-        page.evaluate("document.querySelector('#model-undo').click()")
+        _model_history(page, "undo")
         assert "salt" not in pieces()["トマト"] and pieces()["フライパン"]["oil"] is True
         page.locator("#model-salt").click()
         assert pieces()["トマト"]["salt"] == 1
@@ -4030,14 +4030,14 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
         page.locator("#model-cmd").fill("弱火にして")
         page.locator("#model-cmd").press("Enter")
         expect(page.locator("#model-flame-out")).to_have_text("弱火")
-        page.wait_for_function("JSON.parse(localStorage.getItem('pswb-drafts:myon-portable-model-desk')).objects.some(o => o.heat > 0)")
+        page.wait_for_function("JSON.parse(localStorage.getItem('pswb-drafts:myon-portable-model-desk')).objects.some(o => o.label.endsWith('トマト') && o.heat > 0)")
         turn("0")
         expect(fire).to_have_attribute("aria-pressed", "false")
         assert pieces()["トマト"]["heat"] > 0
         # 🤐 an onion is laid in the pouch, the slider pulled from end to end; then what is in it goes with it, and nothing gets in
         carry(place("玉ねぎ"), (-.15, -.1), (-.3, .1), (-.35, .18))
         carry((-.45, .32), (-.38, .32), (-.3, .32), (-.22, .32), (-.17, .32))
-        expect(status).to_have_text("🤐 チャックを閉めました。中の物は袋ごと動きます。")
+        expect(page.locator("#model-view + #model-status")).to_have_text("🤐 チャックを閉めました。中の物は袋ごと動きます。")
         expect(zipper).to_have_text("👐 チャックを開ける")
         shut = pieces()
         assert shut["保存袋"]["zip"] == 1 and shut["保存袋"]["pose"] == before["保存袋"]["pose"]
@@ -4052,7 +4052,7 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
         assert pieces()["きのこ"] == moved["きのこ"]
         zipper.click()
         assert pieces()["保存袋"]["zip"] == 0
-        page.evaluate("document.querySelector('#model-undo').click()")
+        _model_history(page, "undo")
         assert pieces()["保存袋"]["zip"] == 1
         # 👌 before the camera: shaken over the pan it salts, and it never takes hold of anything
         press, dot = page.locator("#model-air-press"), page.locator("#model-air-dot")
@@ -4075,7 +4075,7 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
         assert [name for name in salted if salted[name] != still[name]] == ["トマト"] and {**salted["トマト"], "salt": 1} == still["トマト"]
         press.click()
         expect(press).to_have_attribute("aria-pressed", "false")
-        page.evaluate("document.querySelector('#model-undo').click()")
+        _model_history(page, "undo")
         assert pieces() == still
         page.reload()
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)

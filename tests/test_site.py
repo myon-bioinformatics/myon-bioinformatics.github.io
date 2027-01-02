@@ -1853,6 +1853,26 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
     assert not (SITE / "tools/model-studio/index.html").is_file()
 
 
+def test_model_studio_workspace_feedback_stays_by_the_view():
+    """Seasoning and zipper feedback must not move the live status to the editor during a hold."""
+    from scripts import model_studio as model
+    if not shutil.which("node"):
+        pytest.skip("node is not installed")
+    routing = model.SCRIPT[model.SCRIPT.index("const say ="):model.SCRIPT.index("let inRoom =")]
+    js = """const status={},editor={},view={},words={},home={querySelector:()=>editor};let inRoom=null,moved=0;
+      for(const target of [view,editor])target.after=node=>{moved++;view.nextElementSibling=editor.nextElementSibling=null;target.nextElementSibling=node};
+      view.nextElementSibling=status;""" + routing + """
+      const keys=["ws_moved","cook_oiled","cook_shake","cook_salted","cook_flame_1","cook_flame_2","cook_flame_3","cook_oil_done",
+        "cook_salt_none","cook_salt_full","cook_salt_where","zip_closed","zip_opened","zip_part","zip_shut"];
+      for(const key of [...keys,"ready"])words[key]=key;
+      const owning=keys.map(key=>{say(key);return view.nextElementSibling===status&&status.textContent===key});
+      const stayed=moved===0;say("ready");const edit=editor.nextElementSibling===status&&moved===1;
+      inRoom={};say("cook_salted");const room=editor.nextElementSibling===status&&moved===1&&status.textContent==="cook_salted";
+      console.log(JSON.stringify([owning,stayed,edit,room]));"""
+    result = subprocess.check_output(["node", "-e", js], text=True)
+    assert json.loads(result) == [[True] * 15, True, True, True]
+
+
 def test_model_studio_ar_controls_bridge_and_invoke_json():
     import base64
     import runpy
