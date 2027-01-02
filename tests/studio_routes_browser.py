@@ -12073,3 +12073,99 @@ def test_model_studio_manual_board_uses_provider_and_keeps_mesh_deadline_boundar
         record=save()
         assert record["clock"]["white_ms"]==700 and record["board"]==initial["board"] and "ended" not in record
         assert not errors
+
+
+# Keep the existing rich_markdown_live_esm selection: the staged Pages Chromium rest shard
+# actually runs these tests, not only the local front-page suite.
+@pytest.fixture(scope="module")
+def expected_full_site_toon():
+    from scripts.cli_support import rich_markdown as rich
+
+    return rich.site_toon_bytes()
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width", (320, 1280))
+def test_rich_markdown_live_esm_site_toon_download_is_explicit(staged_chromium, width, expected_full_site_toon):
+    from scripts.cli_support import rich_markdown as rich
+
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width": width, "height": 800}, accept_downloads=True) as context:
+        page = context.new_page()
+        requests = []
+        page.on("request", lambda request: requests.append(request.url))
+        page.add_init_script("""window.siteToonPreviewCalls=0;
+          const post=Worker.prototype.postMessage;
+          Worker.prototype.postMessage=function(message,...args) {
+            if(Array.isArray(message)&&message[1]==="invoke_json"&&message[2]?.[0]==="rich_markdown"&&message[2]?.[1]==="preview")
+              ++window.siteToonPreviewCalls;
+            return post.call(this,message,...args);
+          };""")
+        assert page.goto(origin + "/tools/#better-than-word").ok
+        page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
+        original = page.locator("#rich-markdown-source").input_value()
+        assert not any(url.endswith("/docs/site.toon") for url in requests)
+        seen_runtime = sum("pyodide@" in url for url in requests)
+        save = page.locator('.ui-chrome [data-menu="save"]')
+        save.locator(":scope > summary").click()
+        with page.expect_download(timeout=60000) as download:
+            save.locator('[data-chrome-action="site-toon"]').click()
+        assert download.value.suggested_filename == "site.toon"
+        assert Path(download.value.path()).read_bytes() == expected_full_site_toon
+        assert sum(url.endswith("/docs/site.toon") for url in requests) == 1
+        assert sum("pyodide@" in url for url in requests) == seen_runtime
+        assert page.locator("#rich-markdown-source").input_value() == original
+        # Full archives are not silently reduced to the main draft. Cancel before loading a Python room.
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        page.locator("#rich-markdown-file-data").set_input_files(
+            {"name": "site.toon", "mimeType": "text/plain", "buffer": expected_full_site_toon})
+        expect(page.locator("#rich-markdown-status")).to_contain_text("現在の編集内容を保持")
+        assert page.locator("#rich-markdown-source").input_value() == original
+        assert sum("pyodide@" in url for url in requests) == seen_runtime
+        if width == 1280:
+            # Exercise a previously initialized frame, so resetting the full-draft guard
+            # must reveal the same normal preview again rather than leave it hidden.
+            page.locator("#rich-markdown-file-data").set_input_files(
+                {"name": "warm.md", "mimeType": "text/plain", "buffer": b"# Warm document\n"})
+            expect(page.frame_locator("#rich-markdown-live").locator("h1")).to_have_text(
+                "Warm document", timeout=PYODIDE_BOOT_TIMEOUT_MS)
+            expect(page.locator("#rich-markdown-live")).to_be_visible()
+            notices = []
+            page.once("dialog", lambda dialog: (notices.append(dialog.message), dialog.accept()))
+            page.locator("#rich-markdown-file-data").set_input_files(
+                {"name": "site.toon", "mimeType": "text/plain", "buffer": Path(download.value.path()).read_bytes()})
+            source = (Path(__file__).resolve().parents[1] / "docs/site.md").read_text(encoding="utf-8")
+            expect(page.locator("#rich-markdown-source")).to_have_value(source, timeout=PYODIDE_BOOT_TIMEOUT_MS)
+            count = len(rich.site_archive_paths())
+            expect(page.locator("#rich-markdown-status")).to_contain_text(f"他の{count}ファイル")
+            assert notices and f"{count}ファイル" in notices[0]
+            expect(page.locator("#rich-markdown-live")).to_be_hidden()
+            previews = page.evaluate("window.siteToonPreviewCalls")
+            editor = page.locator("#rich-markdown-source")
+            editor.evaluate("e=>{e.value += '\\nDraft edit';e.dispatchEvent(new Event('input',{bubbles:true}))}")
+            assert editor.input_value().endswith("Draft edit")
+            page.wait_for_timeout(700)  # Beyond the existing 400ms preview debounce.
+            expect(page.locator("#rich-markdown-live")).to_be_hidden()
+            assert page.evaluate("window.siteToonPreviewCalls") == previews
+            page.locator("#rich-markdown-file-data").set_input_files(
+                {"name": "normal.md", "mimeType": "text/plain", "buffer": b"# Normal document\n"})
+            expect(page.frame_locator("#rich-markdown-live").locator("h1")).to_have_text(
+                "Normal document", timeout=WARM_PYODIDE_TIMEOUT_MS)
+            expect(page.locator("#rich-markdown-live")).to_be_visible()
+            assert page.evaluate("window.siteToonPreviewCalls") > previews
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+def test_rich_markdown_live_esm_site_toon_import_uses_existing_pyodide_editor(staged_chromium):
+    from scripts.cli_support import rich_markdown as rich
+
+    source = "# Native structure\n\n本文\n\n" + chr(96) * 3 + "toon\nmath:\n  frac[2]: x,7\n" + chr(96) * 3 + "\n"
+    saved = rich.saved("toon", source, None)
+    with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
+        page = context.new_page()
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#better-than-word").ok
+        page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
+        page.locator("#rich-markdown-file-data").set_input_files(
+            {"name": saved["name"], "mimeType": "text/plain", "buffer": base64.b64decode(saved["base64"])})
+        expect(page.locator("#rich-markdown-source")).to_have_value(source, timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        expect(page.frame_locator("#rich-markdown-live").locator("mfrac mn")).to_have_text("7", timeout=WARM_PYODIDE_TIMEOUT_MS)

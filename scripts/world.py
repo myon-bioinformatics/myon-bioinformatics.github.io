@@ -2279,7 +2279,7 @@ WORLD_NAMES = ("names", "dots", "off")   # the name layer of a map: see docs/wor
 def world_text(text: str) -> dict[str, tuple[str, ...]]:
     """🌐 The chrome's words from their manuscript (docs/world-text.md): one ```toon table ``text``, a key and its word in
     each of CHROME_LANGS in order; a key written twice or a word missing in a language is refused here."""
-    data = _toon_block(text.split("\n## ")[0], "🌐 a world-text manuscript has one ```toon text table under its title")
+    data = _toon_block(_rich_markdown.heading_sections(text)[0], "🌐 a world-text manuscript has one ```toon text table under its title")
     codes = [code for code, _ in CHROME_LANGS]
     if not isinstance(data, dict) or set(data) != {"text"} or not isinstance(data["text"], list) or not data["text"]:
         raise ValueError("🌐 the block is a text table, a row per word")
@@ -2294,9 +2294,9 @@ def world_text(text: str) -> dict[str, tuple[str, ...]]:
     return words
 
 
-_words = (Path(__file__).resolve().parents[1] / "docs/world-text.md").read_text(encoding="utf-8")
+_words = _rich_markdown.manuscript_source("docs/world-text.md")
 WORLD_TEXT = world_text(_words)
-WORLD_TALK = _toon_block(_words.split("\n## ")[1], "📜 its ## section has one ```toon block: scroll, terms, relations and facts")
+WORLD_TALK = _toon_block(_rich_markdown.heading_sections(_words)[1], "📜 its ## section has one ```toon block: scroll, terms, relations and facts")
 EXPLORATION_SCROLL = WORLD_TALK["scroll"]
 
 _WORLD_TOOL_KEYS = {"label", "label_en", "labels", "slot"}
@@ -2325,7 +2325,7 @@ def icon_registry(text: str) -> dict[str, Any]:
 
 @functools.cache
 def _registered_icons() -> dict[str, dict[str, str]]:
-    text = (Path(__file__).resolve().parents[1] / "docs/icons.md").read_text(encoding="utf-8")
+    text = _rich_markdown.manuscript_source("docs/icons.md")
     return {row["id"]: row for row in icon_registry(text)["icons"]}
 
 
@@ -4400,7 +4400,7 @@ function pixelGridKeptParts(original,state,key){
 
 def dragon_grid() -> dict:
     """🐉 The London dragon's art (an Ironmate pixel grid): its TOON original, read with Ironmate's ``parse_toon``."""
-    return _toon.parse_toon((Path(__file__).parent / 'london-dragon.toon').read_text(encoding='utf-8'))
+    return _toon.parse_toon(_rich_markdown.manuscript_source('scripts/london-dragon.toon'))
 
 
 def _dragon_parts() -> tuple[dict, ...]:
@@ -5100,7 +5100,7 @@ def school_lessons(text: str) -> dict[str, list[dict[str, Any]]]:
     return data["lessons"]
 
 
-SCHOOL_LESSONS = school_lessons((Path(__file__).resolve().parents[1] / "docs/world-lessons.md").read_text(encoding="utf-8"))
+SCHOOL_LESSONS = school_lessons(_rich_markdown.manuscript_source("docs/world-lessons.md"))
 
 
 def _filled(value: Any) -> Any:
@@ -5125,7 +5125,7 @@ def world_manuscript(text: str) -> dict[str, Any]:
     ``floor:`` adds a floor; any other world key (``rpg:``, ``rescue:`` …) adds its parts to that game, each part written once.
     ``quizzes: <topic>`` names a 🏫 blackboard topic of SCHOOL_LESSONS. An empty table cell is a field left out. A section with no block or two, a second ``world:``,
     a part written twice or an unknown topic is refused here; the rest by world_validate."""
-    head, *sections = re.split(r"^## .*$", text, flags=re.M)
+    head, *sections = _rich_markdown.heading_sections(text)
     world = _filled(_toon_block(head, "📝 a world manuscript has one ```toon world: block under its title"))
     if not isinstance(world, dict) or set(world) != {"world"} or not isinstance(world["world"], dict) or {"schema", "floors"} & set(world["world"]):
         raise ValueError("📝 the title's block is world: with every key but schema and floors")
@@ -5156,7 +5156,7 @@ def world_manuscript(text: str) -> dict[str, Any]:
 
 def manuscript_world(id: str) -> dict[str, Any]:
     """📝 docs/world-<id>.md as a world spec."""
-    return world_manuscript((Path(__file__).resolve().parents[1] / f"docs/world-{id}.md").read_text(encoding="utf-8"))
+    return world_manuscript(_rich_markdown.manuscript_source(f"docs/world-{id}.md"))
 
 
 # 📝 Every named world is its manuscript, docs/world-<id>.md ("world" is the small demo, id demo).

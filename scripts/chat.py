@@ -102,7 +102,7 @@ def chat_manuscript(text: str) -> tuple[dict[str, Command], tuple, dict, dict, d
     twice, an example that is not its ``/name`` or a book that ``page_books`` does not name is refused here. A tool becomes
     (description, properties, required) for the page's MCP server; the kinds' names are the six kinds_of can return, and the words
     are every wording the replies and /ask's system message use (the tests hold the two to each other)."""
-    blocks = re.findall(r"^```toon\n(.*?)^```[ \t]*$", text, re.M | re.S)
+    blocks = _chat_toon_fences(text)
     if len(blocks) != 1:
         raise ValueError(f"💬 a chat manuscript has one ```toon block, not {len(blocks)}")
     data = toon.parse_toon(blocks[0])
@@ -159,17 +159,39 @@ def chat_manuscript(text: str) -> tuple[dict[str, Command], tuple, dict, dict, d
     return commands, tuple(data['typos']), tools, kinds, aliases, words
 
 
+def _repository_markdown():
+    """The host's shared manuscript reader; the Worker never imports the repository builder."""
+    root = str(_CHAT_SOURCE.parent.parent)
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from scripts.cli_support import rich_markdown
+    return rich_markdown
+
+
+def _chat_toon_fences(text: str) -> list[str]:
+    """Only complete, active raw TOON fences, using the same Markdown provider in the host and Worker."""
+    lines = text.splitlines()
+    return [b['code'] for b in md.extract_code_blocks(text, line_numbers=True)
+            if b['closed'] and b['info'] == 'toon' and lines[b['line'] - 1] == '```toon'
+            and re.fullmatch(r'```[ \t]*', lines[b['end_line'] - 1])]
+
+
 def manuscript_page(text: str) -> str:
-    """💬 The commands' page of docs/site.md: the page (after a ``---`` line, under its ``# `` title) that holds ``commands``."""
-    pages = [page for page in re.split(r'^---[ \t]*\n\s*(?=# )', text, flags=re.M) if '```toon\ncommands:' in page]
+    """💬 The commands' page of docs/site.md; the Worker receives that single page as chat.md."""
+    parts = _repository_markdown().site_split(text) if _CHAT_SOURCE.parent.name == 'scripts' else (text,)
+    pages = [page for page in parts if any(block.startswith('commands:') for block in _chat_toon_fences(page))]
     if len(pages) != 1:
         raise ValueError('💬 one page of the manuscript holds the commands')
     return pages[0].strip('\n') + '\n'
 
 
-_MANUSCRIPT = (_CHAT_SOURCE.parent.parent / 'docs/site.md'
-               if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('chat.md'))
-COMMANDS, TYPOS, _TOOLS, KINDS, KIND_ALIASES, WORDS = chat_manuscript(manuscript_page(_MANUSCRIPT.read_text(encoding='utf-8')))
+def _manuscript_text() -> str:
+    if _CHAT_SOURCE.parent.name == 'scripts':
+        return _repository_markdown().site_source()
+    return _CHAT_SOURCE.with_name('chat.md').read_text(encoding='utf-8')
+
+
+COMMANDS, TYPOS, _TOOLS, KINDS, KIND_ALIASES, WORDS = chat_manuscript(manuscript_page(_manuscript_text()))
 
 
 def _say(name: str, /, **values) -> str:
@@ -1129,18 +1151,24 @@ def grounding(question: str, index: dict | None = None, fetch=None, *, repos: in
 # 📗 Read the handbook's syntax and 🗃️ the example page's field tables from the one manuscript (docs/site.md).
 # The Worker receives only these two sections, not a second author-maintained schema or the full handbook.
 def toon_guide_text(manuscript: str) -> str:
+    rich = _repository_markdown()
+    sections = [part for first in rich.heading_sections(manuscript, level=1)
+                for second in rich.heading_sections(first, level=2)
+                for part in rich.heading_sections(second, level=3)]
     parts = []
     for heading in ('### TOON の書き方（早見）', '### 📖 項目の一覧（部品ごと・全部）'):
-        match = re.search(r'^' + re.escape(heading) + r'\n.*?(?=^#{1,3} |\Z)', manuscript, re.M | re.S)
-        if not match and '\n## 📝 文書生成工房\n' in manuscript:   # 📶 a level of the manuscript without 🗃️'s sections has no field list to read
+        matches = [part for part in sections if part.partition('\n')[0] == heading]
+        if len(matches) > 1:
+            raise ValueError('duplicate TOON guide section: ' + heading)
+        if not matches and any(part.partition('\n')[0] == '## 📝 文書生成工房' for part in sections):
             raise ValueError('missing TOON guide section: ' + heading)
-        parts.append(match.group().strip() if match else heading)
+        parts.append(matches[0].strip() if matches else heading)
     return '\n\n'.join(parts)
 
 
 def _toon_guide() -> str:
     if _CHAT_SOURCE.parent.name == 'scripts':
-        return toon_guide_text(_MANUSCRIPT.read_text(encoding='utf-8'))
+        return toon_guide_text(_manuscript_text())
     return _CHAT_SOURCE.with_name('toon-guide.md').read_text(encoding='utf-8')
 
 

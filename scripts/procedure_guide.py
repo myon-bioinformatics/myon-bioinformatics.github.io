@@ -724,9 +724,10 @@ CSS = """#procedure-guide-panel{min-width:0}
 
 def tables(root: Path = ROOT) -> dict:
     """The manuscript's tables (docs/procedures.md), each written once across its toon fences."""
-    from scripts.cli_support import toon
+    from scripts.cli_support import rich_markdown, toon
     data = {}
-    for fence in re.findall(r"^```toon\n(.*?)^```$", (root / "docs/procedures.md").read_text(encoding="utf-8"), re.S | re.M):
+    text = rich_markdown.manuscript_source("docs/procedures.md", root)
+    for fence in rich_markdown.TOON_FENCE.findall(rich_markdown._outside_examples(text)):
         for name, rows in toon.parse_toon(fence).items():
             data.setdefault(name, []).extend(rows)
     if set(data) != {"events", "facts", "says", "programs"} or any(len({row["id"] for row in data[name]}) != len(data[name]) for name in ("events", "facts", "programs")):

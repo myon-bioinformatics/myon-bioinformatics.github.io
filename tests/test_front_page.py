@@ -4188,6 +4188,7 @@ def test_each_tool_page_s_pencil_opens_its_own_manuscript_with_a_gif(page):
         choose(page, COLOURS, theme)
         page.locator('.ui-chrome [data-menu="settings"] > summary').click()
         assert not any("/rich-markdown/local-manuscript.mjs" in url or f"/rich-markdown/{tool}.json" in url for url in requests)
+        assert not any(url.endswith("/docs/site.toon") for url in requests)
         initial = page.locator(input_id).input_value()
         cam.hold(300)
         pencil.click()
@@ -4214,6 +4215,7 @@ def test_each_tool_page_s_pencil_opens_its_own_manuscript_with_a_gif(page):
         assert page.locator(input_id).input_value() == initial
         pencil.click()
         expect(box).to_have_value(text)
+        assert not any(url.endswith("/docs/site.toon") for url in requests)
         dialog.get_by_role("button", name="閉じる", exact=True).click()
     # A saved old pencil link still leads to the owner. It must not load the
     # generic editor's duplicate source or replace the private current draft.
