@@ -3876,7 +3876,7 @@ def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
         page.locator("#model-kitchen-set").click()
         expect(status).to_contain_text("本物の火や刃物は使いません")
         expect(cooked).to_have_text("🍳 フライパンは空です。")
-        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 6")
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 11")   # nine things, and the pouch's track and slider
         page.wait_for_timeout(500)
         expect(fire).to_have_attribute("aria-pressed", "false")
 
@@ -3919,13 +3919,13 @@ def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
         carry((x, y), (.2, .1), *[(.05 + .07 * math.cos(math.radians(a)), .1 + .07 * math.sin(math.radians(a))) for a in range(0, 361, 30)])
         assert math.dist(before, pieces()["卵"]["pose"]["position"]) > .01
         page.locator("#model-stir").click()
-        expect(cooked).to_have_text("🍽️ 🍳 トマトと卵の炒めもののできあがり", timeout=30000)
+        expect(cooked).to_have_text("🍽️ 🍳 トマトと卵の炒めもののできあがり（塩なし）", timeout=30000)
         expect(fire).to_have_attribute("aria-pressed", "false")
         food = pieces()
         assert 10 <= food["トマト"]["heat"] < 25 and food["玉ねぎ"]["heat"] == 0 and food["きのこ"]["heat"] == 0
         page.wait_for_timeout(300)
         warm = view.evaluate(colours)
-        assert [a == b for a, b in zip(cold, warm)][:3] == [True, False, False] and len(warm) == 6
+        assert [a == b for a, b in zip(cold, warm)][:4] == [True, True, False, False] and len(warm) == 11
         cam.hold(600)
         kept = workspace_record(page)
         page.wait_for_timeout(1200)
@@ -3942,6 +3942,148 @@ def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
         name = f"model-kitchen-{width}"
+        gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+        assert not errors, errors
+
+
+# 🧂 One unbroken gesture on the pad, in its own shares: down on the first place, to the second, and there to and fro a few times before it is let go.
+SHAKE_JS = """(el, [[x0, y0], [x1, y1], kind]) => { const box = el.getBoundingClientRect(), fire = (type, x, y) => el.dispatchEvent(new PointerEvent(type, {bubbles: true, cancelable: true, pointerId: 7, pointerType: kind, isPrimary: true, button: 0, clientX: box.x + x * box.width, clientY: box.y + y * box.height}));
+    const wait = ms => { const end = performance.now() + ms; while (performance.now() < end); };
+    fire("pointerdown", x0, y0);
+    for (const part of [.25, .5, .75, 1]) { wait(30); fire("pointermove", x0 + (x1 - x0) * part, y0 + (y1 - y0) * part); }
+    for (let n = 1; n <= 13; n++) { wait(60); fire("pointermove", x1 + .1 * [0, .5, 1, .5][n % 4], y1); }
+    wait(150); fire("pointerup", x1, y1); }"""
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
+    """🧂 The kitchen's hands: a shaker held over the pan and shaken (and, before the camera, the thumb on the middle finger shaken) salts what is in it, one hold one step back; the oil runs
+    when its bottle is over the pan; the knob sets the fire; the pouch's zip is pulled shut along its track, then what is in it goes with it and nothing gets in. A reload has it all.
+    The detector's answers are made up here. Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-season-<width>-<UTC>.gif."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch) as context:
+        page = context.new_page()
+        errors = []
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.route("**/vendor/hand-landmarker/vision_bundle.mjs", lambda route: route.fulfill(content_type="text/javascript", body=FINDER_JS))
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script(f"({AIR_JS})()")
+        page.goto(f"{origin}/tools/#model-studio")
+        status, view, stage, fire, cooked, flame, zipper = (page.locator("#model-" + name) for name in ("status", "view", "stage", "fire", "cook", "flame", "zip"))
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        cam, cdp = gif_recorder.GifCamera(page), context.new_cdp_session(page) if touch else None
+        page.locator("#model-kitchen-set").click()
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 11")
+        page.wait_for_timeout(500)
+        pieces = lambda: {row["label"].split(" ", 1)[1]: row for row in workspace_record(page)["objects"]}
+        place = lambda name: pieces()[name]["pose"]["position"][:2]
+        share = lambda x, y: ((x * 14 + 10) / 20, (10 - y * 14) / 20)   # half a metre to the wall
+
+        def steady():
+            stage.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+            page.wait_for_timeout(200)
+            return stage.bounding_box()
+
+        def carry(*spots):
+            box = steady()
+            for n, (x, y) in enumerate((box["x"] + a * box["width"], box["y"] + b * box["height"]) for a, b in (share(*spot) for spot in spots)):
+                if touch:
+                    cdp.send("Input.dispatchTouchEvent", {"type": "touchMove" if n else "touchStart", "touchPoints": [{"x": x, "y": y, "id": 0}]})
+                else:
+                    page.mouse.move(x, y)
+                    if not n:
+                        page.mouse.down()
+                cam.snap()
+            page.wait_for_timeout(150)
+            assert stage.bounding_box() == pytest.approx(box, abs=1)   # an emoji of another font may be a fraction of a pixel taller
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}) if touch else page.mouse.up()
+
+        pan = (.05, .1)
+        carry(place("トマト"), (-.1, -.1), (.02, 0), (.05, .08))
+        expect(cooked).to_contain_text("🍅 トマト 生")
+        # 🫗 over the pan it runs; let go there, the bottle stands where it stood
+        before = pieces()
+        carry(place("油さし"), (-.1, .3), (.02, .15), pan)
+        expect(status).to_have_text("🫗 油をひきました。焦げにくくなります。")
+        assert pieces()["フライパン"]["oil"] is True and pieces()["油さし"] == before["油さし"]
+        expect(page.locator("#model-oil")).to_have_attribute("aria-pressed", "true")
+        # 🧂 by the shaker: one hold, however many pinches, is one step
+        steady()
+        stage.evaluate(SHAKE_JS, [share(*place("塩入れ")), share(pan[0] - .05, pan[1]), "touch" if touch else "mouse"])
+        expect(cooked).to_contain_text("🧂")
+        pinches = pieces()["トマト"]["salt"]
+        assert pinches >= 2 and "salt" not in pieces()["卵"] and pieces()["塩入れ"] == before["塩入れ"]
+        page.wait_for_function("document.querySelector('#model-view').data.some(d => d.name === '🧂')")
+        cam.hold(400)
+        page.evaluate("document.querySelector('#model-undo').click()")
+        assert "salt" not in pieces()["トマト"] and pieces()["フライパン"]["oil"] is True
+        page.locator("#model-salt").click()
+        assert pieces()["トマト"]["salt"] == 1
+        # 🎚️ the knob, the word and the button are one fire
+        turn = lambda level: flame.evaluate("(el, level) => { el.value = level; el.dispatchEvent(new Event('input', {bubbles: true})); }", level)
+        expect(page.locator("#model-flame-out")).to_have_text("消")
+        turn("3")
+        expect(fire).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#model-flame-out")).to_have_text("強火")
+        assert pieces()["フライパン"]["flame"] == 3
+        page.locator("#model-cmd").fill("弱火にして")
+        page.locator("#model-cmd").press("Enter")
+        expect(page.locator("#model-flame-out")).to_have_text("弱火")
+        page.wait_for_function("JSON.parse(localStorage.getItem('pswb-drafts:myon-portable-model-desk')).objects.some(o => o.heat > 0)")
+        turn("0")
+        expect(fire).to_have_attribute("aria-pressed", "false")
+        assert pieces()["トマト"]["heat"] > 0
+        # 🤐 an onion is laid in the pouch, the slider pulled from end to end; then what is in it goes with it, and nothing gets in
+        carry(place("玉ねぎ"), (-.15, -.1), (-.3, .1), (-.35, .18))
+        carry((-.45, .32), (-.38, .32), (-.3, .32), (-.22, .32), (-.17, .32))
+        expect(status).to_have_text("🤐 チャックを閉めました。中の物は袋ごと動きます。")
+        expect(zipper).to_have_text("👐 チャックを開ける")
+        shut = pieces()
+        assert shut["保存袋"]["zip"] == 1 and shut["保存袋"]["pose"] == before["保存袋"]["pose"]
+        x, y = place("玉ねぎ")
+        carry((x, y), (x, y - .15), (x, y - .3))
+        moved = pieces()
+        step = [round(moved["保存袋"]["pose"]["position"][a] - shut["保存袋"]["pose"]["position"][a], 3) for a in (0, 1)]
+        assert step[1] < -.2 and [round(moved["玉ねぎ"]["pose"]["position"][a] - shut["玉ねぎ"]["pose"]["position"][a], 3) for a in (0, 1)] == pytest.approx(step, abs=.002)
+        where = moved["保存袋"]["pose"]["position"]
+        carry(place("きのこ"), (.05, -.2), (where[0] + .1, where[1]), (where[0] + .08, where[1]))
+        expect(status).to_contain_text("チャックが閉まっているので")
+        assert pieces()["きのこ"] == moved["きのこ"]
+        zipper.click()
+        assert pieces()["保存袋"]["zip"] == 0
+        page.evaluate("document.querySelector('#model-undo').click()")
+        assert pieces()["保存袋"]["zip"] == 1
+        # 👌 before the camera: shaken over the pan it salts, and it never takes hold of anything
+        press, dot = page.locator("#model-air-press"), page.locator("#model-air-dot")
+        press.click()
+        expect(press).to_have_text("🔴 手を見ています（押すと止まる）", timeout=30000)
+        view.scroll_into_view_if_needed()
+        page.wait_for_timeout(300)
+        at = view.evaluate("""el => { const s = el._fullLayout.scene._scene, c = s.glplot.cameraParams; let p = [.05, .1, .015].map((n, a) => n * s.dataScale[a]).concat(1);
+            for (const m of [c.model, c.view, c.projection]) p = [0, 1, 2, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r] * p[3]);
+            return [(p[0] / p[3] + 1) / 2, (1 - p[1] / p[3]) / 2]; }""")
+        still = pieces()
+        page.evaluate("""([x, y]) => { const middle = (x - .5) * .7 + .5, from = performance.now();   // to and fro, a swing in a third of a second
+            Object.defineProperty(window, "palm", {configurable: true, get: () => [{x: middle - .025 + .07 * Math.sin((performance.now() - from) * Math.PI / 330), y: (y - .5) * .7 + .5, side: "Left", sign: true}]}); }""", at)
+        expect(dot).to_have_attribute("data-pinch", "")
+        page.wait_for_function("JSON.parse(localStorage.getItem('pswb-drafts:myon-portable-model-desk')).objects.some(o => o.salt >= 3)", timeout=20000)
+        cam.hold(300)
+        page.evaluate("Object.defineProperty(window, 'palm', {configurable: true, writable: true, value: []})")
+        expect(dot).to_be_hidden()
+        salted = pieces()
+        assert [name for name in salted if salted[name] != still[name]] == ["トマト"] and {**salted["トマト"], "salt": 1} == still["トマト"]
+        press.click()
+        expect(press).to_have_attribute("aria-pressed", "false")
+        page.evaluate("document.querySelector('#model-undo').click()")
+        assert pieces() == still
+        page.reload()
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        assert pieces() == still
+        expect(fire).to_have_attribute("aria-pressed", "false")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
+        name = f"model-season-{width}"
         gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
         assert not errors, errors
 
@@ -4609,9 +4751,10 @@ FINDER_JS = """export const HandLandmarker = {async createFromOptions(files, opt
     return {close(){here.closed++;},detectForVideo(picture, at) {
     here.times.push(at);
     const hands = [window.palm ?? []].flat();
-    return {handedness: hands.map(({side = "Left"}) => [{categoryName: side, score: .97}]), landmarks: hands.map(({x, y, shut}) => {
+    return {handedness: hands.map(({side = "Left"}) => [{categoryName: side, score: .97}]), landmarks: hands.map(({x, y, shut, sign}) => {
         const put = (dx, dy) => ({x: 1 - x + dx * .075, y: y + dy * .1, z: 0}), points = Array.from({length: 21}, () => put(0, .8));
         points[0] = put(0, 1.6); points[9] = put(0, .6); points[5] = put(-.3, .6); points[17] = put(.3, .6); points[4] = put(shut ? -.08 : -.4, 0); points[8] = put(shut ? .08 : .4, 0);
+        if (sign) points[12] = put(-.3, 0);   // 👌 the thumb on the middle finger, the index finger off it
         return points;
     })};
 }}; }};"""
@@ -4873,12 +5016,23 @@ def test_model_studio_the_real_detector_follows_a_hand_and_calls_nobody(molecule
         press, dot = page.locator("#model-air-press"), page.locator(".ui-model-air-dot:not([hidden])")   # the mark of whichever hand the detector says it is
         press.click()
         expect(press).to_have_text("🔴 手を見ています（押すと止まる）", timeout=90000)
+        expect(dot).to_have_count(0, timeout=30000)   # a blank frame before the first fixture position
         places = []
         for x in (40, 240):   # the hand on the left of the picture, then on the right
             page.evaluate("x => air.show(filmed, x, 60, 360)", x)
-            page.wait_for_timeout(1500)
-            expect(dot).to_have_count(1, timeout=30000)
-            places.append(dot.bounding_box()["x"])
+            # The detector can hide or move either mark on every frame. Count
+            # and rectangle must come from the same DOM observation; on the
+            # second input, also reject the previous position and smoothing
+            # intermediates until the existing mirror assertion is satisfied.
+            sample = page.wait_for_function("""before => {
+                const marks = document.querySelectorAll(".ui-model-air-dot:not([hidden])");
+                if (marks.length !== 1) return false;
+                const rect = marks[0].getBoundingClientRect();
+                if (getComputedStyle(marks[0]).visibility !== "visible" ||
+                    !(rect.width > 0 && rect.height > 0) || !Number.isFinite(rect.x)) return false;
+                return (before === null || before - rect.x > 100) ? {x: rect.x} : false;
+            }""", arg=places[0] if places else None, timeout=30000)
+            places.append(sample.json_value()["x"])
         assert places[0] - places[1] > 100   # seen as in a mirror
         page.evaluate("air.shown = null")
         expect(dot).to_have_count(0, timeout=30000)
