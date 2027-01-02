@@ -1353,6 +1353,7 @@ async function prepareAir(signal) {
   if(!airCamera){
     const transaction=handAPI.hand(cameraTool);
     airCamera=camera.handCamera({root:airBar,view:"molecule",active:airLive,
+      preview:{button:$("air-mask"),mount:$("air-preview")},
       tracker:[0,1].map(()=>handAPI.trackedHand(transaction,{project:viewPoint,joins:true})),
       detect:(picture,at)=>finder.detectForVideo(picture,at),changed:airUI});
   }
@@ -1474,7 +1475,7 @@ def molecule_panel(ui) -> dict[str, str]:
             '<button type="button" class="ui-button" id="molecule-measure" disabled{measure_attrs}>{measure}</button>'
             '<button type="button" class="ui-button" id="molecule-links" aria-pressed="false" disabled'
             ' aria-label="{links}">🔗</button></div><div id="molecule-air" class="ui-studio-row" role="group" aria-label="{air_start}">'
-            '<button type="button" class="ui-button" id="molecule-air-press" aria-pressed="false" disabled>{air_start}</button><output id="molecule-air-out" aria-live="polite">{air_note}</output></div>'
+            '<button type="button" class="ui-button" id="molecule-air-press" aria-pressed="false" disabled>{air_start}</button><button type="button" class="ui-button" id="molecule-air-mask" aria-pressed="true" disabled>{air_mask}</button><output id="molecule-air-out" aria-live="polite">{air_note}</output><div id="molecule-air-preview" role="group" aria-label="{air_preview}" hidden></div></div>'
             '<p id="molecule-status" class="ui-muted" role="status">{status}</p>'
             '<div class="ui-grid" data-molecule-workspace data-ui-design-workspace><div data-ui-design-region="viewer" data-ui-design-live id="molecule-view" data-state="idle" tabindex="0" role="img" aria-label="{view}">{preview_idle}</div>'
             '<section data-molecule-summary data-ui-design-region="summary" data-ui-design-live aria-label="{summary}">'

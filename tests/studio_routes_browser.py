@@ -1363,6 +1363,11 @@ def test_workshop_draws_round_face_header_preference(staged_chromium, request, w
         expect(icon).to_be_visible()
         expect(face).to_be_hidden()
         expect(color).to_be_visible()
+        for key in ("expression", "eyes", "mouth", "cheeks"):
+            field = editor.locator(f"[data-face-edit={key}]")
+            expect(field.locator('option[value=""]')).to_have_text("(default)")
+            expect(field).to_have_value("")
+        expect(toon).to_have_value("blocks[1]{type}:\n  face\n")
         color.fill("#1565c0")
         expect(face).to_be_visible(timeout=180000)
         expect(face.locator('[fill="#1565c0"]')).to_have_count(1)
@@ -2108,6 +2113,10 @@ def test_the_restore_spell_code_carries_the_site_to_another_browser(engine, play
         assert seer.evaluate("document.documentElement.dataset.chatReady !== 'true'")
         unfold(seer)
         seer.evaluate("""([picture, turn, side, noise]) => {const canvas = document.createElement('canvas'), image = new Image(), ctx = canvas.getContext('2d');canvas.width = 1280;canvas.height = 720;
+          window.rawScanFrames = []; const getPixels = CanvasRenderingContext2D.prototype.getImageData;
+          CanvasRenderingContext2D.prototype.getImageData = function(...args) {const pixels = getPixels.apply(this, args), output = this.canvas;
+            if (output !== canvas && !output.isConnected && output.width === canvas.width && output.height === canvas.height)
+              queueMicrotask(() => rawScanFrames.push([output.width, output.height, output.isConnected])); return pixels};
           image.onload = () => setInterval(() => {ctx.setTransform(1, 0, 0, 1, 0, 0);ctx.fillStyle = '#b9b4a8';ctx.fillRect(0, 0, 1280, 720);ctx.translate(640, 360);ctx.rotate(turn);ctx.drawImage(image, -side / 2, -side / 2, side, side);
             ctx.setTransform(1, 0, 0, 1, 0, 0);for (let n = 0; n < 1500; n++) {ctx.fillStyle = `rgb(0 0 0 / ${Math.random() * noise})`;ctx.fillRect(Math.random() * 1280, Math.random() * 720, 3, 3)}}, 60);
           image.src = 'data:image/png;base64,' + picture;
@@ -2117,6 +2126,8 @@ def test_the_restore_spell_code_carries_the_site_to_another_browser(engine, play
         seer.locator(root + '[data-spell="camera"]').click()
         expect(seer.locator(root + "[data-spell-said]")).to_contain_text("→ 🔮", timeout=30000)
         assert seer.evaluate("stream.getTracks().every(track => track.readyState === 'ended')")
+        seer.wait_for_function("rawScanFrames.length > 0")
+        assert all(frame == [0, 0, False] for frame in seer.evaluate("rawScanFrames"))
         assert [url for url in sent if not url.startswith((origin + "/", "blob:", "data:"))] == []
         cast(seer)
         assert errors == []
@@ -3981,7 +3992,7 @@ def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
         page.locator("#model-kitchen-set").click()
         expect(status).to_contain_text("本物の火や刃物は使いません")
         expect(cooked).to_have_text("🍳 フライパンは空です。")
-        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 13")   # eleven things, and the pouch's track and slider
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 14")   # eleven things, and the pouch's track and slider
         page.wait_for_timeout(500)
         expect(fire).to_have_attribute("aria-pressed", "false")
 
@@ -4030,7 +4041,7 @@ def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
         assert 10 <= food["トマト"]["heat"] < 25 and food["玉ねぎ"]["heat"] == 0 and food["きのこ"]["heat"] == 0
         page.wait_for_timeout(300)
         warm = view.evaluate(colours)
-        assert [a == b for a, b in zip(cold, warm)][:4] == [True, True, False, False] and len(warm) == 14   # and the yolk of the egg
+        assert [a == b for a, b in zip(cold, warm)][:4] == [True, True, False, False] and len(warm) == 15   # and the yolk of the egg
         cam.hold(600)
         kept = workspace_record(page)
         page.wait_for_timeout(1200)
@@ -4090,7 +4101,7 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         cam, cdp = gif_recorder.GifCamera(page), context.new_cdp_session(page) if touch else None
         page.locator("#model-kitchen-set").click()
-        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 13")
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 14")
         page.wait_for_timeout(500)
         pieces = lambda: {row["label"].split(" ", 1)[1]: row for row in workspace_record(page)["objects"]}
         place = lambda name: pieces()[name]["pose"]["position"][:2]
@@ -4222,7 +4233,7 @@ def test_model_studio_fried_rice_from_the_oil_to_the_salt(molecule_chromium, wid
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         cam, cdp = gif_recorder.GifCamera(page), context.new_cdp_session(page) if touch else None
         page.locator("#model-kitchen-set").click()
-        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 13")
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 14")
         page.wait_for_timeout(500)
         pieces = lambda: {row["label"].split(" ", 1)[1]: row for row in workspace_record(page)["objects"]}
         place = lambda name: pieces()[name]["pose"]["position"][:2]
@@ -4299,7 +4310,7 @@ def test_model_studio_fried_rice_from_the_oil_to_the_salt(molecule_chromium, wid
         turn("flame", "3")
         expect(cooked).to_have_text("🍽️ 🍚 チャーハンのできあがり（ちょうどよい塩加減）", timeout=30000)
         expect(page.locator("#model-fire")).to_have_attribute("aria-pressed", "false")
-        expect(ahead).to_be_disabled()
+        expect(ahead).to_have_text("👉 🍽️ 皿に盛る")
         cam.hold(600)
         kept = pieces()
         page.reload()
@@ -4319,6 +4330,130 @@ def test_model_studio_fried_rice_from_the_oil_to_the_salt(molecule_chromium, wid
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
         name = f"model-fried-rice-{width}"
+        gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_the_places_lead_to_each_other(molecule_chromium, width):
+    """🚪 From the bench's own solid to the room, the kitchen, the table and the gym by 👉 and by hand (a finger at 390, a mouse at 1280): the pan is tipped out over the plate, the plate
+    carried home and set on other furniture, where it goes with it, and eaten with a touch. Each place is as it was left, also after a reload, and ↩️ goes back through the doors.
+    Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-places-<width>-<UTC>.gif."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch) as context:
+        page = context.new_page()
+        errors = []
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#model-studio")
+        status, stage, ahead, bench = (page.locator("#model-" + name) for name in ("status", "stage", "next", "bench"))
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        cam, cdp = gif_recorder.GifCamera(page), context.new_cdp_session(page) if touch else None
+        named = lambda name: next(row for row in workspace_record(page)["objects"] if row["label"].split(" ", 1)[1] == name)
+        place = lambda name: named(name)["pose"]["position"]
+        signs = lambda: {row["label"]: row["pose"] for row in workspace_record(page)["objects"]}
+
+        def say(text):
+            page.locator("#model-cmd").fill(text)
+            page.locator("#model-cmd").press("Enter")
+
+        def carry(half, *spots, tap=False):
+            stage.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+            page.wait_for_timeout(200)
+            box = stage.bounding_box()
+            at = [(box["x"] + (x / half * 7 + 10) / 20 * box["width"], box["y"] + (10 - y / half * 7) / 20 * box["height"]) for x, y in spots]
+            for n, (x, y) in enumerate(at):
+                if touch:
+                    cdp.send("Input.dispatchTouchEvent", {"type": "touchMove" if n else "touchStart", "touchPoints": [{"x": x, "y": y, "id": 0}]})
+                else:
+                    page.mouse.move(x, y)
+                    if not n:
+                        page.mouse.down()
+                cam.snap()
+            page.wait_for_timeout(50 if tap else 200)
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}) if touch else page.mouse.up()
+            page.wait_for_timeout(100)
+
+        own = workspace_record(page)
+        expect(ahead).to_have_text("👉 🏠 この立体を部屋に飾る")
+        expect(bench).to_be_hidden()
+        ahead.click()
+        expect(status).to_contain_text("🧺 持ってきました")
+        home = signs()
+        assert len(home) == 9 and home["物体 1"]["position"][2] == pytest.approx(.38)   # on the low table
+        expect(ahead).to_have_text("👉 🍳 料理をする")
+        bench.click()
+        expect(status).to_contain_text("前に離れた時のまま")
+        assert workspace_record(page)["objects"] == own["objects"]
+        page.locator("#model-furnish").click()
+        assert signs() == home
+        ahead.click()
+        expect(status).to_contain_text("🍳 👉 の順に料理します")
+        for words in ("油を多めに", "卵を溶いて", "卵を入れて", "ご飯を入れて", *["フライパンを振って"] * 3, "塩をふって", "強火にして"):
+            say(words)
+        expect(page.locator("#model-cook")).to_contain_text("🍚 チャーハンのできあがり", timeout=30000)
+        expect(ahead).to_have_text("👉 🍽️ 皿に盛る")
+        # 🍳 tipped out over the plate, the pan is empty and back on the stove
+        stove, plate = named("フライパン")["pose"], place("お皿")
+        carry(.5, (.05, .1), (.03, -.1), (.01, -.3), plate[:2])
+        meal = named("お皿")
+        assert (meal["meal"], meal["left"]) == ("🍚 チャーハン", 3) and named("フライパン")["pose"] == stove and "oil" not in named("フライパン")
+        assert named("ご飯")["heat"] == 0 and math.dist(place("ご飯"), (.3, -.28, 0)) < .05
+        expect(page.locator("#model-cook")).to_have_text("🍳 フライパンは空です。")
+        cam.hold(400)
+        _model_history(page, "undo")
+        assert "meal" not in named("お皿") and named("ご飯")["toss"] >= 3
+        _model_history(page, "redo")
+        expect(ahead).to_have_text("👉 🧺 食卓へ運ぶ")
+        ahead.click()
+        expect(status).to_contain_text("🧺 持ってきました")
+        assert place("お皿")[2] == pytest.approx(.38) and {name: pose for name, pose in signs().items() if name != "🍽️ お皿"} == home
+        page.wait_for_function("document.querySelector('#model-view').data.some(d => d.name === '🍽️')")
+        # 🪑 over the sofa's back nothing holds it, on the desk it stands, and the desk takes it along
+        was = place("お皿")
+        carry(2.8, was[:2], (was[0], -1.8), (-.2, -2.3))
+        expect(status).to_contain_text("そこには乗りません")
+        assert place("お皿") == was
+        desk = place("机")
+        carry(2.8, was[:2], (.2, .5), (.9, 2), (desk[0] - .35, desk[1]))
+        expect(status).to_contain_text("🪑 上に置きました")
+        up = place("お皿")
+        assert up[2] == pytest.approx(.72) and up[0] == pytest.approx(desk[0] - .35, abs=.1)
+        say("机を左に0.5")
+        assert place("お皿")[0] == pytest.approx(up[0] - .5, abs=.002) and place("お皿")[2] == up[2]
+        # 😋 a touch is a bite
+        carry(2.8, place("お皿")[:2], tap=True)
+        assert named("お皿")["left"] == 2
+        ahead.click()
+        say("料理を食べる")
+        expect(status).to_contain_text("ごちそうさまでした")
+        assert "meal" not in named("お皿")
+        expect(ahead).to_have_text("👉 🥊 腹ごなしに打つ")
+        ahead.click()
+        expect(page.locator("#model-gym")).to_be_visible()
+        page.locator("#model-punch").click()
+        ahead.click()
+        expect(status).to_contain_text("前に離れた時のまま")
+        expect(ahead).to_have_text("👉 🧽 お皿を台所へ")
+        kept = workspace_record(page)
+        page.reload()
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        assert workspace_record(page) == kept
+        # 🧺 what is selected goes through any door, when it is small enough
+        ahead.click()
+        assert "meal" not in named("お皿") and len(signs()) == 12
+        page.locator("#model-along").click()
+        page.locator("#model-furnish").click()
+        expect(page.locator("#model-along")).to_have_attribute("aria-pressed", "false")
+        assert "🍽️ お皿" in signs()
+        _model_history(page, "undo")
+        assert len(signs()) == 12 and page.locator("#model-kitchen").is_visible()
+        page.locator("#model-kitchen-set").click()   # the place that is shown is furnished anew
+        expect(status).to_contain_text("🍳 👉 の順に料理します")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
+        name = f"model-places-{width}"
         gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
         assert not errors, errors
 
@@ -4730,11 +4865,11 @@ ROOM_JS = """({viewer}) => {
     window.opened = [];
     document.addEventListener("click", event => {
         const link = event.target.closest?.('a[rel="ar"]');
-        if (!link || !viewer) return;
+        if (!link || !viewer || event.defaultPrevented) return;
         event.preventDefault();
         opened.push(fetch(link.href).then(async got => ({type: got.headers.get("content-type"), name: link.download, only: link.children.length === 1 && link.firstElementChild.tagName === "IMG" && link.childNodes.length === 1,
             bytes: Array.from(new Uint8Array(await got.arrayBuffer()))})));
-    }, true);
+    });
     document.addEventListener("ui-toon", event => {   // the exporter itself answers, outside the page: no Python room has to start here
         if (event.detail.op !== "mesh-export") return;
         event.preventDefault(); event.stopImmediatePropagation();
@@ -4789,7 +4924,7 @@ def test_model_studio_primary_work_area_and_shared_panels(molecule_chromium, wid
         assert root.locator('[data-ui-design-region="source"].ui-panel').count() == 1
         assert root.locator("#model-workspace-box .ui-model-ws-actions .ui-button:visible").evaluate_all(
             "es=>es.every(el=>el.getBoundingClientRect().height>=44)")
-        expect(root.locator("#model-air small").first).to_contain_text("表示・保存・送信しません")
+        expect(root.locator("#model-air small").first).to_contain_text("保存・送信しません")
         expect(root.locator("#model-air-press")).to_have_attribute("aria-pressed", "false")
         assert not any("hand-landmarker" in url for url in requests)
         # The shared workshop contents menu, not a second navigation widget.
@@ -4836,6 +4971,12 @@ def test_model_studio_places_the_floor_in_the_room(molecule_chromium, width, vie
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         expect(press).to_have_text("🕶️ 部屋に置く" if viewer else "💾 部屋に置くファイル（USDZ）")
         expect(link).to_be_hidden()
+        mask=page.locator("#model-room-mask")
+        if viewer:
+            expect(mask).to_have_attribute("aria-pressed", "true")
+            press.click();expect(status).to_contain_text("仮想表示")
+            assert not asked and page.evaluate("opened.length===0")
+        else:expect(mask).to_be_hidden()
 
         def tell(text):
             page.locator("#model-cmd").fill(text)
@@ -4845,12 +4986,17 @@ def test_model_studio_places_the_floor_in_the_room(molecule_chromium, width, vie
             """The package that left, and the box of each object in it, in metres."""
             if viewer:
                 before = page.evaluate("opened.length")
+                expect(mask).to_have_attribute("aria-pressed", "true")
+                mask.click();expect(mask).to_have_attribute("aria-pressed", "false")
                 press.click()
                 page.wait_for_function("count => opened.length > count", arg=before)
                 got = page.evaluate("opened.at(-1)")
                 assert (got["type"], got["name"], got["only"]) == ("model/vnd.usdz+zip", "workspace.usdz", True)
                 expect(status).to_contain_text("✅ できました。")
                 expect(link).to_be_visible()
+                expect(mask).to_have_attribute("aria-pressed", "true")
+                link.click();assert page.evaluate("opened.length") == before + 1
+                expect(status).to_contain_text("仮想表示")
                 raw = bytes(got["bytes"])
             else:
                 with page.expect_download() as saved:
@@ -4896,7 +5042,7 @@ AR_JS = """() => {
     };
     const table = [0, .7, -.8], flat = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...table, 1]), fingers = {};
     const at = matrix => ({transform: {matrix}}), near = .1, far = 1000, f = 1 / Math.tan(.5);
-    window.ar = {asked: [], cameras: 0, eye: look([0, 1.4, 0], table), table, session: null,
+    window.ar = {asked: [], cameras: 0, fail: false, delay: false, releaseRequest: null, eye: look([0, 1.4, 0], table), table, session: null,
         stand(from) { this.eye = look(from, table); },
         press(name, to) { const source = fingers[name] = {targetRayMode: "screen", handedness: "none", profiles: [], targetRaySpace: {matrix: null}}; this.point(name, to); this.tell("selectstart", source); },
         point(name, to) { fingers[name].targetRaySpace.matrix = look([...this.eye.slice(12, 15)], to); },
@@ -4907,13 +5053,15 @@ AR_JS = """() => {
         getPose: space => at(space.matrix), getHitTestResults: () => [{getPose: () => at(flat)}]};
     const begin = async (mode, options) => {
         ar.asked.push([mode, options.optionalFeatures, Object.keys(options).sort()]);
+        if(ar.fail)throw Error("synthetic AR refusal");
+        if(ar.delay)await new Promise(resolve=>ar.releaseRequest=resolve);
         const box = options.domOverlay.root;
         box.style.cssText = "position:fixed;inset:0;z-index:2147483647;pointer-events:none"; for (const part of box.children) part.style.pointerEvents = "auto";
         new MutationObserver(() => { for (const part of box.children) part.style.pointerEvents = "auto"; }).observe(box, {childList: true});
         return ar.session = Object.assign(new EventTarget(), {enabledFeatures: options.optionalFeatures, environmentBlendMode: "alpha-blend", visibilityState: "visible", renderState: {}, inputSources: [],
             updateRenderState(state) { Object.assign(this.renderState, state); }, requestReferenceSpace: async kind => ({kind}), requestHitTestSource: async () => ({}),
             requestAnimationFrame: run => requestAnimationFrame(time => run(time, frame)), cancelAnimationFrame: id => cancelAnimationFrame(id),
-            async end() { box.style.cssText = ""; document.querySelector("#ar-canvas")?.remove(); this.dispatchEvent(new Event("end")); }});
+            async end() { this.ended=true; box.style.cssText = ""; document.querySelector("#ar-canvas")?.remove(); this.dispatchEvent(new Event("end")); }});
     };
     Object.defineProperty(navigator, "xr", {configurable: true, value: {isSessionSupported: async mode => mode === "immersive-ar", requestSession: begin}});
     window.XRWebGLBinding = undefined;
@@ -4947,6 +5095,13 @@ def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
         expect(page.locator("#model-room-note")).to_contain_text("そのままつかんで動かします")
         shape = page.locator("#model-source").input_value()
         assert not modules
+        mask=page.locator("#model-room-mask")
+        expect(mask).to_have_attribute("aria-pressed", "true")
+        press.click();expect(status).to_contain_text("仮想表示")
+        assert page.evaluate("ar.asked.length===0 && ar.cameras===0") and not modules
+        mask.evaluate("e=>e.click()");expect(mask).to_have_attribute("aria-pressed", "true")
+        mask.click();expect(mask).to_have_attribute("aria-pressed", "false")
+        press.evaluate("e=>e.click()");assert page.evaluate("ar.asked.length===0")
         cam = gif_recorder.GifCamera(page)
 
         def pose(n=0):
@@ -4972,6 +5127,13 @@ def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
         assert len(modules) == 1
         assert page.evaluate("ar.asked") == [["immersive-ar", ["hit-test", "dom-overlay"], ["domOverlay", "optionalFeatures"]]]   # no camera-access, nothing else
         expect(over.locator("#model-status")).to_be_visible()
+        expect(over.locator("#model-room-mask")).to_have_accessible_name("マスクOFF（端末ARの周囲表示を許可）")
+        expect(over.locator("#model-room-mask")).to_have_text("マスクOFF")
+        assert page.evaluate("""() => {
+          const ids=["model-room-again","model-room-leave","model-room-mask"], items=ids.map(id=>document.getElementById(id));
+          const row=items[0].parentElement, r=row.getBoundingClientRect();
+          return items.every(item=>{const b=item.getBoundingClientRect();return item.parentElement===row && b.left>=r.left && b.right<=r.right && b.height>=44;});
+        }""")
         expect(over.locator("#model-voice")).to_be_attached()
         expect(over.locator("#model-undo")).to_be_visible()
         expect(over.locator("#model-redo")).to_be_visible()
@@ -4988,9 +5150,17 @@ def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
 
         def left_behind():
             """The picture where only the solid's first place is: its left part, seen from where the viewer stands."""
-            ahead, over_by = [-.12, -.64, -.68], math.hypot(.7, .8)   # from the eye at 1.4 m, which looks at the table
-            deep, up = (.64 * .7 + .68 * .8) / over_by, (-.64 * .8 + .68 * .7) / over_by
+            # Sample the upper-left visible part of the original pyramid, not
+            # the lower part obscured by the bottom room controls on a phone.
+            ahead, over_by = [-.12, -.54, -.68], math.hypot(.7, .8)   # from the eye at 1.4 m, which looks at the table
+            deep, up = (-ahead[1] * .7 - ahead[2] * .8) / over_by, (ahead[1] * .8 - ahead[2] * .7) / over_by
             x, y = width / 2 + ahead[0] / deep * 422 / math.tan(.5), 422 - up / deep * 422 / math.tan(.5)
+            # Test the actual visible Three.js projection, not a changing
+            # opaque DOM overlay message covering the known pixel.
+            assert page.evaluate("""([x,y]) => {
+              const over=document.querySelector("#model-room-over");
+              return [-4,0,4].every(dx=>[-4,0,4].every(dy=>!over.contains(document.elementFromPoint(x+dx,y+dy))));
+            }""", [x, y]), "the projected object sample is occluded by AR controls"
             return page.screenshot(clip=dict(x=x - 4, y=y - 4, width=8, height=8))
 
         slide("one", body, [.2, .76, -.78])
@@ -5047,6 +5217,26 @@ def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
         assert pose()["position"] == pytest.approx([moved["position"][0] + 1, moved["position"][1] + 1, 0], abs=.002)
         cam.hold(300)
 
+        # 🚪 another place on the same spot of the table, as wide as the first, and its things are held there; then back to the bench
+        solid = workspace_record(page)["objects"]
+        over.locator("#model-furnish").click()
+        expect(status).to_contain_text("🏠 家具を並べました")
+        frames()
+        home = workspace_record(page)["objects"]
+        assert len(home) == 8
+        page.evaluate("ar.stand([0, 1.4, 0])")
+        frames()
+        sofa = next(n for n, row in enumerate(home) if "ソファ" in row["label"])
+        metres = .4 / 5.47   # the furniture reaches from wall to wall
+        x, y, _ = home[sofa]["pose"]["position"]
+        slide("one", [x * metres, .76 + .2 * metres, -.68 - y * metres], [x * metres + .1, .76 + .2 * metres, -.68 - y * metres])
+        release("one")
+        assert pose(sofa)["position"][0] > x + .5
+        over.locator("#model-bench").click()
+        frames()
+        assert workspace_record(page)["objects"] == solid
+        cam.hold(300)
+
         kept = workspace_record(page)
         over.locator("#model-room-leave").click()
         expect(status).to_have_text("✅ 部屋から戻りました。動かした結果はそのままです。")
@@ -5054,10 +5244,33 @@ def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
         assert page.locator("#model-view + #model-status, #model-voice, #model-workspace-box #model-actions").count() == 3   # all back in their places
         assert workspace_record(page) == kept and page.locator("#model-source").input_value() == shape
         page.wait_for_function("x => Math.abs(document.querySelector('#model-view').data[0].x[4] - x) < .01", arg=kept["objects"][0]["pose"]["position"][0])   # the page draws it where it was left
+        expect(mask).to_have_attribute("aria-pressed", "true")
+        mask.click()
         press.click()   # and once more: nothing was used up
         expect(status).to_contain_text("📍 端末をゆっくり動かし", timeout=30000)
-        over.locator("#model-room-leave").click()
+        mask.click()  # mask ON ends the OS session instead of pretending to obscure it
         expect(over).to_be_hidden()
+        expect(mask).to_have_attribute("aria-pressed", "true")
+        # A rejected OS request returns to the default virtual state.
+        page.evaluate("ar.fail=true")
+        mask.click();press.click()
+        expect(mask).to_have_attribute("aria-pressed", "true")
+        expect(over).to_be_hidden()
+        page.evaluate("ar.fail=false;ar.delay=true;window.beforeDelayed=ar.session")
+        mask.click();press.click()
+        page.wait_for_function("typeof ar.releaseRequest==='function'")
+        mask.click();expect(mask).to_have_attribute("aria-pressed", "true")
+        page.evaluate("ar.releaseRequest();ar.delay=false")
+        page.wait_for_function("ar.session!==beforeDelayed && ar.session?.ended===true")
+        expect(over).to_be_hidden()
+        # Route departure ends a currently authorized session and preserves the workspace.
+        mask.click();press.click();expect(over).to_be_visible(timeout=30000)
+        page.evaluate("location.hash='home'")
+        page.wait_for_function("ar.session?.ended===true && uiViews.current==='home'")
+        page.evaluate("location.hash='model-studio'")
+        page.wait_for_function("uiViews.current==='model-studio'")
+        expect(mask).to_have_attribute("aria-pressed", "true")
+        assert workspace_record(page)==kept
         assert page.evaluate("ar.cameras") == 0 and not errors, errors
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
@@ -5080,11 +5293,11 @@ AIR_JS = """() => {
 }"""
 # The detector's own shape, with the hands the test holds up (one is the left): their 21 points, mirrored as a camera that faces the person sees them.
 FINDER_JS = """export const HandLandmarker = {async createFromOptions(files, options) {
-    const here = window.finder = {files, options, times: [], closed: 0};
+    const here = window.finder = {files, options, times: [], closed: 0, detached: true};
     (window.finders ??= []).push(here);
     if(window.deferHandDetector)await new Promise(resolve=>window.finishHandDetector=resolve);
     return {close(){here.closed++;},detectForVideo(picture, at) {
-    here.times.push(at);
+    here.times.push(at); here.detached &&= picture.hidden && !picture.isConnected;
     const hands = [window.palm ?? []].flat();
     return {handedness: hands.map(({side = "Left"}) => [{categoryName: side, score: .97}]), landmarks: hands.map(({x, y, shut, sign}) => {
         const put = (dx, dy) => ({x: 1 - x + dx * .075, y: y + dy * .1, z: 0}), points = Array.from({length: 21}, () => put(0, .8));
@@ -5093,6 +5306,33 @@ FINDER_JS = """export const HandLandmarker = {async createFromOptions(files, opt
         return points;
     })};
 }}; }};"""
+def _assert_mask_default(page, prefix, *, live=False):
+    mask = page.locator(f"#{prefix}-air-mask")
+    expect(mask).to_have_attribute("aria-pressed", "true")
+    expect(mask).to_be_enabled() if live else expect(mask).to_be_disabled()
+    expect(page.locator(f"#{prefix}-air-preview")).to_be_hidden()
+    expect(page.locator(f"#{prefix}-air-preview video")).to_have_count(0)
+
+
+def _reveal_hand_preview(page, prefix):
+    _assert_mask_default(page, prefix, live=True)
+    mask = page.locator(f"#{prefix}-air-mask")
+    requests = page.evaluate("air.asked.length")
+    # Native click only. An untrusted script must not reveal a camera frame.
+    mask.evaluate("e=>e.click()")
+    _assert_mask_default(page, prefix, live=True)
+    mask.click()
+    expect(mask).to_have_attribute("aria-pressed", "false")
+    picture = page.locator(f"#{prefix}-air-preview video")
+    expect(picture).to_be_visible()
+    assert picture.evaluate("e=>e.srcObject.getVideoTracks()[0]===air.tracks.at(-1)")
+    page.evaluate("window.maskedCameraPreview=document.querySelector('[id$=air-preview] video')")
+    assert page.evaluate("air.asked.length") == requests
+    before=page.evaluate("finder.times.length")
+    page.wait_for_function("n=>finder.times.length>n",arg=before)
+    assert page.evaluate("finder.detached")
+
+
 # 👻 How many faint solids the 3D view draws, and where the middle of the faint one is.
 WAS_JS = "el => el.data.filter(d => d.type === 'mesh3d' && d.opacity < 1).map(d => [d.x, d.y, d.z].map(a => a.reduce((x, y) => x + y) / a.length))"
 
@@ -5119,7 +5359,7 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         status, view, press, dot, out = (page.locator("#model-" + name) for name in ("status", "view", "air-press", "air-dot", "air-out"))
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         expect(press).to_have_text("✋ 手をかざして動かす")
-        expect(page.locator("#model-air > small")).to_contain_text("表示・保存・送信しません")
+        expect(page.locator("#model-air > small")).to_contain_text("保存・送信しません")
         assert not asked and page.evaluate("air.asked.length") == 0
         press.click()
         expect(press).to_have_text("🔴 手を見ています（押すと止まる）", timeout=30000)
@@ -5334,6 +5574,7 @@ def test_model_studio_explicit_camera_side_never_falls_back(molecule_chromium, w
         page.goto(f"{origin}/tools/#model-studio")
         expect(page.locator("#model-status")).to_have_text("✅ 描画しました。",timeout=30000)
         press,side,dot,out,view=(page.locator("#model-"+key) for key in ("air-press","air-side","air-dot","air-out","view"))
+        _assert_mask_default(page, "model")
         page.locator("#model-air-tune summary").click()
         side.select_option("environment")
         page.locator("#model-air-reach").evaluate("el=>{el.value=1;el.dispatchEvent(new Event('input',{bubbles:true}));}")
@@ -5366,7 +5607,10 @@ def test_model_studio_explicit_camera_side_never_falls_back(molecule_chromium, w
         expect(dot).to_be_visible(timeout=30000)
         page.wait_for_function("firstMark!==null")
         assert page.evaluate("firstMark")==pytest.approx(.475,abs=.006)
+        _reveal_hand_preview(page, "model")
         side.select_option("environment")
+        _assert_mask_default(page, "model")
+        assert page.evaluate("maskedCameraPreview.srcObject===null&&!maskedCameraPreview.isConnected")
         expect(press).to_have_attribute("aria-pressed","false")
         assert page.evaluate("air.tracks.every(t=>t.readyState==='ended')")
         page.evaluate("firstMark=null;palm=[{x:.50,y:.5,shut:false,side:'Left'}]")
@@ -5375,8 +5619,10 @@ def test_model_studio_explicit_camera_side_never_falls_back(molecule_chromium, w
         page.wait_for_function("firstMark!==null")
         assert page.evaluate("firstMark")==pytest.approx(.50,abs=.006)
         assert page.evaluate("air.asked.at(-1).video.facingMode")=={"exact":"environment"}
+        _reveal_hand_preview(page, "model")
         page.evaluate("location.hash='home'")
         page.wait_for_function("air.tracks.every(t=>t.readyState==='ended')&&finders.every(f=>f.closed===1)")
+        assert page.evaluate("maskedCameraPreview.srcObject===null&&!maskedCameraPreview.isConnected")
         assert not errors,errors
 
 
@@ -7334,6 +7580,7 @@ def test_molecule_camera_turns_view_without_changing_model(molecule_chromium, wi
         page.goto(f"{origin}/tools/#molecule")
         press, view = page.locator("#molecule-air-press"), page.locator("#molecule-view")
         expect(press).to_be_disabled()
+        _assert_mask_default(page, "molecule")
         assert not page.evaluate("air.asked.length") and not any("hand-landmarker" in url for url in requested)
         xyz = b"3\nSynthetic asymmetric molecule\nC 0 0 0\nN 1.25 0 0\nO 0 1.32 0\n"
         page.locator("#molecule-file").set_input_files({"name":"sample.xyz","mimeType":"chemical/x-xyz","buffer":xyz})
@@ -7363,6 +7610,10 @@ def test_molecule_camera_turns_view_without_changing_model(molecule_chromium, wi
         expect(page.locator("#molecule-air-out")).to_contain_text("つま")
         assert page.evaluate("finders.length===2 && finder.options.numHands===2 && air.asked.length===1")
         assert page.evaluate("document.querySelectorAll('video').length===0")
+        _reveal_hand_preview(page, "molecule")
+        page.locator("#molecule-air-mask").click()
+        _assert_mask_default(page, "molecule", live=True)
+        assert page.evaluate("maskedCameraPreview.srcObject===null&&!maskedCameraPreview.isConnected&&air.tracks.at(-1).readyState==='live'")
         assert all(url.startswith(origin) for url in page.evaluate("[...Object.values(finder.files),finder.options.baseOptions.modelAssetPath]"))
         def hands(*values):
             items=[dict(x=x,y=y,shut=shut,side=side) for x,y,shut,side in values]
@@ -7408,8 +7659,10 @@ def test_molecule_camera_turns_view_without_changing_model(molecule_chromium, wi
         assert snapshot()!=committed and model()==atoms
         press.click();expect(page.locator("#molecule-air-out")).to_contain_text("つま")
         assert all(url.startswith(origin) or url.startswith("data:") or url.startswith("blob:") for url in requested)
+        _reveal_hand_preview(page, "molecule")
         page.evaluate("location.hash='#home'")
         page.wait_for_function("finders[2].closed===1 && air.tracks.every(t=>t.readyState==='ended')")
+        assert page.evaluate("maskedCameraPreview.srcObject===null&&!maskedCameraPreview.isConnected")
         assert not errors,errors
 
 
@@ -13082,3 +13335,529 @@ def test_rich_markdown_live_esm_plain_reopen_does_not_wait_for_conversion(staged
         page.evaluate("window.releasePlainRead()")
         page.wait_for_function("window.routeStatus.textContent.includes('原稿の表示が変更されたため')")
         assert page.evaluate("window.routeBox.value") == "# Newer author edit\n"
+
+
+def _audit_figure_spec(kind, obj):
+    """Reuse the canonical figure envelope for boundary cases."""
+    import ascii_artist as aa
+    return {'schema': aa.FIGURE_SCHEMA, 'kind': kind, 'data': obj}
+
+def _figure_case(rich, name, kind, data, edit, selector, labels):
+    import ascii_artist as aa
+    from copy import deepcopy
+    edited = deepcopy(data)
+    edit(edited)
+    for d in [data, edited]:
+        aa.validate_figure(_audit_figure_spec(kind, d))
+    return (name, rich.toon_fence(kind, data), rich.toon_fence(kind, edited), selector, labels)
+
+def _reviewed_six_figure_cases(rich):
+    """Representative current catalogue originals plus canonical figure boundaries, not fixture copies."""
+    import ascii_artist as aa
+    from copy import deepcopy
+    case = lambda *args: _figure_case(rich, *args)
+
+    def existing(kind, title):
+        return deepcopy(next((v for v in rich.toon_values(SITE_READ('docs/site.md#examples'), kind) if v.get('title') == title)))
+    cases = []
+    ui = aa.figure_template('ui-mock')['data']
+    ui['title'] = '独立UI'
+    ui['parts'] = [{'kind': 'text', 'text': '独立文字'}]
+    bits = aa.figure_template('bits')['data']
+    bits['title'] = '独立bits'
+    bits['rows'][0]['label'] = '独立ビット行'
+    bits['rows'][0]['cells'] = [{'text': '１', 'tone': 'neutral'}, {'text': '０', 'tone': 'info'}]
+    cases.append(case('standalone-ui', 'ui-mock', ui, lambda d: d['parts'][0].update(text='独立編集🙂'), '.aa-mock', ['独立編集🙂']))
+    cases.append(case('standalone-bits', 'bits', bits, lambda d: d['rows'][0]['cells'][1].update(text='２'), '.aa-bits', ['独立ビット行', '１', '２']))
+    nested = {'title': '複合カード', 'columns': 3, 'narrow': {'columns': 2}, 'cards': [{'id': 'first', 'label': '第一カード', 'row_span': 2, 'body': {'checklist': {'sections': [{'heading': '第一チェック', 'items': [{'label': '済み', 'state': 'done'}]}]}}}, {'id': 'second', 'label': '第二カード', 'col_span': 2, 'body': {'ui-mock': {'chrome': 'plain', 'parts': [{'kind': 'chip', 'text': '内側ON'}]}}}, {'id': 'third', 'label': '第三カード', 'col_span': 2, 'body': {'bits': {'columns': 2, 'rows': [{'label': '内側bit行', 'cells': [{'text': '１'}, {'text': '０'}]}]}}}]}
+
+    def nestedit(d):
+        d['cards'][1]['body']['ui-mock']['parts'][0]['text'] = '内側編集✨'
+        d['cards'][2]['body']['bits']['rows'][0]['cells'][1]['text'] = '９'
+    cases.append(case('nested-bento', 'bento', nested, nestedit, '.aa-bento', ['第一カード', '第一チェック', '第二カード', '内側編集✨', '第三カード', '内側bit行', '９']))
+    second = {'title': '狭いカード', 'columns': 2, 'narrow': {'columns': 1}, 'cards': [{'id': 'one', 'label': '異なる配置', 'body': {'bits': {'rows': [{'cells': [{'text': '比較値'}]}]}}}]}
+    frames = {'title': '静止フレーム', 'numbered': True, 'frames': [{'label': '静止前', 'bento': nested}, {'label': '静止後', 'bento': second}]}
+    cases.append(case('static-frames', 'frames', frames, lambda d: d['frames'][1].update(label='静止後編集'), '.aa-frames', ['静止前', '静止後編集']))
+    guide = deepcopy(frames)
+    guide['title'] = '切替案内'
+    guide['guide'] = True
+    guide['frames'][0]['label'] = '案内前'
+    guide['frames'][1]['label'] = '案内後'
+    cases.append(case('guide-frames', 'frames', guide, lambda d: d['frames'][1].update(label='案内後編集'), '.aa-frames', ['案内前', '案内後編集']))
+    t = aa.figure_template('diagram-diff')['data']
+    before = t['before']
+    after = t['after']
+    both = deepcopy(after)
+    both['title'] = '同一図'
+
+    def dd(name, b, a, expected):
+        d = {'title': name, 'before_label': '比較前', 'after_label': '比較後', 'before': deepcopy(b), 'after': deepcopy(a)}
+        r = aa.compare_diagram_figures(_audit_figure_spec('diagram', d['before']), _audit_figure_spec('diagram', d['after']))
+        assert r['changes'] == expected, (name, r['changes'], expected)
+        cap = r['figure']['data']['caption']
+        return case(name, 'diagram-diff', d, lambda d: d.update(title=name + '編集'), '.ascii-artist-card-diagram', ['比較前', '比較後', cap])
+
+    def changes(b, a):
+        return aa.compare_diagram_figures(_audit_figure_spec('diagram', b), _audit_figure_spec('diagram', a))['changes']
+    adds = changes(before, after)
+    assert adds['nodes']['added'] == ['b'] and len(adds['edges']['added']) == 1
+    cases.append(dd('diff-add', before, after, adds))
+    rem = changes(after, before)
+    assert rem['nodes']['removed'] == ['b'] and len(rem['edges']['removed']) == 1
+    cases.append(dd('diff-remove', after, before, rem))
+    e = deepcopy(both)
+    e['edges'][0]['label'] = '辺の変更'
+    ec = changes(both, e)
+    assert ec['nodes']['unchanged'] == ['a', 'b'] and (ec['edges']['added'] or ec['edges']['changed'])
+    cases.append(dd('diff-edge', both, e, ec))
+    m = deepcopy(both)
+    m['rows'] = [['a', 'b']]
+    mc = changes(both, m)
+    assert mc['layout_changed'] and mc['nodes']['unchanged'] == ['a', 'b']
+    cases.append(dd('diff-layout', both, m, mc))
+    same = changes(both, both)
+    assert not same['layout_changed'] and same['nodes']['unchanged'] == ['a', 'b'] and (len(same['edges']['unchanged']) == 1)
+    cases.append(dd('diff-same', both, both, same))
+    chat = existing('chat-scene', '道案内')
+
+    def chat_edit(d):
+        d['speaker'] = 'staff'
+        d['messages'][0].update(who='staff', text='長い会話を編集しました🙂確認の順番は変えません。', side='right')
+        d['messages'][1].update(side='left')
+    cases.append(case('chat-scene', 'chat-scene', chat, chat_edit, '.aa-chat', ['案内係', '駅員', '長い会話を編集しました🙂確認の順番は変えません。', '改札は中央コンコースの先です。']))
+    seq = aa.figure_template('sequence')['data']
+    seq['title'] = '四者通信の順序'
+    seq['actors'] = [{'id': 'a', 'label': '端末甲'}, {'id': 'b', 'label': '端末乙'}, {'id': 'c', 'label': '端末丙'}, {'id': 'd', 'label': '端末丁'}]
+    seq['messages'] = [{'from': 'a', 'to': 'b', 'label': '長い日本語の確認を送る'}, {'from': 'a', 'to': 'c', 'label': '次の端末へ送る'}, {'from': 'a', 'to': 'd', 'label': '届かない通知', 'lost': True}, {'from': 'b', 'to': 'a', 'label': '応答する', 'reply': True}]
+    cases.append(case('arp-sequence', 'sequence', seq, lambda d: d['messages'][3].update(label='編集された応答を返します'), '.aa-seq', ['端末甲', '端末乙', '端末丙', '端末丁', '長い日本語の確認を送る', '編集された応答を返します']))
+    seq2 = aa.figure_template('sequence')['data']
+    seq2['title'] = '最小通信'
+    cases.append(case('minimal-sequence', 'sequence', seq2, lambda d: d['messages'][1].update(label='応答編集', lost=True), '.aa-seq', ['Request', '応答編集']))
+    flow = existing('flow', '記事を公開するまで')
+    cases.append(case('flow-canonical', 'flow', flow, lambda d: (d.update(connector='both'), d['steps'][-1].update(title='正式公開編集')), '.ui-flow', ['原稿', '画像', '下書き', 'レビュー', '正式公開編集']))
+    flow2 = aa.figure_template('flow')['data']
+    cases.append(case('flow-minimal', 'flow', flow2, lambda d: d['steps'][0].update(title='最小手順編集'), '.ui-flow', ['Input', '最小手順編集']))
+    return cases
+
+"""Seven scoped browser audits; authored TOON uses the existing figure renderer and codec."""
+from copy import deepcopy
+
+
+def seven_cases(rich):
+    import ascii_artist as aa
+    def case(name, kind, data, mutate, selector, order):
+        edited = deepcopy(data)
+        mutate(edited)
+        # Both variants go through the same canonical owner before being given
+        # to the actual editor; the editor itself still must render, save and reopen.
+        for value in (data, edited):
+            aa.validate_figure({'schema':aa.FIGURE_SCHEMA,'kind':kind,'data':value})
+        return name, rich.toon_fence(kind,data),rich.toon_fence(kind,edited),selector,order
+
+    axis=aa.figure_template('axis')['data']
+    axis.update(title='数値軸監査',min=-10,max=40,ticks=5,direction='rtl',
+                rows=[{'label':'許容範囲の長い日本語👩‍💻','segments':[{'from':-10,'to':40,'closed_end':False}],
+                       'markers':[{'value':20,'label':'目標','symbol':'diamond','tone':'warning'}]},
+                      {'label':'境界値','markers':[{'value':-10,'label':'下限'},{'value':40,'label':'上限'}]}])
+    def axis_edit(d):
+        d['title']='数値軸編集';d['rows'][0]['markers'][0].update(value=25,label='変更目標')
+    yield case('axis-rtl','axis',axis,axis_edit,'figure.ascii-artist-axis',('数値軸編集','許容範囲の長い日本語👩‍💻','境界値'))
+    axis_ltr=deepcopy(axis);axis_ltr.update(title='左から右の数値軸',direction='ltr')
+    yield case('axis-ltr','axis',axis_ltr,lambda d:d['rows'][1]['markers'][0].update(label='下限編集'), 'figure.ascii-artist-axis',('左から右の数値軸','許容範囲の長い日本語👩‍💻','境界値'))
+
+    compare=dict(title='比較監査',caption='左右の対応',sides=[{'label':'比較左','tone':'danger','body':{'text':'左の本文'}},
+        {'label':'比較右','tone':'success','body':{'icon-array':{'icon':'👩‍💻','total':5,'lit':3,'label':'右の数量'}}}])
+    def compare_edit(d):
+        d['sides'][0]['body']['text']='左の本文編集';d['sides'][1]['body']['icon-array']['lit']=4
+    yield case('compare','compare',compare,compare_edit,'figure.aa-compare',('比較監査','比較左','左の本文編集','比較右','右の数量'))
+
+    algorithm=dict(title='疑似コード監査',input='入力甲',output='出力乙',lines=[{'text':'先頭行'},{'text':'長い日本語の処理内容を確認してから次の処理へ進む👩‍💻','indent':4},{'text':'最後行','mark':'hot'}])
+    def algo_edit(d):
+        d['lines'][1].update(text='変更された深い行',mark='hot');d['lines'][2]['mark']=''
+    yield case('algorithm','algorithm',algorithm,algo_edit,'figure.aa-algo',('疑似コード監査','入力甲','出力乙','先頭行','変更された深い行','最後行'))
+
+    for idx,glyph in enumerate(('👩‍💻','✈️','🇯🇵'),1):
+        value=dict(title=f'数量監査{idx}',icon=glyph,total=5,lit=3,label=f'数量表示{idx}')
+        yield case(f'icon-array-{idx}','icon-array',value,lambda d:d.update(lit=4), 'figure.aa-icons',(f'数量監査{idx}',f'数量表示{idx}'))
+    frames=dict(title='数量フレーム監査',numbered=True,frames=[{'label':'途中','icon-array':{'icon':'👩‍💻','total':5,'lit':2,'label':'途中数量'}},
+        {'label':'完成','icon-array':{'icon':'👩‍💻','total':5,'lit':5,'label':'完成数量'}}])
+    yield case('icons-in-frames','frames',frames,lambda d:d['frames'][0]['icon-array'].update(lit=3),'figure.aa-frames',('数量フレーム監査','途中','途中数量','完成','完成数量'))
+
+    board=dict(title='カード監査',numbered=True,groups=[{'label':'第一組','ids':['c']},{'label':'第二組','ids':['b','a']}],
+        cards=[{'id':'a','title':'カード甲','lines':[{'text':'本文甲'}]},
+               {'id':'b','title':'カード乙','lines':[{'text':'本文乙'}]},
+               {'id':'c','title':'カード丙','lines':[{'text':'本文丙'}],'ui-mock':{'chrome':'window','parts':[{'kind':'text','text':'入れ子模型'}]}}])
+    def board_edit(d):d['groups'][1]['ids']=['a','b'];d['cards'][0]['lines'][0]['text']='本文甲編集'
+    yield case('card-board','card-board',board,board_edit,'figure.aa-board',('カード監査','第一組','カード丙','第二組','カード甲','本文甲編集','カード乙'))
+
+    for idx,relation in enumerate(('intersects','contains_all','equal','proper_subset'),1):
+        value=dict(title=f'集合監査{idx}',a='集合甲',b='集合乙',relation=relation)
+        yield case(f'set-relation-{relation}','set-relation',value,lambda d:d.update(a='集合甲編集'), 'figure.ascii-artist-set-relation',(f'集合監査{idx}','集合甲編集','集合乙'))
+
+    diagram=dict(title='図監査',layout='cards',nodes=[{'id':'a','label':'入口'}, {'id':'g','label':'グループ','rows':[['b','c']]},
+            {'id':'b','label':'分岐甲'}, {'id':'c','label':'分岐乙'}, {'id':'z','label':'終了'}],
+            rows=[['a'],['g'],['z']],edges=[{'source':'a','target':'g'}, {'source':'b','target':'z','label':'分岐辺'}])
+    def diagram_edit(d):d['nodes'][2]['label']='分岐甲編集';d['edges'][1]['source']='c'
+    yield case('diagram','diagram',diagram,diagram_edit,'figure.ascii-artist-card-diagram',('図監査','入口','グループ','分岐甲編集','分岐乙','終了'))
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+def test_rich_markdown_live_esm_reviewed_figure_roundtrip(staged_chromium, tmp_path):
+    """One actual room verifies the combined TOON figure audit without repeated cold boots."""
+    from scripts.cli_support import rich_markdown as rich
+    import ascii_artist as aa
+
+    cases = [*_reviewed_six_figure_cases(rich), *seven_cases(rich)]
+    assert len(cases) == 29 and len({case[0] for case in cases}) == len(cases)
+    # The provider refuses unknown fields, but the editor must preserve the source.
+    unknown = aa.figure_template("flow")["data"]
+    unknown.update(title="unsupported attribute audit", future=True)
+    invalid_nested = {"title": "不正入れ子監査", "sides": [
+        {"label": "甲", "body": {"algorithm": {"lines": [{"text": "x"}]}}}, {"label": "乙"}]}
+    negative = rich.toon_fence("flow", unknown) + "\n" + rich.toon_fence("compare", invalid_nested)
+    def manuscript(variant):
+        return ("# Figure audit\n\n" + "".join(f"## CASE {case[0]}\n\n{case[variant]}\n" for case in cases)
+                + "## CASE invalid\n\n" + negative + ("\n## EDIT COMPLETE\n" if variant == 2 else ""))
+    original, edited = manuscript(1), manuscript(2)
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width": 1280, "height": 848}, accept_downloads=True) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert page.goto(origin + "/tools/#better-than-word").ok
+        page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
+        page.locator("#rich-markdown-workspace > details > summary").click()
+        box, frame = page.locator("#rich-markdown-source"), page.frame_locator("#rich-markdown-live")
+
+        def figure(case):
+            name, _, _, selector, _ = case
+            following = frame.get_by_text("CASE " + name, exact=True).locator("xpath=following-sibling::*[1]")
+            return following if following.evaluate("(e,s)=>e.matches(s)", selector) else following.locator(selector).first
+
+        def check(variant, compare_order):
+            figures = {}
+            for case in cases:
+                name, _, _, _, labels = case
+                f = figure(case)
+                expect(f).to_have_count(1)
+                if compare_order:
+                    # Read DOM text order excluding style/script; guide panels that are
+                    # intentionally not currently selected still preserve authored order.
+                    spoken = f.evaluate("e=>{const c=e.cloneNode(true);c.querySelectorAll('style,script').forEach(n=>n.remove());return c.textContent}")
+                    pos = 0
+                    for label in labels:
+                        found = spoken.find(label, pos)
+                        assert found >= 0, (name, label)
+                        pos = found + len(label)
+                figures[name] = f.evaluate("e=>e.outerHTML")
+            expect(frame.locator(".rich-fence-error")).to_have_count(2)
+            expect(frame.locator("code.language-toon")).to_have_count(2)
+            expect(frame.locator("code.language-toon").nth(0)).to_contain_text("future: true")
+            expect(frame.locator("code.language-toon").nth(1)).to_contain_text("不正入れ子監査")
+            expect(box).to_have_value(variant)
+            return figures
+
+        box.fill(original)
+        expect(frame.get_by_text("CASE invalid", exact=True)).to_be_visible(timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        check(original, False)
+        box.fill(edited)
+        expect(frame.get_by_text("EDIT COMPLETE", exact=True)).to_be_visible(timeout=WARM_PYODIDE_TIMEOUT_MS)
+        before = check(edited, True)
+        save = page.locator('.ui-chrome [data-menu="save"]')
+        save.locator(":scope > summary").click()
+        with page.expect_download(timeout=60000) as downloaded:
+            save.locator('[data-chrome-action="toon"]:visible').click()
+        payload = Path(downloaded.value.path()).read_bytes()
+        assert downloaded.value.suggested_filename.endswith(".toon")
+        assert rich.import_site_toon(payload.decode("utf-8")) == edited
+        assert b"\x1b" not in payload
+        box.fill("# Other\n")
+        expect(frame.locator("h1")).to_have_text("Other")
+        opening = page.locator('.ui-chrome [data-menu="open"]')
+        if opening.get_attribute("open") is None:
+            opening.locator(":scope > summary").click()
+        # Use the visible native chooser and real disk file, not a synthetic buffer.
+        path = tmp_path / "roundtrip.toon"
+        path.write_bytes(payload)
+        target = opening.locator('input[accept^=".xml,"]')
+        label = target.locator("..")
+        expect(label).to_be_visible()
+        with page.expect_file_chooser() as chooser:
+            label.click()
+        assert chooser.value.element.evaluate("e=>e.isConnected&&!!e.closest('.ui-chrome [data-menu=open][open]')")
+        chooser.value.set_files(str(path))
+        expect(box).to_have_value(edited, timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        expect(frame.get_by_text("EDIT COMPLETE", exact=True)).to_be_visible(timeout=WARM_PYODIDE_TIMEOUT_MS)
+        assert check(edited, True) == before
+        by_name = {case[0]: figure(case) for case in cases}
+        cards = by_name["nested-bento"].locator("[data-bento-card]")
+        assert cards.evaluate_all("a=>a.map(e=>[e.dataset.bentoCard,e.style.getPropertyValue('--cs'),e.style.getPropertyValue('--rs')])") == [
+            ["first", "1", "2"], ["second", "2", "1"], ["third", "2", "1"]]
+        expect(by_name["nested-bento"].locator(".aa-bits-cell")).to_have_text(["１", "９"])
+        chat = by_name["chat-scene"]
+        expect(chat).to_have_attribute("data-chat-stage", "dim_others")
+        expect(chat.locator('[data-chat-cast="staff"]')).to_have_attribute("aria-current", "true")
+        expect(chat.locator('.aa-chat-msg').first).to_have_class(re.compile("aa-chat-right"))
+        messages = by_name["arp-sequence"].locator("[data-seq-message]")
+        assert messages.evaluate_all("a=>a.map(e=>e.dataset.seqMessage)") == ["1", "2", "3", "4"]
+        expect(messages.nth(2)).to_have_class(re.compile("aa-seq-lost"))
+        expect(messages.nth(3)).to_have_class(re.compile("aa-seq-reply"))
+        expect(by_name["flow-canonical"]).to_have_attribute("data-flow-connector", "both")
+        for value, glyph in enumerate(("👩‍💻", "✈️", "🇯🇵"), 1):
+            icons = by_name[f"icon-array-{value}"]
+            expect(icons.locator(".aa-icons-grid span")).to_have_count(5)
+            expect(icons.locator("[data-icons-off]")).to_have_count(1)
+            assert icons.locator(".aa-icons-grid span").all_text_contents() == [glyph] * 5
+            expect(icons.locator(".aa-icons-grid")).to_have_attribute("aria-label", re.compile("4/5"))
+        assert by_name["card-board"].locator("[data-board-card]").evaluate_all("a=>a.map(e=>e.dataset.boardCard)") == ["c", "a", "b"]
+        for relation, formula in (("intersects", "A ∩ B ≠ ∅"), ("contains_all", "B ⊆ A"),
+                                  ("equal", "A = B"), ("proper_subset", "A ⊊ B")):
+            target = by_name[f"set-relation-{relation}"]
+            expect(target).to_have_attribute("data-set-relation", relation)
+            expect(target.locator("[data-set-formula]")).to_have_text(formula)
+        diagram = by_name["diagram"]
+        assert sorted(diagram.locator("[data-diagram-node]").evaluate_all("a=>a.map(x=>x.dataset.diagramNode)")) == ["a", "b", "c", "g", "z"]
+        assert sorted(map(tuple, diagram.locator("[data-diagram-edge-source]").evaluate_all(
+            "a=>a.map(x=>[x.dataset.diagramEdgeSource,x.dataset.diagramEdgeTarget])"))) == [("a", "g"), ("c", "z")]
+        # Real keyboard radio selection for a guide frame; plain still frames remain static.
+        radios = by_name["guide-frames"].get_by_role("radio")
+        expect(radios).to_have_count(2)
+        expect(radios.nth(0)).to_be_checked()
+        radios.nth(0).focus()
+        radios.nth(0).press("ArrowRight")
+        expect(radios.nth(1)).to_be_checked()
+        expect(radios.nth(1)).to_have_accessible_name(re.compile("案内後編集"))
+        expect(by_name["guide-frames"].locator(".aa-guide > section").nth(1)).to_be_visible()
+        for width in (320, 375, 768, 1280):
+            page.set_viewport_size({"width": width, "height": 848})
+            for theme in ("terminal", "github-like"):
+                menu = page.locator('.ui-chrome [data-menu="settings"]')
+                if not menu.evaluate("d => d.open"):
+                    menu.locator("> summary").click()
+                menu.locator("[data-ui-theme-switch]").select_option(theme)
+                menu.locator("> summary").click()
+                expect(frame.locator("body")).to_have_attribute("data-ui-theme", theme)
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+                assert frame.locator("body").evaluate("e=>e.ownerDocument.documentElement.scrollWidth <= e.ownerDocument.defaultView.innerWidth + 1")
+                for card in cards.all():
+                    expect(card).to_be_visible()
+            if width == 320:
+                scroll = by_name["axis-ltr"].locator("[data-axis-scroll]")
+                expect(scroll).to_have_attribute("tabindex", "0")
+                scroll.focus()
+                scroll.evaluate("e=>e.scrollLeft=0")
+                scroll.press("ArrowRight")
+                page.wait_for_function("document.querySelector('#rich-markdown-live').contentDocument.activeElement.scrollLeft > 0")
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["terminal", "github-like"])
+def test_rich_markdown_live_esm_terminal_prompt_text_art_roundtrip(staged_chromium, tmp_path, width, theme):
+    """#1245/#1235/#1236: the same native figures survive the actual document editor."""
+    import copy
+    import ascii_artist as aa
+    from scripts.cli_support import rich_markdown as rich
+
+    codec = rich._toon_codec()
+    terminal = aa.make_figure("terminal", title="端末監査", command="echo test",
+        tabs=[{"label": "端末 A", "active": True}, {"label": "端末 B", "active": False}],
+        frames=[{"label": "開始", "lines": ["日本語 ✓"]},
+                {"label": "完了", "lines": [{"text": "強調 e\u0301", "strong": True, "tone": "success"}]}],
+        log=[{"time": "00:01", "actor": "記録", "text": "ログ日本語", "tone": "danger"}],
+        status=[{"key": "result", "value": "PASS", "tone": "success"}])
+    # Same static data as the provider's advisor-setup-prompt.toon, not commands.
+    prompt = aa.make_figure("prompt", title="Claude Code に貼る指示", target="Claude Code",
+        steps=["メインを Sonnet、助言役を Opus にする。", "読み取り専用の Haiku サブエージェントを3つ作る。",
+               "CLAUDE.md に「方針確定前・同じエラー2回・完了前に相談」を1行足す。",
+               "変更はまず差分で見せ、承認まで編集しない。"],
+        guard="実行前にかならず差分を見せる", caption="例示の指示で、この図は実行も検証もしない。")
+    boxes = [aa.make_figure("text-art", art="box", title="文字箱 " + font, text="日本語\r\nA  B\n👩‍💻\ne\u0301",
+                            style="double", font=font, align="center") for font in ("cell-mono", "mono")]
+    tree = aa.make_figure("text-art", art="json-tree", title="JSON 木",
+                          data={"本": {"題": "星の地図", "ページ": 240, "貸出中": False, "返却日": None}, "棚": ["A-3", "B-1"]})
+    specs = [terminal, prompt, *boxes, tree, aa.make_figure("prompt", title="最小の指示", steps=["一つ目"]),
+             aa.make_figure("terminal", title="最小端末"),
+             aa.make_figure("prompt", title="上限の指示", target="対象" * 60,
+                            steps=[f"境界手順 {i:02d}" for i in range(1, 12)] + ["長文" + "あ" * 398],
+                            guard="確認" * 200)]
+    edited = copy.deepcopy(specs)
+    edited[0]["data"]["tabs"][0]["active"] = False
+    edited[0]["data"]["tabs"][1]["active"] = True
+    edited[0]["data"]["log"][0]["text"] = "更新ログ 日本語"
+    edited[0]["data"]["frames"][1]["lines"][0]["text"] = "更新強調 e\u0301"
+    edited[1]["data"]["steps"][2] = "変更しない記号: <>&, e\u0301"
+    edited[1]["data"]["guard"] = "確認前に実行しない ✓"
+    for i in (2, 3):
+        edited[i]["data"]["text"] = "変更 日本語\r\nA  B\n👩‍💻\ne\u0301"
+    edited[4]["data"]["data"]["本"]["ページ"] = 241
+
+    def manuscript(figures):
+        return "# TOON 監査\n\n" + "\n".join(
+            "~~~toon\n" + aa.figure_toon(aa.validate_figure(f), toon=codec) + "~~~\n" for f in figures)
+
+    source = manuscript(edited)
+    compare_clipboard = width == 320 and theme == "terminal"
+    if compare_clipboard:
+        # Same host composition and canonical figure owners, not a second terminal renderer.
+        plain, ansi = (rich.render_terminal(source, color=color, width=80) for color in (False, True))
+        sgr = re.compile(r"\x1b\[[0-9;]*m")
+        assert not sgr.search(plain) and sgr.search(ansi) and sgr.sub("", ansi) == plain
+        for figure in edited:
+            assert aa.figure_text(figure) in plain
+
+    def ordered(text, markers):
+        cursor = 0
+        for marker in markers:
+            cursor = text.index(marker, cursor) + len(marker)
+
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}, accept_downloads=True,
+                                    permissions=["clipboard-read", "clipboard-write"] if compare_clipboard else []) as context:
+        page = context.new_page()
+        if compare_clipboard:
+            _stub_device_reader(page)  # actual reader; only the device audio boundary is stubbed
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#better-than-word").ok
+        page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
+        gear = page.locator('.ui-chrome [data-menu="settings"]')
+        gear.locator(":scope > summary").click()
+        gear.locator("[data-ui-theme-switch]").select_option(theme)
+        gear.locator(":scope > summary").click()
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        page.locator("#rich-markdown-workspace details > summary").first.click()
+        editor = page.locator("#rich-markdown-source")
+        frame = page.frame_locator("#rich-markdown-live")
+
+        def verify(figures, *, copied=False):
+            terms = frame.locator("figure.aa-term")
+            expect(terms).to_have_count(2, timeout=PYODIDE_BOOT_TIMEOUT_MS)
+            term = terms.first
+            expect(terms.last.locator("figcaption")).to_have_text("最小端末")
+            assert terms.last.locator(".aa-term-frames,.aa-term-log").count() == 0
+            data = figures[0]["data"]
+            assert term.locator(".aa-tabs>span").all_text_contents() == [x["label"] for x in data["tabs"]]
+            expect(term.locator(".aa-tabs>[aria-current=true]")).to_have_text(next(x["label"] for x in data["tabs"] if x["active"]))
+            expect(term.locator(".aa-term-cmd code")).to_have_text(data["command"])
+            assert term.locator(".aa-term-frames>li>b").all_text_contents() == ["開始 1/2", "完了 2/2"]
+            expect(term.locator(".aa-term-frames strong")).to_have_text(data["frames"][1]["lines"][0]["text"])
+            expect(term.locator(".aa-term-log li span")).to_have_text(data["log"][0]["text"])
+            expect(term.locator(".aa-term-status li b")).to_have_text("PASS")
+            # Terminal tabs are authored labels, not a second interactive tab state.
+            # The terminal's frame strip is an actual keyboard-focusable scroll area.
+            frames = term.locator(".aa-term-frames")
+            expect(frames).to_have_attribute("tabindex", "0")
+            frames.focus()
+            assert frames.evaluate("e=>e===e.ownerDocument.activeElement")
+            frames.press("End")
+            page.wait_for_timeout(250)  # native scroll-snap settles before testing horizontal arrows
+            if frames.evaluate("e=>e.scrollLeft") <= 0:
+                for _ in range(4):
+                    frames.press("ArrowRight")
+            page.wait_for_function("""()=>{const e=document.querySelector('#rich-markdown-live').contentDocument
+                .querySelector('.aa-term-frames');return e.scrollWidth>e.clientWidth&&e.scrollLeft>0}""", timeout=5000)
+            ordered(term.aria_snapshot(), ["echo test", "開始 1/2", "日本語 ✓", "完了 2/2",
+                data["frames"][1]["lines"][0]["text"], "ログ", data["log"][0]["text"], "状態", "result PASS"])
+
+            prompts = frame.locator("figure.aa-prompt")
+            expect(prompts).to_have_count(3)
+            for i, f in enumerate((figures[1], figures[5], figures[7])):
+                d, q = f["data"], prompts.nth(i)
+                expect(q.locator("figcaption")).to_contain_text(d["title"])
+                if d.get("target"):
+                    expect(q.locator("figcaption")).to_contain_text(d["target"])
+                assert q.locator("ol li").all_text_contents() == d["steps"]
+                if d.get("guard"):
+                    expect(q.locator(".aa-prompt-guard")).to_have_text(d["guard"])
+                ordered(q.aria_snapshot(), [*d["steps"], *([d["guard"]] if d.get("guard") else [])])
+                assert q.locator("button,input,script,img").count() == 0
+
+            arts = frame.locator("figure.aa-text-art")
+            expect(arts).to_have_count(3)
+            for i, f in enumerate(figures[2:5]):
+                pre = arts.nth(i).locator("pre")
+                expected = aa.figure_text(f).split("\n", 1)[1]
+                assert pre.text_content() == expected
+                if i == 0:
+                    widths = pre.evaluate(r"""e=>{let rows=[0];for(const n of e.childNodes){
+                        if(n.nodeType===3){for(const c of n.textContent)if(c==='\n')rows.push(0)}
+                        else rows[rows.length-1]+=parseFloat(n.style.width)||0}return rows}""")
+                    assert widths == [aa.display_width(line) for line in expected.split("\n")]
+                    # Same range-edge geometry used by the existing public Examples check.
+                    pre.scroll_into_view_if_needed()
+                    geometry = pre.evaluate(r"""box=>{
+                      const rows=[[]];for(const c of box.childNodes){
+                        if(c.nodeType===Node.TEXT_NODE){for(const v of c.textContent)if(v==='\n')rows.push([])}
+                        else if(c.tagName==='SPAN')rows.at(-1).push(c)}
+                      const endpoint=(span,last)=>{const n=span.firstChild,r=box.ownerDocument.createRange(),i=last?n.length-1:0;
+                        r.setStart(n,i);r.setEnd(n,i+1);const q=r.getBoundingClientRect();return last?q.right:q.left};
+                      const ends=rows.map(row=>[endpoint(row[0],false),endpoint(row.at(-1),true),row[0].getBoundingClientRect().top]);
+                      const spread=a=>Math.max(...a)-Math.min(...a);
+                      return {left:spread(ends.map(x=>x[0])),right:spread(ends.map(x=>x[1])),
+                        pitch:ends.slice(1).map((x,i)=>x[2]-ends[i][2]),
+                        height:parseFloat(box.ownerDocument.defaultView.getComputedStyle(box).lineHeight)}
+                    }""")
+                    assert geometry["left"] <= 1 and geometry["right"] <= 1, geometry
+                    assert all(abs(pitch - geometry["height"]) <= 1 for pitch in geometry["pitch"]), geometry
+                if i == 1:
+                    assert pre.locator("span").count() == 0
+                if copied and i in (0, 1):
+                    pre.evaluate("""e=>{const sel=e.ownerDocument.getSelection();sel.removeAllRanges();
+                        const r=e.ownerDocument.createRange();r.selectNodeContents(e);sel.addRange(r)}""")
+                    page.keyboard.press("Control+c")
+                    assert page.evaluate("navigator.clipboard.readText()") == expected
+                    pre.evaluate("e=>e.ownerDocument.getSelection().removeAllRanges()")
+            assert "\x1b" not in frame.locator("body").inner_html()
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+
+        editor.fill(manuscript(specs))
+        verify(specs)
+        editor.fill(source)
+        expect(frame.locator(".aa-term-log li span")).to_have_text("更新ログ 日本語", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        verify(edited, copied=compare_clipboard)
+        save = page.locator('.ui-chrome [data-menu="save"]')
+        save.locator(":scope > summary").click()
+        with page.expect_download(timeout=60000) as download:
+            save.locator('[data-chrome-action="toon"]:visible').click()
+        payload = Path(download.value.path()).read_bytes()
+        assert b"\x1b" not in payload
+        document = codec.loads(payload.decode("utf-8"))
+        assert document["schema"] == "portfolio-site-toon/1"
+        figures = [aa.parse_figure(codec.dumps(part["value"]), input_format="toon", toon=codec)
+                   for pg in document["pages"] for part in pg["parts"] if part["kind"] == "toon"]
+        assert figures == [aa.validate_figure(f) for f in edited]
+        path = tmp_path / "audit.toon"
+        path.write_bytes(payload)
+        assert page.reload().ok
+        page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        opening = page.locator('.ui-chrome [data-menu="open"]')
+        opening.locator(":scope > summary").click()
+        picker = opening.locator('input[accept^=".xml,"]')
+        with page.expect_file_chooser() as chosen:
+            picker.locator("..").click()
+        assert chosen.value.element.evaluate("e=>e.isConnected")
+        chosen.value.set_files(str(path))
+        expect(page.locator("#rich-markdown-source")).to_have_value(source, timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        expect(frame.locator(".aa-term-log li span")).to_have_text("更新ログ 日本語", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        verify(edited, copied=compare_clipboard)
+        if compare_clipboard:
+            # The common speaker reads the canonical article, never the user's
+            # draft or an imported prompt. Their accessibility order is tested above.
+            gear = page.locator('.ui-chrome [data-menu="settings"]')
+            gear.locator(":scope > summary").click()
+            gear.locator("[data-ui-read-voice]").select_option("fixture-ja")
+            gear.locator(":scope > summary").click()
+            intro = page.locator("#better-than-word [data-ui-read-source]")
+            expect(intro).to_have_count(1)
+            page.locator("[data-ui-read-start]").click()
+            page.wait_for_function("voiceFixture.spoken.length>0")
+            page.evaluate("voiceFixture.active?.onend?.()")
+            page.wait_for_function("voiceFixture.spoken.length===2")
+            spoken = page.evaluate("voiceFixture.spoken")
+            assert "".join(spoken) == intro.text_content()
+            assert all("TOON 監査" not in sentence and "更新ログ" not in sentence for sentence in spoken)
+            page.locator("[data-ui-read] [data-read=stop]").click()
+            expect(page.locator("[data-ui-read]")).to_have_attribute("data-state", "off")
+            assert page.locator("#rich-markdown-source").input_value() == source
+        assert not errors
