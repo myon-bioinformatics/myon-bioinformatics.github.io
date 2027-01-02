@@ -226,10 +226,10 @@ def test_import_then_named_main_uses_explicit_arguments(path, monkeypatch, capsy
 
 
 def test_tooling_metadata_import_is_quiet_and_main_is_callable(monkeypatch, capsys):
-    module = load('scripts/stagehand_tooling_meta.py')
+    module = load('scripts/ci_checks.py')
     assert not capsys.readouterr().out
-    monkeypatch.setattr(module, 'collect', lambda: {'sha': 'verified'})
-    getattr(module, 'main')([])
+    monkeypatch.setattr(module, 'collect_stagehand_tooling_meta', lambda: {'sha': 'verified'})
+    getattr(module, 'main')(['stagehand-meta-json'])
     assert '"sha": "verified"' in capsys.readouterr().out
 
 
@@ -238,19 +238,21 @@ def test_tooling_metadata_import_is_quiet_and_main_is_callable(monkeypatch, caps
     (0, "", "private diagnostic"),
 ])
 def test_tooling_metadata_omits_command_diagnostics(monkeypatch, tmp_path, returncode, stdout, stderr):
-    module = load("scripts/stagehand_tooling_meta.py")
+    import gh_identity
+    module = load("scripts/ci_checks.py")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(module.gh_identity.shutil, "which", lambda name: name)
-    monkeypatch.setattr(module.gh_identity.subprocess, "run", lambda *args, **kwargs:
+    monkeypatch.setattr(gh_identity.shutil, "which", lambda name: name)
+    monkeypatch.setattr(gh_identity.subprocess, "run", lambda *args, **kwargs:
                         subprocess.CompletedProcess(args, returncode, stdout, stderr))
-    result = module.collect()
+    result = module.collect_stagehand_tooling_meta()
     assert all(result[key] is None for key in ("sha", "node", "npm", "npx", "git", "gh"))
     assert "private diagnostic" not in json.dumps(result)
 
 
 @pytest.mark.parametrize(("configured", "expected"), [((), 10.0), ((0.03,), 0.03)])
 def test_tooling_metadata_uses_one_timeout(monkeypatch, configured, expected):
-    module = load("scripts/stagehand_tooling_meta.py")
+    import gh_identity
+    module = load("scripts/ci_checks.py")
 
     def versions(commands, *, include_python, stdout_only, timeout):
         assert timeout == expected
@@ -258,27 +260,49 @@ def test_tooling_metadata_uses_one_timeout(monkeypatch, configured, expected):
 
     def unavailable(*, timeout):
         assert timeout == expected
-        raise module.gh_identity.GitInspectionError("private diagnostic")
+        raise gh_identity.GitInspectionError("private diagnostic")
 
-    monkeypatch.setattr(module.gh_identity, "tool_versions", versions)
-    monkeypatch.setattr(module.gh_identity, "checkout_sha", unavailable)
-    result = module.collect(*configured)
+    monkeypatch.setattr(gh_identity, "tool_versions", versions)
+    monkeypatch.setattr(gh_identity, "checkout_sha", unavailable)
+    result = module.collect_stagehand_tooling_meta(*configured)
     assert result["sha"] is None and result["python"] == "3.15.2"
     assert "private diagnostic" not in json.dumps(result)
 
 
 def test_tooling_metadata_reports_detached_head(tmp_path, monkeypatch):
-    module = load("scripts/stagehand_tooling_meta.py")
+    module = load("scripts/ci_checks.py")
     monkeypatch.chdir(tmp_path)
     subprocess.run(["git", "init", "-q"], check=True)
     subprocess.run(["git", "-c", "user.name=test", "-c", "user.email=test@example.invalid",
                     "commit", "-qm", "", "--allow-empty", "--allow-empty-message"], check=True)
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     subprocess.run(["git", "checkout", "-q", "--detach", sha], check=True)
-    result = module.collect()
+    result = module.collect_stagehand_tooling_meta()
     assert result["sha"] == sha
     assert set(result) == {"sha", "generated_at_utc", "python", "python_stagehand", "pytest",
                            "node", "npm", "npx", "git", "gh"}
+
+
+def test_tooling_metadata_writer_keeps_child_process_and_exact_receipt(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    module = load("scripts/ci_checks.py")
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+    receipt = '{"sha":"verified"}\n'
+    def execute(argv, *, cwd, capture):
+        assert argv == [sys.executable, "-m", "scripts.ci_checks", "stagehand-meta-json"]
+        assert cwd == tmp_path and capture is True
+        return SimpleNamespace(stdout=receipt)
+    monkeypatch.setattr(module, "_run", execute)
+    assert module.main(["write-stagehand-meta"]) == 0
+    path = tmp_path / "stagehand-v4-tooling-meta.json"
+    assert path.read_bytes() == receipt.encode()
+    def refused(*args, **kwargs):
+        raise RuntimeError("child failed")
+    monkeypatch.setattr(module, "_run", refused)
+    with pytest.raises(RuntimeError, match="child failed"):
+        module.main(["write-stagehand-meta"])
+    assert path.read_bytes() == receipt.encode()
+    assert not (ROOT / "scripts/stagehand_tooling_meta.py").exists()
 
 
 def test_tooling_metadata_source_and_license():

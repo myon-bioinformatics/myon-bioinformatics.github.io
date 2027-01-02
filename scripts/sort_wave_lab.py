@@ -392,13 +392,24 @@ def face_panel(ui):
     return _panel(ui, "round-face-studio", make)
 
 
+def etch_canvas_options(data):
+    """Author the host's bounded canvas size; PSWB owns its live drawing."""
+    canvas = data.get("canvas")
+    if (type(canvas) is not dict or set(canvas) != {"width", "height"}
+            or any(type(size) is not int or not 8 <= size <= 1024 or size % 8 for size in canvas.values())):
+        raise ValueError("etch canvas dimensions must be multiples of 8 between 8 and 1024")
+    return canvas
+
+
 def etch_panel(ui):
     """🧰 The ✏️ card's maker: PSWB's 2-dial Etch A Sketch (FFSS's backlash / clamp / shake model, live in the browser)."""
     from pswlib.etch_sketch_ui import etch_sketch_html
 
     def make(title, words):
-        # 📐 multiples of 8; 🔤 PSWB's UI_FONT by default; 🌐 the manuscript's icons and words (PSWB escapes them)
-        return (_in_english(etch_sketch_html(title=title, element_id="etch-sketch-demo", width=480, height=320,
+        # 📐 the manuscript's canvas size; PSWB supplies font, dial, powder and localized controls.
+        from scripts.cli_support import rich_markdown as rich
+        canvas = etch_canvas_options(rich.app_data(rich.read("docs/site.md#etch-sketch"), "etch-sketch"))
+        return (_in_english(etch_sketch_html(title=title, element_id="etch-sketch-demo", **canvas,
                                              design=True, show_title=False, words=_own_words(words)), words)
                 + '<style>#etch-sketch-demo{display:flex;width:fit-content;margin-inline:auto}</style>')   # 🎯 in the middle, as 🧱 is
 

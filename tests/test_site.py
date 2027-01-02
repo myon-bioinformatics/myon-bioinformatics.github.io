@@ -3124,6 +3124,37 @@ def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_recorded_owners():
     assert not (SITE / "tools/etch-sketch/index.html").is_file()
 
 
+def test_etch_native_canvas_size_changes_the_existing_provider_not_its_controls(monkeypatch):
+    import pysaiyanweboo as ui
+    from scripts import sort_wave_lab as lab
+    rich = PAGES._rich()
+    manuscript = rich.read("docs/site.md#etch-sketch")
+    config = rich.app_data(manuscript, "etch-sketch")
+    assert lab.etch_canvas_options(config) == {"width": 480, "height": 320}
+    original = lab.etch_panel(ui)
+    read = rich.read
+    def altered(source, *args, **kwargs):
+        text = read(source, *args, **kwargs)
+        if source == "docs/site.md#etch-sketch":
+            return text.replace("  width: 480\n  height: 320", "  width: 400\n  height: 256")
+        return text
+    monkeypatch.setattr(rich, "read", altered)
+    assert lab.etch_canvas_options(rich.app_data(altered("docs/site.md#etch-sketch"), "etch-sketch")) == {"width": 400, "height": 256}
+    changed = lab.etch_panel(ui)
+    title, words, _ = rich.app_words(manuscript, "etch-sketch")
+    from pswlib.etch_sketch_ui import etch_sketch_html
+    canonical = lambda width, height: lab._in_english(etch_sketch_html(title=title, element_id="etch-sketch-demo",
+        width=width, height=height, design=True, show_title=False, words=lab._own_words(words)), words)
+    before, after = canonical(480, 320), canonical(400, 256)
+    assert before in original and after in changed
+    assert changed == original.replace(before, after, 1)
+    for bad in (None, {}, {"width": True, "height": 320}, {"width": 480.0, "height": 320},
+                {"width": 479, "height": 320}, {"width": 0, "height": 320},
+                {"width": 1032, "height": 320}, {"width": 480, "height": 320, "shake": 0}):
+        with pytest.raises(ValueError, match="etch canvas dimensions"):
+            lab.etch_canvas_options({"canvas": bad})
+
+
 def test_guide_demo_stored_labels_are_non_empty_and_unique():
     """#852: stored GIF demo captions in docs/guide-demos.jsonl are non-empty and unique."""
     labels = []
@@ -6830,18 +6861,22 @@ def test_chat_finds_and_shows_json_jsonl_and_toon_across_repositories():
 
 
 def _native_epsilon_archive_fixture():
-    records, originals = [], {}
-    for path in sorted(CHAT._EPS_PATHS):
-        ident = path.removeprefix(CHAT._EPS_PREFIX).removesuffix("/eps_generality.json")
-        value = {"member": ident, "signed": -0.0, "integral": 20.0, "large": 9007199254740993,
-                 "control": {"pass": True}, "repeat_identical": True}
-        raw = (json.dumps(value, ensure_ascii=False, indent=1, allow_nan=False) + "\n").encode()
-        originals[ident] = raw
-        records.append({"id": ident, "path": path, "bytes": len(raw), "projection": CHAT.toon.project_typed_json(raw),
-                        "markdown_sha256": hashlib.sha256(ident.encode()).hexdigest()})
-    doc = {"schema": CHAT.EPS_ARCHIVE_SCHEMA, "history_commit": "272decf3f7d5604fc837423653681343ad6d5343",
-           "format": "json-indent-1-utf8-lf", "records": records}
-    archive = CHAT.toon.dump_toon(doc).encode()
+    records, originals, sections = [], {}, {}
+    for name, history, paths in (("summaries", "272decf3f7d5604fc837423653681343ad6d5343", CHAT._EPS_SUMMARY_MEMBERS),
+                                 ("posthoc", "7721120cb14e84f946577dffdd59569de28fd7fb", CHAT._EPS_POSTHOC_MEMBERS)):
+        rows = []
+        for ident, path in paths.items():
+            value = {"member": ident, "signed": -0.0, "integral": 20.0, "large": 9007199254740993,
+                     "control": {"pass": True}, "repeat_identical": True}
+            raw = (json.dumps(value, ensure_ascii=False, indent=1, allow_nan=False) + "\n").encode()
+            originals[ident] = raw
+            row = {"id": ident.removeprefix("posthoc/") if name == "posthoc" else ident,
+                   "path": path, "bytes": len(raw), "projection": CHAT.toon.project_typed_json(raw),
+                   "markdown_sha256": hashlib.sha256(ident.encode()).hexdigest()}
+            rows.append(row)
+            records.append({**row, "id": ident})
+        sections[name] = {"history_commit": history, "format": "json-indent-1-utf8-lf", "records": rows}
+    archive = CHAT.toon.dump_toon({"schema": CHAT.EPS_ARCHIVE_SCHEMA_V2, **sections}).encode()
     return records, originals, archive
 
 
@@ -6850,6 +6885,7 @@ def test_chat_native_epsilon_archive_members_are_authoritative_and_exact(tmp_pat
     commit = "a" * 40
     records, originals, archive = _native_epsilon_archive_fixture()
     old = [(row["path"], row["bytes"]) for row in records]
+    all_paths = {row["id"]: row["path"] for row in records}
     root = tmp_path / "root"
     (root / "api").mkdir(parents=True)
     (root / "api/repos.json").write_text('{"repos":[{"name":"Aoi"}]}', encoding="utf-8")
@@ -6887,9 +6923,9 @@ def test_chat_native_epsilon_archive_members_are_authoritative_and_exact(tmp_pat
             if label in ("old", "invalid"):
                 assert all(("Aoi", path, size) in hits for path, size in old)
             continue
-        assert len(logical) == 18
-        assert all(path not in CHAT._EPS_PATHS for _, path, _ in hits)
-        assert len(hits) == 19
+        assert len(logical) == 28
+        assert all(path not in all_paths.values() for _, path, _ in hits)
+        assert len(hits) == 29
         assert ' · TOON' in CHAT.find_reply(index, ["epsilon-generality"], repo="Aoi")
         for member in receipt["members"]:
             ident = member["id"]
@@ -6901,10 +6937,10 @@ def test_chat_native_epsilon_archive_members_are_authoritative_and_exact(tmp_pat
             shown = CHAT.show_reply(index, target, fetch=fetch)
             expected = originals[ident]
             assert fetches == [CHAT._file_links(index, "Aoi", target.removeprefix("Aoi/"))["raw"]]
-            assert shown.endswith(CHAT.summarize(CHAT._EPS_PREFIX + ident + "/eps_generality.json", expected.decode()))
+            assert shown.endswith(CHAT.summarize(all_paths[ident], expected.decode()))
             assert CHAT._read_eps_member(receipt, member, archive.decode()).encode() == expected
             fetches.clear()
-            CHAT.show_reply(index, "Aoi/" + CHAT._EPS_PREFIX + ident + "/eps_generality.json", fetch=fetch)
+            CHAT.show_reply(index, "Aoi/" + all_paths[ident], fetch=fetch)
             assert fetches == []
         for changed in (
             {**index, "owner": "other"},
@@ -6913,7 +6949,7 @@ def test_chat_native_epsilon_archive_members_are_authoritative_and_exact(tmp_pat
             {**index, "files": [*index["files"], index["files"][-1]]},
             {**index, "epsilon_archive": {**receipt, "history_commit": "f" * 40}},
             {**index, "epsilon_archive": {**receipt, "bytes": CHAT.SHOW_MAX + 1}},
-            {**index, "epsilon_archive": {**receipt, "members": [receipt["members"][0]] * 18}},
+            {**index, "epsilon_archive": {**receipt, "members": [receipt["members"][0]] * 28}},
         ):
             assert CHAT._eps_receipt(changed) is None
         target = "Aoi/" + CHAT.EPS_ARCHIVE_PATH + "#" + receipt["members"][0]["id"]
@@ -6925,26 +6961,18 @@ def test_chat_native_epsilon_v2_sections_have_namespaced_exact_members(tmp_path)
     from copy import deepcopy
     from scripts import discovery
     commit = "a" * 40
-    records, originals, v1 = _native_epsilon_archive_fixture()
-    prior = CHAT.toon.parse_toon(v1)
-    posthoc = []
-    for ident, path in CHAT._EPS_POSTHOC_MEMBERS.items():
-        data = (json.dumps({"member": ident, "negative_zero": -0.0, "integral": 0.0},
-                           ensure_ascii=False, indent=1, allow_nan=False) + "\n").encode()
-        originals[ident] = data
-        posthoc.append({"id": ident.removeprefix("posthoc/"), "path": path, "bytes": len(data),
-                        "projection": CHAT.toon.project_typed_json(data),
-                        "markdown_sha256": hashlib.sha256(ident.encode()).hexdigest()})
-    doc = {"schema": CHAT.EPS_ARCHIVE_SCHEMA_V2,
-           "summaries": {k: prior[k] for k in ("history_commit", "format", "records")},
-           "posthoc": {"history_commit": CHAT.EPS_POSTHOC_HISTORY, "format": prior["format"], "records": posthoc}}
-    v2 = CHAT.toon.dump_toon(doc).encode()
+    records, originals, v2 = _native_epsilon_archive_fixture()
+    doc = CHAT.toon.parse_toon(v2)
+    v1 = CHAT.toon.dump_toon({"schema": "aoi-epsilon-summary-archive/1", **doc["summaries"]}).encode()
+    with pytest.raises(ValueError):
+        CHAT.eps_archive_receipt(v1, commit, len(v1))
+    first_members = [{"id": row["id"], "bytes": row["bytes"], "sha256": hashlib.sha256(originals[row["id"]]).hexdigest()}
+                     for row in records[:18]]
     root = tmp_path / "root"
     (root / "api").mkdir(parents=True)
     (root / "api/repos.json").write_text('{"repos":[{"name":"Aoi"}]}', encoding="utf-8")
     all_paths = {**CHAT._EPS_SUMMARY_MEMBERS, **CHAT._EPS_POSTHOC_MEMBERS}
-    old = [(r["path"], r["bytes"]) for r in posthoc]
-    first_receipt = CHAT.eps_archive_receipt(v1, commit, len(v1))
+    old = [(r["path"], r["bytes"]) for r in records[18:]]
     pdf_receipt = None
     for label, archive, overlap in (("v1", v1, old), ("transition", v2, old), ("final", v2, [])):
         entries = [(CHAT.EPS_ARCHIVE_PATH, len(archive)), *overlap]
@@ -6958,24 +6986,29 @@ def test_chat_native_epsilon_v2_sections_have_namespaced_exact_members(tmp_path)
         index = json.loads((out / "media/chat/index.json").read_text())
         assert calls == [CHAT.EPS_ARCHIVE_PATH, discovery.PDF_REPORT]
         assert index["files"] == [["Aoi", p, size] for p, size in entries]
-        assert not index.get("epsilon_archive_error")
+        assert bool(index.get("epsilon_archive_error")) == (label == "v1")
         if pdf_receipt is None:
             pdf_receipt = index["pdf_discovery"]
         assert index["pdf_discovery"] == pdf_receipt
         receipt = CHAT._eps_receipt(index)
-        assert receipt is not None
         hits = CHAT.find(index, ["epsilon-generality"], repo="Aoi")
         virtual = [p for _, p, _ in hits if "#" in p]
-        assert len(virtual) == (18 if label == "v1" else 28)
         if label == "v1":
-            assert receipt == first_receipt
+            assert receipt is None and not virtual
             assert all(("Aoi", p, size) in hits for p, size in old)
             assert CHAT._eps_member(index, "Aoi", CHAT.EPS_ARCHIVE_PATH + "#" + next(iter(CHAT._EPS_POSTHOC_MEMBERS))) == (None, None)
-        else:
-            assert receipt["schema"] == "chat-epsilon-archive/2"
-            assert receipt["posthoc_history_commit"] == CHAT.EPS_POSTHOC_HISTORY
-            assert not any(p in all_paths.values() for _, p, _ in hits)
-            assert receipt["members"][:18] == first_receipt["members"]
+            continue
+        assert receipt is not None and len(virtual) == 28
+        assert receipt["schema"] == "chat-epsilon-archive/2"
+        assert receipt["posthoc_history_commit"] == CHAT.EPS_POSTHOC_HISTORY
+        assert not any(p in all_paths.values() for _, p, _ in hits)
+        assert receipt["members"][:18] == first_members
+        # A complete legacy receipt, even when otherwise internally plausible, is rejected.
+        legacy = {k: v for k, v in receipt.items() if k != "posthoc_history_commit"}
+        legacy.update(schema="chat-epsilon-archive/1", members=first_members, bytes=len(v1),
+                      sha256=hashlib.sha256(v1).hexdigest())
+        assert CHAT._eps_receipt({**index, "epsilon_archive": legacy,
+                                  "files": [["Aoi", CHAT.EPS_ARCHIVE_PATH, len(v1)]]}) is None
         for member in receipt["members"]:
             ident = member["id"]
             path = CHAT.EPS_ARCHIVE_PATH + "#" + ident
@@ -6991,13 +7024,12 @@ def test_chat_native_epsilon_v2_sections_have_namespaced_exact_members(tmp_path)
             fetched.clear()
             CHAT.show_reply(index, "Aoi/" + all_paths[ident], fetch=fetch)
             assert fetched == []
-        if label != "v1":
-            for changes in ({"schema": "chat-epsilon-archive/1"}, {"posthoc_history_commit": "f" * 40},
-                            {"members": receipt["members"][::-1]}, {"members": receipt["members"][:-1]}):
-                assert CHAT._eps_receipt({**index, "epsilon_archive": {**receipt, **changes}}) is None
-            member = receipt["members"][-1]
-            with pytest.raises(ValueError):
-                CHAT._read_eps_member(receipt, member, archive.decode() + " ")
+        for changes in ({"schema": "chat-epsilon-archive/1"}, {"posthoc_history_commit": "f" * 40},
+                        {"members": receipt["members"][::-1]}, {"members": receipt["members"][:-1]}):
+            assert CHAT._eps_receipt({**index, "epsilon_archive": {**receipt, **changes}}) is None
+        member = receipt["members"][-1]
+        with pytest.raises(ValueError):
+            CHAT._read_eps_member(receipt, member, archive.decode() + " ")
     for mutate in (
         lambda d: d["posthoc"].update(history_commit="f" * 40),
         lambda d: d["posthoc"].update(format="other"),

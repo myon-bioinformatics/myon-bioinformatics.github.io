@@ -75,7 +75,7 @@ jobs:
               "portal": ["README.md", "api/repos.json", "tests/test_site.py", "docs/moving-pendulum.md", "docs/site.md"],
               "smoke": ["AGENTS.md", "CLAUDE.md", "docs/ssot.md", "tests/test_fleet.py"],
               "studio": ["scripts/publish_slide_studio.py", "scripts/publish_composition.py", "tests/test_publish_composition.py", "tests/studio_routes_browser.py", "tests/test_route_hold.py"],
-              "tooling": ["scripts/stagehand_tooling_meta.py", "tests/test_tooling.py"],
+              "tooling": ["tests/test_tooling.py"],
               "world": ["tests/test_world.py", "tests/world_browser.py"]
             }
       # 🧭 The plan is pure selection logic (standard library only), so it runs here on the
