@@ -4686,7 +4686,10 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                 page.route('**/nli-judge.js', lambda r: (
                     judges.append(r.request.url), r.fulfill(content_type='text/javascript', body='''
                         export const createNliJudge = () => {window.judgeCreates=(window.judgeCreates??0)+1;return {close(){window.judgeCloses=(window.judgeCloses??0)+1;}, async warm(){window.judgeWarms=(window.judgeWarms??0)+1;}, async classify(premise, hypothesis){
-                            if (premise === "TOONのchecklistのitemsのnoteは省略可能。" && hypothesis === "noteは必須。") return {entailment:.05,contradiction:.9,neutral:.05};
+                            if (premise === "TOONのchecklistのitemsのnoteは省略可能。" && hypothesis === "noteは必須。") {
+                                await new Promise(resolve=>{window.releaseFourthVerdict=resolve});
+                                return {entailment:.05,contradiction:.9,neutral:.05};
+                            }
                             if (premise !== "空は青い") throw new Error("bad premise");
                             return hypothesis === "青い" ? {entailment:.9,contradiction:.05,neutral:.05} :
                               hypothesis === "赤い" ? {entailment:.05,contradiction:.9,neutral:.05} : {entailment:.05,contradiction:.05,neutral:.9};
@@ -4901,9 +4904,20 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                     ('/ask premise: 空は青い\nhypothesis: 速い', "不明"),
                     ('/ask --nli 前提: TOONのchecklistのitemsのnoteは省略可能。\n命題: noteは必須。', "No（矛盾）"),
                 ):
+                    verdicts = drawer.get_by_text(f'⚖️ 前提に対するモデル判定（推定）: {verdict}', exact=False)
+                    previous = verdicts.count()
                     box.fill(question)
                     box.press('Enter')
-                    sync_api.expect(drawer.get_by_text(f'⚖️ 前提に対するモデル判定（推定）: {verdict}', exact=False).last).to_be_visible()
+                    if question.startswith('/ask --nli '):
+                        # The fourth reply repeats the second verdict. Hold the mock result
+                        # so the old visible No cannot be mistaken for this new response.
+                        page.wait_for_function("typeof window.releaseFourthVerdict === 'function'")
+                        sync_api.expect(verdicts).to_have_count(previous)
+                        sync_api.expect(drawer.locator('[data-chat-send]')).to_be_disabled()
+                        page.evaluate("window.releaseFourthVerdict()")
+                    sync_api.expect(verdicts).to_have_count(previous + 1)
+                    sync_api.expect(verdicts.last).to_be_visible()
+                    sync_api.expect(drawer.locator('[data-chat-send]')).to_be_enabled()
                     assert models == model_runtime == []
                 assert len(judges) == 1
                 for count, question in enumerate((
