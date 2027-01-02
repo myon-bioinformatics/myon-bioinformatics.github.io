@@ -94,11 +94,13 @@ const cloneShape = shape => ({
   k: shape.k.slice(),
 });
 
-const KINDS = ["pan", "food", "spoon", "bag", "bell", "salt", "oil", "pouch", "bowl"];   // 🍳 what a thing is for; food changes by the seconds of fire it has had
+const KINDS = ["pan", "food", "spoon", "bag", "bell", "salt", "oil", "pouch", "bowl", "dish"];   // 🍳 what a thing is for; food changes by the seconds of fire it has had
 // What such a thing holds beside its shape, and what may stand there: the heat, 🧂 pinches and 🍳 tosses of food, how far
-// a 🥚 is beaten (0: in its shell), the 🔥 level and the 🫗 oil (1 to 3) of a pan, how far a 🤐 pouch is closed.
+// a 🥚 is beaten (0: in its shell), the 🔥 level and the 🫗 oil (1 to 3) of a pan, how far a 🤐 pouch is closed,
+// and of a 🍽️ plate the meal on it, the colours of its food and how many bites are left.
 const SALT_MOST = 9, CRACKED = 0.1, wholeTo = (n, most) => Number.isInteger(n) && n >= 1 && n <= most;
-const HOLDS = {heat: ["food", n => Number.isFinite(n) && n >= 0 && n <= 60], salt: ["food", n => wholeTo(n, SALT_MOST)], toss: ["food", n => wholeTo(n, 9)], beat: ["food", n => Number.isFinite(n) && n >= 0 && n <= 1], flame: ["pan", n => wholeTo(n, 3)], oil: ["pan", n => n === true || wholeTo(n, 3)], zip: ["pouch", n => Number.isFinite(n) && n >= 0 && n <= 1]};
+const BITES = 3, HOLDS = {heat: ["food", n => Number.isFinite(n) && n >= 0 && n <= 60], salt: ["food", n => wholeTo(n, SALT_MOST)], toss: ["food", n => wholeTo(n, 9)], beat: ["food", n => Number.isFinite(n) && n >= 0 && n <= 1], flame: ["pan", n => wholeTo(n, 3)], oil: ["pan", n => n === true || wholeTo(n, 3)], zip: ["pouch", n => Number.isFinite(n) && n >= 0 && n <= 1],
+  meal: ["dish", name => typeof name === "string" && Boolean(name.trim()) && name.length <= 40], fill: ["dish", all => Array.isArray(all) && all.length > 0 && all.length <= 8 && all.every(one => /^#[0-9a-f]{6}$/i.test(one))], left: ["dish", n => wholeTo(n, BITES)]};
 const defaultPose = () => ({position: [0, 0, 0], rotation: [0, 0, 0], scale: 1});
 const clonePose = pose => ({
   position: [pose.position[0], pose.position[1], pose.position[2]],
@@ -108,7 +110,11 @@ const clonePose = pose => ({
 // ☎️ A virtual tool is an object that carries a dial or a capability of its own, never a sound or gesture session. 🎨 A piece of furniture has a colour of its own.
 const carried = obj => ({...obj.dial && obj.kind !== "bell" ? {dial: obj.dial, value: obj.value ?? ""} : {}, ...obj.paint ? {paint: obj.paint} : {}, ...KINDS.includes(obj.kind) ? {kind: obj.kind, ...obj.kind === "food" ? {heat: 0} : obj.kind === "pouch" ? {zip: 0} : {}, ...Object.fromEntries(Object.keys(HOLDS).filter(key => HOLDS[key][0] === obj.kind && obj[key] !== undefined).map(key => [key, obj[key] === true ? 2 : obj[key]]))} : {}});
 // 🏠 What belongs to the whole floor: walls ``half`` a side away from its middle, in ``unit``, and 🧩 whether what is put down settles on the squares.
-const floorOf = state => ({...state.room ? {room: {half: state.room.half, unit: state.room.unit}} : {}, ...state.grid ? {grid: true} : {}});
+const floorOf = state => ({...state.room ? {room: {half: state.room.half, unit: state.room.unit}} : {}, ...state.grid ? {grid: true} : {}, ...state.away && Object.keys(state.away).length ? {away: state.away} : {}});
+// 🚪 The other places, each left as it stood: ``away`` holds what a floor holds, by the place's name. It is never changed, only put in or taken out, so every step back may share it.
+// What a floor is can be seen on it: no walls is the 🧊 bench, a pan makes the 🍳 kitchen, a hanging bag the 🥊 gym, and any other room is 🏠 home.
+const PLACES = ["bench", "home", "kitchen", "gym"];
+const placeOf = state => !state.room ? "bench" : state.objects.some(o => o.kind === "pan") ? "kitchen" : state.objects.some(o => o.kind === "bag") ? "gym" : "home";
 const floorHalf = state => state.room?.half ?? WORKSPACE_FLOOR_HALF;
 const validRoom = room => room && !Array.isArray(room) && typeof room === "object" &&
   Object.keys(room).length === 2 && Number.isFinite(room.half) && room.half >= 0.5 &&
@@ -268,6 +274,36 @@ const standing = (state, but, kind) => {
   return state.objects.filter(o => !o.stowed && o.id !== but && !(food && (o.kind === "pouch" || o.kind === "bowl")) && (!kind || o.kind !== kind)).map(o => boxOf(applyPoseToMesh(o.shape, o.pose)));
 };
 
+// 🪑 A small thing in a room stands on furniture too. Furniture is what is for nothing else; its top bears a thing where it is flat and the highest of it.
+const SMALL = 0.45, sizeOf = obj => boxOf(applyPoseToMesh(obj.shape, obj.pose));
+const small = obj => (!obj.kind || obj.kind === "dish") && sizeOf(obj).every(([low, high]) => high - low <= SMALL + TOUCH);
+const bearers = (state, id) => state.objects.filter(o => !o.kind && !o.stowed && o.id !== id && !small(o));
+function bears(under, obj) {
+  const box = sizeOf(under), [x, y] = sizeOf(obj).slice(0, 2).map(([low, high]) => (low + high) / 2);
+  const met = pickObject({objects: [{...under, stowed: false}]}, [{from: [x, y, box[2][1] + 1], way: [0, 0, -1]}]);
+  return Boolean(met) && box[2][1] - met.at[2] < .005;
+}
+/** What a small thing is above, and how high it has to be there: on top of all it would touch, else on the floor. Only furniture bears it there. */
+function perch(state, obj) {
+  const box = sizeOf(obj), under = state.objects.filter(o => !o.stowed && o.id !== obj.id).map(one => [one, sizeOf(one)]).filter(([, other]) => [0, 1].every(a => box[a][0] < other[a][1] - TOUCH && other[a][0] < box[a][1] - TOUCH));
+  const top = Math.max(0, ...under.map(([, other]) => other[2][1]));
+  return {height: roundNum(top + obj.pose.position[2] - box[2][0]), firm: !top || under.some(([one, other]) => !one.kind && !small(one) && other[2][1] === top && bears(one, obj))};
+}
+const ridersOf = (state, under) => under.kind || small(under) || !state.room ? [] : state.objects.filter(o => o.id !== under.id && o.stowed === under.stowed && small(o) && Math.abs(sizeOf(o)[2][0] - sizeOf(under)[2][1]) < 2 * TOUCH && bears(under, o));
+/** Where a thing that is brought in stands: on ``under``, else on the lowest furniture that has room for it, else on the floor. Null on ``under`` when that is full. */
+function settleIn(state, obj, under) {
+  const around = [[0, 0], ...[.45, .75].flatMap(far => [0, 1, 2, 3, 4, 5, 6, 7].map(n => [far * Math.cos(n * Math.PI / 4), far * Math.sin(n * Math.PI / 4)]))];
+  for (const one of under ? [under] : bearers(state, obj.id).sort((a, b) => sizeOf(a)[2][1] - sizeOf(b)[2][1])) {
+    const top = sizeOf(one), mine = sizeOf(obj), others = standing(state, obj.id);
+    for (const [x, y] of around) {
+      const to = [x, y].map((n, a) => (top[a][0] + top[a][1]) / 2 + n * Math.max(0, (top[a][1] - top[a][0] - mine[a][1] + mine[a][0]) / 2)), position = [...to, top[2][1]].map((n, a) => roundNum(obj.pose.position[a] + n - (a < 2 ? (mine[a][0] + mine[a][1]) / 2 : mine[2][0])));
+      const there = {...obj, pose: {...obj.pose, position}}, box = sizeOf(there);
+      if (bears(one, there) && !others.some(other => overlap(box, other))) return position;
+    }
+  }
+  return under ? null : freeSpot(state, {...obj, pose: {...obj.pose, position: [obj.pose.position[0], obj.pose.position[1], roundNum(obj.pose.position[2] - sizeOf(obj)[2][0])]}});
+}
+
 /** Room poses stay inside their authored walls and do not interpenetrate.
  * The existing AABB/TOUCH convention is conservative, not a new mesh collision engine. */
 function validRoomLayout(state) {
@@ -375,8 +411,9 @@ function dishOf(state, recipes) {
 /** 👉 What comes next on the way to the first of ``recipes`` that has a place for all that is in the pan, read off the things themselves: {step, id}, or null when there is none. */
 function nextStep(state, recipes, burning) {
   const pan = panOf(state), food = inPan(state, pan), names = food.map(nameOf), recipe = pan && recipes.find(({foods}) => names.every(one => foods.split(" ").includes(one)));
+  if (!food.length && state.objects.some(o => o.meal && !o.stowed)) return {step: "carry"};
   if (!recipe) return null;
-  if (dishOf(state, recipes)) return food.some(o => !o.salt) ? {step: "salt"} : null;   // done before it was salted
+  if (dishOf(state, recipes)) return {step: food.some(o => !o.salt) ? "salt" : "serve"};   // done before it was salted
   const missing = recipe.foods.split(" ").filter(one => !names.includes(one)).map(one => state.objects.find(o => o.kind === "food" && !o.stowed && nameOf(o) === one)).filter(Boolean), [first] = missing;
   const egg = missing.find(o => o.beat < 1), few = Math.min(...food.map(o => o.toss ?? 0));
   if (!findObj(state, pan.id).oil) return {step: "oil"};
@@ -384,6 +421,14 @@ function nextStep(state, recipes, burning) {
   if (!burning) return {step: "fire"};
   if (first) return {step: "put", id: first.id};
   return {step: few < (recipe.toss ?? 0) ? "toss" : food.some(o => !o.salt) ? "salt" : "wait"};
+}
+/** 🚪 What comes next in any place, so that one leads to the other: the bench's solid goes home, home leads to the kitchen, a meal to the table and is eaten, and then 🥊 (once) and back. */
+function onward(state, recipes, burning) {
+  const place = placeOf(state), plate = state.objects.find(o => o.kind === "dish" && !o.stowed), meal = state.objects.find(o => o.meal && !o.stowed);
+  if (place === "kitchen") return nextStep(state, recipes, burning);
+  if (place === "bench") return findObj(state).stowed ? null : {step: "show"};
+  if (place === "gym") return {step: "home"};
+  return meal ? {step: "eat", id: meal.id} : plate ? state.away?.gym ? {step: "clear", id: plate.id} : {step: "gym"} : {step: "cook"};
 }
 /** 🧂 How the food in the pan is salted, by the least and the most salted of it: none, good or much. */
 function tasteOf(state) {
@@ -414,12 +459,12 @@ function pouchSpot(state, obj, pouch) {
   const away = ([x, y], [a, b]) => Math.hypot(x - a, y - b), spots = [0, 1, 2, 3, 4].flatMap(a => [0, 1, 2].map(b => offSheet(pouch.pose, [left + .05 + a * (right - left - .1) / 4, low + .05 + b * (far - low - .13) / 2]))).sort((a, b) => away(a, from) - away(b, from));
   return [...spots.find(spot => others.every(o => away(o.pose.position, spot) >= size(o) + size(obj) - TOUCH)) ?? spots[0], pouch.pose.position[2]].map(n => roundNum(n));
 }
-/** What is in a pan, a bowl or a pouch goes with it, however it was moved, turned or sized. */
+/** What is in a pan, a bowl or a pouch, or stands on a piece of furniture, goes with it, however it was moved, turned or sized. */
 function bringContents(before, next, ids) {
   for (const id of new Set(ids)) {
     const was = findObj(before, id), now = findObj(next, id);
     if (!was || !now || was.stowed || JSON.stringify(was.pose) === JSON.stringify(now.pose)) continue;
-    for (const {id: part, pose} of was.kind === "pouch" ? inPouch(before, was) : was.kind === "bowl" ? inBowl(before, vessel(was)) : was.kind === "pan" && was.id === panOf(before)?.id ? inPan(before) : []) if (!ids.includes(part)) {
+    for (const {id: part, pose} of was.kind === "pouch" ? inPouch(before, was) : was.kind === "bowl" ? inBowl(before, vessel(was)) : was.kind === "pan" && was.id === panOf(before)?.id ? inPan(before) : ridersOf(before, was)) if (!ids.includes(part)) {
       const food = findObj(next, part), up = pose.position[2] - was.pose.position[2];
       food.pose = {position: [...offSheet(now.pose, ontoSheet(was.pose, pose.position)), now.pose.position[2] + up * now.pose.scale / was.pose.scale].map(n => roundNum(n)), rotation: [pose.rotation[0], pose.rotation[1], wrapDeg(pose.rotation[2] + now.pose.rotation[2] - was.pose.rotation[2])], scale: pose.scale};
     }
@@ -441,6 +486,11 @@ function trimmings(state) {
       made.push({of: obj.id, name: "🧂", paint: "#ffffff", opacity: 1, shape: join(Array.from({length: 3 * obj.salt}, (_, n) => slab([...scatter(n, mid, wide), top], [.004, .004, .004])))});
     }
     if (obj.beat > 0 && obj.beat < 1 && !obj.toss) made.push({of: obj.id, name: "🟡", paint: cookedPaint({...obj, paint: "#f0a818"}), opacity: 1, flat: true, shape: applyPoseToMesh(coin(.018 * (1.1 - obj.beat), .008, .006), obj.pose)});
+    if (obj.meal) {   // 🍽️ a heap in the colours of what went into it, smaller with every bite
+      const on = shape => applyPoseToMesh(shape, obj.pose), part = obj.left / BITES;
+      made.push({of: obj.id, name: "🍽️", paint: obj.fill[0], opacity: 1, flat: true, shape: on(coin(.07 * Math.sqrt(part), .012 * part, .008))});
+      obj.fill.forEach((paint, at) => made.push({of: obj.id, name: "🍽️", paint, opacity: 1, shape: on(join(Array.from({length: Math.ceil(24 * part / obj.fill.length)}, (_, n) => slab([...scatter(n * obj.fill.length + at + 1, [0, 0], .06 * Math.sqrt(part)), .008 + .012 * part], [.016, .012, .006]))))}));
+    }
     if (obj.kind === "pouch") {
       const [[left, right], [low, far]] = boxOf(obj.shape), long = right - left - 2 * ZIP.edge, at = left + ZIP.edge + obj.zip * long, y = far - ZIP.edge, put = (name, paint, opacity, flat, ...part) => made.push({of: obj.id, name, paint, opacity, flat, shape: applyPoseToMesh(join([slab(...part)]), obj.pose)});
       put("🤐", "#94a3b8", 1, true, [(left + right) / 2, y, .001], [long, .004, .002]);
@@ -514,11 +564,17 @@ function applyWorkspaceOp(state, op, options) {
   if (!got.ok) return got;
   const along = [op.id ?? state.selected, op.other].filter(Boolean), follows = ["move", "rotate", "scale", "reset_pose", "swap", "fit"].includes(op.type), since = options?.since ?? state;
   const kept = (state, pouch) => inPouch(state, pouch).map(o => o.id).join();
-  const sealed = () => op.passing || ["undo", "redo", "furnish"].includes(op.type) || pouches(since).every(was => { const now = was.zip === 1 && findObj(got.state, was.id); return !now || now.zip < 1 || kept(since, was) === kept(got.state, now); });
+  const sealed = () => op.passing || ["undo", "redo", "furnish", "go"].includes(op.type) || pouches(since).every(was => { const now = was.zip === 1 && findObj(got.state, was.id); return !now || now.zip < 1 || kept(since, was) === kept(got.state, now); });
   const room = got.state.room, check = room && !["undo", "redo", "select"].includes(op.type);
   const refuseRoom = () => ({ok: false, state, errorKey: "room_space"});
   // Direct movement meets a wall; an exchange must preserve the two exact positions.
   if (check && op.type !== "swap" && !keepInside(got.state)) return refuseRoom();
+  const lone = room && op.type === "move" && findObj(got.state, op.id);
+  if (lone && small(lone) && (op.passing || op.rest || lone.pose.position[2] === findObj(state, op.id).pose.position[2])) {   // 🪑 over furniture it goes on top, and is put down only where it is borne
+    const {height, firm} = perch(got.state, lone);
+    if (!op.passing && !firm) return {ok: false, state, errorKey: "no_perch"};
+    lone.pose.position[2] = height;
+  }
   if (follows) bringContents(state, got.state, along);
   if (!sealed()) return {ok: false, state, errorKey: "zip_shut"};
   if (check && !validRoomLayout(got.state)) return refuseRoom();
@@ -530,12 +586,20 @@ function applyWorkspaceOp(state, op, options) {
     const pouch = pouches(got.state).find(one => !one.stowed && one.zip < 1 && inPouch(got.state, one).includes(put));
     if (pouch) put.pose.position = pouchSpot(got.state, put, pouch);
     if (room && !validRoomLayout(got.state)) return refuseRoom();
-  } else if (put && got.state.grid) {
+  } else if (put && got.state.grid && !(room && small(put) && put.pose.position[2] > TOUCH)) {
     const fit = operate(got.state, {type: "fit", id: op.id}, {recordHistory: false});
     if (fit.ok) bringContents(got.state, fit.state, [op.id]);
     if (fit.ok && (!room || validRoomLayout(fit.state))) got.state = fit.state;
   }
   return got;
+}
+
+/** 🏠 A room with its pieces as the manuscript has them, in place of what stands there. */
+function furnishWith(next, {room, pieces}) {
+  next.room = {half: room.half, unit: room.unit};
+  next.objects = pieces.map(({name, paint, mesh, x, y, turn, kind, beat}, n) => ({id: `obj-${next.nextId + n}`, label: name, shape: cloneShape(mesh), pose: {position: [x, y, 0], rotation: [0, 0, turn], scale: 1}, stowed: false, ...carried({paint, kind, beat})}));
+  next.nextId += pieces.length;
+  next.selected = next.objects[0].id;
 }
 
 function operate(state, op, {recordHistory = true} = {}) {
@@ -573,11 +637,42 @@ function operate(state, op, {recordHistory = true} = {}) {
 
   if (op.type === "furnish") {   // 🏠 a room with its furniture in place of what stood there; ↩️ brings that back
     if (!validRoom(op.room) || !Array.isArray(op.pieces) || !op.pieces.length || op.pieces.length > WORKSPACE_MAX_ROOM_OBJECTS) return {ok: false, state, errorKey: "room_space"};
-    next.room = {half: op.room.half, unit: op.room.unit};
-    next.objects = op.pieces.map(({name, paint, mesh, x, y, turn, kind, beat}, n) => ({id: `obj-${next.nextId + n}`, label: name, shape: cloneShape(mesh), pose: {position: [x, y, 0], rotation: [0, 0, turn], scale: 1}, stowed: false, ...carried({paint, kind, beat})}));
-    next.nextId += op.pieces.length;
-    next.selected = next.objects[0].id;
+    furnishWith(next, op);
     return {ok: true, state: next, messageKey: "furnished", detail: {count: op.pieces.length}};
+  }
+  if (op.type === "go") {   // 🚪 to another place, which stands as it was left, or as it is first furnished; ``id`` goes along
+    const here = placeOf(next), taken = op.id && findObj(next, op.id), {away = {}, room, grid, objects, selected} = next;
+    if (!PLACES.includes(op.to) || here === op.to) return {ok: false, state, errorKey: op.to === here ? "here" : "bad_op"};
+    if (op.to === "bench" ? !away.bench : !away[op.to] && !(validRoom(op.room) && op.pieces?.length)) return {ok: false, state, errorKey: "no_place"};
+    if (op.id && (!taken || taken.stowed || op.to === "bench" || here !== "bench" && !small(taken))) return {ok: false, state, errorKey: "carry_not"};
+    const stay = here === "bench" || !taken ? objects : objects.filter(o => o !== taken), rest = {...away, [here]: {...room ? {room} : {}, ...grid ? {grid} : {}, objects: stay, selected: stay.some(o => o.id === selected) ? selected : stay[0]?.id}};
+    if (!stay.length) return {ok: false, state, errorKey: "carry_not"};
+    const there = rest[op.to]; delete rest[op.to];
+    delete next.grid; delete next.room;
+    if (there) Object.assign(next, snapshotWorkspace({...there, nextId: next.nextId}));
+    else furnishWith(next, op);
+    next.away = rest;
+    if (taken) {
+      if (next.objects.length >= maxObjects(next)) return {ok: false, state, errorKey: "too_many_objects"};
+      const brought = {...taken, id: `obj-${next.nextId++}`, pose: {...defaultPose(), rotation: taken.pose.rotation, scale: taken.pose.scale}};
+      if (here === "bench") {   // the bench keeps its own; a copy a hand or two high comes to stand in the room
+        const still = applyPoseToMesh(taken.shape, {...taken.pose, position: [0, 0, 0]}), box = boxOf(still), by = .3 / Math.max(...box.map(([low, high]) => high - low), 1e-9);
+        brought.shape = {...still, ...Object.fromEntries(["x", "y", "z"].map((key, a) => [key, still[key].map(n => roundNum((n - (a < 2 ? (box[a][0] + box[a][1]) / 2 : box[a][0])) * by, 5))]))};
+        brought.pose = defaultPose();
+      }
+      next.objects.push(brought);
+      brought.pose.position = settleIn(next, brought);
+      next.selected = brought.id;
+    }
+    return {ok: true, state: next, messageKey: taken ? "carried" : there ? "back" : "furnished", detail: {to: op.to, id: next.selected, count: next.objects.length}};
+  }
+  if (op.type === "on") {   // 🪑 onto a piece of furniture, by name
+    const obj = target(), under = findObj(next, op.under);
+    if (!next.room || !obj || obj.stowed || !small(obj) || !bearers(next, obj.id).includes(under)) return {ok: false, state, errorKey: "no_perch"};
+    const spot = settleIn(next, obj, under);
+    if (!spot) return {ok: false, state, errorKey: "no_perch"};
+    obj.pose.position = spot;
+    return {ok: true, state: next, messageKey: "on_top", detail: {id: obj.id, under: under.id}};
   }
   if (op.type === "grid") {
     if (op.on) next.grid = true; else delete next.grid;
@@ -692,6 +787,37 @@ function operate(state, op, {recordHistory = true} = {}) {
     for (const one of food) one.salt = (one.salt ?? 0) + 1;
     return {ok: true, state: next, messageKey: "salted", detail: {ids: food.map(o => o.id)}};
   }
+  if (op.type === "serve") {   // 🍽️ the dish that is done goes onto a plate that is free, and fresh food stands where it was first: the next dish can begin
+    const pan = panOf(next), name = dishOf(next, op.recipes ?? []), fresh = one => (op.pieces ?? []).find(piece => piece.kind === one.kind && piece.name === one.label.replace(/ \d+$/, "")), food = inPan(next, pan);
+    if (!pan) return {ok: false, state, errorKey: "no_pan"};
+    if (!name) return {ok: false, state, errorKey: "serve_none"};
+    let plate = next.objects.find(o => o.kind === "dish" && !o.stowed && !o.meal && (!op.id || o.id === op.id));
+    if (!plate) {
+      const piece = (op.pieces ?? []).find(one => one.kind === "dish");
+      if (op.id || !piece) return {ok: false, state, errorKey: "no_plate"};
+      if (next.objects.length >= maxObjects(next)) return {ok: false, state, errorKey: "too_many_objects"};
+      plate = {id: `obj-${next.nextId++}`, label: piece.name, shape: cloneShape(piece.mesh), pose: {...defaultPose(), position: [piece.x, piece.y, 0]}, stowed: false, ...carried(piece)};
+      next.objects.push(plate); plate.pose.position = freeSpot(next, plate);
+    }
+    plate.meal = name; plate.left = BITES; plate.fill = [...new Set(food.map(o => cookedPaint(dressed(o))))].slice(0, 8);
+    delete findObj(next, pan.id).oil;
+    for (const one of food) {
+      const first = fresh(one);
+      one.heat = 0; delete one.salt; delete one.toss;
+      if (one.beat !== undefined) one.beat = 0;
+      one.pose = {...one.pose, rotation: [0, 0, 0], position: [first?.x ?? 0, first?.y ?? 0, 0]};
+    }
+    for (const one of food) one.pose.position = freeSpot(next, one);
+    next.selected = plate.id;
+    return {ok: true, state: next, messageKey: "served", detail: {id: plate.id, meal: name}};
+  }
+  if (op.type === "eat") {   // 😋 one bite; after the last one the plate is free again
+    const named = op.id && findObj(next, op.id), plate = named?.meal ? named : op.id ? null : [findObj(next), ...next.objects].find(o => o.meal && !o.stowed);
+    if (!plate || plate.stowed) return {ok: false, state, errorKey: "eat_none"};
+    plate.left -= 1;
+    if (!plate.left) for (const key of ["meal", "fill", "left"]) delete plate[key];
+    return {ok: true, state: next, messageKey: plate.meal ? "bite" : "eaten", detail: {id: plate.id, left: plate.left ?? 0}};
+  }
   if (op.type === "put") {   // 🥣 a named food into the pan, the bowl or the pouch; unnamed, all that is in the bowl into the pan
     const bowl = bowlOf(next), pan = panOf(next), pouch = pouches(next).find(o => !o.stowed), named = op.id ? findObj(next, op.id) : null, into = op.into ?? "pan";
     if (named && named.kind !== "food") return {ok: false, state, errorKey: "put_which"};
@@ -725,7 +851,7 @@ function operate(state, op, {recordHistory = true} = {}) {
   if (op.type === "stow") {
     const obj = target();
     if (!obj || obj.stowed) return {ok: false, state, errorKey: "already_stowed"};
-    for (const one of [...obj.kind === "pouch" ? inPouch(next, obj) : obj.kind === "bowl" ? inBowl(next, vessel(obj)) : [], obj]) one.stowed = true;   // 🤐 with what is in it
+    for (const one of [...obj.kind === "pouch" ? inPouch(next, obj) : obj.kind === "bowl" ? inBowl(next, vessel(obj)) : ridersOf(next, obj), obj]) one.stowed = true;   // 🤐 with what is in it
     const active = next.objects.find(o => !o.stowed);
     if (active && next.selected === obj.id) next.selected = active.id;
     return {ok: true, state: next, messageKey: "stowed", detail: {id: obj.id, label: obj.label}};
@@ -741,7 +867,7 @@ function operate(state, op, {recordHistory = true} = {}) {
     if (!stowedList.length) return {ok: false, state, errorKey: "none_stowed"};
     const obj = op.id ? stowedList.find(o => o.id === op.id) : stowedList[stowedList.length - 1];
     if (!obj) return {ok: false, state, errorKey: "not_found"};
-    for (const one of [...obj.kind === "pouch" ? inPouch(next, obj) : obj.kind === "bowl" ? inBowl(next, vessel(obj)) : [], obj]) one.stowed = false;
+    for (const one of [...obj.kind === "pouch" ? inPouch(next, obj) : obj.kind === "bowl" ? inBowl(next, vessel(obj)) : ridersOf(next, obj), obj]) one.stowed = false;
     next.selected = obj.id;
     return {ok: true, state: next, messageKey: "recalled", detail: {id: obj.id, label: obj.label, count: 1}};
   }
@@ -823,7 +949,9 @@ function plainCommand(text, state, say, right) {
   if (kind === "flame" && !off) return {ok: true, op: {type: kind, level: /弱|とろ/.test(rest) ? 1 : /強/.test(rest) ? 3 : 2}};
   if (kind === "oil") return {ok: true, op: {type: kind, ...off || /拭|ふき|なし|やめ/.test(rest) ? {to: 0} : /減ら|へら/.test(rest) ? {by: -1} : /多|たっぷり/.test(rest) ? {to: 3} : /少|ちょっと|薄/.test(rest) ? {to: 1} : /ふつう|普通|ほど/.test(rest) ? {to: 2} : {}}};
   if (kind === "beat" || kind === "put") return {ok: true, op: {type: kind, ...food ? {id: food.id} : {}, ...kind === "put" && (other?.kind === "pouch" || other?.kind === "bowl" || /割/.test(rest)) ? {into: other?.kind === "pouch" ? "pouch" : "bowl"} : {}}};
-  if (["salt", "toss", "next"].includes(kind)) return {ok: true, op: {type: kind}};
+  if (["salt", "toss", "next", "serve", "eat"].includes(kind)) return {ok: true, op: {type: kind}};
+  if (kind === "go") return {ok: true, op: {type: kind, to: /台所|キッチン/.test(rest) ? "kitchen" : /ジム/.test(rest) ? "gym" : /作業台/.test(rest) ? "bench" : "home", along: /運|持|飾/.test(rest), ...id ? {id} : {}}};
+  if (kind === "floor" && state.room && second) { const [thing, under] = small(named[1]) ? [named[1], second[1]] : [second[1], named[1]]; return {ok: true, op: {type: "on", id: thing.id, under: under.id}}; }
   if (kind === "zip") return {ok: true, op: {type: kind, to: /開|あけ|ひら/.test(rest) ? 0 : 1, ...named?.[1].kind === "pouch" ? {id} : {}}};
   if (kind === "flame") return {ok: true, op: {type: "fire", on: false}};
   if (["furnish", "cook", "fire", "stir", "gym", "punch"].includes(kind)) return {ok: true, op: {type: kind, on: !off}};
@@ -968,10 +1096,11 @@ function pickObject(state, rays) {
  * furniture takes part; the bag, the pan and what is cooked in it keep their own gestures. Shapes stay object-local and
  * the swap itself keeps each piece's direction, size and height, so only the two places change. */
 function dropSwapTarget(state, id, ray) {
-  const held = state?.room && findObj(state, id), play = kind => !["bag", "pan", "food", "spoon", "salt", "oil", "pouch", "bowl"].includes(kind);
+  const held = state?.room && findObj(state, id), play = kind => !["bag", "pan", "food", "spoon", "salt", "oil", "pouch", "bowl", "dish"].includes(kind);
   if (!held || held.stowed || !play(held.kind) || !ray) return null;
   const got = pickObject({...state, objects: state.objects.filter(obj => obj.id !== id)}, [ray]);
-  return got && play(findObj(state, got.id).kind) ? got.id : null;   // an excluded object still occludes pieces behind it
+  // 🪑 a small thing let go over furniture is put on top of it instead
+  return got && play(findObj(state, got.id).kind) && !(small(held) && !small(findObj(state, got.id))) ? got.id : null;   // an excluded object still occludes pieces behind it
 }
 
 /** Holding: from the state and the point it was taken at, where a ray carries the object. Seen from above it slides at the height it was taken; seen from
@@ -1034,6 +1163,12 @@ function serializeWorkspace(state) {
 }
 
 function validateWorkspaceData(data, isValidMeshObj) {
+  if (data && Object.hasOwn(data, "away")) {   // 🚪 every other place by the same rules, and none of them twice
+    const {away, ...here} = data;
+    if (!away || typeof away !== "object" || Array.isArray(away) || !validateWorkspaceData(here, isValidMeshObj)) return false;
+    return Object.entries(away).every(([name, one]) => PLACES.includes(name) && name !== placeOf(here) && one && typeof one === "object" && !Object.hasOwn(one, "away") &&
+      validateWorkspaceData({...one, schema: WORKSPACE_SCHEMA}, isValidMeshObj) && placeOf(one) === name);
+  }
   if (!data || typeof data !== "object" || data.schema !== WORKSPACE_SCHEMA) return false;
   if (!Array.isArray(data.objects) || data.objects.length < 1 || data.objects.length > maxObjects(data)) return false;
   if (Object.hasOwn(data, "room") && !validRoom(data.room)) return false;
@@ -1048,7 +1183,7 @@ function validateWorkspaceData(data, isValidMeshObj) {
     if (obj.kind === "bell" && (Object.hasOwn(obj,"dial") || Object.hasOwn(obj,"value"))) return false;
     if ((Object.hasOwn(obj, "dial") || Object.hasOwn(obj, "value")) && !(typeof obj.dial === "string" && obj.dial.length >= 2 && obj.dial.length <= 12 && enters(obj.dial, obj.value))) return false;
     if (Object.hasOwn(obj, "paint") && !(typeof obj.paint === "string" && /^#[0-9a-f]{6}$/i.test(obj.paint))) return false;
-    if (Object.hasOwn(obj, "kind") && !KINDS.includes(obj.kind) || Object.entries(HOLDS).some(([key, [kind, fits]]) => Object.hasOwn(obj, key) && !(obj.kind === kind && fits(obj[key])))) return false;
+    if (Object.hasOwn(obj, "kind") && !KINDS.includes(obj.kind) || Object.entries(HOLDS).some(([key, [kind, fits]]) => Object.hasOwn(obj, key) && !(obj.kind === kind && fits(obj[key]))) || new Set(["meal", "fill", "left"].map(key => Object.hasOwn(obj, key))).size > 1) return false;
     const pose = obj.pose;
     if (!pose || typeof pose !== "object") return false;
     if (!Array.isArray(pose.position) || pose.position.length !== 3 || !pose.position.every(Number.isFinite)) return false;
@@ -1061,7 +1196,7 @@ function validateWorkspaceData(data, isValidMeshObj) {
 
 function hydrateWorkspace(data) {
   let maxNum = 0;
-  for (const obj of data.objects) {
+  for (const obj of [data, ...Object.values(data.away ?? {})].flatMap(one => one.objects)) {
     const match = String(obj.id).match(/^obj-(\d+)$/);
     if (match) maxNum = Math.max(maxNum, Number(match[1]));
   }
@@ -1157,15 +1292,18 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         f'<button type="button" class="ui-button" id="model-restore" data-chrome-history="restore" disabled>{esc["ws_restore"]}</button>'
         f'<button type="button" class="ui-button" id="model-reset-pose">{esc["ws_reset"]}</button>{carriers}'
         '</div>' + bell +
-        f'<div class="ui-model-ws-actions" role="group" aria-label="{esc["ws_arrange"]}">'
+        f'<div class="ui-model-ws-actions" id="model-places" role="group" aria-label="{esc["ws_arrange"]}">'
         f'<button type="button" class="ui-button" id="model-furnish">{esc["ws_furnish"]}</button>'
         f'<button type="button" class="ui-button" id="model-kitchen-set">{esc["ws_cook"]}</button>'
         f'<button type="button" class="ui-button" id="model-gym-set">{esc["ws_gym"]}</button>'
+        f'<button type="button" class="ui-button" id="model-bench" hidden>{esc["ws_bench"]}</button>'
+        f'<button type="button" class="ui-button" id="model-along" aria-pressed="false">{esc["ws_along"]}</button>'
         f'<button type="button" class="ui-button" id="model-here" aria-pressed="false">{esc["ws_here"]}</button>'
         f'<button type="button" class="ui-button" id="model-grid" aria-pressed="false">{esc["ws_grid"]}</button>'
         '</div>'
+        f'<div class="ui-model-ws-actions" id="model-flow" role="group" aria-label="{esc["ws_flow"]}">'
+        '<button type="button" class="ui-button" id="model-next"></button><output id="model-next-how" aria-live="polite"></output></div>'
         f'<div class="ui-model-ws-actions" id="model-kitchen" role="group" aria-label="{esc["ws_cook"]}" hidden>'
-        '<button type="button" class="ui-button" id="model-next"></button><output id="model-next-how" aria-live="polite"></output>'
         f'<button type="button" class="ui-button" id="model-fire" aria-pressed="false">{esc["cook_fire"]}</button>'
         f'<button type="button" class="ui-button" id="model-stir">{esc["cook_stir"]}</button>'
         f'<button type="button" class="ui-button" id="model-beat">{esc["cook_beat"]}</button>'
@@ -1174,6 +1312,7 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         f'<button type="button" class="ui-button" id="model-salt">{esc["cook_salt"]}</button>'
         f'<button type="button" class="ui-button" id="model-zip" aria-pressed="false">{esc["zip_close"]}</button>'
         f'{knobs}'
+        f'<button type="button" class="ui-button" id="model-serve">{esc["next_serve"]}</button>'
         '<output id="model-cook" aria-live="polite"></output></div>'
         f'<div class="ui-model-ws-actions" id="model-gym" role="group" aria-label="{esc["ws_gym"]}" hidden>'
         f'<button type="button" class="ui-button" id="model-punch">{esc["gym_punch"]}</button>'

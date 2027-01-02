@@ -2325,7 +2325,7 @@ def test_an_egg_is_beaten_the_pan_is_tossed_and_each_step_leads_to_the_next():
       // 👉 from any start
       const ends=firsts.map(texts=>{let state=room,burning=false,steps=[],whole=true;
         for(const text of texts){const got=applyWorkspaceOp(state,say_(state,text));if(got.ok)state=got.state}
-        for(let n=0;n<40;n++){const next=nextStep(state,recipes,burning);if(!next)break;steps.push(next.step);if(!validRoomLayout(state))whole=false;
+        for(let n=0;n<40;n++){const next=onward(state,recipes,burning);if(!next||next.step==="serve")break;steps.push(next.step);if(!validRoomLayout(state))whole=false;
           if(next.step==="fire")burning=true;else if(next.step==="wait")state=cookStep(state,1,false);
           else{const was=show(state);state=run(state,{type:next.step,...next.id?{id:next.id}:{},...next.step==="oil"?{to:2}:{}});if(show(run(state,{type:"undo"}))!==was)whole=false}}
         const file=serializeWorkspace(state);return {texts,steps,whole:whole&&validateWorkspaceData(file,mesh)&&show(hydrateWorkspace(file))===JSON.stringify(file),dish:dishOf(state,recipes),in:inPan(state).map(nameOf).sort(),salted:inPan(state).every(o=>o.salt),late:nextStep({...state,objects:state.objects.map(({salt,...o})=>o)},recipes,false)?.step,shells:state.objects.every((o,n)=>JSON.stringify(o.shape)===JSON.stringify(room.objects[n].shape))}});
@@ -2351,6 +2351,56 @@ def test_an_egg_is_beaten_the_pan_is_tossed_and_each_step_leads_to_the_next():
     assert words[:3] == [{"type": "beat", "id": ids["卵"]}] * 3 and words[3] == {"type": "put", "id": ids["卵"], "into": "bowl"}
     assert words[4:8] == [{"type": "put", "id": ids["ご飯"]}, {"type": "put", "id": ids["卵"]}, {"type": "put", "id": ids["トマト"], "into": "pouch"}, {"type": "put", "id": ids["玉ねぎ"], "into": "bowl"}]
     assert words[8:] == [{"type": "toss"}, {"type": "toss"}, {"type": "salt"}, {"type": "oil", "to": 3}, {"type": "oil", "by": -1}, {"type": "oil", "to": 1}, {"type": "oil", "to": 0}, {"type": "cook", "on": True}, {"type": "next"}, words[-1]] and words[-1]["type"] == "swap"
+
+
+def test_the_places_lead_to_each_other_and_keep_what_was_done_there():
+    """🚪 Following 👉 alone goes the whole way round, from the bench's own solid through the room, the kitchen, the plate, the table and the gym and on to the next dish. A place is as it was
+    left, each step is one step for ↩️, a file holds all of the places, and nothing stands in anything else. Small things stand on furniture, go with it, and not on a chair's back."""
+    import random
+    from scripts import model_studio as model
+    data = PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio")
+    seed = random.Random(20270107)
+    spots = [[seed.uniform(-2.7, 2.7), seed.uniform(-2.7, 2.7)] for _ in range(300)]
+    got = workspace_answers("""
+      const {rooms,recipes,spots}=value,mesh=()=>true,show=state=>JSON.stringify(serializeWorkspace(state)),of=(state,name)=>state.objects.find(o=>nameOf(o)===name),key=(state,op)=>applyWorkspaceOp(state,op).errorKey??null;
+      const run=(state,...ops)=>ops.reduce((state,op)=>{const got=applyWorkspaceOp(state,op);if(!got.ok)throw Error(op.type+" "+got.errorKey);return got.state},state),go=(to,id)=>({type:"go",to,id,...rooms[to]}),box=o=>boxOf(applyPoseToMesh(o.shape,o.pose));
+      let state=start(),burning=false,whole=true;const own=show(state),steps=[],seen={};
+      for(let n=0;n<60;n++){const next=onward(state,recipes,burning);steps.push(placeOf(state)+" "+next.step);if(next.step==="fire"){burning=true;continue}if(next.step==="wait"){state=cookStep(state,1,false);continue}
+        const was=show(state),meal=state.objects.find(o=>o.meal)?.id,op={show:go("home",state.selected),cook:go("kitchen"),gym:go("gym"),home:go("home"),clear:go("kitchen",next.id),carry:go("home",meal),serve:{type:"serve",recipes,pieces:rooms.kitchen.pieces}}[next.step]??{type:next.step,...next.id?{id:next.id}:{},...next.step==="oil"?{to:2}:{}};
+        state=run(state,op);seen[next.step]??=state;if(next.step==="serve")burning=false;
+        const file=serializeWorkspace(state);whole&&=show(run(state,{type:"undo"}))===was&&(!state.room||validRoomLayout(state))&&validateWorkspaceData(file,mesh)&&show(hydrateWorkspace(JSON.parse(JSON.stringify(file))))===JSON.stringify(file);
+        if(next.step==="clear")break}
+      const home=seen.show,guest=home.objects.at(-1),table=of(home,"座卓"),plate=seen.carry.objects.find(o=>o.meal),desk=of(home,"机"),phone=run(home,{type:"add_tool",label:"☎️ 黒電話",dial:"12",shape:rooms.phone}),call=of(phone,"黒電話").id,on=run(phone,{type:"on",id:call,under:desk.id});
+      const moved=run(on,{type:"move",id:desk.id,relative:true,position:[-.9,-.1,0]},{type:"rotate",id:desk.id,rotation:[0,0,20],relative:true}),gone=run(on,{type:"stow",id:desk.id}),spot=(state,id)=>findObj(state,id).pose.position;
+      // wherever a hand passes with a small thing nothing is cut through, and it can be let go only where something bears it
+      let clear=true,let_go=0,refused=0;for(const [x,y] of spots){const got=applyWorkspaceOp(on,{type:"move",id:call,position:[x,y,spot(on,call)[2]],passing:true});if(!got.ok){clear=false;continue}
+        const down=applyWorkspaceOp(got.state,{type:"move",id:call,position:spot(got.state,call),rest:true});if(down.ok){let_go++;const z=box(findObj(down.state,call))[2][0];clear&&=validRoomLayout(down.state)&&(z===0||down.state.objects.some(o=>!o.kind&&o.id!==call&&Math.abs(box(o)[2][1]-z)<.002&&bears(o,findObj(down.state,call))))}else{refused++;clear&&=down.errorKey==="no_perch"}}
+      const kitchen=run(home,go("kitchen")),spoon=of(kitchen,"木べら").id,left=run(kitchen,{type:"move",id:spoon,relative:true,position:[0,.05,0]}),there=run(left,go("home"),go("kitchen")),file=JSON.parse(show(left));
+      const bad=change=>{const data=structuredClone(file);change(data);return !validateWorkspaceData(data,mesh)};
+      console.log(JSON.stringify({steps:steps.filter((s,n)=>s!==steps[n-1]),whole,own:own===JSON.stringify({schema:WORKSPACE_SCHEMA,...state.away.bench?{selected:state.away.bench.selected,objects:state.away.bench.objects}:{}}),
+        guest:{size:Math.max(...box(guest).map(([a,b])=>b-a)),low:box(guest)[2][0],under:box(table)[2][1],label:guest.label},plate:[box(plate)[2][0],plate.meal,plate.left,plate.label],
+        emptied:seen.clear.objects.filter(o=>o.kind==="dish").map(o=>[o.label,o.meal??null]),fresh:inPan(seen.serve).length===0&&["卵","ご飯"].every(name=>{const o=of(seen.serve,name);return o.heat===0&&!o.salt&&!o.toss&&!o.beat}),oil:of(seen.serve,"フライパン").oil??null,
+        rides:[box(findObj(on,call))[2][0],spot(moved,call).map((n,a)=>n-spot(on,call)[a]),box(findObj(moved,call))[2][0],bears(findObj(moved,desk.id),findObj(moved,call)),gone.objects.filter(o=>o.stowed).length,show(run(gone,{type:"recall",id:desk.id},{type:"select",id:on.selected}))===show(on)],
+        hand:[clear,let_go>0,refused>0],kept:spot(there,spoon)[1]-spot(kitchen,spoon)[1],again:findObj(run(there,{type:"furnish",...rooms.kitchen}),spoon)===undefined,
+        errors:[key(home,go("home")),key(hydrateWorkspace({...file,away:{}}),{type:"go",to:"bench"}),key(home,go("kitchen",desk.id)),key(kitchen,go("home",of(kitchen,"フライパン").id)),key(home,go("bench",guest.id)),key(home,{type:"on",id:desk.id,under:table.id}),key(home,{type:"on",id:guest.id,under:of(home,"椅子").id}),key(home,{type:"eat"}),key(kitchen,{type:"serve",recipes}),key(home,go("cellar"))],
+        bad:[d=>{d.away.home.objects[0].paint="red"},d=>{d.away.kitchen=structuredClone(d.away.home)},d=>{d.away.home.away={}},d=>{d.away=[]},d=>{d.away.gym=structuredClone(d.away.home)},d=>{d.away.home.objects[0].pose.position[0]=9},d=>{d.objects.find(o=>o.kind==="dish").meal="x"},d=>{d.objects.find(o=>o.kind==="food").left=1}].map(bad),
+        words:["台所へ","部屋に戻って","ジムへ","作業台へ","チャーハンを食卓へ運んで","お皿を部屋へ","運動する","料理を食べる","皿に盛って","卵を盛り付けて"].map(text=>parseWorkspaceCommand(text,kitchen,say).op),
+        put:["黒電話を机に置いて","机に黒電話を載せて"].map(text=>{const {type,id,under}=parseWorkspaceCommand(text,phone,say).op;return [type,id===call,under===desk.id]}),plateId:of(kitchen,"お皿").id,size:JSON.stringify(serializeWorkspace(seen.clear),null,2).length}));""",
+        {"rooms": {**model.furnished_rooms(data), "phone": model.tool_mesh([2, 1.6, 1.2], .6)}, "recipes": data["recipes"], "spots": spots})
+    assert got["steps"] == ["bench show", "home cook", "kitchen oil", "kitchen beat", "kitchen fire", "kitchen put", "kitchen toss", "kitchen salt", "kitchen wait", "kitchen serve", "kitchen carry",
+                            "home eat", "home gym", "gym home", "home clear"]
+    assert got["whole"] and got["own"]
+    assert got["guest"]["size"] == pytest.approx(.3, abs=1e-4) and got["guest"]["low"] == pytest.approx(got["guest"]["under"]) == pytest.approx(.38) and got["guest"]["label"] == "物体 1"
+    assert got["plate"] == [pytest.approx(.38), "🍚 チャーハン", 3, "🍽️ お皿"] and got["emptied"] == [["🍽️ お皿", None]] and got["fresh"] and got["oil"] is None
+    height, went, still, borne, hidden, same = got["rides"]
+    assert height == still == pytest.approx(.72) and math.hypot(*went) > .1 and borne and hidden == 2 and same
+    assert got["hand"] == [True] * 3 and got["kept"] == pytest.approx(.05) and got["again"]
+    assert got["errors"] == ["here", "no_place", "carry_not", "carry_not", "carry_not", "no_perch", "no_perch", "eat_none", "serve_none", "bad_op"]
+    assert got["bad"] == [True] * 8
+    to = lambda place, along=False, **more: {"type": "go", "to": place, "along": along, **more}
+    assert got["words"] == [to("kitchen"), to("home"), to("gym"), to("bench"), to("home", True), to("home", id=got["plateId"]), {"type": "gym", "on": True}, {"type": "eat"}, {"type": "serve"}, {"type": "serve"}]
+    assert got["put"] == [["on", True, True]] * 2
+    assert got["size"] < 256 * 1024   # 📂 opens what 💾 keeps, with every place in it
 
 
 def test_a_struck_bag_swings_by_its_closed_form_and_comes_to_rest():
