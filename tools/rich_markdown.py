@@ -313,23 +313,49 @@ const fillDocumentFields = (library, fieldForm, fieldsPanel, required = true) =>
 
 PAGED_SAVE_JS = r"""
 import { downloadText } from './vendor/pswb/js/records.js';
-let printFrame;
+let closePrint;
 const printDocument = async bytes => {
-  printFrame?.remove();
+  closePrint?.();
   const target = document.createElement('iframe');
-  printFrame = target;
-  target.title = 'PDF 印刷';
-  target.setAttribute('sandbox', 'allow-same-origin allow-modals');
-  target.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0';
-  const ready = new Promise(resolve => target.addEventListener('load', resolve, {once:true}));
-  target.srcdoc = bytes;
-  document.body.append(target);
-  await ready;
-  await target.contentDocument.fonts.ready;
-  await Promise.all([...target.contentDocument.images].map(image => image.decode()));
-  target.contentWindow.addEventListener('afterprint', () => target.remove(), {once:true});
-  target.contentWindow.focus();
-  target.contentWindow.print();
+  let closed = false, timer, stop;
+  const canceled = new Promise(resolve => stop = resolve);
+  const cleanup = () => {
+    if (closed) return;
+    closed = true;
+    clearTimeout(timer);
+    if (closePrint === cleanup) closePrint = undefined;
+    target.remove();
+    stop();
+  };
+  closePrint = cleanup;
+  try {
+    target.title = 'PDF 印刷';
+    target.setAttribute('sandbox', 'allow-same-origin allow-modals');
+    target.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0';
+    const ready = new Promise(resolve => target.addEventListener('load', resolve, {once:true}));
+    target.srcdoc = bytes;
+    document.body.append(target);
+    await Promise.race([ready, canceled]);
+    if (closed) return;
+    const doc = target.contentDocument, win = target.contentWindow;
+    await Promise.race([doc.fonts.ready, canceled]);
+    if (closed) return;
+    // A broken or CSP-blocked image is not a failure of the other printed pages.
+    await Promise.race([Promise.allSettled([...doc.images].map(image => Promise.resolve().then(() => image.decode()))), canceled]);
+    if (closed) return;
+    win.addEventListener('afterprint', cleanup, {once:true});
+    win.focus();
+    win.print();
+    // Some browsers do not emit afterprint on cancel. Do not remove an active print preview.
+    const reclaim = () => {
+      if (target.isConnected && win.matchMedia('print').matches) timer = setTimeout(reclaim, 60000);
+      else cleanup();
+    };
+    if (!closed) timer = setTimeout(reclaim, 60000);
+  } catch (error) {
+    cleanup();
+    throw error;
+  }
 };
 const pagedDocument = (pages, css) => {
   const lang = document.querySelector('[data-ui-chrome]')?.lang === 'ja' ? 'ja' : 'en';

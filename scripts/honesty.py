@@ -446,6 +446,44 @@ def _views(views: list[dict], dump) -> list[str]:
     return out
 
 
+def _pages_roots(observed: dict | None) -> list[str]:
+    """A live HTTP document observation, not the staged site's files or a browser measurement."""
+    rows = [(row["name"], row["pageRoot"]) for row in (observed or {}).get("repos", [])
+            if isinstance(row.get("pageRoot"), dict)]
+    if not rows:
+        return ["GitHub Pages 各リポジトリの入口 HTML の実測は未観測です。", ""]
+    good = sorted(((name, root) for name, root in rows if root.get("status") == "ok"
+                   and type(root.get("bytes")) is int and root["bytes"] > 0
+                   and type(root.get("gzipBytes")) is int and root["gzipBytes"] > 0),
+                  key=lambda item: (-item[1]["bytes"], item[0].lower()))
+    done = {name for name, _ in good}
+    out = ["### 🌐 公開中の GitHub Pages 入口 HTML（別時点の HTTP 観測）", "",
+           f"公開・非アーカイブ・非フォークで Pages が有効な入口の取得成功 {len(good)} / {len(rows)} 件。",
+           "HTTP 200 の初期 HTML 本文（バイト）だけです。gzip は同じ本文をローカル圧縮した値で、通信量ではありません。"
+           "画像・外部ファイル・下層ページ・実行後の DOM は含めません。未取得は 0 B や正常とはみなしません。", ""]
+    if good:
+        name, root = good[0]
+        out += [f"取得できた入口の中で最大: `{_cell(name)}`（{root['bytes']:,} B、gzip {root['gzipBytes']:,} B）。", "",
+                "| リポジトリ | HTML 本文 (B) | gzip (B) | 観測時刻 (UTC) |",
+                "| --- | ---: | ---: | --- |"]
+        out += [f"| `{_cell(name)}` | {root['bytes']:,} | {root['gzipBytes']:,} | {_cell(str(root.get('observedAt') or '未記録'))} |"
+                for name, root in good]
+        out.append("")
+    missing = [(name, root) for name, root in rows if name not in done]
+    if missing:
+        reasons = {"redirect": "リダイレクト（追跡しない）", "http_error": "HTTP エラー",
+                   "too_large": "16 MiB 上限超過", "unexpected_response": "HTML 本文を確定できない",
+                   "unavailable": "取得不能"}
+        out += ["| 未取得の入口 | 理由 | 観測時刻 (UTC) |", "| --- | --- | --- |"]
+        for name, root in missing:
+            reason = reasons.get(root.get("status"), "未確認")
+            if type(root.get("httpStatus")) is int:
+                reason += f" ({root['httpStatus']})"
+            out.append(f"| `{_cell(name)}` | {reason} | {_cell(str(root.get('observedAt') or '未記録'))} |")
+        out.append("")
+    return out
+
+
 def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: dict, *, dump, top: int = 8, context=(),
                used=None, observed=None, views=None) -> str:
     """📝 The write-up: 🔎 checks, ⚖️ weight, 🪞 each subpage and 📏 how long it is, 📏 what TOON saves, 🚧 what TOON does not
@@ -462,15 +500,15 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
     step = max(1, -(-checked // 4))                       # 🔢 items are counted in whole numbers: 22 reads 0·6·12·18·22, not 5.5 and 16.5 (#840)
     ticks = [*range(0, checked, step), checked]
     out = [f'## 🔎 点検 {passed}/{checked}', '',
-           '公開する HTML から機械的に確かめた項目です。検索エンジンの採点ではありません。', '',
+           '静的 HTML・メタ情報だけの点検です。検索エンジンの採点ではありません。画像の alt は属性の有無（空欄も含む）、lang は初期属性だけを調べます。画像疎通・言語切替・RTL・コントラスト・実描画や操作後の可視性はこの点検では未計測です。', '',
            ':::cards 点検の結果', *_toon(dump, 'needle', {'value': passed, 'lo': 0, 'hi': checked, 'title': '満たした項目', 'unit': '項目', 'ticks': ticks})]
     for page in report['pages']:
         out += ['---', *_checklist(dump, page['path'], 'ページ', page['checks'])]
     out += ['---', *_checklist(dump, 'サイト全体', 'ファイル', report['site'])[:-1], ':::', '', *_observation_lead(observed),
             '## ⚖️ 重さ', '',
-            '自己計測の報告を挿入する前の公開ファイルから数えています。自己計測ページの最終サイズは画面の容量表示で確認できます。', '',
+            '今回の Portfolio ビルド内にある公開ファイルだけを、自己計測の報告を挿入する前に数えています。姉妹 Pages の容量は下の別観測です。自己計測ページの最終サイズは画面の容量表示で確認できます。', '',
             *_fence(dump, _stats(('公開するファイルの合計', _size(report['bytes'])),
-                                 ('いちばん重いページ', _size(heavy['bytes']), heavy['path']))),
+                                 ('このビルドでいちばん重いページ', _size(heavy['bytes']), heavy['path']))),
             '| ページ | そのまま | gzip | 埋め込みスクリプト | 埋め込みスタイル | 開くまで出ない見出し・画像 |',
             '| --- | ---: | ---: | ---: | ---: | ---: |']
     out += [f'| `{_cell(page["path"])}` | {_size(page["bytes"])} | {_size(page["gzip"])} | {_size(page["script"])} | '
@@ -478,6 +516,7 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
     out += ['', '見出しと画像の点検は、開いてすぐ文書にあるものだけを数えます。道具を開くまで出ない分は、右端の列です。']
     out += ['', *_bar(dump, [(name, round(count / 1_000_000, 2)) for name, count in list(report['kinds'].items())[:top]],
                       'ファイルの種類ごとの合計', 'MB', ' MB')]
+    out += _pages_roots(observed)
     if views:
         out += _views(views, dump)
     source, drawn = sum(row['source'] for row in gains), sum(row['drawn'] for row in gains)

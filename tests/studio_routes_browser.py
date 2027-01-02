@@ -14661,3 +14661,87 @@ def test_unit_studio_exact_arithmetic_native_toon(staged_chromium, request, widt
         expect(page.locator("#unit-studio-shown")).to_contain_text("= 2", timeout=120_000)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors, errors
+
+
+@pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
+def test_rich_markdown_live_esm_shared_print_recovers_images_and_frames(engine, playwright):
+    """Both common print callers use this source; actual image/CSP/frame behavior, native print dialog doubled."""
+    from playwright.sync_api import Error as PlaywrightError
+    root = Path(__file__).resolve().parents[1]
+    shared = runpy.run_path(str(root / "tools/rich_markdown.py"))["PAGED_SAVE_JS"]
+    # The only import is the existing download helper, not part of printing.
+    imported = "import { downloadText } from './vendor/pswb/js/records.js';"
+    assert shared.count(imported) == 1
+    source = shared.replace(imported, "", 1)
+    own = {"executable_path": os.environ["STUDIO_CHROME"]} if engine == "chromium" and os.environ.get("STUDIO_CHROME") else (
+        {"channel": "chromium"} if engine == "chromium" else {})
+    with getattr(playwright, engine).launch(**own) as launched, launched.new_context() as context:
+        page = context.new_page()
+        forbidden, errors = [], []
+        page.on("pageerror", lambda error: errors.append(error.message))
+        page.route("https://print-test.invalid/**", lambda route: (forbidden.append(route.request.url), route.abort()))
+        page.set_content("<main>Print fixture</main>")
+        page.clock.install()
+        page.add_script_tag(content=source + "\nwindow.printFixture = {printDocument,pagedDocument};")
+        page.evaluate("""() => {
+          const make = document.createElement.bind(document);
+          window.printCalls = []; window.printMode = 'afterprint'; window.printMedia = false; window.held = false;
+          document.createElement = (tag, ...args) => {
+            const element = make(tag, ...args);
+            if (tag === 'iframe') {
+              const mode = window.printMode;
+              element.addEventListener('load', () => {
+                const win = element.contentWindow;
+                win.focus = () => {};
+                const media = win.matchMedia.bind(win);
+                win.matchMedia = query => query === 'print' ? {matches: window.printMedia} : media(query);
+                if (mode === 'held') win.HTMLImageElement.prototype.decode = () => {
+                  window.held = true; return new Promise(() => {});
+                };
+                win.print = () => {
+                  window.printCalls.push({mode, images:[...element.contentDocument.images].map(i => i.naturalWidth),
+                                        sandbox:element.getAttribute('sandbox')});
+                  if (mode === 'afterprint') win.dispatchEvent(new win.Event('afterprint'));
+                  if (mode === 'throw') throw Error('native print refused');
+                };
+              }, {once:true});
+            }
+            return element;
+          };
+        }""")
+        pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aPfcAAAAASUVORK5CYII="
+        pages = (f'<p>Document</p><img src="data:image/png;base64,{pixel}">'
+                 '<img src="data:image/png;base64,broken"><img src="https://print-test.invalid/blocked.png">')
+        page.evaluate("pages => printFixture.printDocument(printFixture.pagedDocument(pages,''))", pages)
+        assert page.evaluate("printCalls") == [{"mode": "afterprint", "images": [1, 0, 0],
+                                                 "sandbox": "allow-same-origin allow-modals"}]
+        expect(page.locator('iframe[title="PDF 印刷"]')).to_have_count(0)
+        assert not forbidden  # the existing frame CSP still blocks the external image
+        # A browser without afterprint reclaims only after the print media is no longer active.
+        page.evaluate("""() => {
+          printMode='cancel'; printMedia=true;
+          return printFixture.printDocument(printFixture.pagedDocument('<p>Cancel</p>',''));
+        }""")
+        expect(page.locator('iframe[title="PDF 印刷"]')).to_have_count(1)
+        page.clock.fast_forward(60001)
+        expect(page.locator('iframe[title="PDF 印刷"]')).to_have_count(1)
+        page.evaluate("printMedia=false")
+        page.clock.fast_forward(60001)
+        expect(page.locator('iframe[title="PDF 印刷"]')).to_have_count(0)
+        # A second print cancels an older preparation that cannot finish decoding.
+        page.evaluate("""pages => {
+          printMode='held';
+          window.firstPrint=printFixture.printDocument(printFixture.pagedDocument(pages,''));
+        }""", pages)
+        page.wait_for_function("held")
+        page.evaluate("""async () => {
+          printMode='afterprint';
+          await Promise.all([firstPrint, printFixture.printDocument(printFixture.pagedDocument('<p>Latest</p>',''))]);
+        }""")
+        assert page.evaluate("printCalls.map(call=>call.mode)") == ["afterprint", "cancel", "afterprint"]
+        expect(page.locator('iframe[title="PDF 印刷"]')).to_have_count(0)
+        page.evaluate("printMode='throw'")
+        with pytest.raises(PlaywrightError, match="native print refused"):
+            page.evaluate("printFixture.printDocument(printFixture.pagedDocument('<p>Error</p>',''))")
+        expect(page.locator('iframe[title="PDF 印刷"]')).to_have_count(0)
+        assert not errors and not forbidden

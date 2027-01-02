@@ -11,20 +11,38 @@ from ascii_artist import grid_svg
 
 KINDS = ('rook', 'knight', 'bishop', 'queen', 'king', 'pawn')
 GLYPHS = ('♖','♘','♗','♕','♔','♙','♜','♞','♝','♛','♚','♟')
-BACK = ('rook','knight','bishop','queen','king','bishop','knight','rook')
 TEMPLATES = tuple((kind, ((0, 0),)) for kind in KINDS)
 ROOM = 'tools/model-board/python.json'
 RIG_ROOM = 'tools/model-board/rig.json'
 RIG_PROVIDER = 'vendor/pythdragoras_joint_kinematics_3d.py'
 
 
-def initial_record():
-    board = PlacementBoard(8, 8, TEMPLATES, tuple(
-        Placement(f'{side}-{row}-{column}', kind, row, column, variant=side)
-        for side, rows in (('black', ((0, BACK), (1, ('pawn',)*8))),
-                           ('white', ((6, ('pawn',)*8), (7, BACK))))
-        for row, kinds in rows for column, kind in enumerate(kinds)))
-    return {'schema': 'manual-board/1', 'board': board.record(), 'turn': 'white'}
+def initial_record(start):
+    """Project the authored 4-rank arrangement through FFSS occupancy."""
+    if (type(start) is not dict or set(start) != {'turn', 'ranks'}
+            or start['turn'] not in ('white', 'black')
+            or type(start['ranks']) is not list or len(start['ranks']) != 4):
+        raise ValueError('invalid initial board arrangement')
+    rows = set()
+    sides = []
+    pieces = []
+    for rank in start['ranks']:
+        if (type(rank) is not dict or set(rank) != {'side', 'row', 'pieces'}
+                or rank['side'] not in ('white', 'black')
+                or type(rank['row']) is not int or not 0 <= rank['row'] < 8
+                or rank['row'] in rows
+                or type(rank['pieces']) is not list or len(rank['pieces']) != 8
+                or any(kind not in KINDS for kind in rank['pieces'])):
+            raise ValueError('invalid initial board rank')
+        side, row = rank['side'], rank['row']
+        rows.add(row)
+        sides.append(side)
+        pieces.extend(Placement(f'{side}-{row}-{column}', kind, row, column, variant=side)
+                      for column, kind in enumerate(rank['pieces']))
+    if sides.count('white') != 2 or sides.count('black') != 2:
+        raise ValueError('invalid initial board sides')
+    board = PlacementBoard(8, 8, TEMPLATES, tuple(pieces))
+    return {'schema': 'manual-board/1', 'board': board.record(), 'turn': start['turn']}
 
 
 def _board(record: Any):
@@ -460,7 +478,7 @@ def rig_panel_html(words, rig_samples):
                  +f'<div id="model-rig-view" role="img" aria-label="{e("rig_title")}" data-state="pending"></div><p id="model-rig-status" role="status" aria-live="polite"></p></section>')
 
 
-def panel(words, rig):
+def panel(words, rig, board_start):
     from scripts.cli_support import rich_markdown as rich
     from pswlib.shared import script_json, module_script
     from pswlib.page import tabs_html
@@ -471,7 +489,7 @@ def panel(words, rig):
     rig_samples = {key: rich._toon().dump_toon(value) for key, value in rig.items()}
     for value in rig_samples.values():
         rig_figure(value)
-    record = initial_record()
+    record = initial_record(board_start)
     e = lambda key: html.escape(words[key], quote=True)
     button = lambda key: f'<button type="button" class="ui-button" id="model-board-{key}" data-board-control>{e("board_"+key)}</button>'
     cfg = script_json(dict(initial=record,words={key:value for key,value in words.items() if key.startswith(('board_', 'card_', 'rig_'))},
@@ -492,7 +510,7 @@ def panel(words, rig):
                   '<p id="model-card-status" role="status" aria-live="polite"></p></section>')
     board_panel = (f'<section id="model-board-match"><p>{e("board_note")}</p>'
             f'<div id="model-board-view">{shown(record)["svg"]}</div>'
-            '<div class="board-controls">'+f'<button type="button" class="ui-button" data-board-control id="model-board-turn">{e("board_white")}</button>'
+            '<div class="board-controls">'+f'<button type="button" class="ui-button" data-board-control id="model-board-turn">{e("board_"+record["turn"])}</button>'
             + button('cancel') + button('finish') + button('save') + button('open') + f'<input type="file" data-board-control id="model-board-file" accept=".toon" aria-label="{e("board_open")}" hidden></div>'
             '<div class="board-controls">'+f'<label>{e("board_clock_minutes")} <input data-board-control id="model-board-clock-minutes" class="ui-input" type="number" min="1" max="60" step="1" value="5"></label>'
             + f'<button type="button" class="ui-button" id="model-board-clock-start" data-board-control>{e("board_clock_start")}</button>'+f'<span>{e("board_light")} <output aria-live="off" id="model-board-white-time">—</output></span>'

@@ -1810,7 +1810,7 @@ def model_panel(ui):
         "preview": preview, "source": editor,
     }) + '</div>'
     from scripts import board_studio
-    board, board_script, board_rooms = board_studio.panel(words, data["rig"])
+    board, board_script, board_rooms = board_studio.panel(words, data["rig"], data["board_start"])
     body = ('<main class="ui-page" id="model-design-panel"' + design["root"] + '><h1>{title}</h1>').format_map(values) + rich.region_html(layout["page"], {
         "library": values["picker"] + design["chooser"], "workspace": workspace,
         "board": board, "interaction": interaction,
