@@ -1338,6 +1338,81 @@ def test_table_artifact_tabs_keep_selected_data_views_and_conflict(engine, playw
             assert final.locator("#table-page-view").input_value() == "heatmap"
             assert a.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
+@pytest.mark.parametrize("width,mobile", [(320, True), (320, False), (1280, False)])
+@pytest.mark.parametrize("theme", ["terminal", "github-like"])
+def test_workshop_draws_compact_chrome_and_late_view_language(staged_chromium, request, width, mobile, theme):
+    """Actual host controls fit, and a cold joined view inherits the existing locale on its first frame."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 844},
+                                     is_mobile=mobile, has_touch=mobile, reduced_motion="reduce") as context:
+        context.add_init_script("""window.chosenLocaleFrames=[];
+            document.addEventListener('ui-chrome-view',e=>{const {name,root}=e.detail||{};
+                requestAnimationFrame(()=>{const heading=root?.querySelector?.('h1')?.textContent;
+                    if(heading)chosenLocaleFrames.push({name,heading,
+                      close:root.querySelector('.ui-sheet-close')?.getAttribute('aria-label'),
+                      lang:document.querySelector('#tools-chrome [data-lang]')?.value});});});""")
+        # No camera, reader, or external asset is needed to verify the host chrome.
+        context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(
+            (origin + "/", "data:", "blob:")) else route.abort())
+        page = context.new_page()
+        assert page.goto(origin + "/").ok
+        chrome = page.locator("#tools-chrome")
+        expect(chrome).to_have_attribute("data-js", "")
+        tools = chrome.locator(":scope > .ui-world-tools")
+        settings = tools.locator('[data-menu="settings"]')
+        summary = settings.locator(":scope > summary")
+        summary.click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        summary.click()
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+
+        def assert_controls():
+            controls = tools.locator(":scope > button, :scope > details > summary")
+            expect(controls).to_have_count(6)
+            boxes = [control.bounding_box() for control in controls.all()]
+            assert all(box and box["width"] >= 40 and box["height"] >= 40 for box in boxes), boxes
+            home = chrome.locator(":scope > .ui-world-home")
+            expect(home).to_be_visible()
+            box = home.bounding_box()
+            assert box["width"] >= 44 and box["height"] >= 44
+            assert box["x"] + box["width"] <= boxes[0]["x"]
+            head = chrome.bounding_box()
+            assert all(row["x"] >= head["x"] and row["x"] + row["width"] <= head["x"] + head["width"]
+                       for row in boxes)
+            # The mobile viewport gives the full 320px. A classic desktop scrollbar reserves
+            # 15px in a 320px viewport: safely wrap, never reduce 40px/44px hit targets.
+            if head["width"] >= 320:
+                assert max(row["y"] for row in boxes) - min(row["y"] for row in boxes) <= 1, boxes
+                assert all(a["x"] + a["width"] <= b["x"] for a, b in zip(boxes, boxes[1:]))
+            for j,a in enumerate(boxes):
+                for b in boxes[j+1:]:
+                    assert (a["x"] + a["width"] <= b["x"] or b["x"] + b["width"] <= a["x"] or
+                            a["y"] + a["height"] <= b["y"] or b["y"] + b["height"] <= a["y"]), boxes
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            expect(tools.locator("[data-ui-read-start]")).to_have_attribute("aria-pressed", "false")
+            expect(page.locator("[data-ui-read]")).to_be_hidden()
+
+        assert_controls()
+        summary.click()
+        settings.locator("[data-lang]").select_option("ar")
+        summary.press("Enter")
+        expect(settings).not_to_have_attribute("open", "")
+        page.locator('a.ui-console[href="./tools/#model-studio"]').click()
+        page.wait_for_function("window.uiViews?.current === 'model-studio'")
+        page.wait_for_function("chosenLocaleFrames.some(x=>x.name==='model-studio')")
+        first = page.evaluate("chosenLocaleFrames.find(x=>x.name==='model-studio')")
+        assert "استوديو" in first["heading"] and first["close"] == "إغلاق" and first["lang"] == "ar", first
+        assert_controls()
+        draft = page.locator("#model-source")
+        authored = "3D工房\n保存\n閉じる"
+        draft.fill(authored)
+        summary.click()
+        settings.locator("[data-lang]").select_option("ja")
+        summary.click()
+        expect(page.locator("#model-studio h1")).to_contain_text("3D工房")
+        expect(draft).to_have_value(authored)
+
+
 @pytest.mark.parametrize("width", [320, 1280])
 @pytest.mark.parametrize("theme", ["terminal", "github-like"])
 def test_workshop_draws_round_face_header_preference(staged_chromium, request, width, theme):
@@ -7198,6 +7273,35 @@ def test_algorithm_workshop_draws_weighted_graph_replays(staged_chromium, reques
             assert replay.locator("[data-onto-trace]").text_content() == receipt
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
             replay.locator("> summary").click()
+        # QueRyu's actual temporary-database trace uses the same existing cards and language switch.
+        tasks = root.locator("#pyramid-tasks-replay")
+        expect(tasks.locator("> summary")).to_contain_text("作業の順番")
+        tasks.locator("> summary").click()
+        frames = tasks.locator(".markdown-card")
+        expect(frames).to_have_count(17)
+        expect(tasks.locator(".markdown-cards")).to_have_css("overflow-x", "auto")
+        frames.first.scroll_into_view_if_needed()
+        expect(frames.first).to_be_in_viewport()
+        expect(frames.first).to_contain_text("作業登録後")
+        blocked_frames = frames.filter(has_text="前提が未達のため取得可能な作業なし")
+        expect(blocked_frames).to_have_count(2)
+        blocked = blocked_frames.first
+        blocked.scroll_into_view_if_needed()
+        expect(blocked.locator("tr").filter(has_text="publish")).to_contain_text("review:failed")
+        frames.last.scroll_into_view_if_needed()
+        expect(frames.last).to_be_in_viewport()
+        expect(frames.last.locator("tr").filter(has_text="followup")).to_contain_text("optional:cancelled")
+        expect(tasks).to_contain_text("取得順：audit → prepare → preview → review → review → publish")
+        receipt = tasks.locator("[data-queryu-trace]").text_content()
+        assert json.loads(receipt)["result"]["counts"]["succeeded"] == 5
+        assert json.loads(receipt)["result"]["counts"]["pending"] == 1
+        lang.evaluate("s=>{s.value='en';s.dispatchEvent(new Event('change',{bubbles:true}))}")
+        expect(tasks).to_contain_text("Claim order: audit → prepare → preview → review → review → publish")
+        expect(frames.first).to_contain_text("Tasks enqueued")
+        lang.evaluate("s=>{s.value='ja';s.dispatchEvent(new Event('change',{bubbles:true}))}")
+        assert tasks.locator("[data-queryu-trace]").text_content() == receipt
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        tasks.locator("> summary").click()
         assert canvas.evaluate("el=>el===window.graphReplayCanvas")
         expect(algorithm).to_have_value(selected)
         expect(control).to_have_value(speed)

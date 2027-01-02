@@ -94,7 +94,7 @@ def _trace_receipt(trace):
     return _psw_shared.script_json(trace, allow_nan=False)
 
 
-def _replay_section(identifier, algorithm, words, cards, trace, result):
+def _replay_section(identifier, algorithm, words, cards, trace, result, *, provider="onto"):
     """One fold of the 🕸️ replays: the ordinary Markdown card strip, with only the generated locale spans trusted."""
     import markdown
     from scripts.cli_support import rich_markdown as rich
@@ -107,7 +107,7 @@ def _replay_section(identifier, algorithm, words, cards, trace, result):
     return (f'<details id="pyramid-{identifier}-replay" name="pyramid-replays"><summary>{_replay_word(words, identifier + "_open")}</summary>'
             f'<p>{_replay_word(words, identifier + "_help")}</p><style>{rich.notation_css(fragment, markdown)}</style>'
             f'{fragment}<p><strong>{result}</strong></p>'
-            f'<script type="application/json" data-onto-trace="{identifier}">{_trace_receipt(trace)}</script></details>')
+            f'<script type="application/json" data-{provider}-trace="{identifier}">{_trace_receipt(trace)}</script></details>')
 
 
 def _step(words, cards, trace, name, event, node_colors, lines=(), *, included=(), directed=True, **labels):
@@ -238,6 +238,79 @@ def forest_replay(manuscript, words):
     return _replay_section("forest", "Kruskal", words, cards, trace, _replay_word(words, "forest_result", **result()))
 
 
+
+def task_queue_replay(manuscript, words):
+    """Display the canonical QueRyu queue's observed states of an authored, synthetic plan.
+
+    Only an isolated temporary SQLite file is used at build time. No task is executed;
+    finishes are explicitly authored demonstration receipts. Browser cards are read-only.
+    """
+    from tempfile import TemporaryDirectory
+    from scripts.cli_support import load_module, rich_markdown as rich
+
+    task_plan = rich.app_data(manuscript, "pyramid-sort-wave")["task_replay"]
+    tasks, actions = task_plan["tasks"], task_plan["actions"]
+    if not 1 <= len(tasks) <= 8 or not 1 <= len(actions) <= 24:
+        raise ValueError("task replay must be a small synthetic demonstration")
+    TaskQueue = load_module("portfolio_task_queue", ROOT / "vendor/queryulib/task_queue.py").TaskQueue
+    events, cards, order = [], [], []
+    with TemporaryDirectory(prefix="portfolio-task-replay-") as folder:
+        queue = TaskQueue(Path(folder) / "queue.sqlite", clock=lambda: 1.0)
+        for task in tasks:
+            if set(task) != {"id", "priority", "depends_on"}:
+                raise ValueError("task replay contains only identity, priority and prerequisites")
+            queue.enqueue(task["id"], {"example": True}, priority=task["priority"], depends_on=task["depends_on"])
+        ids = [task["id"] for task in tasks]
+
+        def record(kind, task_id="", **slots):
+            # The provider owns the state and prerequisite observations; do not publish
+            # leases, timestamps, payloads or an independent reconstruction of eligibility.
+            state = []
+            for identity in ids:
+                status = queue.status(identity)
+                state.append({key: status[key] for key in ("id", "priority", "state", "attempt")} |
+                             {"dependencies": queue.dependencies(identity)})
+            events.append({"kind": kind, "task_id": task_id, "state": state})
+            table = {"type": "table", "headers": ["Task / 作業", "Priority / 優先度", "State / 状態", "Prerequisites / 前提"],
+                     "rows": [[task_state["id"], str(task_state["priority"]), task_state["state"] + " #" + str(task_state["attempt"]),
+                               ", ".join(dep["prerequisite_id"] + ":" + dep["state"] for dep in task_state["dependencies"]) or "—"]
+                              for task_state in state]}
+            cards.append("**" + _replay_word(words, "task_" + kind, prefix=f"{len(cards)}. ", task_id=task_id, **slots)
+                         + "**\n\n" + rich.toon_fence("blocks", [table]).rstrip())
+
+        record("initial")
+        for action in actions:
+            if set(action) != {"kind", "task_id", "receipt"}:
+                raise ValueError("invalid synthetic task action")
+            kind, identity, receipt = (action[name] for name in ("kind", "task_id", "receipt"))
+            if kind == "cancel" and receipt == "":
+                if not queue.cancel(identity):
+                    raise ValueError("expected pending cancellation")
+                record("cancel", identity)
+            elif kind == "claim_finish" and receipt in ("succeeded", "failed"):
+                claimed = queue.claim("demonstration")
+                if len(claimed) != 1 or claimed[0]["task_id"] != identity:
+                    raise ValueError("canonical task claim differs from the authored example")
+                claim, = claimed
+                order.append(identity)
+                record("claim", identity)
+                queue.finish(identity, claim["token"], state=receipt, result={"example": True})
+                record(receipt, identity)
+            elif kind == "claim_none" and identity == "" and receipt == "":
+                if queue.claim("demonstration"):
+                    raise ValueError("expected no eligible task")
+                record("blocked")
+            elif kind == "retry" and receipt == "":
+                queue.retry(identity, expected_attempt=queue.status(identity)["attempt"])
+                record("retry", identity)
+            else:
+                raise ValueError("unknown or invalid synthetic task action")
+        counts = queue.counts()
+    trace = {"schema": "queryu-task-replay/1", "events": events, "result": {"order": order, "counts": counts}}
+    return _replay_section("tasks", "QueRyu", words, cards, trace,
+                           _replay_word(words, "task_result", order=" → ".join(order)), provider="queryu")
+
+
 def pyramid_panel(ui):
     """🧰 The 🔺 card's maker (project_pages.py card_parts): its #panel of the one screen."""
     from pswlib.pyramid_sort_wave import pyramid_sort_wave_html
@@ -253,9 +326,10 @@ def pyramid_panel(ui):
         from scripts.cli_support import rich_markdown as rich
         from scripts.math_replay import algorithm_replay
         manuscript = rich.read("docs/site.md#pyramid-sort-wave")
-        # 🔺 the common sort chart first, then the six replays: their names side by side, the picked one's steps below them (one at a time)
+        # 🔺 the common sort chart first, then the seven replays: their names side by side, the picked one's steps below them (one at a time)
         replays = "".join((graph_replay(manuscript, words), search_replay(manuscript, words, "bfs"), search_replay(manuscript, words, "dfs"),
-                           graph_replay(manuscript, words, "astar"), forest_replay(manuscript, words), algorithm_replay(words)))
+                           graph_replay(manuscript, words, "astar"), forest_replay(manuscript, words), task_queue_replay(manuscript, words),
+                           algorithm_replay(words)))
         return f'{demo}<div class="fold-tabs">{replays}</div><style>{rich.fold_tabs_css()}</style>'
 
     return _panel(ui, "pyramid-sort-wave", make, ("head", "controls", "stage"))

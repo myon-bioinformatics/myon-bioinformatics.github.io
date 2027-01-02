@@ -426,7 +426,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
         'makimono_pyodide.py', 'markdown.py', 'pswlib/element_appearance.py', 'ironlib/html_structure.py', 'pswlib/interactive_preview.py', 'ironlib/mathml.py', 'ironlib/math-notation.toon',
-        'pswlib/render_market.py', 'pswlib/studio.py', 'pswlib/slide_deck.py', 'pswlib/shared.py', 'pswlib/assets.py', 'pswlib/assets/page-words.json', 'pswlib/cacherecycle.py',
+        'pswlib/render_market.py', 'pswlib/studio.py', 'pswlib/slide_deck.py', 'pswlib/shared.py', 'pswlib/assets.py', 'pswlib/assets/words.toon', 'pswlib/cacherecycle.py',
         'rich_markdown.py', 'rich_markdown_drawn.json', 'unitcalc.py', 'song_toon.py', 'ssislib/signal.py', 'queryu.py',
         'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
         'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
@@ -6443,6 +6443,123 @@ def test_chat_finds_and_shows_json_jsonl_and_toon_across_repositories():
     assert CHAT.find(index, ['']) == CHAT.find(index)
 
 
+def _native_epsilon_archive_fixture():
+    records, originals = [], {}
+    for path in sorted(CHAT._EPS_PATHS):
+        ident = path.removeprefix(CHAT._EPS_PREFIX).removesuffix("/eps_generality.json")
+        value = {"member": ident, "signed": -0.0, "integral": 20.0, "large": 9007199254740993,
+                 "control": {"pass": True}, "repeat_identical": True}
+        raw = (json.dumps(value, ensure_ascii=False, indent=1, allow_nan=False) + "\n").encode()
+        originals[ident] = raw
+        records.append({"id": ident, "path": path, "bytes": len(raw), "projection": CHAT.toon.project_typed_json(raw),
+                        "markdown_sha256": hashlib.sha256(ident.encode()).hexdigest()})
+    doc = {"schema": CHAT.EPS_ARCHIVE_SCHEMA, "history_commit": "272decf3f7d5604fc837423653681343ad6d5343",
+           "format": "json-indent-1-utf8-lf", "records": records}
+    archive = CHAT.toon.dump_toon(doc).encode()
+    return records, originals, archive
+
+
+def test_chat_native_epsilon_archive_members_are_authoritative_and_exact(tmp_path):
+    from scripts import discovery
+    commit = "a" * 40
+    records, originals, archive = _native_epsilon_archive_fixture()
+    old = [(row["path"], row["bytes"]) for row in records]
+    root = tmp_path / "root"
+    (root / "api").mkdir(parents=True)
+    (root / "api/repos.json").write_text('{"repos":[{"name":"Aoi"}]}', encoding="utf-8")
+    expected_pdf = None
+    for label, entries, payload in (
+        ("old", old, archive),
+        ("transition", old + [(CHAT.EPS_ARCHIVE_PATH, len(archive))], archive),
+        ("final", [(CHAT.EPS_ARCHIVE_PATH, len(archive))], archive),
+        ("duplicate", [(CHAT.EPS_ARCHIVE_PATH, len(archive))] * 2, archive),
+        ("invalid", old + [(CHAT.EPS_ARCHIVE_PATH, len(archive))], archive[:-1]),
+        ("size", [(CHAT.EPS_ARCHIVE_PATH, len(archive) + 1)], archive),
+    ):
+        calls = []
+        def raw(repo, ref, path):
+            assert repo == f"{PAGES.OWNER}/Aoi" and ref == commit
+            calls.append(path)
+            return DISCOVERY_TEST_REPORT if path == discovery.PDF_REPORT else payload
+        out = tmp_path / label
+        PAGES.record_chat(out, root, head=lambda repo: commit, raw=raw, tree=lambda repo, ref: (entries, False))
+        index = json.loads((out / 'media/chat/index.json').read_text())
+        assert index["files"] == [["Aoi", path, size] for path, size in entries]
+        if expected_pdf is None:
+            expected_pdf = index["pdf_discovery"]
+        assert expected_pdf == index["pdf_discovery"]
+        assert calls == ([discovery.PDF_REPORT] if label in ("old", "duplicate") else
+                         [CHAT.EPS_ARCHIVE_PATH, discovery.PDF_REPORT])
+        native = label in ("transition", "final")
+        receipt = CHAT._eps_receipt(index)
+        assert bool(receipt) == native
+        assert bool(index.get("epsilon_archive_error")) == (label in ("duplicate", "invalid", "size"))
+        hits = CHAT.find(index, ["epsilon-generality"], repo="Aoi")
+        logical = [(name, path, size) for name, path, size in hits if "#" in path]
+        if not native:
+            assert not logical
+            if label in ("old", "invalid"):
+                assert all(("Aoi", path, size) in hits for path, size in old)
+            continue
+        assert len(logical) == 18
+        assert all(path not in CHAT._EPS_PATHS for _, path, _ in hits)
+        assert len(hits) == 19
+        assert ' · TOON' in CHAT.find_reply(index, ["epsilon-generality"], repo="Aoi")
+        for member in receipt["members"]:
+            ident = member["id"]
+            target = "Aoi/" + CHAT.EPS_ARCHIVE_PATH + "#" + ident
+            fetches = []
+            def fetch(url):
+                fetches.append(url)
+                return archive.decode()
+            shown = CHAT.show_reply(index, target, fetch=fetch)
+            expected = originals[ident]
+            assert fetches == [CHAT._file_links(index, "Aoi", target.removeprefix("Aoi/"))["raw"]]
+            assert shown.endswith(CHAT.summarize(CHAT._EPS_PREFIX + ident + "/eps_generality.json", expected.decode()))
+            assert CHAT._read_eps_member(receipt, member, archive.decode()).encode() == expected
+            fetches.clear()
+            CHAT.show_reply(index, "Aoi/" + CHAT._EPS_PREFIX + ident + "/eps_generality.json", fetch=fetch)
+            assert fetches == []
+        for changed in (
+            {**index, "owner": "other"},
+            {**index, "commits": {"Aoi": "b" * 40}},
+            {**index, "files": None},
+            {**index, "files": [*index["files"], index["files"][-1]]},
+            {**index, "epsilon_archive": {**receipt, "history_commit": "f" * 40}},
+            {**index, "epsilon_archive": {**receipt, "bytes": CHAT.SHOW_MAX + 1}},
+            {**index, "epsilon_archive": {**receipt, "members": [receipt["members"][0]] * 18}},
+        ):
+            assert CHAT._eps_receipt(changed) is None
+        target = "Aoi/" + CHAT.EPS_ARCHIVE_PATH + "#" + receipt["members"][0]["id"]
+        for bad in (archive[:-1].decode(), archive.decode() + " ", "x" * (CHAT.SHOW_MAX + 1)):
+            assert CHAT._say('show_unreadable', error='ValueError', link=CHAT._file_links(index, "Aoi", target.removeprefix("Aoi/"))['blob']) == CHAT.show_reply(index, target, fetch=lambda url: bad)
+
+
+def test_chat_native_archive_default_urllib_read_is_bounded(monkeypatch):
+    import urllib.request
+    reads = []
+    payload = b"x" * 20
+    class Response(io.BytesIO):
+        def read(self, n=-1):
+            reads.append(n)
+            return super().read(n)
+    def fake_open(url, timeout):
+        assert url == "https://example.test/pinned.toon" and timeout == 30
+        return Response(payload)
+    monkeypatch.setattr(urllib.request, "urlopen", fake_open)
+    with pytest.raises(ValueError, match="archive response exceeds"):
+        CHAT._fetch("https://example.test/pinned.toon", max_bytes=10)
+    assert reads == [11]
+    assert CHAT._fetch("https://example.test/pinned.toon", max_bytes=20) == "x" * 20
+    assert reads == [11, 21]
+    assert CHAT._fetch("https://example.test/pinned.toon") == "x" * 20
+    assert reads == [11, 21, -1]
+    bad = {"files": None}
+    assert CHAT.find(bad) == []
+    assert CHAT.find_reply(bad) == CHAT.WORDS["find_no_index"]
+    assert CHAT.show_reply(bad, "Aoi/unknown", fetch=lambda url: pytest.fail("invalid index fetched")) == CHAT.WORDS["find_no_index"]
+
+
 def test_chat_canonical_ledger_from_generated_room_without_site_packages(tmp_path):
     """The real published bundles keep OTL's strict reader available in a source-only Worker."""
     addresses = [name.removeprefix('tools/') for name in PAGES.chat_rooms()]
@@ -7470,6 +7587,11 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
     mirror = Path(os.environ['CHAT_MIRROR']) if os.environ.get('CHAT_MIRROR') else None
     cors = {'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-length, content-range, etag'}
     kinds = {'.mjs': 'text/javascript', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json'}
+    native_records, _, native_archive = _native_epsilon_archive_fixture()
+    native_commit = CHAT_INDEX["commits"]["Aoi"]
+    native_url = CHAT.cli_args.github_links(f"{PAGES.OWNER}/Aoi", ref=native_commit, path=CHAT.EPS_ARCHIVE_PATH)["raw"]
+    archive_requests = []
+    archive_bad = False
 
     def route(r):
         url = r.request.url
@@ -7481,6 +7603,9 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
                 return r.fulfill(path=str(mirror / key / name), headers={'content-type': kinds.get(Path(name).suffix, 'application/octet-stream'), **cors})
         if url.startswith(CHAT.RUNTIME['model']):
             return r.fulfill(path=str(story_fixture), headers={'content-type': 'application/octet-stream', **cors})
+        if url == native_url:
+            archive_requests.append(url)
+            return r.fulfill(body=native_archive[:-1] if archive_bad else native_archive, headers=cors)
         if url.startswith('https://raw.githubusercontent.com/'):
             return r.fulfill(body=_chat_fetch(url), headers=cors)
         answer = next((answer for piece, answer in OPEN_API_ANSWERS.items() if piece in url), None)
@@ -7497,7 +7622,11 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
         name = r.request.url.split('/media/chat/', 1)[1]
         if name == 'index.json':
             from scripts import discovery
+            old = native_records[0]
             index = CHAT_INDEX | {'scan_errors': {'onto': 'truncated_tree', 'Broken': 'unavailable'},
+                                  'files': [*CHAT_INDEX['files'], ['Aoi', old['path'], old['bytes']],
+                                            ['Aoi', CHAT.EPS_ARCHIVE_PATH, len(native_archive)]],
+                                  'epsilon_archive': CHAT.eps_archive_receipt(native_archive, native_commit, len(native_archive)),
                                   'pdf_discovery': discovery.pdf_receipt(DISCOVERY_TEST_REPORT + DISCOVERY_SHARED_SOURCE_REPORT, CHAT_INDEX['commits']['Aoi'], CHAT.toon.parse_toon)}
             return r.fulfill(body=json.dumps(index), content_type='application/json')
         if mirror and name.startswith('talkcompress/') and (mirror / name).is_file():
@@ -7620,7 +7749,8 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             page.goto(base + 'tools/#chat')                                   # 🧰 the one screen's chat panel
             page.wait_for_function('() => document.documentElement.dataset.chatReady === "true"', timeout=180_000)
             status = page.locator('[data-chat-status]').text_content()
-            assert status.startswith('✅ 🐍 3.') and '🔎 6 files' in status, status
+            assert status.startswith('✅ 🐍 3.') and f'🔎 {len(CHAT_INDEX["files"]) + 2} files' in status, status
+            assert not archive_requests  # no implicit full native archive download
             send = page.get_by_role('button', name='送信', exact=True)
             chat_input = page.locator('[data-chat-input]')
             assert chat_input.get_attribute('aria-label') == '💬 メッセージ'
@@ -7672,6 +7802,19 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             assert '取得不可 1 件' in say('/find --repo Broken', '0 件（索引内）')
             assert '⚠️' not in say('/find missing --repo Aoi', '0 件（索引内）')
             say('/show onto/docs/graph.json', '🧬 nodes 2')
+            # The same browser Pyodide room uses compact native metadata for
+            # search and the exact pinned source only after an explicit show.
+            ident = 'results-physical/daily'
+            target = 'Aoi/' + CHAT.EPS_ARCHIVE_PATH + '#' + ident
+            say('/find ' + ident + ' --repo Aoi', CHAT.EPS_ARCHIVE_PATH + '#' + ident)
+            assert not archive_requests and not model_requests
+            shown = say('/show ' + target, 'signed')
+            assert 'float' in shown and ' · TOON' in shown
+            assert archive_requests == [native_url] and not model_requests
+            archive_bad = True
+            say('/show ' + target, 'ValueError')
+            assert archive_requests == [native_url, native_url] and not model_requests
+            archive_bad = False
             say('/onto ギター', '6弦標準')                                     # 🧬 OnTautoLogy (ontautology.py) in Pyodide
             for final_answer, expected in [('n', '確認できなかった'), ('y', '🎯 それは ギター')]:
                 question = say('/guess', 'Q1')

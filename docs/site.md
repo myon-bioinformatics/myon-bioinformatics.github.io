@@ -24049,7 +24049,7 @@ hints[3]{target,title,text}:
 
 # 🔺 アルゴリズム可視化工房
 
-48本の棒を18種のソートで並べ替え、途中の並びと操作回数を見比べます。グラフ探索と数学の例題もあります。
+48本の棒を18種のソートで並べ替え、途中の並びと操作回数を見比べます。グラフ探索・作業の順番・数学の例題もあります。
 
 ```toon
 app: pyramid-sort-wave
@@ -24099,6 +24099,16 @@ words:
   search_seen_dfs: {parent} から積んだ {node} は訪問済みなので飛ばす
   search_none: 訪問順：まだなし
   search_result: 訪問順：{order}
+  tasks_open: 📋 作業の順番（QueRyu）
+  tasks_help: 優先度が高くても前提が成功するまで待ちます。同じ優先度は先に登録した作業から。これは QueRyu の実キューに架空の結果を記録した例で、端末で指示や作業を実行しません。失敗は自動再試行せず、明示的な再試行を表示します。取消は待機中の作業だけで、取得済みの作業を停止する機能ではありません。前提が取消でも依存する作業は自動取消されず、待機したままです。↔️ で1コマずつ確認できます。
+  task_initial: 作業登録後
+  task_cancel: "待機中の {task_id} を取消"
+  task_claim: "{task_id} の作業を取得"
+  task_succeeded: "{task_id} の成功を記録"
+  task_failed: "{task_id} の失敗を記録"
+  task_blocked: 前提が未達のため取得可能な作業なし
+  task_retry: "{task_id} を明示的に再試行"
+  task_result: "取得順：{order}"
   math_open: 🧮 数学
   math_help: 演算の手順と収束を見る、計算済みの例題です。↔️ 横に送ると、途中の値を1つずつ見られます。
   math_sum: 総和 Σ
@@ -24166,6 +24176,50 @@ en:
   search_seen_dfs: "{node} stacked from {parent} is already visited: skipped"
   search_none: "Visited: none yet"
   search_result: "Visited: {order}"
+  tasks_open: 📋 Task order (QueRyu)
+  tasks_help: A high-priority task waits until its prerequisites succeed; equal priorities use insertion order. This is a synthetic demonstration of actual QueRyu queue receipts, not task execution on your device. Failure does not automatically retry; explicit retry is shown. Cancellation applies only to pending work and is not an active-worker stop. A cancelled prerequisite leaves its dependent pending rather than automatically cancelling it. Swipe through each state.
+  task_initial: Tasks enqueued
+  task_cancel: "Cancel pending {task_id}"
+  task_claim: "Claim {task_id}"
+  task_succeeded: "Record success of {task_id}"
+  task_failed: "Record failure of {task_id}"
+  task_blocked: No eligible task because a prerequisite has not succeeded
+  task_retry: "Explicitly retry {task_id}"
+  task_result: "Claim order: {order}"
+task_replay:
+  tasks[7]:
+    - id: prepare
+      priority: 0
+      depends_on[0]:
+    - id: review
+      priority: 0
+      depends_on[0]:
+    - id: audit
+      priority: 1
+      depends_on[0]:
+    - id: publish
+      priority: 10
+      depends_on[2]: prepare,review
+    - id: preview
+      priority: 2
+      depends_on[1]: prepare
+    - id: optional
+      priority: 0
+      depends_on[0]:
+    - id: followup
+      priority: 3
+      depends_on[1]: optional
+  actions[10]{kind,task_id,receipt}:
+    cancel,optional,""
+    claim_finish,audit,succeeded
+    claim_finish,prepare,succeeded
+    claim_finish,preview,succeeded
+    claim_finish,review,failed
+    claim_none,"",""
+    retry,review,""
+    claim_finish,review,succeeded
+    claim_finish,publish,succeeded
+    claim_none,"",""
 graph_replay:
   start: S
   goal: G
@@ -24193,7 +24247,7 @@ graph_replay:
 | ▶️ 再生 | いまのアルゴリズムの記録を最初から再生する |
 | ⏭️ 次へ | 次のアルゴリズムへ進む |
 | ⏩ 速さ | 再生の速さを変える |
-| 🕸️ グラフ探索・🧮 数学 | ソートの下の札を押して開き、↔️ 横に送って1コマずつ見る |
+| 🕸️ グラフ探索・📋 作業順・🧮 数学 | ソートの下の札を押して開き、↔️ 横に送って1コマずつ見る |
 | ⚙️ 画面デザイン | 標準か、文字のボタンで間隔のせまいコンパクトを選ぶ |
 
 ### 📼 しくみと決まり

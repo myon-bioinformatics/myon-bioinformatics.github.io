@@ -53,12 +53,16 @@ def validate_https_url(url: object, *, label: str = "url") -> str:
     return url
 
 
-def validate_program_urls(programs) -> list[str]:
-    """Validate every external URL inside ``programs`` (form, online, sources, and regional places)."""
+def validate_program_urls(programs, *, allow_source_receipt=False) -> list[str]:
+    """Validate external URLs; only an explicit source-only receipt may omit the required form."""
     checked: list[str] = []
     for row in programs:
         pid = row.get("id", "<unknown>")
-        checked.append(validate_https_url(row["form"]["url"], label=f"{pid}.form"))
+        if not (allow_source_receipt and set(row) == {"id", "sources"}):
+            form = row.get("form")
+            if not isinstance(form, dict) or "url" not in form:
+                raise ValueError(f"🧭 許可されない外部リンクURL ({pid}.form): missing form URL")
+            checked.append(validate_https_url(form["url"], label=f"{pid}.form"))
         if row.get("online"):
             checked.append(validate_https_url(row["online"]["url"], label=f"{pid}.online"))
         for idx, source in enumerate(row.get("sources", ())):
@@ -796,7 +800,7 @@ def published(data: dict, observed: dict) -> dict:
         if row["id"] == "iryohi-kojo":
             row["amounts"] = []
             row["amount_owner"] = "application-assistance"
-    validate_program_urls(rows)
+    validate_program_urls(rows, allow_source_receipt=set(data) == {"programs"})
     count = len({address(one) for row in rows for one in source_rows_for(row, {})} | {address(one) for row in rows for place in row.get("places", ()) for one in place["sources"]})
     freshness = SOURCE_RECHECK_DAYS + max(0, (count - 1) // SOURCE_BATCH_LIMIT) + SOURCE_SCHEDULE_GRACE_DAYS
     return {**data, "source_freshness_days": freshness, "programs": [{**row, "held": any(one["changed"] for one in row["sources"])} for row in rows]}

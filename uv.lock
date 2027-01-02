@@ -574,7 +574,7 @@ source = { git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModule
 [[package]]
 name = "ontautology"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/OnTautoLogy?branch=main#33514fda149d4fdc28420fd9640705a26b91a077" }
+source = { git = "https://github.com/myon-bioinformatics/OnTautoLogy?branch=main#d11c2a8e32d178193c7e8a6d62b42b7f8e3c142b" }
 
 [[package]]
 name = "opentelemetry-api"
@@ -869,7 +869,7 @@ crypto = [
 [[package]]
 name = "pysaiyanweboo"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#c006e1244f12460de4a2609f85fde200f5b7401a" }
+source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#e52fe245fc73be5ff8ca2146ac6485ffe4fe26d1" }
 
 [[package]]
 name = "pytest"

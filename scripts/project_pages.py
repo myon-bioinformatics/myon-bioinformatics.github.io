@@ -2910,6 +2910,17 @@ def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, t
             summaries[repo['name']] = text if len(text) <= 160 else text[:159] + '…'
     index = {'schema': 'chat-index/1', 'owner': OWNER, 'commits': commits, 'files': files, 'repos': summaries, 'scan_errors': scan_errors}
     if aoi_commit := commits.get('Aoi'):
+        chat = _chat()
+        matches = [size for name, path, size in files if name == 'Aoi' and path == chat.EPS_ARCHIVE_PATH]
+        if matches:
+            try:
+                if len(matches) != 1 or type(matches[0]) is not int or not 0 < matches[0] <= chat.SHOW_MAX:
+                    raise ValueError('epsilon archive tree size')
+                archive = raw(f'{OWNER}/Aoi', aoi_commit, chat.EPS_ARCHIVE_PATH)
+                index['epsilon_archive'] = chat.eps_archive_receipt(archive, aoi_commit, matches[0])
+            except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
+                index['epsilon_archive_error'] = True
+                missed.append(f'⏸ epsilon archive: {type(exc).__name__}')
         # Reference metadata only, from the Aoi commit observed by this same recording. Never ship a PDF or its extracted text.
         from scripts import discovery
         try:
