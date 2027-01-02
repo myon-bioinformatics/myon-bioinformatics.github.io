@@ -78,13 +78,23 @@ def test_every_tool_has_a_section_in_the_shelf_s_order_and_its_examples_go_where
 
 
 def test_a_folded_row_of_examples_has_as_many_as_its_name_says() -> None:
-    """🔢 「…（37）」 is the number of examples in the fold (a ``gather`` counts as one), or of its cards (📄: the fields they are for)."""
+    """🔢 「…（37）」 is the number of examples in the fold (an example ``gather`` counts the examples it supplies; other gathers count as one), or of its cards (📄: the fields they are for)."""
     counted = 0
     for tool in rich_markdown.example_sections(rich_markdown.read("docs/site.md#examples")):
         section = example_section(tool)
         for colons, name, said, body in re.findall(r"^(:{3,})details ([^\n]*)（(\d+)組?）\n(.*?)^\1$", section, re.M | re.S):
+            fences = []
+            for _, _, fence in rich_markdown.FENCE.findall(body):
+                if fence.startswith("gather:"):
+                    value = toon(fence)["gather"]
+                    if isinstance(value, dict) and set(value) == {"examples"}:
+                        # Count the actual generated rows/cards, not the reference that gathers them.
+                        expanded = rich_markdown.example_gathered(value["examples"])
+                        fences.extend(item for _, _, item in rich_markdown.FENCE.findall(expanded))
+                        continue
+                fences.append(fence)
             sizes = [[len(group["rows"]) for group in rich_markdown.example_set(toon(fence)["examples"])["groups"]] if fence.startswith("examples:")
-                     else [1] for _, _, fence in rich_markdown.FENCE.findall(body)]
+                     else [1] for fence in fences]
             assert int(said) in (sum(map(sum, sizes)), sum(map(len, sizes))), f"{tool}: {name}"
             counted += 1
     assert counted > 60

@@ -19473,6 +19473,10 @@ words:
     light_hue: 🌃 よるのひかり
     light_palette: 🎨 いろをかえる
     light_cycle: 🔁 いろがめぐる
+    light_note_off: いつもの明るさで見る
+    light_note_hue: 夜の地に、もとの色で光る
+    light_note_palette: "{colors}の順番で色を替える"
+    light_note_cycle: "{seconds}秒で色がめぐる。動きを減らすと止まる"
 ```
 ---
 **📏 結果の言葉**
