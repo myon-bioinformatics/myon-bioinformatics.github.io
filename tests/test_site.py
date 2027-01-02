@@ -147,7 +147,7 @@ def test_share_site_styles_extracts_identical_head_blocks_and_fails_closed():
     front = f'<html><head>{only_f}{a}{b}</head><body></body></html>'
     tools = f'<html><head>{only_t}{a}{b}<style>.after{{top:0}}</style></head><body></body></html>'
     out_f, out_t, assets = PAGES.share_site_styles(front, tools)
-    assert assets == {PAGES.SITE_CHROME_CSS_FILE: b'.shared-a{color:red}\n.shared-b{color:blue}'}
+    assert assets == {PAGES.SITE_CHROME_CSS_FILE: ('.shared-a{color:red}\n.shared-b{color:blue}\n' + PAGES.CHROME_PRINT_CSS).encode()}
     assert out_f == f'<html><head>{only_f}<link rel="stylesheet" href="./{PAGES.SITE_CHROME_CSS_FILE}"></head><body></body></html>'
     assert out_t == f'<html><head>{only_t}<link rel="stylesheet" href="../{PAGES.SITE_CHROME_CSS_FILE}"><style>.after{{top:0}}</style></head><body></body></html>'
     with pytest.raises(ValueError, match='no identical'):
