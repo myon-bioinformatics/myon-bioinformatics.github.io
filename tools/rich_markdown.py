@@ -356,7 +356,7 @@ const failure = error => '⚠️ ' + String(error?.message ?? error).trim().spli
 // The native renderer owns each completed page and its ID. The rail and pager only navigate
 // those sections; neither the manuscript, full preview nor print/save uses a second page model.
 const pageNav=at('page-nav'), pagePager=at('page-pager');
-let paged=false, pagePending=false, pageDoc=null, pageItems=[], pageSelected=null;
+let paged=false, pagePending=false, pageDoc=null, pageItems=[], pageSelected=null, pageAdding=false, nextPage=null;
 const sectionFor=id=>pageDoc?.body.firstElementChild?.querySelector(':scope > section.markdown-page#'+CSS.escape(id));
 const currentPages=()=>paged&&!pagePending&&frame.isConnected&&frame.contentDocument===pageDoc&&pageItems.length;
 const syncDocumentPages=()=>{
@@ -369,8 +369,38 @@ const selectDocumentPage=id=>{
   if(!currentPages()||!pageItems.some(item=>item.id===id))return;
   const section=sectionFor(id);if(section)jump(section);
 };
+const addDocumentPage=async()=>{
+  if(!currentPages()||pageAdding||fullSiteDraft)return;
+  const version=manuscriptVersion, turn=asked, doc=pageDoc, source=box.value, count=pageItems.length;
+  const report=action(), progress=text=>report(text,false);
+  pageAdding=true;pageTabs.render();
+  try {
+    const suffix=await python(progress,'append_document_page',source);
+    if(version!==manuscriptVersion||turn!==asked||doc!==pageDoc||box.value!==source||!currentPages()||fullSiteDraft||!box.isConnected||
+        box.closest('[hidden],[inert],[aria-hidden=true]')){
+      report('原稿または表示が変更されたため頁を追加しませんでした。');return;
+    }
+    // Insert into the same native text editor, so its ordinary Undo/Redo owns
+    // the new separator and heading as a single edit, not a parallel history.
+    const editor=box.closest('details'), wasOpen=editor?.open;
+    if(editor)editor.open=true;
+    box.focus();box.setSelectionRange(source.length,source.length);
+    document.execCommand('insertText',false,suffix);
+    if(box.value!==source+suffix){
+      if(box.value!==source)document.execCommand('undo');
+      if(editor&&!wasOpen&&box.value===source)editor.open=false;
+      throw Error('このブラウザでは頁を自動追加できません。原稿に --- と見出しを追加してください。');
+    }
+    nextPage={version:manuscriptVersion,id:'page-'+(count+1)};
+    const titleStart=box.value.lastIndexOf('# 新しい頁')+2;
+    box.setSelectionRange(titleStart,titleStart+'新しい頁'.length);
+    report('');
+  }catch(error){report(failure(error))}
+  finally{pageAdding=false;pageTabs.render()}
+};
 const pageTabs=bindArtifactTabs(pageNav.querySelector('[data-ui-artifact-tabs]'),{
-  read:()=>({items:pageItems,selected:pageSelected,blocked:pagePending}),select:selectDocumentPage
+  read:()=>({items:pageItems,selected:pageSelected,blocked:pagePending||pageAdding,canAdd:!!currentPages()&&!fullSiteDraft}),
+  select:selectDocumentPage,add:addDocumentPage
 });
 const pageBar=bindOperationBar(pagePager.closest('[data-ui-operation-bar]'));
 pagePager.addEventListener('ui-pager',event=>{
@@ -383,6 +413,8 @@ const commitDocumentPages=page=>{
     const heading=section.querySelector('h1,h2,h3')?.textContent.trim();
     return {id:section.id,label:(index+1)+'頁'+(heading?' '+heading:'')};
   }):[];
+  if(nextPage?.version===manuscriptVersion&&pageItems.some(item=>item.id===nextPage.id))pageSelected=nextPage.id;
+  nextPage=null;
   if(!pageItems.some(item=>item.id===pageSelected))pageSelected=pageItems[0]?.id??null;
   syncDocumentPages();
 };
@@ -926,7 +958,7 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
-    "rich-markdown-case", "rich-markdown-page-nav", "rich-markdown-page-rail", "rich-markdown-page-pager",
+    "rich-markdown-case", "rich-markdown-page-nav", "rich-markdown-page-rail", "rich-markdown-page-pager", "rich-markdown-page-add",
     "pdf-studio", "pdf-studio-design-choice", "pdf-studio-panel", "pdf-studio-fields", "pdf-studio-field-form",
     "pdf-studio-config", "pdf-studio-workspace", "pdf-studio-source", "pdf-studio-status", "pdf-studio-preview", "pdf-studio-case", "pdf-studio-original-edit", "pdf-studio-original-load", "pdf-studio-original-file", "pdf-studio-original-draft", "pdf-studio-original-apply", "pdf-studio-original-status",
     "pdf-studio-text", "pdf-studio-mode", "pdf-studio-text-unlock", "pdf-studio-page-toc", "pdf-studio-text-visible", "pdf-studio-text-choice", "pdf-studio-text-value", "pdf-studio-text-file",
@@ -1081,6 +1113,23 @@ def paged_fragment(text, render):
     if not text.strip():
         raise ValueError("原稿が空です / Empty manuscript")
     return paged_sections(render(page["content"]) for page in md.split_slides(text))
+
+
+def append_document_page(text):
+    """A native page break plus an editable heading, preserving every existing page."""
+    import markdown as md
+
+    before = md.split_slides(text)
+    if not before:
+        raise ValueError("先に原稿を書いてください")
+    # A trailing native separator already starts the next page; use it rather
+    # than turning it into an unintended empty intermediate page.
+    heading = "# 新しい頁"
+    for suffix in ("\n\n" + heading + "\n", "\n\n---\n\n" + heading + "\n"):
+        after = md.split_slides(text + suffix)
+        if after[:-1] == before and len(after) == len(before) + 1 and after[-1]["content"] == heading:
+            return suffix
+    raise ValueError("開いたままのコードブロックなどを閉じてください。原稿は変更していません。")
 
 
 def paged_sections(pages):
@@ -3898,7 +3947,8 @@ def panel(ui):
     preview_region = (
         '<div id="rich-markdown-preview" class="ui-studio-output" data-ui-studio-output data-ui-design-region="preview" data-ui-design-live><p id="rich-markdown-status" class="ui-studio-status" role="status" aria-live="polite"></p>'
         '<nav id="rich-markdown-page-nav" aria-label="ページ目次" hidden>'
-        + psw_controls.artifact_tabs_html(label="完成した頁", rail_id="rich-markdown-page-rail", wrap_layout=True)
+        + psw_controls.artifact_tabs_html(label="完成した頁", rail_id="rich-markdown-page-rail", wrap_layout=True,
+                                         add=("rich-markdown-page-add", "頁を追加"))
         + psw_controls.operation_bar_html(psw_controls.pager_html(1, id="rich-markdown-page-pager", label="ページ移動",
               words={"prev":"前の頁","next":"次の頁","page":"頁"}), label="ページ移動", pin_label="ページ移動を浮かせる")
         + '</nav><article id="rich-markdown-document">' + fragment + '</article>'

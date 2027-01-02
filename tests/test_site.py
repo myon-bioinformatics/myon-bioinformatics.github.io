@@ -10015,3 +10015,29 @@ const room = {ready: true, call: async (method, args, kwargs, options) => {
         {"method": "invoke_json", "name": "opened_site_archive", "options": {"timeoutMs": 180000}},
         {"method": "invoke_json", "name": "opened_site_archive", "options": {"timeoutMs": 180000}},
     ]}
+
+
+def test_rich_markdown_append_document_page_is_a_lossless_native_separator():
+    import markdown as md
+    from scripts.cli_support import rich_markdown as rich
+
+    sources = (
+        "# First\n\nText\n",
+        "# First\n\nText",
+        "# First\n\n---\n",
+        "# First\n\n---\n\n---\n\n## Second\n",
+        "# First\n\n```text\n---\n```\n",
+        "---\ntitle: Demo\n---\n\n# First\r\n",
+    )
+    for source in sources:
+        suffix = rich.append_document_page(source)
+        assert suffix.endswith("# 新しい頁\n")
+        result = source + suffix
+        assert result.startswith(source)
+        before, after = md.split_slides(source), md.split_slides(result)
+        assert after[:-1] == before
+        assert after[-1]["content"] == "# 新しい頁"
+    assert "---" not in rich.append_document_page("# First\n\n---\n")
+    for source in ("", "   ", "# First\n\n```text\n---\n", "# First\n\n~~~~text\n"):
+        with pytest.raises(ValueError):
+            rich.append_document_page(source)
