@@ -23,6 +23,8 @@ CSS = """
 #model-view[data-state]{display:grid;place-items:center;box-sizing:border-box;padding:16px;text-align:center;border:1px dashed var(--ui-border,#8888);border-radius:8px}
 #model-status{text-wrap:balance}
 #model-view+#model-status{margin:.5rem 0 0}
+/* Keep two lines of kitchen feedback above the held floor pad, as the kitchen output itself does. */
+#model-design-panel:has(#model-kitchen:not([hidden])) #model-view+#model-status{min-height:3.2em}
 #model-format:empty{display:none}
 #model-view:not([data-state]){touch-action:none}
 #model-view[data-leaving]{opacity:.6}
@@ -109,7 +111,8 @@ const currentSample = () => Object.keys(input.samples).find(key => input.samples
 const syncSample = () => { picker.value = currentSample(); };
 // 🗨️ One status line, beside what was just touched: under the solid for a hand or a word, under the editor for its own buttons.
 const say = key => {
-  const by = /^(ws_|cmd_|rotary_|room_)/.test(key) ? view : home.querySelector("[data-ui-design-region=source] .ui-model-ar-bar");
+  // Seasoning and a pouch's zipper are workspace actions too: keep their feedback at the solid while the hand holds an object.
+  const by = /^(ws_|cmd_|rotary_|room_|cook_|zip_)/.test(key) ? view : home.querySelector("[data-ui-design-region=source] .ui-model-ar-bar");
   if (!inRoom && by.nextElementSibling !== status) by.after(status);
   status.textContent = words[key];
 };
