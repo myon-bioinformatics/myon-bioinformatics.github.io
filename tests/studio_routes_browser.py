@@ -4385,6 +4385,91 @@ def test_model_studio_pad_coordinates_webkit(playwright, width, tmp_path):
         assert not browser.contexts, "a model WebKit context leaked"
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with Plotly")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_model_studio_pad_coordinates_webkit_restore_drafts(playwright, width):
+    """A committed shape and a separate unfinished source draft survive reload independently."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width < 900
+    desk, draft = "pswb-drafts:myon-portable-model-desk", "pswb-drafts:myon-portable-model"
+    with playwright.webkit.launch() as browser:
+        with browser.new_context(viewport={"width": width, "height": 844}, has_touch=touch,
+                                 is_mobile=touch, reduced_motion="reduce") as context:
+            page = context.new_page()
+            page.route("**/pyodide*", lambda route: route.abort())
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            assert page.goto(f"{origin}/tools/#model-studio").ok
+            status = page.locator("#model-status")
+            source = page.locator("#model-source")
+            apply = page.locator("#model-apply")
+            expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+            default = workspace_record(page)
+            before = _model_swap_fixture()
+            assert default != before
+            page.locator("#model-file").set_input_files(files=[{"name": "model-workspace.json", "mimeType": "application/json", "buffer": json.dumps(before).encode()}])
+            expect(status).to_have_text("✅ 作業空間を読み込みました。")
+            assert workspace_record(page) == before
+
+            def drawn_width(expected):
+                page.wait_for_function("""width => {
+                  const trace=document.querySelector('#model-view').data?.find(d=>d.type==='mesh3d' && d.name==='Piece 1');
+                  return !!trace&&Math.abs(Math.max(...trace.x)-Math.min(...trace.x)-width)<.001;
+                }""", arg=expected)
+
+            # The separate text draft may legally be absent (or its write was not yet bound).
+            # The authored default must never overwrite the committed custom shape.
+            page.evaluate("key => localStorage.removeItem(key)", draft)
+            page.reload()
+            expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+            assert workspace_record(page) == before
+            assert json.loads(source.input_value()) == before["objects"][0]["shape"]
+            assert json.loads(page.evaluate("key => localStorage.getItem(key)", draft)) == before["objects"][0]["shape"]
+            drawn_width(.5)
+
+            # A malformed user draft remains verbatim pending; even the explicit rejected
+            # draw must not change the workspace or hide the actual previous geometry.
+            source.fill("{")
+            page.reload()
+            expect(status).to_have_text("▶️ プレビュー更新を押すと反映します。", timeout=30000)
+            assert source.input_value() == "{" and workspace_record(page) == before
+            drawn_width(.5)
+            apply.click()
+            expect(status).to_have_text("頂点の数値か、面の番号に誤りがあります。書き方は ❓ にあります。")
+            assert source.input_value() == "{" and workspace_record(page) == before
+            drawn_width(.5)
+
+            # A valid different draft is also pending rather than an automatic update.
+            replacement = _model_swap_fixture(True)["objects"][0]["shape"]
+            text = json.dumps(replacement, ensure_ascii=False)
+            source.fill(text)
+            page.reload()
+            expect(status).to_have_text("▶️ プレビュー更新を押すと反映します。", timeout=30000)
+            assert source.input_value() == text and workspace_record(page) == before
+            assert page.evaluate("key => localStorage.getItem(key)", draft) == text
+            drawn_width(.5)
+            apply.click()
+            expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+            edited = json.loads(json.dumps(before))
+            edited["objects"][0]["shape"] = replacement
+            assert workspace_record(page) == edited
+            drawn_width(2)
+            _model_history(page, "undo")
+            assert workspace_record(page) == before
+            drawn_width(.5)
+            page.reload()
+            expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+            assert workspace_record(page) == before
+            drawn_width(.5)
+
+            # Invalid committed data still takes the existing fresh-workspace path.
+            page.evaluate("([desk,draft]) => {localStorage.setItem(desk,'{}');localStorage.removeItem(draft)}", [desk, draft])
+            page.reload()
+            expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+            assert workspace_record(page) == default
+            assert not errors, errors
+        assert not browser.contexts
+
+
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
 @pytest.mark.parametrize("width", [390, 1280])
 def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
