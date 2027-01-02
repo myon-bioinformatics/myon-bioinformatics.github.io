@@ -218,6 +218,7 @@ const isValidMeshObj = data => Boolean(
   data.i.length > 0 && data.i.length <= 2000 &&
   data.i.every((n, p) => new Set([n, data.j[p], data.k[p]]).size === 3)
 );
+const titleOf = obj => obj.meal ?? obj.label;   // 🍽️ a plate goes by what is on it
 const selectedObj = () => workspace ? workspace.objects.find(o => o.id === workspace.selected) ?? workspace.objects[0] : undefined;
 const currentExportMesh = () => {
   const obj = selectedObj();
@@ -231,7 +232,7 @@ const sayWsMessage = key => {
     redone: "ws_redone", restored: "ws_restored", selected: "ws_selected", shape_updated: "ws_shape_updated",
     no_undo: "ws_err_no_undo", no_redo: "ws_err_no_redo", none_stowed: "ws_err_none_stowed",
     already_stowed: "ws_err_already_stowed", too_many_objects: "ws_err_too_many", room_space: "ws_err_room_space",
-    none_active: "ws_err_none_active", furnished: "ws_furnished", swapped: "ws_swapped", swap_two: "ws_err_swap", salted: "cook_salted", tossed: "cook_tossed", beating: "cook_beating", beaten: "cook_beaten", cracked: "cook_cracked", put_in: "cook_put", oil_0: "cook_oil_0", oil_1: "cook_oil_1", oil_2: "cook_oil_2", oil_3: "cook_oil_3", flame_1: "cook_flame_1", flame_2: "cook_flame_2", flame_3: "cook_flame_3", zip_closed: "zip_closed", zip_open: "zip_opened", zip_part: "zip_part",
+    none_active: "ws_err_none_active", furnished: "ws_furnished", back: "ws_back", carried: "ws_carried", here: "ws_err_here", no_place: "ws_err_no_bench", carry_not: "ws_err_carry", on_top: "ws_on_top", no_perch: "ws_err_perch", served: "cook_served", serve_none: "cook_serve_none", no_plate: "cook_no_plate", bite: "eat_bite", eaten: "eat_done", eat_none: "eat_none", swapped: "ws_swapped", swap_two: "ws_err_swap", salted: "cook_salted", tossed: "cook_tossed", beating: "cook_beating", beaten: "cook_beaten", cracked: "cook_cracked", put_in: "cook_put", oil_0: "cook_oil_0", oil_1: "cook_oil_1", oil_2: "cook_oil_2", oil_3: "cook_oil_3", flame_1: "cook_flame_1", flame_2: "cook_flame_2", flame_3: "cook_flame_3", zip_closed: "zip_closed", zip_open: "zip_opened", zip_part: "zip_part",
     no_pan: "ws_err_no_pan", salt_none: "cook_salt_none", salt_full: "cook_salt_full", oil_full: "cook_oil_full", oil_none: "cook_oil_none", toss_none: "cook_toss_none", beat_done: "cook_beat_done", beat_none: "cook_beat_none", put_which: "cook_put_which", put_done: "cook_put_done", no_bowl: "ws_err_no_bowl", no_pouch: "ws_err_no_pouch", zip_shut: "zip_shut", grid_on: "ws_grid_on", grid_off: "ws_grid_off",
   };
   if (map[key]) say(map[key]);
@@ -301,12 +302,12 @@ function paintStage() {
     g.setAttribute("data-selected", obj.id === workspace.selected ? "true" : "false");
     g.setAttribute("role", "button");
     g.setAttribute("tabindex", "0");
-    g.setAttribute("aria-label", obj.label);
+    g.setAttribute("aria-label", titleOf(obj));
     if (line) { if (obj.paint && obj.id !== workspace.selected) line.style.stroke = cookedPaint(obj); g.appendChild(line); }
     const label = document.createElementNS(SVG_NS, "text");
     label.setAttribute("x", String(roundNum(center[0], 3)));
     label.setAttribute("y", String(roundNum(-center[1], 3)));
-    label.textContent = /^\p{Extended_Pictographic}/u.test(obj.label) ? obj.label.split(" ")[0] : obj.id.replace("obj-", "#");   // 🛋️ its own sign where it has one
+    label.textContent = /^\p{Extended_Pictographic}/u.test(titleOf(obj)) ? titleOf(obj).split(" ")[0] : obj.id.replace("obj-", "#");   // 🛋️ its own sign where it has one
     g.appendChild(label);
     groups.push(g, ...trims.filter(({of}) => of === obj.id).map(trimLine));
   }
@@ -330,7 +331,7 @@ function paintStage() {
   recallBtn.disabled = stowed.length === 0;
   refreshHistoryButtons();
   gridBtn.setAttribute("aria-pressed", String(Boolean(workspace.grid)));
-  showKitchen(); showGym();
+  showKitchen(); showGym(); showFlow();
   if ((workspace.room?.unit ?? null) !== roomUnit) { roomUnit = workspace.room?.unit ?? null; unit.value = roomUnit ?? "mm"; }   // 📏 a room is in metres, for its size in AR
   if (!held && !gliding) keepWorkspace(JSON.stringify(serializeWorkspace(workspace)));
   const sel = selectedObj();
@@ -339,7 +340,7 @@ function paintStage() {
     const [, , rz] = sel.pose.rotation;
     stowBtn.disabled = sel.stowed;
     showDial(sel);
-    poseOut.textContent = `${sel.label}${sel.value ? `「${sel.value}」` : ""} · (${roundNum(px, 2)}, ${roundNum(py, 2)}, ${roundNum(pz, 2)}) · ${roundNum(rz, 1)}° · ${roundNum(sel.pose.scale, 2)}×${sel.stowed ? " [退避中]" : ""}`;
+    poseOut.textContent = `${titleOf(sel)}${sel.meal ? ` ${"🟠".repeat(sel.left)}` : ""}${sel.value ? `「${sel.value}」` : ""} · (${roundNum(px, 2)}, ${roundNum(py, 2)}, ${roundNum(pz, 2)}) · ${roundNum(rz, 1)}° · ${roundNum(sel.pose.scale, 2)}×${sel.stowed ? " [退避中]" : ""}`;
     syncingDials = true;
     yawInput.value = String(rz);
     yawInput.closest("[data-ui-dial]")?.style.setProperty("--ui-dial-angle", dialAngle(rz, -180, 180) + "deg");
@@ -489,7 +490,8 @@ room.addEventListener("click", async () => {
   const light = hex => [1, 3, 5].map(at => (parseInt(hex.slice(at, at + 2), 16) / 255) ** 2.2);   // a surface's colour is linear there
   leaveRoom(); room.disabled = true; say("room_making");
   try {
-    const made = await askMesh("mesh-export", {mesh: shown.map(dressed).map(obj => ({mesh: applyPoseToMesh(obj.shape, obj.pose), color_rgba: [...light(paintOf(obj)), 1]})),
+    const made = await askMesh("mesh-export", {mesh: shown.map(dressed).map(obj => ({mesh: applyPoseToMesh(obj.shape, obj.pose), color_rgba: [...light(paintOf(obj)), 1]}))
+      .concat(trimmings(workspace).map(({shape, paint, opacity}) => ({mesh: shape, color_rgba: [...light(paint), opacity]}))),   // ✨ and the oil, the salt, the zip and the meal
       format: "usdz", unit: unit.value, ground: true, name: "workspace", fit: Number(roomSize.value) || null});
     const raw = Uint8Array.from(atob(made.base64), ch => ch.charCodeAt(0));
     if (!quickLook) { downloadText(made.filename, raw, made.type); return say("room_saved"); }
@@ -522,11 +524,11 @@ async function enterRoom(shown) {
   };
   try {
     session = await navigator.xr.requestSession("immersive-ar", {optionalFeatures: ["hit-test", "dom-overlay"], domOverlay: {root: over}});
-    inRoom = {look: null, right: () => [1, 0]};
+    inRoom = {look: null, right: () => [1, 0], refit: () => {}};
     refreshBellRing();
     refreshHistoryButtons();
     session.addEventListener("end", close);
-    for (const node of [status, voiceBar, $("actions"), kitchen, gym]) { const mark = document.createComment(""); node.before(mark); over.append(node); lent.push(() => mark.replaceWith(node)); }   // the page's own words, voice and buttons come along
+    for (const node of [status, voiceBar, $("actions"), $("places"), $("flow"), kitchen, gym]) { const mark = document.createComment(""); node.before(mark); over.append(node); lent.push(() => mark.replaceWith(node)); }   // the page's own words, voice and buttons come along
     over.hidden = false;
     over.onbeforexrselect = event => { if (event.target !== over) event.preventDefault(); };   // a press on a button is not a hand in the room
     leave.onclick = () => session.end();
@@ -540,8 +542,13 @@ async function enterRoom(shown) {
     const ring = new three.Mesh(new three.RingGeometry(.064, .08, 32).rotateX(-Math.PI / 2), new three.MeshBasicMaterial({color: "#ffffff", side: three.DoubleSide}));
     sun.position.set(1, 3, 2); desk.matrixAutoUpdate = false; scene.add(new three.HemisphereLight("#ffffff", "#888888", 2), sun, desk, ring);
     const probe = await session.requestReferenceSpace("viewer").then(from => session.requestHitTestSource({space: from})).catch(() => null);   // without it: a step ahead, at table height
-    const boxes = shown.map(obj => boxOf(applyPoseToMesh(obj.shape, obj.pose))), longest = Math.max(...[0, 1, 2].map(a => Math.max(...boxes.map(box => box[a][1])) - Math.min(...boxes.map(box => box[a][0]))));
-    const metres = Number(roomSize.value) / longest || {mm: .001, cm: .01, m: 1}[unit.value];
+    const fitted = shown => {   // how long one unit is there
+      const boxes = shown.map(obj => boxOf(applyPoseToMesh(obj.shape, obj.pose))), longest = Math.max(...[0, 1, 2].map(a => Math.max(...boxes.map(box => box[a][1])) - Math.min(...boxes.map(box => box[a][0]))));
+      return Number(roomSize.value) / longest || {mm: .001, cm: .01, m: 1}[unit.value];
+    };
+    let metres = fitted(shown), stood = null;
+    const lay = () => { frame = roomFrame(workspace, {...stood, metres}); desk.matrix.fromArray(frame.matrix); desk.matrixWorldNeedsUpdate = true; };
+    inRoom.refit = () => { const there = workspace.objects.filter(obj => !obj.stowed); if (there.length) metres = fitted(there); if (frame) lay(); };   // 🚪 another place of the workspace, on the same spot of the room
     const pointed = (now, source, begin) => {   // a source's ray as a point of the hand
       const m = now.getPose(source.targetRaySpace, space)?.transform.matrix;
       if (!m) return null;
@@ -576,8 +583,8 @@ async function enterRoom(shown) {
     session.addEventListener("selectend", ({frame: now, inputSource}) => { if (fingers.delete(inputSource)) boundHand.hand.up(inputSource, pointed(now, inputSource) ?? undefined, performance.now()); });
     session.addEventListener("select", () => {
       if (frame || !spot) return;
-      frame = roomFrame(workspace, {at: spot, heading: Math.atan2(eyes[12] - spot[0], eyes[14] - spot[2]), metres});
-      desk.matrix.fromArray(frame.matrix); desk.matrixWorldNeedsUpdate = true; say("room_placed");
+      stood = {at: spot, heading: Math.atan2(eyes[12] - spot[0], eyes[14] - spot[2])};
+      lay(); say("room_placed");
     });
     const lost = () => { if (fingers.size) { fingers.clear(); boundHand.hand.cancel(); } };   // ✋ a hand that is no longer seen puts the object back
     session.addEventListener("inputsourceschange", ({removed}) => { if (removed.some(source => fingers.has(source))) lost(); });
@@ -629,16 +636,34 @@ save.addEventListener("click", async event => {
   downloadText(...text === null ? ["mesh3d.json", JSON.stringify(data, null, 2) + "\n"] : ["mesh3d.toon", text, "text/plain"]);
 });
 addObjBtn.addEventListener("click", () => runOp({type: "add_copy"}));
-// 🏠 The manuscript's room and furniture, as one step; pressed again it is the first arrangement once more.
-function furnish(id = "home") {
-  if (inRoom) { say("ws_err_in_room"); return {ok: false}; }   // its size there was settled when the floor was put down
-  const got = runOp({type: "furnish", ...input.rooms[id]}, {syncSource: true});
-  if (id !== "home") say(id === "kitchen" ? "ws_cook_ready" : "ws_gym_ready");
+// 🚪 The places: each keeps what was done there while another is shown. The button of the place that is shown furnishes it as the manuscript has it once more.
+const doors = {home: $("furnish"), kitchen: $("kitchen-set"), gym: $("gym-set"), bench: $("bench")}, alongBtn = $("along");
+const arrived = {kitchen: "ws_cook_ready", gym: "ws_gym_ready"};
+let along = false;   // 🧺 the selected thing goes through the next door as well
+function go(to, id, asked) {   // ``asked`` in words: to be there already changes nothing
+  boundHand.hand.cancel(); settle();
+  const before = workspace, again = placeOf(before) === to;
+  const got = runOp(again && !id && !asked ? {type: "furnish", ...input.rooms[to]} : {type: "go", to, id, ...input.rooms[to]}, {syncSource: true});
+  if (!got?.ok) return got;
+  setAlong(false); inRoom?.refit();
+  if (!id && got.messageKey === "furnished" && arrived[to]) say(arrived[to]);
   return got;
 }
-$("furnish").addEventListener("click", () => furnish());
-$("kitchen-set").addEventListener("click", () => furnish("kitchen"));
-$("gym-set").addEventListener("click", () => furnish("gym"));
+const setAlong = on => { along = on; alongBtn.setAttribute("aria-pressed", String(on)); };
+alongBtn.addEventListener("click", () => { if (workspace) { setAlong(!along); say(along ? "ws_along_on" : "ws_along_off"); } });
+for (const [to, door] of Object.entries(doors)) door.addEventListener("click", () => workspace && go(to, along ? workspace.selected : undefined));
+function showFlow() {
+  const here = placeOf(workspace), next = onward(workspace, input.recipes, Boolean(burning));
+  for (const [to, door] of Object.entries(doors)) {
+    if (to === here) door.setAttribute("aria-current", "true"); else door.removeAttribute("aria-current");
+    const text = to === here && to !== "bench" ? words.ws_afresh.replace("{place}", () => words["place_" + to]) : words[{home: "ws_furnish", kitchen: "ws_cook", gym: "ws_gym", bench: "ws_bench"}[to]];
+    if (door.textContent !== text) door.textContent = text;
+  }
+  doors.bench.hidden = here === "bench" || !workspace.away?.bench;
+  const ahead = next ? "👉 " + words["next_" + next.step].replace("{food}", () => next.id ? titleOf(findObj(workspace, next.id)) : "") : words.next_none;   // always a line, so the pad below stays where it is
+  nextBtn.disabled = !next || next.step === "wait";
+  if (nextBtn.textContent !== ahead) { nextBtn.textContent = ahead; nextHow.textContent = next ? words["next_how_" + next.step] : ""; }
+}
 // 🥊 The bag: a flick at it is a blow as strong as it is fast, and ends in a swing that is only drawn. What it did is a number for this visit, kept nowhere.
 const gym = $("gym"), roundBtn = $("round"), blowsOut = $("blows"), still = {angle: [0, 0], speed: [0, 0]};
 let swinging = null, blows = null, lastBlow = -Infinity, side = 1, restOnReturn=false;
@@ -729,7 +754,7 @@ function fire(on) {
   fireBtn.setAttribute("aria-pressed", String(Boolean(burning)));
   fireBtn.textContent = words[burning ? "cook_fire_on" : "cook_fire"];
   showFlame();
-  if (workspace) showKitchen();   // 👉 whether it burns is part of what comes next
+  if (workspace) { showKitchen(); showFlow(); }   // 👉 whether it burns is part of what comes next
 }
 // 🎚️ The knob of the stove: off at its left stop, and how strong the fire is beyond it. The level is the pan's; whether it burns is this page's alone.
 function showFlame() {
@@ -755,12 +780,18 @@ const flip = () => { const got = runOp({type: "toss"}); if (got?.ok) hop(got.det
 $("toss").addEventListener("click", flip);
 // 👉 One button, or the word, for whatever comes next: the same operations as by hand.
 function advance() {
-  const next = workspace && nextStep(workspace, input.recipes, Boolean(burning));
-  if (!next || next.step === "wait") { say(panOf(workspace) ? next ? "next_how_wait" : "next_none" : "ws_err_no_pan"); return {ok: Boolean(next)}; }
+  const next = workspace && onward(workspace, input.recipes, Boolean(burning));
+  if (!next || next.step === "wait") { say(next ? "next_how_wait" : "next_none"); return {ok: Boolean(next)}; }
+  const door = {show: ["home", workspace.selected], cook: ["kitchen"], gym: ["gym"], home: ["home"], clear: ["kitchen", next.id], carry: ["home", workspace.objects.find(o => o.meal && !o.stowed)?.id]}[next.step];
+  if (door) return go(...door);
+  if (next.step === "serve") return serve();
   if (next.step === "fire") { fire(true); return {ok: true}; }
   return next.step === "toss" ? flip() : runOp({type: next.step, ...next.id ? {id: next.id} : {}, ...next.step === "oil" ? {to: 2} : {}});
 }
 nextBtn.addEventListener("click", advance);
+const serving = id => ({type: "serve", ...id ? {id} : {}, recipes: input.recipes, pieces: input.rooms.kitchen.pieces});
+const serve = () => { const got = runOp(serving()); if (got?.ok) fire(false); return got; };
+$("serve").addEventListener("click", serve);
 $("salt").addEventListener("click", () => runOp({type: "salt"}));
 zipBtn.addEventListener("click", () => { const pouch = workspace && pouches(workspace).find(o => !o.stowed); runOp({type: "zip", to: pouch?.zip === 1 ? 0 : 1}); });
 const stir = degrees => { stirredAt = performance.now(); aside(state => swirl(state, degrees)); };
@@ -769,14 +800,11 @@ $("stir").addEventListener("click", () => { settle(); stir(60); paintStage(); dr
 function showKitchen() {
   kitchen.hidden = !panOf(workspace);
   if (kitchen.hidden) { if (burning) fire(false); dish = null; return; }
-  const food = inPan(workspace), made = dishOf(workspace, input.recipes), {oil = 0} = findObj(workspace, panOf(workspace).id), next = nextStep(workspace, input.recipes, Boolean(burning)), pouch = pouches(workspace).find(o => !o.stowed);
+  const food = inPan(workspace), made = dishOf(workspace, input.recipes), {oil = 0} = findObj(workspace, panOf(workspace).id), pouch = pouches(workspace).find(o => !o.stowed);
   const text = made ? words.cook_made.replace("{dish}", () => made).replace("{taste}", () => words["taste_" + tasteOf(workspace)] + (oil === 3 ? words.taste_oily : ""))
     : food.length ? food.map(o => `${o.label} ${words["cook_" + fireStage(o.heat ?? 0)]}${o.toss ? ` 🍳${o.toss}` : ""}${o.salt ? ` 🧂${o.salt}` : ""}`).join("　") : words.cook_empty;
   oilBtn.setAttribute("aria-pressed", String(Boolean(oil)));
   turned(oilInput, oil, oilOut, words["oil_" + oil]);
-  const ahead = next ? "👉 " + words["next_" + next.step].replace("{food}", () => next.id ? findObj(workspace, next.id).label : "") : words.next_none;   // always a line, so the pad below stays where it is
-  nextBtn.disabled = !next || next.step === "wait";
-  if (nextBtn.textContent !== ahead) { nextBtn.textContent = ahead; nextHow.textContent = next ? words["next_how_" + next.step] : ""; }
   zipBtn.hidden = !pouch; zipBtn.setAttribute("aria-pressed", String(pouch?.zip === 1)); zipBtn.textContent = words[pouch?.zip === 1 ? "zip_release" : "zip_close"];
   showFlame();
   if (cookOut.textContent !== text) cookOut.textContent = text;
@@ -810,6 +838,7 @@ gridBtn.addEventListener("click", () => workspace && runOp({type: "grid", on: !w
 const arm = on => { here = on; hereBtn.setAttribute("aria-pressed", String(on)); };
 hereBtn.addEventListener("click", () => { if (!workspace) return; settle(); arm(!here); say(here ? "ws_here_on" : "ws_here_off"); });
 function chosen(id) {
+  if (!here && id === workspace.selected && findObj(workspace, id).meal) return runOp({type: "eat", id});   // 😋 touched once more, a bite of it
   if (!here || id === workspace.selected) return runOp({type: "select", id});
   arm(false);
   return runOp({type: "swap", id: workspace.selected, other: id});
@@ -868,9 +897,9 @@ function tell(text) {
   const {ok, op} = parseWorkspaceCommand(text, workspace, input.say, rightward());
   if (!ok) return null;
   if (op.type === "hush") { voice.stop(); return {ok}; }
-  if (op.type === "furnish") return furnish();
-  if (op.type === "cook") return furnish("kitchen");
-  if (op.type === "gym") return furnish("gym");
+  if (["furnish", "cook", "gym"].includes(op.type)) return go({furnish: "home", cook: "kitchen", gym: "gym"}[op.type]) ?? null;
+  if (op.type === "go") return go(op.to, op.id ?? (op.along ? (workspace.objects.find(o => o.meal && !o.stowed) ?? selectedObj()).id : undefined), true) ?? null;
+  if (op.type === "serve") return serve() ?? null;
   if (op.type === "punch") { if (bagOf(workspace)) punch(); else say("ws_err_no_bag"); return {ok: Boolean(bagOf(workspace))}; }
   if (op.type === "flame") return setFlame(op.level) ?? null;
   if (op.type === "toss") return flip() ?? null;
@@ -1086,6 +1115,7 @@ function season(op, first = true) {   // by whichever hand: laid under what is h
   return got;
 }
 function pour([x, y, z]) {
+  const plate = held.kind === "full" && workspace.objects.find(o => o.kind === "dish" && !o.stowed && !o.meal && Math.hypot(x - o.pose.position[0], y - o.pose.position[1]) < .6 * PAN_R);
   const over = held.kind !== "full" && overPan([x, y], 1.5), first = over && !held.over;
   const up = applyWorkspaceOp(held.base, {type: "move", id: held.id, position: [x, y, z + LIFT]}, {recordHistory: !held.used});
   if (held.kind !== "full") held.over = over;
@@ -1093,6 +1123,8 @@ function pour([x, y, z]) {
   if (!up.ok) return sayWsMessage(up.errorKey);
   const tipped = over ? applyWorkspaceOp(up.state, {type: "rotate", id: held.id, rotation: [0, held.kind === "bowl" ? 70 : 120, 0]}, {recordHistory: false}) : up;
   live((tipped.ok ? tipped : up).state, held.space);
+  if (plate && held.plate !== plate.id) { if (season(serving(plate.id)).ok) { held.over = true; fire(false); } }   // 🍽️ the pan tipped out over a plate
+  if (held.kind === "full") held.plate = plate?.id;
   if (first && held.kind === "salt") say("cook_shake");
   else if (first && held.kind === "bowl" && inBowl(held.base).length) season({type: "put"});
   else if (first && held.kind === "oil") {
@@ -1194,20 +1226,20 @@ const holding = ({look: seen, near = () => null, out, mark, taken = () => {}, th
     }
     choose(id);
     const at = back => followRay(base, last, last.look({...point, x: point.x - vx * back, y: point.y - vy * back}), last.first).position;
-    const [now, before] = base.room && Math.hypot(vx, vy) > 200 ? [at(0), at(.05)] : [], put = (position, rest = true) => applyWorkspaceOp(workspace, {type: "move", id, position, rest}, {recordHistory: false, since: base});
+    const [now, before] = base.room && !small(findObj(base, id)) && Math.hypot(vx, vy) > 200 ? [at(0), at(.05)] : [], put = (position, rest = true) => applyWorkspaceOp(workspace, {type: "move", id, position, rest}, {recordHistory: false, since: base});
     const stood = workspace.objects.find(o => o.id === id).pose.position;
     if (now && before) {
       // Keep the collision-tested sweep, then fit to a free square only at rest.
       // Interpolating directly to a snapped endpoint can pass through another piece.
       const speed = now.map((n, a) => (n - before[a]) / .05), got = put(slideTo(workspace, id, speed), last.kind === "food");   // what lands in the pan is settled there
       if (got.ok) { glide(id, got.state, settleFlick(got.state, id, stood, speed)); say("ws_slid"); }
-      else { live(got.errorKey === "zip_shut" ? base : workspace); sayWsMessage(got.errorKey); }
+      else { live(["zip_shut", "no_perch"].includes(got.errorKey) ? base : workspace); sayWsMessage(got.errorKey); }
       return;
     }
     if (last.blocked) { live(workspace); sayWsMessage(last.blocked); return; }
     const got = put(stood);
-    if (got.ok) { live(got.state); say(findObj(base, id).beat === 0 && findObj(got.state, id).beat ? "cook_cracked" : "ws_moved"); }
-    else { live(got.errorKey === "zip_shut" ? base : workspace); sayWsMessage(got.errorKey); }
+    if (got.ok) { live(got.state); say(findObj(base, id).beat === 0 && findObj(got.state, id).beat ? "cook_cracked" : small(findObj(got.state, id)) && findObj(got.state, id).pose.position[2] > TOUCH && base.room ? "ws_on_top" : "ws_moved"); }
+    else { live(["zip_shut", "no_perch"].includes(got.errorKey) ? base : workspace); sayWsMessage(got.errorKey); }
   },
   cancel() { bellMotion.reset(); const {base} = held; held = null; mark(false); taken(false); live(base); },
 });
@@ -1429,7 +1461,11 @@ async function parseWorkspaceOrMesh(text) {
   }
   return {kind: "mesh", data: await mesh(text)};
 }
-const startOver = next => workspace ? {...next, history: pushHistory(workspace)} : next;   // ↩️ brings back what was there
+const startOver = next => {
+  if (!workspace) return next;
+  const {away: kept, ...here} = serializeWorkspace(workspace), place = placeOf(workspace), {bench, ...others} = {...kept, ...place === "bench" ? {} : {[place]: {...floorOf({room: here.room, grid: here.grid}), objects: here.objects, selected: here.selected}}};
+  return {...next, ...next.away || next.room || !Object.keys(others).length ? {} : {away: others}, history: pushHistory(workspace)};   // 🚪 a new solid is for the bench: the rooms stay as they are
+};   // ↩️ brings back what was there
 async function render(imported) {
   if ($("apply").disabled) return;
   clearSave();

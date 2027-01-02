@@ -3976,7 +3976,7 @@ def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
         page.locator("#model-kitchen-set").click()
         expect(status).to_contain_text("本物の火や刃物は使いません")
         expect(cooked).to_have_text("🍳 フライパンは空です。")
-        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 13")   # eleven things, and the pouch's track and slider
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 14")   # eleven things, and the pouch's track and slider
         page.wait_for_timeout(500)
         expect(fire).to_have_attribute("aria-pressed", "false")
 
@@ -4025,7 +4025,7 @@ def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
         assert 10 <= food["トマト"]["heat"] < 25 and food["玉ねぎ"]["heat"] == 0 and food["きのこ"]["heat"] == 0
         page.wait_for_timeout(300)
         warm = view.evaluate(colours)
-        assert [a == b for a, b in zip(cold, warm)][:4] == [True, True, False, False] and len(warm) == 14   # and the yolk of the egg
+        assert [a == b for a, b in zip(cold, warm)][:4] == [True, True, False, False] and len(warm) == 15   # and the yolk of the egg
         cam.hold(600)
         kept = workspace_record(page)
         page.wait_for_timeout(1200)
@@ -4085,7 +4085,7 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         cam, cdp = gif_recorder.GifCamera(page), context.new_cdp_session(page) if touch else None
         page.locator("#model-kitchen-set").click()
-        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 13")
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 14")
         page.wait_for_timeout(500)
         pieces = lambda: {row["label"].split(" ", 1)[1]: row for row in workspace_record(page)["objects"]}
         place = lambda name: pieces()[name]["pose"]["position"][:2]
@@ -4217,7 +4217,7 @@ def test_model_studio_fried_rice_from_the_oil_to_the_salt(molecule_chromium, wid
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         cam, cdp = gif_recorder.GifCamera(page), context.new_cdp_session(page) if touch else None
         page.locator("#model-kitchen-set").click()
-        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 13")
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 14")
         page.wait_for_timeout(500)
         pieces = lambda: {row["label"].split(" ", 1)[1]: row for row in workspace_record(page)["objects"]}
         place = lambda name: pieces()[name]["pose"]["position"][:2]
@@ -4294,7 +4294,7 @@ def test_model_studio_fried_rice_from_the_oil_to_the_salt(molecule_chromium, wid
         turn("flame", "3")
         expect(cooked).to_have_text("🍽️ 🍚 チャーハンのできあがり（ちょうどよい塩加減）", timeout=30000)
         expect(page.locator("#model-fire")).to_have_attribute("aria-pressed", "false")
-        expect(ahead).to_be_disabled()
+        expect(ahead).to_have_text("👉 🍽️ 皿に盛る")
         cam.hold(600)
         kept = pieces()
         page.reload()
@@ -4314,6 +4314,130 @@ def test_model_studio_fried_rice_from_the_oil_to_the_salt(molecule_chromium, wid
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
         name = f"model-fried-rice-{width}"
+        gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_the_places_lead_to_each_other(molecule_chromium, width):
+    """🚪 From the bench's own solid to the room, the kitchen, the table and the gym by 👉 and by hand (a finger at 390, a mouse at 1280): the pan is tipped out over the plate, the plate
+    carried home and set on other furniture, where it goes with it, and eaten with a touch. Each place is as it was left, also after a reload, and ↩️ goes back through the doors.
+    Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-places-<width>-<UTC>.gif."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch) as context:
+        page = context.new_page()
+        errors = []
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#model-studio")
+        status, stage, ahead, bench = (page.locator("#model-" + name) for name in ("status", "stage", "next", "bench"))
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        cam, cdp = gif_recorder.GifCamera(page), context.new_cdp_session(page) if touch else None
+        named = lambda name: next(row for row in workspace_record(page)["objects"] if row["label"].split(" ", 1)[1] == name)
+        place = lambda name: named(name)["pose"]["position"]
+        signs = lambda: {row["label"]: row["pose"] for row in workspace_record(page)["objects"]}
+
+        def say(text):
+            page.locator("#model-cmd").fill(text)
+            page.locator("#model-cmd").press("Enter")
+
+        def carry(half, *spots, tap=False):
+            stage.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+            page.wait_for_timeout(200)
+            box = stage.bounding_box()
+            at = [(box["x"] + (x / half * 7 + 10) / 20 * box["width"], box["y"] + (10 - y / half * 7) / 20 * box["height"]) for x, y in spots]
+            for n, (x, y) in enumerate(at):
+                if touch:
+                    cdp.send("Input.dispatchTouchEvent", {"type": "touchMove" if n else "touchStart", "touchPoints": [{"x": x, "y": y, "id": 0}]})
+                else:
+                    page.mouse.move(x, y)
+                    if not n:
+                        page.mouse.down()
+                cam.snap()
+            page.wait_for_timeout(50 if tap else 200)
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}) if touch else page.mouse.up()
+            page.wait_for_timeout(100)
+
+        own = workspace_record(page)
+        expect(ahead).to_have_text("👉 🏠 この立体を部屋に飾る")
+        expect(bench).to_be_hidden()
+        ahead.click()
+        expect(status).to_contain_text("🧺 持ってきました")
+        home = signs()
+        assert len(home) == 9 and home["物体 1"]["position"][2] == pytest.approx(.38)   # on the low table
+        expect(ahead).to_have_text("👉 🍳 料理をする")
+        bench.click()
+        expect(status).to_contain_text("前に離れた時のまま")
+        assert workspace_record(page)["objects"] == own["objects"]
+        page.locator("#model-furnish").click()
+        assert signs() == home
+        ahead.click()
+        expect(status).to_contain_text("🍳 👉 の順に料理します")
+        for words in ("油を多めに", "卵を溶いて", "卵を入れて", "ご飯を入れて", *["フライパンを振って"] * 3, "塩をふって", "強火にして"):
+            say(words)
+        expect(page.locator("#model-cook")).to_contain_text("🍚 チャーハンのできあがり", timeout=30000)
+        expect(ahead).to_have_text("👉 🍽️ 皿に盛る")
+        # 🍳 tipped out over the plate, the pan is empty and back on the stove
+        stove, plate = named("フライパン")["pose"], place("お皿")
+        carry(.5, (.05, .1), (.03, -.1), (.01, -.3), plate[:2])
+        meal = named("お皿")
+        assert (meal["meal"], meal["left"]) == ("🍚 チャーハン", 3) and named("フライパン")["pose"] == stove and "oil" not in named("フライパン")
+        assert named("ご飯")["heat"] == 0 and math.dist(place("ご飯"), (.3, -.28, 0)) < .05
+        expect(page.locator("#model-cook")).to_have_text("🍳 フライパンは空です。")
+        cam.hold(400)
+        _model_history(page, "undo")
+        assert "meal" not in named("お皿") and named("ご飯")["toss"] >= 3
+        _model_history(page, "redo")
+        expect(ahead).to_have_text("👉 🧺 食卓へ運ぶ")
+        ahead.click()
+        expect(status).to_contain_text("🧺 持ってきました")
+        assert place("お皿")[2] == pytest.approx(.38) and {name: pose for name, pose in signs().items() if name != "🍽️ お皿"} == home
+        page.wait_for_function("document.querySelector('#model-view').data.some(d => d.name === '🍽️')")
+        # 🪑 over the sofa's back nothing holds it, on the desk it stands, and the desk takes it along
+        was = place("お皿")
+        carry(2.8, was[:2], (was[0], -1.8), (-.2, -2.3))
+        expect(status).to_contain_text("そこには乗りません")
+        assert place("お皿") == was
+        desk = place("机")
+        carry(2.8, was[:2], (.2, .5), (.9, 2), (desk[0] - .35, desk[1]))
+        expect(status).to_contain_text("🪑 上に置きました")
+        up = place("お皿")
+        assert up[2] == pytest.approx(.72) and up[0] == pytest.approx(desk[0] - .35, abs=.1)
+        say("机を左に0.5")
+        assert place("お皿")[0] == pytest.approx(up[0] - .5, abs=.002) and place("お皿")[2] == up[2]
+        # 😋 a touch is a bite
+        carry(2.8, place("お皿")[:2], tap=True)
+        assert named("お皿")["left"] == 2
+        ahead.click()
+        say("料理を食べる")
+        expect(status).to_contain_text("ごちそうさまでした")
+        assert "meal" not in named("お皿")
+        expect(ahead).to_have_text("👉 🥊 腹ごなしに打つ")
+        ahead.click()
+        expect(page.locator("#model-gym")).to_be_visible()
+        page.locator("#model-punch").click()
+        ahead.click()
+        expect(status).to_contain_text("前に離れた時のまま")
+        expect(ahead).to_have_text("👉 🧽 お皿を台所へ")
+        kept = workspace_record(page)
+        page.reload()
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        assert workspace_record(page) == kept
+        # 🧺 what is selected goes through any door, when it is small enough
+        ahead.click()
+        assert "meal" not in named("お皿") and len(signs()) == 12
+        page.locator("#model-along").click()
+        page.locator("#model-furnish").click()
+        expect(page.locator("#model-along")).to_have_attribute("aria-pressed", "false")
+        assert "🍽️ お皿" in signs()
+        _model_history(page, "undo")
+        assert len(signs()) == 12 and page.locator("#model-kitchen").is_visible()
+        page.locator("#model-kitchen-set").click()   # the place that is shown is furnished anew
+        expect(status).to_contain_text("🍳 👉 の順に料理します")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
+        name = f"model-places-{width}"
         gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
         assert not errors, errors
 
@@ -5032,6 +5156,26 @@ def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
         frames()
         tell("右に1")
         assert pose()["position"] == pytest.approx([moved["position"][0] + 1, moved["position"][1] + 1, 0], abs=.002)
+        cam.hold(300)
+
+        # 🚪 another place on the same spot of the table, as wide as the first, and its things are held there; then back to the bench
+        solid = workspace_record(page)["objects"]
+        over.locator("#model-furnish").click()
+        expect(status).to_contain_text("🏠 家具を並べました")
+        frames()
+        home = workspace_record(page)["objects"]
+        assert len(home) == 8
+        page.evaluate("ar.stand([0, 1.4, 0])")
+        frames()
+        sofa = next(n for n, row in enumerate(home) if "ソファ" in row["label"])
+        metres = .4 / 5.47   # the furniture reaches from wall to wall
+        x, y, _ = home[sofa]["pose"]["position"]
+        slide("one", [x * metres, .76 + .2 * metres, -.68 - y * metres], [x * metres + .1, .76 + .2 * metres, -.68 - y * metres])
+        release("one")
+        assert pose(sofa)["position"][0] > x + .5
+        over.locator("#model-bench").click()
+        frames()
+        assert workspace_record(page)["objects"] == solid
         cam.hold(300)
 
         kept = workspace_record(page)
