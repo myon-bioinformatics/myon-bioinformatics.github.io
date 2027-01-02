@@ -300,6 +300,13 @@ app: better-than-word
 layout:
   page[5]: library,workspace,inspector,conversion,equation
   workspace[2]: editor,preview
+layers[6]{id,label}:
+  "",📄 仕上がり
+  paged,📑 改ページプレビュー
+  blocks,🧱 ブロック
+  html,🌐 HTML
+  outline,🔗 見出し・リンク
+  base64,🧬 Base64・SHA-256
 library[10]{case,note}:
   handbook,原稿の書き方が一通り分かり、どのページも直せる
   site-pages,サイト全ページの原稿を1つで見渡せる
@@ -20171,6 +20178,15 @@ app: pdf-studio
 layout:
   page[3]: library,workspace,original
   workspace[2]: form,preview
+previewDefault: form
+previewModes[2]{id,label}:
+  frames,枠線のみ
+  form,枠＋様式
+reviewKinds[4]{id,label}:
+  other,その他・未分類
+  heading,見出し
+  field-label,項目名
+  instruction,注意書き
 library[8]{case,note}:
   library,事例集の変数に値を入れて帳票に仕上げる
   geometry,原本の枠線に項目名と記入値を重ねて印刷できる
@@ -24192,7 +24208,15 @@ en:
   task_blocked: No eligible task because a prerequisite has not succeeded
   task_retry: "Explicitly retry {task_id}"
   task_result: "Claim order: {order}"
+sort_replay:
+  bar_count: 48
+  checkpoint_every: 12
 task_replay:
+  headers:
+    task: Task / 作業
+    priority: Priority / 優先度
+    state: State / 状態
+    prerequisites: Prerequisites / 前提
   tasks[7]:
     - id: prepare
       priority: 0

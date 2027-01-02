@@ -4605,7 +4605,10 @@ def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_
     cam.hold(500)
     page.locator('[data-studio-inspector="rich-markdown-inspector"]:not([open]) > summary').click()
     layer, view = page.locator("#rich-markdown-layer"), page.locator("#rich-markdown-layer-view")      # 🔍 by the tabs
-    assert layer.locator("option").all_text_contents() == list(rich.LAYERS.values())
+    layers = rich.app_data(rich.read("docs/site.md#better-than-word"), "better-than-word")["layers"]
+    assert layer.locator("option").all_text_contents() == [row["label"] for row in layers]
+    assert layer.locator("option").evaluate_all("options=>options.map(option=>option.value)") == [row["id"] for row in layers]
+    expect(layer).to_have_value("")  # ordinary preview is still the default
     expect(view).to_be_hidden()
     layer.select_option("outline")
     expect(view).to_be_visible()

@@ -10,7 +10,9 @@ SITE = "https://myon-bioinformatics.github.io/"
 A0 = "https://github.com/myon-bioinformatics/Aoi/blob/"
 PDF_REPORT = "research/tokyo_pdf_text_layer.md"
 SCHEMA = "portfolio-discovery/1"
-PDF_SCHEMA = "portfolio-pdf-references/1"
+PDF_SCHEMA = "portfolio-pdf-references/2"
+PDF_REPORT_MAX_BYTES = 2 * 1024 * 1024
+PDF_REPORT_MAX_LINES = PDF_REPORT_MAX_BYTES + 1
 PDF_SOURCE_SCHEMAS = ("tokyo-pdf-source-intake-v1", "tokyo-pdf-benchmark-v1")
 CATALOG_PATH = "docs/discovery.json"
 VECTOR_FLOOR = .25
@@ -39,11 +41,45 @@ def _https(url):
     except ValueError:
         return False
 
+def _pdf_source_lines(raw, forms, parse_toon, start, end):
+    """Use a verified single TOON table row when available; otherwise cite its whole source fence."""
+    lines = raw.split("\n")
+    for index, line in enumerate(lines):
+        match = re.fullmatch(r"forms\[(\d+)\](\{[^{}\n]+\}):[ \t]*", line)
+        if match is None:
+            continue
+        if int(match[1]) != len(forms):
+            raise ValueError("PDF source table row count mismatch")
+        for offset, form in enumerate(forms, 1):
+            at = index + offset
+            if at >= len(lines) or not lines[at].startswith("  "):
+                raise ValueError("missing PDF source table row")
+            # The registered forms parser—not a CSV parser—must recover the same row.
+            single = parse_toon("forms[1]" + match[2] + ":\n" + lines[at] + "\n")
+            if single.get("forms") != [form]:
+                raise ValueError("PDF source table row identity mismatch")
+        return [(start + index + offset, start + index + offset) for offset in range(1, len(forms)+1)]
+    return [(start-1, end)] * len(forms)
+
+
+def _pdf_source_href(evidence, start, end):
+    return evidence + f"#L{start}" + (f"-L{end}" if start != end else "")
+
+
+def _pdf_source_href_valid(href, evidence, max_lines=PDF_REPORT_MAX_LINES):
+    match = re.fullmatch(re.escape(evidence) + r"#L([1-9][0-9]{0,6})(?:-L([1-9][0-9]{0,6}))?", href) if isinstance(href, str) else None
+    if not match:
+        return False
+    start = int(match[1])
+    end = int(match[2]) if match[2] is not None else start
+    return start <= end <= max_lines and (match[2] is None or start < end)
+
+
 def pdf_rows(report, commit, parse_toon):
-    """Read source intake TOON only; do not publish extracted text or turn URLs into new deep links."""
+    """Read source intake TOON only; cite exact source rows, never publish extracted PDF text."""
     if not report:
         return []
-    if not isinstance(report,str) or not re.fullmatch(r"[a-f0-9]{40}",commit or ""):
+    if not isinstance(report,str) or len(report.encode("utf-8")) > PDF_REPORT_MAX_BYTES or not re.fullmatch(r"[a-f0-9]{40}",commit or ""):
         raise ValueError("PDF source receipt must be pinned")
     result=[]; seen=set(); groups={}
     evidence = A0+commit+"/"+PDF_REPORT
@@ -68,6 +104,10 @@ def pdf_rows(report, commit, parse_toon):
         data = parse_toon(raw)
         if data.get("schema") != schema or not isinstance(data.get("forms"), list) or not data["forms"]:
             raise ValueError("invalid PDF source forms")
+        start = report.count("\n", 0, hit.start(2)) + 1
+        end = report.count("\n", 0, hit.end()) + 1
+        block_href = _pdf_source_href(evidence, start - 1, end)
+        form_lines = _pdf_source_lines(raw, data["forms"], parse_toon, start, end)
         source_index = data.get("source_index")
         if source_index and not _https(source_index):
             raise ValueError("malformed reference source index")
@@ -81,7 +121,7 @@ def pdf_rows(report, commit, parse_toon):
         if topic_id not in groups:
             topic = dict(id=topic_id, kind="topic", label=source_title or title,
                          about="東京都 PDF 申請様式", parent="Tool:pdf-studio",
-                         href=evidence, workshop=SITE+"tools/#pdf-studio", reference_only=True)
+                         href=block_href, workshop=SITE+"tools/#pdf-studio", reference_only=True)
             result.append(topic)
             groups[topic_id] = (topic, source_title)
         elif source_title:
@@ -89,8 +129,10 @@ def pdf_rows(report, commit, parse_toon):
             if previous_title and previous_title != source_title:
                 raise ValueError("conflicting PDF source titles")
             topic["label"] = source_title
+            if not previous_title:
+                topic["href"] = block_href
             groups[topic_id] = (topic, source_title)
-        for row in data["forms"]:
+        for row, (first, last) in zip(data["forms"], form_lines, strict=True):
             ident=row["id"]; digest=row.get("source_sha256") or row.get("sha256")
             if not isinstance(ident, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", ident) or not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest) or not _https(row["url"]):
                 raise ValueError("malformed reference identity")
@@ -98,7 +140,7 @@ def pdf_rows(report, commit, parse_toon):
             if key in seen:continue
             seen.add(key)
             result.append(dict(id="PdfReference:"+ident+":"+digest,kind="form",label=_clean(row.get("name")) or ident,
-                about=title, parent=topic_id, href=evidence,workshop=SITE+"tools/#pdf-studio",source_sha256=digest,
+                about=title, parent=topic_id, href=_pdf_source_href(evidence, first, last),workshop=SITE+"tools/#pdf-studio",source_sha256=digest,
                 reference_only=True,reference_id=ident))
     return result
 
@@ -159,7 +201,8 @@ def _known_link(row):
     href = row.get("href")
     if row.get("reference_only"):
         return (isinstance(href, str)
-                and re.fullmatch(re.escape(A0)+r"[0-9a-f]{40}/"+re.escape(PDF_REPORT), href)
+                and (match := re.fullmatch(re.escape(A0)+r"([0-9a-f]{40})/"+re.escape(PDF_REPORT)+r"#.*", href))
+                and _pdf_source_href_valid(href, A0+match[1]+"/"+PDF_REPORT)
                 and row.get("workshop") == SITE+"tools/#pdf-studio")
     if row.get("kind") == "repository":
         return (isinstance(href, str)
@@ -222,12 +265,13 @@ def validate_catalog(data):
 
 def pdf_receipt(report, commit, parse_toon):
     """The deploy-time Aoi observation; only metadata enters the chat index."""
-    if not isinstance(report, bytes) or not report or len(report) > 2 * 1024 * 1024:
+    if not isinstance(report, bytes) or not report or len(report) > PDF_REPORT_MAX_BYTES:
         raise ValueError("missing or unbounded source report")
     rows = pdf_rows(report.decode("utf-8"), commit, parse_toon)
     if not rows:
         raise ValueError("missing PDF reference records")
-    return {"schema": PDF_SCHEMA, "source_commit": commit, "source_sha256": sha256(report).hexdigest(), "rows": rows}
+    return {"schema": PDF_SCHEMA, "source_commit": commit, "source_sha256": sha256(report).hexdigest(),
+            "source_lines": report.count(b"\n") + int(not report.endswith(b"\n")), "rows": rows}
 
 
 def with_pdf_receipt(data, receipt, commit):
@@ -237,11 +281,13 @@ def with_pdf_receipt(data, receipt, commit):
             or not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit)
             or receipt.get("source_commit") != commit
             or not isinstance(receipt.get("source_sha256"), str) or not re.fullmatch(r"[0-9a-f]{64}", receipt["source_sha256"])
+            or type(receipt.get("source_lines")) is not int
+            or not 1 <= receipt["source_lines"] <= PDF_REPORT_MAX_LINES
             or not isinstance(receipt.get("rows"), list) or not receipt["rows"]):
         return data, False
     evidence = A0 + commit + "/" + PDF_REPORT
     rows = receipt["rows"]
-    if any(not isinstance(row, dict) or row.get("href") != evidence or row.get("reference_only") is not True
+    if any(not isinstance(row, dict) or not _pdf_source_href_valid(row.get("href"), evidence, receipt["source_lines"]) or row.get("reference_only") is not True
            or not isinstance(row.get("id"), str) or not row["id"].startswith(("PdfSource:", "PdfReference:")) for row in rows):
         return data, False
     merged = {"schema": SCHEMA, "rows": [*data["rows"], *rows]}

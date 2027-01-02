@@ -162,6 +162,30 @@ def test_share_site_styles_extracts_identical_head_blocks_and_fails_closed():
         PAGES.share_site_styles(f'<html><head>{only_f}{a}{b}</head><body>{a}</body></html>', tools)
 
 
+
+def test_common_startup_keeps_the_shared_styles_contiguous_and_the_canonical_bootstrap_in_head():
+    from pswlib import chrome, page
+    from pswlib.shared import classic_script
+    tag = classic_script(chrome.CHROME_STARTUP_JS)
+    def built(title):
+        document = page.render_document(title=title, theme="modern", trusted_html='<main>Content</main>')
+        document = chrome.add_site_chrome(document, [{"label": "🏠 Home", "href": "./index.html"}],
+                                          site={"face_preference": "startup-test", "favicon": "./favicon.svg"}, svg_icons=True)
+        return page.add_part(document, {"css": ".ui-door-foot{clear:both}"})
+    front, tools = built("Front"), built("Tools")
+    with pytest.raises(ValueError, match="not contiguous"):
+        PAGES.share_site_styles(front, tools)
+    f, t, assets = PAGES.share_site_styles(PAGES._chrome_startup_at_head_end(front), PAGES._chrome_startup_at_head_end(tools))
+    for document in (f, t):
+        assert document.count(tag) == 1
+        assert document.index(PAGES.SITE_CHROME_CSS_FILE) < document.index(tag) < document.index("</head>") < document.index("<body")
+        assert 'data-ui-chrome-startup data-ui-chrome' in document
+    assert b'[data-ui-chrome-placeholder]' in assets[PAGES.SITE_CHROME_CSS_FILE]
+    for invalid in (front.replace(tag, ''), front.replace(tag, tag + tag), front.replace(tag, '').replace("</body>", tag + "</body>")):
+        with pytest.raises(ValueError, match="one PSWB startup bootstrap in head"):
+            PAGES._chrome_startup_at_head_end(invalid)
+
+
 def test_every_button_this_site_writes_says_its_type():
     # 🔘 type="button" outside a form, type="submit" for a form's send; PySaiyanWeBoo's buttons are checked in PySaiyanWeBoo.
     untyped = re.compile(r'<button(?![^>]*\btype=)[^>]*>')
@@ -1188,6 +1212,75 @@ def test_editor_workshops_use_their_authored_real_regions(monkeypatch):
     assert 'id="pdf-studio-field-form" data-chrome-private' in reordered
     assert 'id="pdf-studio-text-value" class="ui-input" maxlength="200" autocomplete="off" data-chrome-private' in reordered
     assert 'sandbox="allow-same-origin"' in reordered and rich.PDF_STUDIO_JS in reordered
+
+
+def test_pdf_native_preview_and_review_choices_keep_existing_controls(monkeypatch):
+    import copy
+    import pysaiyanweboo as ui
+    rich = _front()._rich_markdown()
+    source = rich.read("docs/site.md#pdf-studio")
+    data = rich.app_data(source, "pdf-studio")
+    modes, kinds = rich.pdf_review_choices(data)
+    assert modes == ('<label><input type="radio" name="pdf-studio-view" id="pdf-studio-view-frames" value="frames"> 枠線のみ</label> '
+                     '<label><input type="radio" name="pdf-studio-view" id="pdf-studio-text-visible" value="form" checked> 枠＋様式</label>')
+    assert kinds == ('<option value="other">その他・未分類</option><option value="heading">見出し</option>'
+                     '<option value="field-label">項目名</option><option value="instruction">注意書き</option>')
+    original = rich.pdf_panel(ui)
+    assert modes in original and kinds in original
+    read = rich.read
+    def altered(source, *args, **kwargs):
+        text = read(source, *args, **kwargs)
+        if source != "docs/site.md#pdf-studio":
+            return text
+        return (text.replace("previewDefault: form", "previewDefault: frames")
+                .replace("  frames,枠線のみ\n  form,枠＋様式", "  form,枠＋様式\n  frames,枠だけ")
+                .replace("  other,その他・未分類\n  heading,見出し", "  heading,見出し\n  other,未分類"))
+    monkeypatch.setattr(rich, "read", altered)
+    changed = rich.pdf_panel(ui)
+    altered_modes, altered_kinds = rich.pdf_review_choices(rich.app_data(altered("docs/site.md#pdf-studio"), "pdf-studio"))
+    assert altered_modes in changed and altered_kinds in changed
+    assert 'id="pdf-studio-view-frames" value="frames" checked> 枠だけ' in altered_modes
+    assert altered_modes.index('value="form"') < altered_modes.index('value="frames"')
+    assert '<option value="other" selected>未分類</option>' in altered_kinds
+    assert altered_kinds.index('value="heading"') < altered_kinds.index('value="other"')
+    assert changed == original.replace(modes, altered_modes).replace(kinds, altered_kinds)
+    for key, val in (
+        ("previewDefault", "unknown"), ("previewDefault", True), ("previewModes", []),
+        ("previewModes", [data["previewModes"][0]] * 2),
+        ("reviewKinds", [data["reviewKinds"][0]] * 4),
+        ("reviewKinds", [{**data["reviewKinds"][0], "id": "unknown"}, *data["reviewKinds"][1:]]),
+        ("reviewKinds", [{**data["reviewKinds"][0], "label": " "}, *data["reviewKinds"][1:]]),
+        ("reviewKinds", [{**data["reviewKinds"][0], "extra": True}, *data["reviewKinds"][1:]]),
+    ):
+        bad = copy.deepcopy(data); bad[key] = val
+        with pytest.raises(ValueError, match="invalid PDF"):
+            rich.pdf_review_choices(bad)
+    escaped = copy.deepcopy(data)
+    escaped["reviewKinds"][0]["label"] = "<script>test</script>"
+    assert "&lt;script&gt;test&lt;/script&gt;" in rich.pdf_review_choices(escaped)[1]
+
+
+def test_document_native_intermediate_layers_are_exact_and_keep_preview_default():
+    import copy
+    rich = _front()._rich_markdown()
+    data = rich.app_data(rich.read("docs/site.md#better-than-word"), "better-than-word")
+    options = rich.document_layer_choices(data)
+    expected = ('<option value="">📄 仕上がり</option><option value="paged">📑 改ページプレビュー</option>'
+                '<option value="blocks">🧱 ブロック</option><option value="html">🌐 HTML</option>'
+                '<option value="outline">🔗 見出し・リンク</option><option value="base64">🧬 Base64・SHA-256</option>')
+    assert options == expected
+    assert f'<select class="ui-input" id="rich-markdown-layer">{expected}</select>' in shell_panel("better-than-word")
+    changed = copy.deepcopy(data)
+    changed["layers"].reverse()
+    changed["layers"][0]["label"] = "別の見出し"
+    revised = rich.document_layer_choices(changed)
+    assert revised.startswith('<option value="base64">別の見出し</option>')
+    assert revised.endswith('<option value="" selected>📄 仕上がり</option>')
+    for rows in ([], [data["layers"][0]]*6,
+                 [{**data["layers"][0], "id": "<script>"}, *data["layers"][1:]],
+                 [{**data["layers"][0], "label": False}, *data["layers"][1:]]):
+        with pytest.raises(ValueError, match="invalid document layers"):
+            rich.document_layer_choices({**data, "layers": rows})
 
 
 def test_search_and_chat_designs_leave_operative_regions_fixed():
@@ -4290,7 +4383,12 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         body = re.search(r'<body[^>]*>', page)
         assert '<div class="ui-board"' in page and page.count('class="ui-door-foot">') == 1, name   # 📟 🚪
         lang = 'ja' if '<html lang="ja"' in page else 'en'                          # 🌐 the chrome starts in the page's own language
-        assert page[body.end():].startswith(f'<div class="ui-chrome ui-world-head" id="tools-chrome" data-ui-chrome lang="{lang}" data-words="'), name
+        assert page[body.end():].startswith(f'<div class="ui-chrome ui-world-head" id="tools-chrome" data-ui-chrome-startup data-ui-chrome lang="{lang}" data-words="'), name
+        from pswlib.chrome import CHROME_STARTUP_JS
+        from pswlib.shared import classic_script
+        startup = classic_script(CHROME_STARTUP_JS)
+        assert full.count(startup) == 1 and full.index('site-chrome.css') < full.index(startup) < full.index('</head>') < full.index('<body'), name
+        assert full.count('data-ui-chrome-placeholder translate="no"') == 1, name
         assert all(card['words'].keys() <= set(json.loads(html.unescape(re.search(r'data-words="([^"]*)"', page)[1]))) for card in PAGES._front_module().PORTAL if 'words' in card), name
         assert page.count('<div class="ui-chrome ') == 1 and '<span class="ui-board-clock" data-clock>--:--:--</span>' in page, name
         assert page.count(module[0]) == 1 and page.count(module[1]) == 1 and page.count('class="ui-door-foot">') == 1, name
@@ -6823,6 +6921,102 @@ def test_chat_native_epsilon_archive_members_are_authoritative_and_exact(tmp_pat
             assert CHAT._say('show_unreadable', error='ValueError', link=CHAT._file_links(index, "Aoi", target.removeprefix("Aoi/"))['blob']) == CHAT.show_reply(index, target, fetch=lambda url: bad)
 
 
+def test_chat_native_epsilon_v2_sections_have_namespaced_exact_members(tmp_path):
+    from copy import deepcopy
+    from scripts import discovery
+    commit = "a" * 40
+    records, originals, v1 = _native_epsilon_archive_fixture()
+    prior = CHAT.toon.parse_toon(v1)
+    posthoc = []
+    for ident, path in CHAT._EPS_POSTHOC_MEMBERS.items():
+        data = (json.dumps({"member": ident, "negative_zero": -0.0, "integral": 0.0},
+                           ensure_ascii=False, indent=1, allow_nan=False) + "\n").encode()
+        originals[ident] = data
+        posthoc.append({"id": ident.removeprefix("posthoc/"), "path": path, "bytes": len(data),
+                        "projection": CHAT.toon.project_typed_json(data),
+                        "markdown_sha256": hashlib.sha256(ident.encode()).hexdigest()})
+    doc = {"schema": CHAT.EPS_ARCHIVE_SCHEMA_V2,
+           "summaries": {k: prior[k] for k in ("history_commit", "format", "records")},
+           "posthoc": {"history_commit": CHAT.EPS_POSTHOC_HISTORY, "format": prior["format"], "records": posthoc}}
+    v2 = CHAT.toon.dump_toon(doc).encode()
+    root = tmp_path / "root"
+    (root / "api").mkdir(parents=True)
+    (root / "api/repos.json").write_text('{"repos":[{"name":"Aoi"}]}', encoding="utf-8")
+    all_paths = {**CHAT._EPS_SUMMARY_MEMBERS, **CHAT._EPS_POSTHOC_MEMBERS}
+    old = [(r["path"], r["bytes"]) for r in posthoc]
+    first_receipt = CHAT.eps_archive_receipt(v1, commit, len(v1))
+    pdf_receipt = None
+    for label, archive, overlap in (("v1", v1, old), ("transition", v2, old), ("final", v2, [])):
+        entries = [(CHAT.EPS_ARCHIVE_PATH, len(archive)), *overlap]
+        calls = []
+        def raw(repo, ref, path):
+            assert repo == f"{PAGES.OWNER}/Aoi" and ref == commit
+            calls.append(path)
+            return DISCOVERY_TEST_REPORT if path == discovery.PDF_REPORT else archive
+        out = tmp_path / label
+        PAGES.record_chat(out, root, head=lambda repo: commit, raw=raw, tree=lambda repo, ref: (entries, False))
+        index = json.loads((out / "media/chat/index.json").read_text())
+        assert calls == [CHAT.EPS_ARCHIVE_PATH, discovery.PDF_REPORT]
+        assert index["files"] == [["Aoi", p, size] for p, size in entries]
+        assert not index.get("epsilon_archive_error")
+        if pdf_receipt is None:
+            pdf_receipt = index["pdf_discovery"]
+        assert index["pdf_discovery"] == pdf_receipt
+        receipt = CHAT._eps_receipt(index)
+        assert receipt is not None
+        hits = CHAT.find(index, ["epsilon-generality"], repo="Aoi")
+        virtual = [p for _, p, _ in hits if "#" in p]
+        assert len(virtual) == (18 if label == "v1" else 28)
+        if label == "v1":
+            assert receipt == first_receipt
+            assert all(("Aoi", p, size) in hits for p, size in old)
+            assert CHAT._eps_member(index, "Aoi", CHAT.EPS_ARCHIVE_PATH + "#" + next(iter(CHAT._EPS_POSTHOC_MEMBERS))) == (None, None)
+        else:
+            assert receipt["schema"] == "chat-epsilon-archive/2"
+            assert receipt["posthoc_history_commit"] == CHAT.EPS_POSTHOC_HISTORY
+            assert not any(p in all_paths.values() for _, p, _ in hits)
+            assert receipt["members"][:18] == first_receipt["members"]
+        for member in receipt["members"]:
+            ident = member["id"]
+            path = CHAT.EPS_ARCHIVE_PATH + "#" + ident
+            fetched = []
+            def fetch(url):
+                fetched.append(url)
+                return archive.decode()
+            text = CHAT.show_reply(index, "Aoi/" + path, fetch=fetch)
+            assert fetched == [CHAT._file_links(index, "Aoi", path)["raw"]]
+            expected = originals[ident]
+            assert text.endswith(CHAT.summarize(all_paths[ident], expected.decode()))
+            assert CHAT._read_eps_member(receipt, member, archive.decode()).encode() == expected
+            fetched.clear()
+            CHAT.show_reply(index, "Aoi/" + all_paths[ident], fetch=fetch)
+            assert fetched == []
+        if label != "v1":
+            for changes in ({"schema": "chat-epsilon-archive/1"}, {"posthoc_history_commit": "f" * 40},
+                            {"members": receipt["members"][::-1]}, {"members": receipt["members"][:-1]}):
+                assert CHAT._eps_receipt({**index, "epsilon_archive": {**receipt, **changes}}) is None
+            member = receipt["members"][-1]
+            with pytest.raises(ValueError):
+                CHAT._read_eps_member(receipt, member, archive.decode() + " ")
+    for mutate in (
+        lambda d: d["posthoc"].update(history_commit="f" * 40),
+        lambda d: d["posthoc"].update(format="other"),
+        lambda d: d["posthoc"]["records"].pop(),
+        lambda d: d["posthoc"]["records"].reverse(),
+        lambda d: d["posthoc"]["records"].__setitem__(1, deepcopy(d["posthoc"]["records"][0])),
+        lambda d: d["posthoc"]["records"][0].update(id="posthoc/../escape"),
+        lambda d: d["posthoc"]["records"][0].update(path="../escape.json"),
+        lambda d: d["posthoc"]["records"][0].update(bytes=1),
+        lambda d: d["posthoc"]["records"][0].update(markdown_sha256="bad"),
+        lambda d: d["posthoc"]["records"][0]["projection"].update(source_sha256="f" * 64),
+    ):
+        bad = deepcopy(doc)
+        mutate(bad)
+        payload = CHAT.toon.dump_toon(bad).encode()
+        with pytest.raises(ValueError):
+            CHAT.eps_archive_receipt(payload, commit, len(payload))
+
+
 def test_chat_native_archive_default_urllib_read_is_bounded(monkeypatch):
     import urllib.request
     reads = []
@@ -7500,10 +7694,13 @@ def test_discovery_shared_source_title_is_authoritative_not_first_batch():
     assert absence["about"] == "住宅の長期不在"
     old = discovery.pdf_rows(report.replace("source_title: 都営住宅居住者関係\n", ""), commit, CHAT.toon.parse_toon)
     assert old[0]["label"] == "住宅の収入再認定"
-    assert old[0]["id"] == topic["id"] and old[1:] == rows[1:]
+    assert old[0]["id"] == topic["id"]
+    assert [{k:v for k,v in r.items() if k != "href"} for r in old[1:]] == [
+        {k:v for k,v in r.items() if k != "href"} for r in rows[1:]]
     first, second = report.split("## 住宅の長期不在", 1)
     reversed_rows = discovery.pdf_rows("## 住宅の長期不在" + second + first, commit, CHAT.toon.parse_toon)
-    assert {row["id"]: row for row in reversed_rows} == {row["id"]: row for row in rows}
+    assert {row["id"]: {k:v for k,v in row.items() if k != "href"} for row in reversed_rows} == {
+        row["id"]: {k:v for k,v in row.items() if k != "href"} for row in rows}
     conflicting = first.replace("source_index: https://example.test/housing-index\n",
                                 "source_index: https://example.test/housing-index\nsource_title: 別の分類\n")
     with pytest.raises(ValueError, match="conflicting PDF source titles"):
@@ -7524,7 +7721,7 @@ def test_discovery_self_parent_is_reserved_for_actual_tool_routes():
     topic = dict(id="Feature:unit-studio:1", kind="topic", label="Example", parent=tool["id"], href=href)
     digest = "a" * 64
     form = dict(id="PdfReference:demo:" + digest, kind="form", label="Reference",
-                parent=topic["id"], href=discovery.A0 + "b" * 40 + "/" + discovery.PDF_REPORT,
+                parent=topic["id"], href=discovery.A0 + "b" * 40 + "/" + discovery.PDF_REPORT + "#L1",
                 reference_only=True, reference_id="demo", source_sha256=digest,
                 workshop=discovery.SITE + "tools/#pdf-studio")
     repo = dict(id="Repository:Aoi", kind="repository", label="Aoi",
@@ -7631,6 +7828,10 @@ def test_discovery_uses_actual_graph_routes_and_pinned_reference_metadata(monkey
     assert discovery.with_pdf_receipt(data, receipt, 'c'*40) == (data, False)
     malformed = {**receipt, 'rows': [{**receipt['rows'][0], 'href': 'javascript:alert(1)'}, *receipt['rows'][1:]]}
     assert discovery.with_pdf_receipt(data, malformed, 'b'*40) == (data, False)
+    for changed in ({**receipt, 'schema': 'portfolio-pdf-references/1'},
+                    {**receipt, 'source_lines': True}, {**receipt, 'source_lines': 0},
+                    {**receipt, 'rows': [{**receipt['rows'][0], 'href': receipt['rows'][0]['href'].split('#')[0] + '#L9999999'}, *receipt['rows'][1:]]}):
+        assert discovery.with_pdf_receipt(data, changed, 'b'*40) == (data, False)
     assert len(merged['rows']) == len(data['rows']) + 5
     # Same entry point the browser calls, with the local generated projection.
     monkeypatch.setattr(CHAT, '_STATE', dict(CHAT._STATE))
@@ -7653,7 +7854,7 @@ def test_discovery_uses_actual_graph_routes_and_pinned_reference_metadata(monkey
     assert group['keyword_match'] and group['match_scope'] == 'label'
     forms = search('NPO', kind='form', topic=group['id'])['rows']
     assert {row['reference_id'] for row in forms} == {'npo-permit', 'npo-budget'}
-    assert all(row['reference_only'] and row['href'] == discovery.A0+'b'*40+'/'+discovery.PDF_REPORT for row in forms)
+    assert all(row['reference_only'] and discovery._pdf_source_href_valid(row['href'], discovery.A0+'b'*40+'/'+discovery.PDF_REPORT, receipt['source_lines']) for row in forms)
     pdf_workshop = search('設立認証申請書', kind='form', topic='Tool:pdf-studio')
     assert pdf_workshop['available'] and pdf_workshop['pdf_available']
     assert pdf_workshop['rows'][0]['reference_id'] == 'npo-permit'
@@ -8270,7 +8471,12 @@ def test_the_front_page_carries_the_shared_header_side_and_foot():
     import re
     page = (SITE / 'index.html').read_text(encoding='utf-8')
     body = re.search(r'<body[^>]*>', page)
-    assert page[body.end():].startswith('<div class="ui-chrome ui-world-head" id="tools-chrome" data-ui-chrome lang="en" data-words="')   # 🌐 an English page: its chrome starts in English
+    assert page[body.end():].startswith('<div class="ui-chrome ui-world-head" id="tools-chrome" data-ui-chrome-startup data-ui-chrome lang="en" data-words="')   # 🌐 an English page: its chrome starts in English
+    from pswlib.chrome import CHROME_STARTUP_JS
+    from pswlib.shared import classic_script
+    startup = classic_script(CHROME_STARTUP_JS)
+    assert page.count(startup) == 1 and page.index('site-chrome.css') < page.index(startup) < page.index('</head>') < page.index('<body')
+    assert page.count('data-ui-chrome-placeholder translate="no"') == 1
     assert page.count('<div class="ui-chrome ') == 1 and page.count('class="ui-door-foot">') == 1 and page.count('class="ui-world-home"') == 1
     assert page.count('<footer class="ui-door-foot">') == 1   # 🚪 the foot is the page's footer landmark (#620)
     board = page[body.end():page.index('<nav class="ui-world-tools">')]
@@ -10700,3 +10906,70 @@ def test_rich_markdown_plain_open_identity_uses_canonical_format_contract():
         rich.opened_text(".md", "# Hidden name")
     with pytest.raises(ValueError, match="16 MiB"):
         rich.opened_text("big.md", "x" * (16 * 2**20 + 1))
+
+
+def test_discovery_pdf_source_line_ranges_are_exact_at_each_immutable_revision():
+    from scripts import discovery
+
+    original = DISCOVERY_TEST_REPORT.decode()
+    old = "b" * 40
+    new = "c" * 40
+    first = next(line for line in original.splitlines() if line.startswith("  npo-permit,"))
+    inserted = first.replace("npo-permit", "npo-other").replace("1" * 64, "a" * 64)
+    revised = original.replace("forms[2]{", "forms[3]{", 1).replace(first, inserted + "\n" + first, 1)
+    before = discovery.pdf_receipt(original.encode(), old, CHAT.toon.parse_toon)
+    after = discovery.pdf_receipt(revised.encode(), new, CHAT.toon.parse_toon)
+
+    def line_refs(receipt, report):
+        lines = report.splitlines()
+        evidence = discovery.A0 + receipt["source_commit"] + "/" + discovery.PDF_REPORT
+        assert receipt["source_lines"] == report.count("\n") + int(not report.endswith("\n"))
+        refs = {}
+        for row in receipt["rows"]:
+            assert discovery._pdf_source_href_valid(row["href"], evidence, receipt["source_lines"])
+            match = re.fullmatch(r"L([1-9]\d*)(?:-L([1-9]\d*))?", row["href"].split("#")[-1])
+            first = int(match[1]); last = int(match[2] or match[1])
+            if row["kind"] == "form":
+                assert first == last
+                assert lines[first-1].lstrip().startswith(row["reference_id"] + ",")
+                refs[row["reference_id"]] = (first, last)
+            else:
+                assert last > first
+                assert lines[first-1] == "```toon" and lines[last-1] == "```"
+        return refs
+
+    old_refs = line_refs(before, original)
+    new_refs = line_refs(after, revised)
+    for ident, bounds in old_refs.items():
+        assert new_refs[ident] == (bounds[0]+1, bounds[1]+1)
+    assert new_refs["npo-other"][0] + 1 == new_refs["npo-permit"][0]
+    assert new_refs["npo-permit"][0] + 1 == new_refs["npo-budget"][0]
+    # The old immutable report continues to resolve all old references.
+    assert line_refs(before, original) == old_refs
+    evidence = discovery.A0 + new + "/" + discovery.PDF_REPORT
+    for suffix in ("", "#L0", "#L01", "#L2-L2", "#L3-L2", "#L9999999", "?x=1#L1", "#L1-L0", "#L1/"):
+        assert not discovery._pdf_source_href_valid(evidence+suffix, evidence, after["source_lines"])
+    assert not discovery._pdf_source_href_valid(after["rows"][0]["href"], discovery.A0+old+"/"+discovery.PDF_REPORT, before["source_lines"])
+    assert not discovery._pdf_source_href_valid(evidence + f'#L{after["source_lines"]+1}', evidence, after["source_lines"])
+
+
+def test_discovery_non_tabular_pdf_reference_cites_its_complete_fence():
+    from scripts import discovery
+    report = """# Source
+## Batch
+```toon
+schema: tokyo-pdf-source-intake-v1
+source_index: https://example.test/current
+forms[1]:
+  - id: example
+    name: Example
+    url: https://example.test/blank.pdf
+    source_sha256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+```
+"""
+    receipt = discovery.pdf_receipt(report.encode(), "b"*40, CHAT.toon.parse_toon)
+    group, form = receipt["rows"]
+    assert group["href"] == form["href"]
+    assert group["href"].endswith("#L3-L11")
+    assert report.splitlines()[2] == "```toon"
+    assert report.splitlines()[10] == "```"

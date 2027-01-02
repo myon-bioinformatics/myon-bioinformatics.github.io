@@ -1611,6 +1611,7 @@ async function render(imported, resumeWorkspace = false) {
   } catch {
     if (revision === startedAt) {
       say(failure === "webgl_unavailable" ? "webgl_unavailable" : "editable");
+      if (failure === "webgl_unavailable") status.append(" ", words.editable);
       // The failed current preview is not the old mesh; keep the validated source and export.
       try { plotly?.purge(view); } catch {}
       view.dataset.state = "unavailable"; view.textContent = words[failure]; view.setAttribute("aria-label", words[failure]);
