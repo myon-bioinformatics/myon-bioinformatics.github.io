@@ -61,7 +61,7 @@ MADE = json.loads(_RECEIPT.read_text(encoding='utf-8'))['made'] if _RECEIPT.is_f
 
 
 def test_stage_serves_published_static_files_verbatim():
-    for name in ('api/repos.json', 'api/honesty.json', 'profile.json', 'projects.json',
+    for name in ('api/repos.json', 'api/honesty.json',
                  'docs/evidence/browser.gif', 'docs/evidence/browser.json',
                  'docs/evidence/chat.gif', 'docs/evidence/home-screen.gif',
                  'tools/vendor/pswb/LICENSE', 'vendor/xprobe-LICENSE'):
@@ -94,8 +94,24 @@ def test_shared_site_controls_preserve_the_exact_inline_script():
     chat = lambda prefix: module_script(f"const config='#chat-config';import '{prefix}vendor/pswb/js/ui.js';")
     all_tags = ''.join(tag for _, _, tag, _, _ in shared)
     front = chrome + all_tags + chat('./tools/')
-    tools = chrome + all_tags + chat('./')
+    host = module_script('/* PSWB views: */')
+    room = module_script('const cfg = document.querySelector("#save-config"); target.addEventListener("ui-toon", toon);')
+    tools = host + chrome + all_tags + room + chat('./')
     first, second, assets = PAGES.share_site_scripts(front, tools)
+    chrome_tag = f'<script type="module" src="../{PAGES.CHAT_CHROME_FILE}"></script>'
+    assert second.startswith(chrome_tag + room + host) and second.count(chrome_tag) == second.count(room) == 1
+    actual = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
+    modules = PAGES._module_scripts(actual)
+    actual_host, = [m for m in modules if '/* PSWB views:' in m.group(1)]
+    actual_room, = [m for m in modules if '#save-config' in m.group(1) and 'target.addEventListener("ui-toon", toon)' in m.group(1)]
+    assert actual.index(chrome_tag) < actual_room.start() < actual_host.start()
+    assert first.startswith(f'<script type="module" src="./{PAGES.CHAT_CHROME_FILE}"></script>')
+    for altered in (tools.replace(host, ''), tools.replace(host, host + host)):
+        with pytest.raises(ValueError, match='one PSWB views module'):
+            PAGES.share_site_scripts(front, altered)
+    for altered in (tools.replace(room, ''), tools.replace(room, room + room)):
+        with pytest.raises(ValueError, match='one save/TOON event host'):
+            PAGES.share_site_scripts(front, altered)
     for target, source, tag, _, match in shared:
         assert assets[target] == source.encode('utf-8')
         for rendered, original, prefix in ((first, front, './'), (second, tools, '../')):
@@ -4032,7 +4048,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     screen = PAGES.whole_screen(SITE)
     own = screen.rindex('<script type="module">', 0, screen.index('/* PSWB views:'))
     chrome = psw_page._js_once(chrome, screen[own:screen.index('</script>', own) + 9])   # 🧹 less what the screen's own script already runs (sheet.js, PSWB #566)
-    module = (re.compile(re.escape('<script type="module" src="') + r'(?:\./|\.\./)' + re.escape(PAGES.CHAT_CHROME_FILE + '"></script>') + '<(?:div|footer) ' + re.escape('class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
+    module = (f'<script type="module" src="../{PAGES.CHAT_CHROME_FILE}"></script>',
               f'</a></li></ul></div></footer><script type="module" src="../{PAGES.SITE_DOOR_FILE}"></script>' + f'<script type="module" src="../{PAGES.SITE_CONTROLS_FILE}"></script>' + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
     assert 'addEventListener("pageshow",fill)' in psw_sources.js_source('door.js')            # PySaiyanWeBoo's door.js alone
     cards = [html.escape(card['title']) for card in PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL]
@@ -4059,7 +4075,8 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         page = full = (SITE / name).read_text(encoding='utf-8')
         first = page.index('data-ui-view', page.index('<section id="home"') + 32)   # 🧰 the screen's own chrome, not what its panels hold
         own = page.rindex('<script type="module">', 0, page.index('/* PSWB views:'))   # the screen's own script (PSWB's sheets once ahead of views.js)
-        page = page[:page.rindex('<section id="', 0, first)] + page[own:]   # up to the screen's own script
+        assert page.count(module[0]) == 1 and page.index(module[0]) < own, name  # stored locale before the first view's bootstrap
+        page = page[:page.rindex('<section id="', 0, first)] + page[page.index(module[0]):]   # include the chrome just before the screen's script
         prefix = '../' * name.count('/')
         body = re.search(r'<body[^>]*>', page)
         assert '<div class="ui-board"' in page and page.count('class="ui-door-foot">') == 1, name   # 📟 🚪
@@ -4067,7 +4084,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         assert page[body.end():].startswith(f'<div class="ui-chrome ui-world-head" id="tools-chrome" data-ui-chrome lang="{lang}" data-words="'), name
         assert all(card['words'].keys() <= set(json.loads(html.unescape(re.search(r'data-words="([^"]*)"', page)[1]))) for card in PAGES._front_module().PORTAL if 'words' in card), name
         assert page.count('<div class="ui-chrome ') == 1 and '<span class="ui-board-clock" data-clock>--:--:--</span>' in page, name
-        assert len(module[0].findall(page)) == 1 and page.count(module[1]) == 1 and page.count('class="ui-door-foot">') == 1, name
+        assert page.count(module[0]) == 1 and page.count(module[1]) == 1 and page.count('class="ui-door-foot">') == 1, name
         foot = re.search(r'<p class="ui-door-extras"><button type="button" class="ui-door-card-open" popovertarget="ui-door-card-0" title="自己紹介" '
                          r'aria-label="自己紹介"(?: aria-description="[^"]*")?>🐦</button><span class="ui-door-size"[^>]*>📦 (\d+) KB</span></p>'
                          r'<div class="ui-door-card" id="ui-door-card-0" popover aria-label="自己紹介"(?: aria-description="[^"]*")?>(.*?)</div></(?:div|footer)>', page)
@@ -5371,6 +5388,12 @@ def _front():
     return module
 
 
+def _canonical_front_data():
+    # Expected values come directly from the native source, not the page projection.
+    return _front()._rich_markdown()._toon().parse_toon(
+        (ROOT / 'docs/front-profile-projects.toon').read_text(encoding='utf-8'))
+
+
 class _Text(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -5465,7 +5488,7 @@ def test_front_page_catalog_shows_active_repositories_and_curation_cannot_overri
 
 def test_front_page_notations_carry_the_same_profile():
     front = _front()
-    profile = json.loads((ROOT / 'profile.json').read_text(encoding='utf-8'))
+    profile = _canonical_front_data()['profile']
     assert json.loads(_read(front.profile_html(profile, 'json'))[0]) == profile          # the JSON notation is the data itself
     for notation in ('web', 'xml', 'json', 'markdown'):
         assert profile['career'][0]['title'] in _read(front.profile_html(profile, notation))[0], notation
@@ -5529,9 +5552,13 @@ def test_front_page_offers_the_shared_colour_themes_and_embeds_no_unsafe_json():
 # ── 📝 the front page's manuscript (docs/site.md): profile.json / projects.json are written from it ───────────────────
 def test_public_json_is_written_from_the_manuscript():
     front = _front()
-    assert front.public_json(ROOT) == {name: (ROOT / name).read_text(encoding='utf-8')
-                                       for name in ('profile.json', 'projects.json')}, \
-        'profile.json / projects.json differ from docs/site.md: run scripts/project_pages.py --refresh-content'
+    source = _canonical_front_data()
+    expected = {name: json.dumps(source[key], indent=2, ensure_ascii=False) + '\n'
+                for name, key in (('profile.json', 'profile'), ('projects.json', 'projects'))}
+    assert front.public_json(ROOT) == expected
+    for name, text in expected.items():
+        assert not (ROOT / name).exists(), f'{name} is generated, not a tracked source'
+        assert (SITE / name).read_bytes() == text.encode('utf-8')
     intro = front.intro_section_html(ROOT)
     assert '📦 Projects' not in intro and 'projects[' not in intro                      # 👋 the intro shows only its own section
     assert '🧑‍💻 Profile' not in intro and 'currentFocus[' not in intro
@@ -5831,8 +5858,9 @@ def canonical_data_errors(profile: dict, projects: list, catalog: dict, registry
 
 
 def _canonical_data():
-    return [json.loads((ROOT / name).read_text(encoding='utf-8'))
-            for name in ('profile.json', 'projects.json', 'api/repos.json', 'services.json')]
+    native = _canonical_front_data()
+    return [native['profile'], native['projects'],
+            *(json.loads((ROOT / name).read_text(encoding='utf-8')) for name in ('api/repos.json', 'services.json'))]
 
 
 def test_canonical_data_relationships_hold():
@@ -7979,7 +8007,7 @@ def test_documents_of_the_page_rows_become_sections_of_the_front_page(tmp_path):
     layout = [{'id': 'ssot', 'title': '📚 SSOT', 'title_ja': '', 'note': '', 'note_ja': '', 'source': 'docs/ssot.md'}, *layout[1:], layout[0]]
     next(row for row in layout if row['id'] == 'tools').update(title='🧰 Kit', title_ja='🧰 道具箱', note='', note_ja='')
     _page_rows(tmp_path, 'markdown', layout)
-    for name in ('profile.json', 'projects.json', 'api/repos.json', 'docs/ssot.md', 'docs/intro.ja.md'):
+    for name in ('api/repos.json', 'docs/ssot.md', 'docs/intro.ja.md'):
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((ROOT / name).read_bytes())
@@ -8038,7 +8066,7 @@ def test_the_front_page_carries_the_shared_header_side_and_foot():
     assert page.count('<footer class="ui-door-foot">') == 1   # 🚪 the foot is the page's footer landmark (#620)
     board = page[body.end():page.index('<nav class="ui-world-tools">')]
     from html import escape
-    headline = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))["headline"]
+    headline = _canonical_front_data()["profile"]["headline"]
     assert f'<meta name="description" content="{escape(headline)}">' in page
     assert '>MYON<' in board and escape(headline) in board
     assert all(href in page for href in ('https://github.com/myon-bioinformatics', 'https://lit.link/myon123', 'https://linktr.ee/myon123'))
@@ -8638,7 +8666,7 @@ def test_the_skip_link_is_added_once_and_only_to_a_page_with_the_header(monkeypa
 
 def test_makimono_is_described_as_capability_integration_not_an_mcp_lab():
     import runpy
-    profile = json.loads((ROOT / 'profile.json').read_text(encoding='utf-8'))
+    profile = _canonical_front_data()['profile']
     line = next(item for item in profile['currentFocus'] if 'MAKIMONO' in item)
     assert 'Cross-runtime capability integration' in line and 'tool-call experiments' not in line
     lessons = runpy.run_path(str(ROOT / 'scripts/world.py'))['SCHOOL_LESSONS']

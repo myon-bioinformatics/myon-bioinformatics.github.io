@@ -1350,10 +1350,23 @@ def test_workshop_draws_compact_chrome_and_late_view_language(staged_chromium, r
                 requestAnimationFrame(()=>{const heading=root?.querySelector?.('h1')?.textContent;
                     if(heading)chosenLocaleFrames.push({name,heading,
                       close:root.querySelector('.ui-sheet-close')?.getAttribute('aria-label'),
-                      lang:document.querySelector('#tools-chrome [data-lang]')?.value});});});""")
+                      lang:document.querySelector('#tools-chrome [data-lang]')?.value,
+                      visible:root.getClientRects().length>0&&!root.hidden});});});""")
+        # Force the actual race: the first cold view must not paint before the shared locale is bound,
+        # even if the browser's existing chrome module response is slower than the joined view.
+        delay_chrome = False
+        delayed = False
+        def serve(route):
+            nonlocal delayed
+            url = route.request.url
+            if not url.startswith((origin + "/", "data:", "blob:")):
+                return route.abort()
+            if delay_chrome and url == origin + "/assets/site-chat-chrome.js":
+                delayed = True
+                page.wait_for_timeout(750)  # deliberate network fault injection, not an assertion wait
+            return route.continue_()
         # No camera, reader, or external asset is needed to verify the host chrome.
-        context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(
-            (origin + "/", "data:", "blob:")) else route.abort())
+        context.route("**/*", serve)
         page = context.new_page()
         assert page.goto(origin + "/").ok
         chrome = page.locator("#tools-chrome")
@@ -1397,11 +1410,18 @@ def test_workshop_draws_compact_chrome_and_late_view_language(staged_chromium, r
         settings.locator("[data-lang]").select_option("ar")
         summary.press("Enter")
         expect(settings).not_to_have_attribute("open", "")
+        expect(settings.locator("[data-lang]")).to_have_value("ar")
+        assert page.evaluate("JSON.parse(localStorage.getItem('ui-chrome:tools-chrome')).lang") == "ar"
+        delay_chrome = width == 320 and theme == "github-like"
         page.locator('a.ui-console[href="./tools/#model-studio"]').click()
         page.wait_for_function("window.uiViews?.current === 'model-studio'")
+        if delay_chrome:
+            assert delayed
         page.wait_for_function("chosenLocaleFrames.some(x=>x.name==='model-studio')")
         first = page.evaluate("chosenLocaleFrames.find(x=>x.name==='model-studio')")
-        assert "استوديو" in first["heading"] and first["close"] == "إغلاق" and first["lang"] == "ar", first
+        if delay_chrome:
+            page.wait_for_load_state("domcontentloaded")  # release the injected response before failure teardown; first is already captured
+        assert first["visible"] and "استوديو" in first["heading"] and first["close"] == "إغلاق" and first["lang"] == "ar", first
         assert_controls()
         draft = page.locator("#model-source")
         authored = "3D工房\n保存\n閉じる"
@@ -1533,9 +1553,28 @@ def test_workshop_draws_round_face_header_preference(staged_chromium, request, w
         expect(icon).to_be_hidden()
         home.click()
         page.wait_for_url(origin + "/index.html#tools")
+        # Force the existing save/TOON host's import to arrive later than the fast view.
+        # The persisted header preference must still be accepted by the actual host on the first ask.
+        delayed = []
+        def delay_room(route):
+            delayed.append(route.request.url)
+            time.sleep(1)
+            route.continue_()
+        page.route("**/vendor/pswb/js/async-task.js", delay_room)
+        page.add_init_script("""(() => {
+          window.faceRestoreAsks=[]; const dispatch=EventTarget.prototype.dispatchEvent;
+          EventTarget.prototype.dispatchEvent=function(event) {
+            const result=dispatch.call(this,event);
+            if(event.type==='ui-toon' && event.detail?.op==='dump' && event.detail?.input?.blocks?.[0]?.type==='face')
+              faceRestoreAsks.push({claimed:!result&&event.defaultPrevented});
+            return result;
+          };
+        })();""")
         assert page.goto(base + "#round-face-studio").ok
         expect(face).to_be_visible()
         expect(color).to_have_value("#1565c0", timeout=180000)
+        assert delayed and page.evaluate("faceRestoreAsks.length>0 && faceRestoreAsks.every(ask=>ask.claimed)")
+        page.unroute("**/vendor/pswb/js/async-task.js", delay_room)
         expect(style).to_have_value("solid", timeout=180000)
         expect(face.locator(".ui-face-shadow")).to_have_count(1)
         assert face.inner_html() == preview.inner_html()
@@ -4363,6 +4402,92 @@ def test_model_studio_pad_coordinates_webkit(playwright, width, tmp_path):
                 "pointerEvents": pointer_events,
             }, ensure_ascii=False, indent=2), encoding="utf-8")
         assert not browser.contexts, "a model WebKit context leaked"
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with Plotly")
+@pytest.mark.skipif("webkit" not in os.environ.get("STUDIO_BROWSERS", "chromium").split(","), reason="Requires the existing Pages WebKit lane")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_model_studio_pad_coordinates_webkit_restore_drafts(playwright, width):
+    """A committed shape and a separate unfinished source draft survive reload independently."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width < 900
+    desk, draft = "pswb-drafts:myon-portable-model-desk", "pswb-drafts:myon-portable-model"
+    with playwright.webkit.launch() as browser:
+        with browser.new_context(viewport={"width": width, "height": 844}, has_touch=touch,
+                                 is_mobile=touch, reduced_motion="reduce") as context:
+            page = context.new_page()
+            page.route("**/pyodide*", lambda route: route.abort())
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            assert page.goto(f"{origin}/tools/#model-studio").ok
+            status = page.locator("#model-status")
+            source = page.locator("#model-source")
+            apply = page.locator("#model-apply")
+            expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+            default = workspace_record(page)
+            before = _model_swap_fixture()
+            assert default != before
+            page.locator("#model-file").set_input_files(files=[{"name": "model-workspace.json", "mimeType": "application/json", "buffer": json.dumps(before).encode()}])
+            expect(status).to_have_text("✅ 作業空間を読み込みました。")
+            assert workspace_record(page) == before
+
+            def drawn_width(expected):
+                page.wait_for_function("""width => {
+                  const trace=document.querySelector('#model-view').data?.find(d=>d.type==='mesh3d' && d.name==='Piece 1');
+                  return !!trace&&Math.abs(Math.max(...trace.x)-Math.min(...trace.x)-width)<.001;
+                }""", arg=expected)
+
+            # The separate text draft may legally be absent (or its write was not yet bound).
+            # The authored default must never overwrite the committed custom shape.
+            page.evaluate("key => localStorage.removeItem(key)", draft)
+            page.reload()
+            expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+            assert workspace_record(page) == before
+            assert json.loads(source.input_value()) == before["objects"][0]["shape"]
+            assert json.loads(page.evaluate("key => localStorage.getItem(key)", draft)) == before["objects"][0]["shape"]
+            drawn_width(.5)
+
+            # A malformed user draft remains verbatim pending; even the explicit rejected
+            # draw must not change the workspace or hide the actual previous geometry.
+            source.fill("{")
+            page.reload()
+            expect(status).to_have_text("▶️ プレビュー更新を押すと反映します。", timeout=30000)
+            assert source.input_value() == "{" and workspace_record(page) == before
+            drawn_width(.5)
+            apply.click()
+            expect(status).to_have_text("頂点の数値か、面の番号に誤りがあります。書き方は ❓ にあります。")
+            assert source.input_value() == "{" and workspace_record(page) == before
+            drawn_width(.5)
+
+            # A valid different draft is also pending rather than an automatic update.
+            replacement = _model_swap_fixture(True)["objects"][0]["shape"]
+            text = json.dumps(replacement, ensure_ascii=False)
+            source.fill(text)
+            page.reload()
+            expect(status).to_have_text("▶️ プレビュー更新を押すと反映します。", timeout=30000)
+            assert source.input_value() == text and workspace_record(page) == before
+            assert page.evaluate("key => localStorage.getItem(key)", draft) == text
+            drawn_width(.5)
+            apply.click()
+            expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+            edited = json.loads(json.dumps(before))
+            edited["objects"][0]["shape"] = replacement
+            assert workspace_record(page) == edited
+            drawn_width(2)
+            _model_history(page, "undo")
+            assert workspace_record(page) == before
+            drawn_width(.5)
+            page.reload()
+            expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+            assert workspace_record(page) == before
+            drawn_width(.5)
+
+            # Invalid committed data still takes the existing fresh-workspace path.
+            page.evaluate("([desk,draft]) => {localStorage.setItem(desk,'{}');localStorage.removeItem(draft)}", [desk, draft])
+            page.reload()
+            expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+            assert workspace_record(page) == default
+            assert not errors, errors
+        assert not browser.contexts
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")

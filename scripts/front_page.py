@@ -440,7 +440,7 @@ def __getattr__(name):
 
 
 def public_json(root: Path | None = None) -> dict[str, str]:
-    """📤 The public JSON written from the manuscript, exactly as committed (``project_pages.py --refresh-content`` writes it)."""
+    """📤 The public JSON derived from the manuscript when staging the site; no tracked mirrors."""
     data = manuscript(root)
     return {name: json.dumps(data[key], indent=2, ensure_ascii=False) + '\n'
             for name, key in (('profile.json', 'profile'), ('projects.json', 'projects'))}

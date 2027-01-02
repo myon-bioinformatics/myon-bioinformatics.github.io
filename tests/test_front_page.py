@@ -29,8 +29,9 @@ PNG = __import__('runpy').run_path(str(ROOT / 'vendor/png.py'))           # 🖼
 PYODIDE_BOOT_TIMEOUT_MS = 180_000   # 🐍 Cold Pyodide boot only
 WARM_PYODIDE_TIMEOUT_MS = 30_000    # ⚡ Already-warm Pyodide room, prebuilt preset, or JS view init
 MODES = ("modern", "github-like", "xml-like", "json", "markdown")
-PROFILE = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))
-CURATED = json.loads((ROOT / "projects.json").read_text(encoding="utf-8"))
+FRONT_DATA = rich_markdown._toon().parse_toon((ROOT / "docs/front-profile-projects.toon").read_text(encoding="utf-8"))
+PROFILE = FRONT_DATA["profile"]
+CURATED = FRONT_DATA["projects"]
 ACTIVE = [repo for repo in json.loads((ROOT / "api/repos.json").read_text(encoding="utf-8"))["repos"] if not repo.get("archived")]
 # 🐙 every repository · 🌐 its Pages (api/repos.json)
 COUNT = len(ACTIVE)                                     # only public, non-archived repositories are displayed

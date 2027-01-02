@@ -100,7 +100,7 @@ async function mesh(text) {
 }
 """
 SCRIPT = r"""
-import {downloadText} from "./vendor/pswb/js/records.js";
+import {downloadText, bindDrafts} from "./vendor/pswb/js/records.js";
 import {bindDial, dialAngle} from "./vendor/pswb/js/dial.js";
 import {bindHand, trackedHand, shakeMotion} from "./vendor/pswb/js/hand.js";
 import {Sfx} from "./vendor/pswb/js/sfx.js";
@@ -110,6 +110,10 @@ import {keeper} from "./vendor/pswb/js/ui.js";
 const home = document.getElementById("model-source").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
 const $ = id => home.querySelector("#model-" + id);
 const source = $("source"), view = $("view"), status = $("status"), save = $("save");
+// The deferred view and its shared draft binder may arrive in either order.
+// Restore the source before interpreting it, using the same once-bound provider.
+const [keptSource] = keeper("pswb-drafts:" + source.dataset.uiDraft);
+bindDrafts(home);
 const words = input.words, picker = $("case");
 const currentSample = () => Object.keys(input.samples).find(key => input.samples[key] === source.value) ?? "";
 const syncSample = () => { picker.value = currentSample(); };
@@ -1531,10 +1535,10 @@ const startOver = next => {
   const {away: kept, ...here} = serializeWorkspace(workspace), place = placeOf(workspace), {bench, ...others} = {...kept, ...place === "bench" ? {} : {[place]: {...floorOf({room: here.room, grid: here.grid}), objects: here.objects, selected: here.selected}}};
   return {...next, ...next.away || next.room || !Object.keys(others).length ? {} : {away: others}, history: pushHistory(workspace)};   // 🚪 a new solid is for the bench: the rooms stay as they are
 };   // ↩️ brings back what was there
-async function render(imported) {
+async function render(imported, resumeWorkspace = false) {
   if ($("apply").disabled) return;
   clearSave();
-  let data, failure = "webgl_unavailable", loadedWorkspace = false;
+  let data, failure = "webgl_unavailable", loadedWorkspace = false, pendingDraft = false;
   const startedAt = revision, text = imported ?? source.value;
   const resetWs = resetWorkspaceOnRender;
   resetWorkspaceOnRender = false;
@@ -1544,7 +1548,8 @@ async function render(imported) {
   say("ready");
   try {
     try {
-      const parsed = imported !== undefined ? await parseWorkspaceOrMesh(text) : {kind: "mesh", data: await mesh(text)};
+      const parsed = resumeWorkspace ? {kind: "mesh", data: selectedObj().shape} :
+        imported !== undefined ? await parseWorkspaceOrMesh(text) : {kind: "mesh", data: await mesh(text)};
       if (parsed.kind === "workspace") {
         workspace = startOver(hydrateWorkspace(parsed.data));
         data = selectedObj().shape;
@@ -1558,7 +1563,16 @@ async function render(imported) {
     }
     if (revision !== startedAt) return;
     drawn = text;
-    if (loadedWorkspace) {
+    if (resumeWorkspace) {
+      // The committed workspace is authoritative on reload; the source is a separately
+      // editable draft. A valid or invalid pending draft is not an implicit shape update.
+      // JSON that already describes this shape is ready; other drafts stay unapplied.
+      let current = null;
+      try { if (new TextEncoder().encode(text).length <= limit) current = JSON.parse(text); } catch {}
+      pendingDraft = !isValidMeshObj(current) || !keys.every(key => JSON.stringify(current[key]) === JSON.stringify(data[key]));
+      if (pendingDraft) drawn = JSON.stringify(data, null, 2);
+      else { formatLabel.textContent = "JSON"; prepareSave(data); }
+    } else if (loadedWorkspace) {
       syncSourceFromSelected();
       formatLabel.textContent = format(text).toUpperCase();
     } else {
@@ -1581,7 +1595,7 @@ async function render(imported) {
     failure = "unavailable";
     const outcome = await drawWorkspace3d(startedAt);
     if (revision === startedAt && outcome === "rendered") {
-      say(loadedWorkspace ? "ws_workspace_loaded" : "rendered");
+      say(loadedWorkspace ? "ws_workspace_loaded" : pendingDraft ? "changed" : "rendered");
     }
   } catch {
     if (revision === startedAt) {
@@ -1624,9 +1638,13 @@ $("file").addEventListener("change", async event => {
 bindDial(home);
 try {
   const data = JSON.parse(keptWorkspace());
-  if (validateWorkspaceData(data, isValidMeshObj)) workspace = hydrateWorkspace(data);   // the text beside it is the selected object's, kept as its draft
+  if (validateWorkspaceData(data, isValidMeshObj)) workspace = hydrateWorkspace(data);
 } catch {}
-render();
+if (workspace) {
+  // A missing separate text draft must use the selected committed shape, not the default sample.
+  if (keptSource() === null) syncSourceFromSelected();
+  render(undefined, true);
+} else render();
 """
 
 
