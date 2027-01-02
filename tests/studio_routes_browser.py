@@ -3852,6 +3852,15 @@ def test_model_studio_a_room_is_rearranged(molecule_chromium, width, theme):
         assert not errors, errors
 
 
+def _model_swap_fixture(large=False):
+    def shape(hx):
+        return dict(type="mesh3d",x=[-hx,hx,hx,-hx,-hx,hx,hx,-hx],y=[-.25,-.25,.25,.25,-.25,-.25,.25,.25],z=[0,0,0,0,1,1,1,1],
+          i=[0,0,4,4,0,0,1,1,2,2,3,3],j=[1,2,5,6,1,5,2,6,3,7,0,4],k=[2,3,6,7,5,4,6,5,7,6,4,7])
+    return dict(schema="model-workspace/1",selected="obj-1",room=dict(half=3,unit="m"),
+      objects=[dict(id=f"obj-{n}",label=f"Piece {n}",shape=shape(hx),pose=dict(position=[x,0,0],rotation=[0,0,0],scale=1),stowed=False)
+               for n,x,hx in [(1,-2,1 if large else .25),(2,2.5,.25)]])
+
+
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with Plotly")
 @pytest.mark.parametrize("width", [390, 1280])
 def test_model_studio_drop_swap_repaints_after_rejected_partner(molecule_chromium, width):
@@ -3867,13 +3876,6 @@ def test_model_studio_drop_swap_repaints_after_rejected_partner(molecule_chromiu
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         cdp = context.new_cdp_session(page) if touch else None
 
-        def fixture(large):
-            def shape(hx):
-                return dict(type="mesh3d",x=[-hx,hx,hx,-hx,-hx,hx,hx,-hx],y=[-.25,-.25,.25,.25,-.25,-.25,.25,.25],z=[0,0,0,0,1,1,1,1],
-                  i=[0,0,4,4,0,0,1,1,2,2,3,3],j=[1,2,5,6,1,5,2,6,3,7,0,4],k=[2,3,6,7,5,4,6,5,7,6,4,7])
-            return dict(schema="model-workspace/1",selected="obj-1",room=dict(half=3,unit="m"),
-              objects=[dict(id=f"obj-{n}",label=f"Piece {n}",shape=shape(hx),pose=dict(position=[x,0,0],rotation=[0,0,0],scale=1),stowed=False)
-                       for n,x,hx in [(1,-2,1 if large else .25),(2,2.5,.25)]])
         def load(record):
             page.locator("#model-file").set_input_files(files=[{"name":"model-workspace.json","mimeType":"application/json","buffer":json.dumps(record).encode()}])
             expect(status).to_have_text("✅ 作業空間を読み込みました。")
@@ -3894,7 +3896,7 @@ def test_model_studio_drop_swap_repaints_after_rejected_partner(molecule_chromiu
         def drawn_at(x):
             page.wait_for_function("""x=>{const d=document.querySelector('#model-view').data?.filter(d=>d.type==='mesh3d')[0];return !!d&&Math.abs((Math.min(...d.x)+Math.max(...d.x))/2-x)<.03;}""",arg=x)
 
-        before=fixture(False)
+        before=_model_swap_fixture(False)
         load(before)
         start=on_pad(-2)
         held_box=stage.bounding_box()
@@ -3944,7 +3946,7 @@ def test_model_studio_drop_swap_repaints_after_rejected_partner(molecule_chromiu
         assert workspace_record(page)==before
         drawn_at(-2)
 
-        before=fixture(True)
+        before=_model_swap_fixture(True)
         load(before)
         drawn_at(-2)
         original=stage_x()
@@ -3962,7 +3964,7 @@ def test_model_studio_drop_swap_repaints_after_rejected_partner(molecule_chromiu
         drawn_at(-2)
         # Import itself records one step; refusal must not add another.
         _model_history(page, "undo")
-        assert workspace_record(page)==fixture(False)
+        assert workspace_record(page)==_model_swap_fixture(False)
         _model_history(page, "redo")
         assert workspace_record(page)==before
         page.reload()
@@ -3970,6 +3972,310 @@ def test_model_studio_drop_swap_repaints_after_rejected_partner(molecule_chromiu
         assert workspace_record(page)==before
         drawn_at(-2)
         assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with Plotly")
+@pytest.mark.skipif("webkit" not in os.environ.get("STUDIO_BROWSERS", "chromium").split(","), reason="Requires the existing Pages WebKit lane")
+@pytest.mark.parametrize("width", [320, 390, 1280])
+def test_model_studio_pad_coordinates_webkit(playwright, width, tmp_path):
+    """Screen-origin correction through the real PSWB bindHand and common history.
+    Desktop uses WebKit mouse input. Mobile dispatches synthetic PointerEvents through
+    the same listeners (no Chromium CDP); neither is a physical Safari touch test.
+    The reflow and scroll are deliberately controlled, not evidence of native anchoring.
+    """
+    touch = width < 900
+    viewport = {"width": width, "height": 844}
+    origin = os.environ["STUDIO_ORIGIN"]
+    checks = []
+    with playwright.webkit.launch() as browser:
+        with browser.new_context(viewport=viewport, has_touch=touch, is_mobile=touch, reduced_motion="reduce") as context:
+            page = context.new_page()
+            errors = []
+            page.route("**/pyodide*", lambda route: route.abort())
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            # Record what reaches the real DOM path before PSWB's capture listener.
+            # In particular, use the actual native pointer ID for a simulated cancel.
+            page.add_init_script("""(() => {
+              window.__padPointerEvidence=[];
+              for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])
+                document.addEventListener(type, e => {
+                  if(e.composedPath().some(node=>node.id==='model-stage'))
+                    window.__padPointerEvidence.push({type:e.type,id:e.pointerId,pointerType:e.pointerType,
+                      x:e.clientX,y:e.clientY,trusted:e.isTrusted});
+                },true);
+            })();""")
+            assert page.goto(f"{origin}/tools/#model-studio").ok
+            status = page.locator("#model-status")
+            stage = page.locator("#model-stage")
+            cam = gif_recorder.GifCamera(page) if os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") else None
+            expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+            before = _model_swap_fixture()
+            page.locator("#model-file").set_input_files(files=[{"name": "model-workspace.json", "mimeType": "application/json", "buffer": json.dumps(before).encode()}])
+            expect(status).to_have_text("✅ 作業空間を読み込みました。")
+            assert workspace_record(page) == before
+
+            # The existing fixture is symmetric in y; read the actual rendered pad,
+            # not a second copy of the production correction formula.
+            label = stage.locator("[data-model-obj='obj-1'] text")
+            def center():
+                return [float(label.get_attribute(axis)) for axis in ("x", "y")]
+
+            def drawn_at(x, y=0, *, ghost=False):
+                page.wait_for_function("""([x,y,ghost]) => {
+                  const data=document.querySelector('#model-view').data;
+                  const d=data?.find(d=>d.type==='mesh3d' && d.name==='Piece 1');
+                  return !!d && Math.abs((Math.min(...d.x)+Math.max(...d.x))/2-x)<.06 &&
+                    Math.abs((Math.min(...d.y)+Math.max(...d.y))/2-y)<.06 &&
+                    data.some(d=>d.name==='👻')===ghost;
+                }""", arg=[x,y,ghost])
+
+            def geometry():
+                return stage.evaluate("""el => {
+                  const r=el.getBoundingClientRect(), v=window.visualViewport;
+                  return {left:r.left, top:r.top, width:r.width, height:r.height,
+                          scroll:window.scrollY, docTop:r.top+window.scrollY,
+                          viewportWidth:innerWidth, viewportHeight:innerHeight,
+                          visualViewport:v ? {offsetTop:v.offsetTop, offsetLeft:v.offsetLeft,
+                            height:v.height, width:v.width, scale:v.scale} : null};
+                }""")
+
+            def start_box():
+                stage.evaluate("el => el.scrollIntoView({block:'center', behavior:'instant'})")
+                box = geometry()
+                assert box["width"] >= 180 and box["height"] >= 180, box
+                assert abs(box["viewportWidth"] - page.viewport_size["width"]) <= 1, box
+                return box
+
+            # Reuse the existing test's room-to-pad scale (7/3), and always
+            # use the box at grab, never the current rect, for the client's path.
+            def point(box, x, y=0):
+                return (box["left"] + (x * 7/3 + 10) / 20 * box["width"],
+                        box["top"] + (10 - y * 7/3) / 20 * box["height"])
+
+            pointer_id = None
+            def input_at(kind, xy):
+                nonlocal pointer_id
+                count = page.evaluate("window.__padPointerEvidence.length")
+                synthetic = touch or kind == "pointercancel"
+                if synthetic:
+                    stage.dispatch_event(kind, {"bubbles": True, "cancelable": True,
+                        "pointerId": 7 if touch else pointer_id, "pointerType": "touch" if touch else "mouse",
+                        "isPrimary": True, "button": 0,
+                        "buttons": 1 if kind in ("pointerdown", "pointermove") else 0,
+                        "clientX": xy[0], "clientY": xy[1]})
+                elif kind == "pointerup":
+                    page.mouse.up()
+                else:
+                    page.mouse.move(*xy)
+                    if kind == "pointerdown":
+                        page.mouse.down()
+                events = page.evaluate("n=>window.__padPointerEvidence.slice(n)", count)
+                matching = [e for e in events if e["type"] == kind]
+                assert matching, (kind, xy, events)
+                report = matching[-1]
+                if kind == "pointerdown":
+                    pointer_id = report["id"]
+                assert report["id"] == pointer_id and report["trusted"] == (not synthetic), report
+                assert report["pointerType"] == ("touch" if touch else "mouse"), report
+                assert [report["x"], report["y"]] == pytest.approx(xy, abs=1), report
+
+            def move(box, x, y=0):
+                input_at("pointermove", point(box, x, y))
+                expect(stage).to_have_attribute("data-dragging", "true")
+                expect(stage.locator(".ui-model-was")).to_have_count(1)
+                now = center()
+                # Native/synthetic event coordinates can be quantized by the
+                # engine; exact fractional correction is checked in test_site.
+                assert now[0] == pytest.approx(x * 7/3, abs=.16), now
+                assert now[1] == pytest.approx(-y * 7/3, abs=.16), now
+                assert workspace_record(page) == before   # not yet committed
+                return now
+
+            def reflow(box, padding, scroll):
+                # Change actual layout, including a fractional CSS pixel value,
+                # without changing the pad dimensions. Force an equivalent
+                # scroll compensation even on engines without overflow-anchor.
+                stage.evaluate("""(el, [padding, scroll]) => {
+                  document.documentElement.style.overflowAnchor='none';
+                  document.documentElement.style.scrollBehavior='auto';
+                  el.parentElement.style.paddingTop=padding+'px';
+                  el.getBoundingClientRect();
+                  window.scrollTo(0,scroll);
+                }""", [padding, scroll])
+                page.wait_for_function("s => Math.abs(window.scrollY-s)<=1", arg=scroll)
+                got = geometry()
+                assert got["left"] == pytest.approx(box["left"], abs=.01), got
+                assert [got["width"], got["height"]] == pytest.approx([box["width"], box["height"]], abs=.01), got
+                return got
+
+            def reset_layout():
+                stage.evaluate("""el => {
+                  el.parentElement.style.removeProperty('padding-top');
+                  document.documentElement.style.removeProperty('overflow-anchor');
+                  document.documentElement.style.removeProperty('scroll-behavior');
+                }""")
+
+            box = start_box()
+            input_at("pointerdown", point(box, -2))
+            expect(stage).to_have_attribute("data-dragging", "true")
+            move(box, -1.5)
+            if cam: cam.snap()
+
+            # First fully compensate integer growth; then reproduce #1215's
+            # fractional 25.59375px line with only 25px of scroll compensation.
+            # Neither is an assertion about automatic scroll anchoring.
+            complete = reflow(box, 24, box["scroll"] + 24)
+            assert complete["docTop"] - box["docTop"] == pytest.approx(24, abs=.15), complete
+            assert complete["top"] - box["top"] == pytest.approx(0, abs=.15), complete
+            checks.append({"case": "fully-compensated", "start": box, "end": complete,
+                           "center": move(box, -1.2, .1)})
+            compensated = reflow(box, 25.59375, box["scroll"] + 25)
+            assert compensated["docTop"] - box["docTop"] == pytest.approx(25.59375, abs=.15), compensated
+            assert compensated["top"] - box["top"] == pytest.approx(.59375, abs=.15), compensated
+            checks.append({"case": "fractional-residual", "start": box, "end": compensated,
+                           "center": move(box, -.8, .2)})
+            drawn_at(-.8, .2, ghost=True)
+
+            scrolled = reflow(box, 25.59375, compensated["scroll"] + 12)
+            assert scrolled["docTop"] == pytest.approx(compensated["docTop"], abs=.15)
+            assert scrolled["top"] < compensated["top"] - 10
+            checks.append({"case": "scroll-only", "end": scrolled, "center": move(box, -.4, -.2)})
+
+            # An additional line grows without a matching scroll.
+            # Rects must prove the perturbation happened.
+            partial = reflow(box, 51.1875, compensated["scroll"])
+            assert partial["docTop"] - box["docTop"] == pytest.approx(51.1875, abs=1)
+            assert partial["top"] - box["top"] > 20
+            checks.append({"case": "partial", "end": partial, "center": move(box, 0)})
+            if cam: cam.snap()
+
+            # The line can also disappear while held; measure the actual shrink.
+            shrunk = reflow(box, 25.59375, compensated["scroll"])
+            assert partial["docTop"] - shrunk["docTop"] == pytest.approx(25.59375, abs=1)
+            assert partial["top"] - shrunk["top"] > 20
+            checks.append({"case": "shrink", "end": shrunk, "center": move(box, .4)})
+
+            # Explicit layout viewport height change (not mobile Safari UI
+            # chrome). Keep the pad dimensions fixed: changes of its own
+            # size are not covered by the screen-origin-only contract.
+            page.set_viewport_size({"width": width, "height": 900})
+            resized = geometry()
+            assert resized["viewportHeight"] != box["viewportHeight"]
+            assert [resized["left"], resized["width"], resized["height"]] == pytest.approx(
+                [box["left"], box["width"], box["height"]], abs=.01), resized
+            checks.append({"case": "viewport-height", "end": resized, "center": move(box, .9)})
+            move(box, 1.8)
+            # Release AFTER another change, without a pointermove. Only the
+            # held ray closure can still resolve the original partner.
+            input_at("pointermove", point(box, 2.5))
+            release = reflow(box, 76.78125, resized["scroll"])
+            assert release["top"] - resized["top"] > 20
+            input_at("pointerup", point(box, 2.5))
+            expect(stage).not_to_have_attribute("data-dragging", "true")
+            expect(stage.locator(".ui-model-was")).to_have_count(0)
+            expect(status).to_have_text("🔀 2つの場所を入れ替えました。")
+            swapped = workspace_record(page)
+            expected = json.loads(json.dumps(before))
+            expected["objects"][0]["pose"]["position"] = [2.5, 0, 0]
+            expected["objects"][1]["pose"]["position"] = [-2, 0, 0]
+            assert swapped == expected
+            drawn_at(2.5)
+            checks.append({"case": "release", "end": release, "record": swapped})
+            reset_layout()
+            page.set_viewport_size(viewport)
+            _model_history(page, "undo")
+            assert workspace_record(page) == before
+            assert center() == pytest.approx([-14/3, 0], abs=.002)
+            drawn_at(-2)
+
+            # A new grab after Undo, followed by a cancellation during
+            # uncompensated layout change. Cancel must not consume redo.
+            box = start_box()
+            input_at("pointerdown", point(box, -2))
+            move(box, -1)
+            unanchored = reflow(box, 25.59375, box["scroll"])
+            assert unanchored["top"] - box["top"] > 20
+            moved = move(box, -.5, .25)
+            drawn_at(-.5, .25, ghost=True)
+            input_at("pointercancel", point(box, -.5, .25))
+            input_at("pointerup", point(box, -.5, .25))  # late release after cancel
+            expect(stage).not_to_have_attribute("data-dragging", "true")
+            expect(stage.locator(".ui-model-was")).to_have_count(0)
+            assert center() == pytest.approx([-14/3, 0], abs=.002)
+            drawn_at(-2)
+            assert workspace_record(page) == before
+            expect(stage).to_have_attribute("data-stow-armed", "false")
+            if cam: cam.snap()
+            checks.append({"case": "cancel", "end": unanchored, "heldCenter": moved, "record": before})
+            reset_layout()
+            _model_history(page, "redo")
+            assert workspace_record(page) == swapped
+            _model_history(page, "undo")
+            assert workspace_record(page) == before
+
+            # A changed width between gestures must start from a fresh origin.
+            old_width = geometry()["viewportWidth"]
+            page.set_viewport_size({"width": 390 if width == 320 else 320 if touch else 1100, "height": 844})
+            box = start_box()
+            assert box["viewportWidth"] != old_width, box
+            checks.append({"case": "new-hold-after-width-change", "start": box})
+            input_at("pointerdown", point(box, -2))
+            for x in (-1.5, -.8, 0, .9, 1.8):
+                move(box, x)
+            input_at("pointermove", point(box, 2.5))
+            input_at("pointerup", point(box, 2.5))
+            expect(status).to_have_text("🔀 2つの場所を入れ替えました。")
+            assert workspace_record(page) == swapped
+            _model_history(page, "undo")
+            assert workspace_record(page) == before
+            expect(stage).not_to_have_attribute("data-dragging", "true")
+            drawn_at(-2)
+
+            # Ordinary release onto empty floor, not just a swap. Let the
+            # provider's 100ms velocity window expire to avoid a flick.
+            box = start_box()
+            input_at("pointerdown", point(box, -2))
+            move(box, -1.6, .15)
+            shifted = reflow(box, 25.59375, box["scroll"])
+            assert shifted["top"] - box["top"] > 20
+            move(box, -1.2, .5)
+            page.wait_for_timeout(130)
+            input_at("pointerup", point(box, -1.2, .5))
+            expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
+            released = workspace_record(page)
+            position = released["objects"][0]["pose"]["position"]
+            assert position == pytest.approx([-1.2, .5, 0], abs=.06), released
+            unchanged = json.loads(json.dumps(before))
+            unchanged["objects"][0]["pose"]["position"] = position
+            assert released == unchanged
+            expect(stage).not_to_have_attribute("data-dragging", "true")
+            expect(stage.locator(".ui-model-was")).to_have_count(0)
+            drawn_at(*position[:2])
+            reset_layout()
+            _model_history(page, "undo")
+            assert workspace_record(page) == before
+            checks.append({"case": "ordinary-drop-and-undo", "end": shifted, "record": released,
+                           "undo": workspace_record(page)})
+            pointer_events = page.evaluate("window.__padPointerEvidence")
+            page.reload()
+            expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+            assert workspace_record(page) == before
+            drawn_at(-2)
+            assert not errors, errors
+            output = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or tmp_path)
+            output.mkdir(parents=True, exist_ok=True)
+            if cam:
+                # BTK GIF uses one canvas size; resized steps are in the JSON.
+                name = f"model-pad-webkit-{width}"
+                gif_recorder.gif_targets(output, [name], run_details=["timestamp"])[name].write_bytes(
+                    gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+            (output / f"model-pad-webkit-{width}.json").write_text(json.dumps({
+                "engine": "playwright-webkit", "version": browser.version, "width": width,
+                "input": "synthetic-touch-pointer" if touch else "mouse-with-synthetic-cancel",
+                "nativeScrollAnchoring": "not tested", "physicalSafari": "not tested", "checks": checks,
+                "pointerEvents": pointer_events,
+            }, ensure_ascii=False, indent=2), encoding="utf-8")
+        assert not browser.contexts, "a model WebKit context leaked"
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")

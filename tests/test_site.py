@@ -1882,6 +1882,57 @@ def test_model_studio_workspace_feedback_stays_by_the_view():
     assert json.loads(result) == [[True] * 15, True, True, True]
 
 
+def test_model_studio_pad_screen_origin_and_release():
+    """Fractional CSS coordinates and the captured release ray, independent of browser rounding."""
+    from scripts import model_studio as model
+    if not shutil.which("node"):
+        pytest.skip("node is not installed")
+    # Execute the production functions and callbacks, not a reimplementation.
+    pad = model.SCRIPT[model.SCRIPT.index("let padStood ="):model.SCRIPT.index("// The marker and the hand on the pad")]
+    adapter = model.SCRIPT[model.SCRIPT.index("const padHand = holding("):model.SCRIPT.index("bindHand(stage, padHand);")]
+    js = """const assert=require("node:assert/strict");
+      const box={top:100.375,left:10.125,width:200,height:200};
+      let scrollY=400;
+      const stage={dataset:{},getBoundingClientRect:()=>({...box})}, zoom=()=>2;
+      const holding=options=>options;
+      const point=()=>({x:110.125-box.left,y:180.875-box.top});
+      const same=(got,want)=>{assert.equal(got.length,want.length);got.forEach((v,i)=>assert.ok(Math.abs(v-want[i])<1e-12,JSON.stringify({got,want})))};
+      """ + pad + adapter + """
+      const ray=padHand.look();
+      padHand.taken(true);
+      assert.equal(stage.dataset.dragging,"true");
+      // Fixed client point: unchanged, fully/partly/uncompensated growth, scroll, shrink.
+      for(const [doc,scroll] of [[0,0],[25.59375,25.59375],[25.59375,25],[25.59375,0],[0,20.25],[-17.3125,-7]]){
+        box.top=100.375+doc-scroll;scrollY=400+scroll;
+        assert.equal(padDown(),box.top);
+        same(padAt(point()),[0,.975]);
+        same(ray(point()).from,[0,.975,1000]);
+        const moved=point();moved.x+=2.5;moved.y-=1.25;
+        same(ray(moved).from,[.125,1.0375,1000]);
+      }
+      // taken(false) runs BEFORE the release ray in holding.drop.
+      // Idle conversion must immediately use the new rect; the captured
+      // release ray (including a ring offset) must still use the old top.
+      box.top=126.125;scrollY=400;
+      padHand.taken(false);
+      assert.equal(stage.dataset.dragging,undefined);
+      same(padAt(point()),[0,2.2625]);
+      same(ray(point(),0,2.5).from,[0,.85,1000]);
+      same(ray(point()).from,[0,.975,1000]);
+      // A new hold after a viewport/size change uses its own screen origin.
+      // Current (not old) dimensions define the pad scale.
+      box.top=75.625;box.width=250;box.height=250;
+      const second=padHand.look();padHand.taken(true);
+      same(second({x:125,y:100}).from,[0,1,1000]);
+      box.top=85.875;
+      same(second({x:125,y:89.75}).from,[0,1,1000]);
+      padHand.taken(false);
+      same(padAt({x:125,y:89.75}),[0,1.41]);
+      assert.equal(stage.dataset.dragging,undefined);
+      """
+    subprocess.check_call(["node", "-e", js])
+
+
 def test_model_studio_ar_controls_bridge_and_invoke_json():
     import base64
     import runpy
