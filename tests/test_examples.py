@@ -2184,7 +2184,8 @@ def test_every_field_of_a_page_has_an_example(tool):
             assert row["run"].split()[-1][1:-1] in page
 
 
-@pytest.mark.parametrize("tool,into", [("stick-studio", "#stick-studio-role"), ("stick-studio", "#stick-studio-step"), ("stick-studio", "[data-choice]"),
+@pytest.mark.parametrize("tool,into", [("stick-studio", "#stick-studio-role"), ("stick-studio", "#stick-studio-step"), ("stick-studio", "#stick-studio-light"),
+                                       ("stick-studio", "[data-choice]"),
                                        ("rotation-studio", "[data-rotor-shape]"), ("rotation-studio", "[data-rotor-drag]"),
                                        ("rotation-studio", "#rotation-cyclic-order"),
                                        *((tool, f"#{tool}-design-choice") for tool in DESIGNED)])
@@ -2193,7 +2194,7 @@ def test_every_option_of_a_select_has_its_row(tool, into):
     options = dict(re.findall(r'<option value="([^"]*)"[^>]*>([^<]*)', box))
     given = field_rows(tool, into)
     assert list(given) == list(options)
-    if into in {"[data-choice]", "#rotation-cyclic-order"} or into.endswith("design-choice"):
+    if into in {"[data-choice]", "#rotation-cyclic-order", "#stick-studio-light"} or into.endswith("design-choice"):
         assert [row["shows"] for row in given.values()] == list(options.values())
 
 

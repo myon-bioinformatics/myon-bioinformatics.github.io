@@ -310,7 +310,11 @@ _TAG = re.compile(r'</?(?:b|i|em|sup|sub|span|a|s|u)\b[^>]*>', re.I)  # plotly's
 
 
 def _theme(layout: dict) -> dict:
-    return _THEMES['none' if layout.get('template', 'plotly') in ({}, 'none', None) else 'plotly']
+    theme = _THEMES['none' if layout.get('template', 'plotly') in ({}, 'none', None) else 'plotly']
+    way = layout.get('colorway')   # plotly's layout.colorway: the figure's own default trace colours
+    if isinstance(way, (list, tuple)) and way and all(isinstance(color, str) for color in way):
+        return {**theme, 'colorway': tuple(way)}
+    return theme
 
 
 def _n(x: float) -> str:
@@ -434,10 +438,27 @@ class _Svg:
     def raw(self, element: str):
         self.out.append(element)
 
-    def done(self, bg: str) -> str:
+    def done(self, bg: str, light=None) -> str:
+        """``light`` (``layout.meta.illumination``: glow px, cycle_s) lets every mark shine in its own colour: one blur of
+        the drawing beneath itself, whatever was drawn. A cycle turns the hues by CSS, still for reduced motion."""
         head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{self.h}" '
                 f'viewBox="0 0 {self.w} {self.h}"><rect width="{self.w}" height="{self.h}" fill="{escape(bg)}"/>')
-        return head + ''.join(self.out) + '</svg>\n'
+        body = ''.join(self.out)
+        if isinstance(light, dict):
+            glow, cycle = light.get('glow', 0), light.get('cycle_s')
+            if glow:   # the id says all of its definition: the same figure twice on a page shares it unharmed
+                name = f'{self.id_prefix}glow-{_n(glow).replace(".", "_")}'
+                body = (f'<filter id="{name}" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">'
+                        f'<feGaussianBlur stdDeviation="{_n(glow)}" result="far"/>'
+                        f'<feGaussianBlur in="SourceGraphic" stdDeviation="{_n(glow / 3)}" result="near"/>'
+                        '<feMerge><feMergeNode in="far"/><feMergeNode in="near"/><feMergeNode in="SourceGraphic"/></feMerge>'
+                        f'</filter><g filter="url(#{name})">{body}</g>')
+            if cycle:
+                turn = f'{self.id_prefix}hue-turn'
+                body = (f'<style>@keyframes {turn}{{to{{filter:hue-rotate(360deg)}}}}'
+                        f'@media (prefers-reduced-motion:reduce){{[data-illumination]{{animation:none!important}}}}</style>'
+                        f'<g data-illumination="" style="animation:{turn} {_n(cycle)}s linear infinite">{body}</g>')
+        return head + body + '</svg>\n'
 
 
 def _dash(dash, width) -> str:
@@ -611,7 +632,8 @@ def _svg(fig: Figure, width=None, height=None, *, id_prefix='') -> str:
         _cartesian(svg, fig, box, theme)
     if show_legend:
         _legend(svg, fig, legend, box, w, m, size, theme)
-    return svg.done(lay.get('paper_bgcolor', 'white'))
+    meta = lay.get('meta')
+    return svg.done(lay.get('paper_bgcolor', 'white'), meta.get('illumination') if isinstance(meta, dict) else None)
 
 
 def _legend_row_height(size: float) -> float:
