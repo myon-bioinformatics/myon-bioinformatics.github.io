@@ -2328,7 +2328,7 @@ def test_an_egg_is_beaten_the_pan_is_tossed_and_each_step_leads_to_the_next():
         for(let n=0;n<40;n++){const next=nextStep(state,recipes,burning);if(!next)break;steps.push(next.step);if(!validRoomLayout(state))whole=false;
           if(next.step==="fire")burning=true;else if(next.step==="wait")state=cookStep(state,1,false);
           else{const was=show(state);state=run(state,{type:next.step,...next.id?{id:next.id}:{},...next.step==="oil"?{to:2}:{}});if(show(run(state,{type:"undo"}))!==was)whole=false}}
-        const file=serializeWorkspace(state);return {texts,steps,whole:whole&&validateWorkspaceData(file,mesh)&&show(hydrateWorkspace(file))===JSON.stringify(file),dish:dishOf(state,recipes),in:inPan(state).map(nameOf).sort(),shells:state.objects.every((o,n)=>JSON.stringify(o.shape)===JSON.stringify(room.objects[n].shape))}});
+        const file=serializeWorkspace(state);return {texts,steps,whole:whole&&validateWorkspaceData(file,mesh)&&show(hydrateWorkspace(file))===JSON.stringify(file),dish:dishOf(state,recipes),in:inPan(state).map(nameOf).sort(),salted:inPan(state).every(o=>o.salt),late:nextStep({...state,objects:state.objects.map(({salt,...o})=>o)},recipes,false)?.step,shells:state.objects.every((o,n)=>JSON.stringify(o.shape)===JSON.stringify(room.objects[n].shape))}});
       const sealed=run(room,{type:"put",id:egg,into:"pouch"},{type:"zip",to:1}),closed=mesh=>{const edges=new Map();for(let n=0;n<mesh.i.length;n++){const t=[mesh.i[n],mesh.j[n],mesh.k[n]];for(const e of [0,1,2].map(a=>t[a]+","+t[(a+1)%3]))edges.set(e,(edges.get(e)??0)+1)}return [...edges].every(([e,n])=>n===1&&edges.get(e.split(",").reverse().join())===1)};
       const volume=({x,y,z,i,j,k})=>i.reduce((sum,_,n)=>{const [a,b,c]=[i[n],j[n],k[n]].map(p=>[x[p],y[p],z[p]]);return sum+(a[0]*(b[1]*c[2]-b[2]*c[1])-a[1]*(b[0]*c[2]-b[2]*c[0])+a[2]*(b[0]*c[1]-b[1]*c[0]))/6},0);
       console.log(JSON.stringify({beats:[room,dropped,part,whole].map(beat),held:[held(dropped),held(over),held(tipped),held(poured),held(back)],high:inPan(over).length,pan:inPan(poured).map(nameOf),thrown:Math.hypot(...[0,1].map(a=>thrown[a]-spot(room,bowl)[a])),stowed:away.objects.filter(o=>o.stowed).map(nameOf).sort(),same:show(run(back,{type:"select",id:whole.selected}))===show(whole),
@@ -2344,6 +2344,7 @@ def test_an_egg_is_beaten_the_pan_is_tossed_and_each_step_leads_to_the_next():
     assert len(set(got["looks"])) == 2 and got["solid"] == [True, True] and got["plain"] and got["yolk"] == [1, 0]
     dishes = {frozenset(recipe["foods"].split(" ")): recipe["name"] for recipe in data["recipes"]}
     for end in got["ends"]:
+        assert end["salted"] and end["late"] == "salt"   # also when it was done first
         assert end["whole"] and end["shells"] and len(end["steps"]) < 40 and end["dish"] == dishes[frozenset(end["in"])], end
     assert got["ends"] and next(end["steps"] for end in got["ends"] if not end["texts"])[:10] == ["oil", "beat", "fire", "put", "put", "toss", "toss", "toss", "salt", "wait"]
     ids, words = got["ids"], got["words"]

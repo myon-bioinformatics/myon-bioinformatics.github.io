@@ -375,7 +375,8 @@ function dishOf(state, recipes) {
 /** 👉 What comes next on the way to the first of ``recipes`` that has a place for all that is in the pan, read off the things themselves: {step, id}, or null when there is none. */
 function nextStep(state, recipes, burning) {
   const pan = panOf(state), food = inPan(state, pan), names = food.map(nameOf), recipe = pan && recipes.find(({foods}) => names.every(one => foods.split(" ").includes(one)));
-  if (!recipe || dishOf(state, recipes)) return null;
+  if (!recipe) return null;
+  if (dishOf(state, recipes)) return food.some(o => !o.salt) ? {step: "salt"} : null;   // done before it was salted
   const missing = recipe.foods.split(" ").filter(one => !names.includes(one)).map(one => state.objects.find(o => o.kind === "food" && !o.stowed && nameOf(o) === one)).filter(Boolean), [first] = missing;
   const egg = missing.find(o => o.beat < 1), few = Math.min(...food.map(o => o.toss ?? 0));
   if (!findObj(state, pan.id).oil) return {step: "oil"};
