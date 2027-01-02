@@ -15,21 +15,22 @@ from __future__ import annotations
 import html
 
 WORKSPACE_CSS = """
-.ui-model-workspace-box{display:grid;gap:.5rem;margin-top:.75rem;padding:.65rem;border:1px solid var(--ui-border,#8888);border-radius:var(--ui-radius,8px);background:var(--ui-panel,transparent);min-width:0;box-sizing:border-box}
-.ui-model-voice{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.5rem;padding:.5rem;border:1px solid transparent;border-radius:var(--ui-radius,8px);min-width:0;box-sizing:border-box}
+.ui-model-workspace-box{display:grid;gap:.5rem;margin-top:.75rem;padding:.65rem;min-width:0;box-sizing:border-box}
+.ui-model-voice{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.5rem;padding:.5rem;min-width:0;box-sizing:border-box}
 .ui-model-voice[data-on]{position:sticky;top:8px;bottom:72px;z-index:3;border-color:var(--ui-accent,#c2410c);background:var(--ui-bg,Canvas)}
 .ui-model-voice .ui-button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .ui-model-voice output{flex:1 1 8rem;min-width:0;overflow-wrap:anywhere}
 .ui-model-voice output:empty{display:none}
 .ui-model-voice small{flex:1 1 100%;color:var(--ui-muted,inherit)}
 .ui-model-ws-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem;min-width:0}
-.ui-model-ws-title{font-weight:600;font-size:.95rem}
+.ui-model-ws-title{font-weight:600;font-size:1.1rem;margin:0}
+.ui-model-workspace-box>h3{font-size:1rem;margin:var(--ui-space) 0 0}
 /* 📏 What these lines say changes while the pad below them is held, so they keep their height: a line more or less would move the floor under the finger. */
 .ui-model-pose-out{flex:1 0 100%;min-width:0;min-height:1.6em;font-family:var(--ui-font-mono);font-size:.82rem;color:var(--ui-muted,inherit);white-space:nowrap;overflow-x:auto;scrollbar-width:none}
 .ui-model-ws-actions{display:flex;flex-wrap:wrap;gap:.35rem;min-width:0}
 .ui-model-ws-actions[hidden]{display:none}
 .ui-model-ws-actions>output{flex:1 0 100%;min-width:0;min-height:3.2em;font-size:.85rem;overflow-wrap:anywhere}
-.ui-model-ws-actions .ui-button{min-height:36px;padding:.25rem .55rem;font-size:.85rem;white-space:normal;overflow-wrap:anywhere}
+.ui-model-ws-actions .ui-button{min-height:44px;padding:.25rem .55rem;font-size:.85rem;white-space:normal;overflow-wrap:anywhere}
 .ui-model-stage-wrap{position:relative;width:100%;max-width:360px;margin-inline:auto;min-width:0}
 #model-stage{display:block;width:100%;height:auto;aspect-ratio:1/1;border:1px solid var(--ui-border,#8888);border-radius:var(--ui-radius,8px);background:var(--ui-bg,transparent);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 #model-stage[data-dragging="true"]{cursor:grabbing}
@@ -71,7 +72,9 @@ WORKSPACE_CSS = """
 #model-rotary-panel>[hidden]{display:none}
 @media(max-width:420px){
   .ui-model-stage-wrap{max-width:100%}
-  .ui-model-ws-actions .ui-button{flex:1 1 auto}
+  .ui-model-workspace-box .ui-model-ws-actions:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+  .ui-model-workspace-box .ui-model-ws-actions> :is(output,.ui-model-dial-item,#model-next){grid-column:1/-1}
+  .ui-model-workspace-box .ui-model-ws-actions .ui-button{width:100%}
 }
 """
 
@@ -1090,7 +1093,7 @@ def voice_bar_html(words: dict[str, str]) -> str:
     """🎙️ The voice mode, off until pressed: a button for each place the sound may go (shown when the browser has it), what was heard, and that place in words."""
     esc = {k: html.escape(v, quote=True) for k, v in words.items() if k.startswith("voice_")}
     buttons = "".join(f'<button type="button" class="ui-button" data-voice="{place}" aria-pressed="false" hidden>{esc["voice_" + place]}</button>' for place in ("device", "outside"))
-    return f'<div id="model-voice" class="ui-model-voice" role="group" aria-label="{esc["voice_label"]}">{buttons}<output id="model-heard" aria-live="off"></output><small id="model-voice-note"></small></div>'
+    return f'<div id="model-voice" class="ui-panel ui-model-voice" role="group" aria-label="{esc["voice_label"]}">{buttons}<output id="model-heard" aria-live="off"></output><small id="model-voice-note"></small></div>'
 
 
 def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[dict]) -> str:
@@ -1140,12 +1143,25 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         for v in (-4, -2, 2, 4)
     )
     return (
-        '<div class="ui-model-workspace-box" id="model-workspace-box">'
+        '<section class="ui-panel ui-model-workspace-box" id="model-workspace-box" aria-labelledby="model-workspace-title">'
         '<div class="ui-model-ws-head">'
-        f'<span class="ui-model-ws-title">{esc["ws_title"]}</span>'
+        f'<h2 class="ui-model-ws-title" id="model-workspace-title">{esc["ws_title"]}</h2>'
         '<output id="model-pose-summary" class="ui-model-pose-out"></output>'
         '</div>'
-        '<div class="ui-model-ws-actions" id="model-actions">'
+        '<div class="ui-model-stage-wrap">'
+        f'<svg id="model-stage" viewBox="-10 -10 20 20" role="group" aria-label="{esc["ws_stage_label"]}">'
+        '<rect class="ui-model-stow-rim" x="-9.6" y="-9.6" width="19.2" height="19.2" rx="1.2"></rect>'
+        f'<text class="ui-model-rim-label" x="0" y="-8.2">{esc["ws_rim_label"]}</text>'
+        '<rect class="ui-model-floor" x="-7" y="-7" width="14" height="14" rx=".4"></rect>'
+        f'{grid_lines}'
+        '<line class="ui-model-axis" x1="-7" y1="0" x2="7" y2="0"></line>'
+        '<line class="ui-model-axis" x1="0" y1="-7" x2="0" y2="7"></line>'
+        '<g id="model-stage-objects"></g>'
+        '<circle class="ui-model-marker-point" id="model-marker-point" r=".45" visibility="hidden" aria-hidden="true"></circle>'
+        '</svg>'
+        '</div>'
+        f'<h3 id="model-operations-title">{esc["ws_actions_title"]}</h3>'
+        '<div class="ui-model-ws-actions" id="model-actions" role="group" aria-labelledby="model-operations-title">'
         f'<button type="button" class="ui-button" id="model-add-obj">{esc["ws_add"]}</button>'
         f'<button type="button" class="ui-button" id="model-stow">{esc["ws_stow"]}</button>'
         f'<button type="button" class="ui-button" id="model-recall" disabled>{esc["ws_recall"]}</button>'
@@ -1157,7 +1173,8 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         f'<button type="button" class="ui-button" id="model-restore" data-chrome-history="restore" disabled>{esc["ws_restore"]}</button>'
         f'<button type="button" class="ui-button" id="model-reset-pose">{esc["ws_reset"]}</button>{carriers}'
         '</div>' + bell +
-        f'<div class="ui-model-ws-actions" role="group" aria-label="{esc["ws_arrange"]}">'
+        f'<h3 id="model-scene-title">{esc["ws_arrange"]}</h3>'
+        f'<div class="ui-model-ws-actions" role="group" aria-labelledby="model-scene-title">'
         f'<button type="button" class="ui-button" id="model-furnish">{esc["ws_furnish"]}</button>'
         f'<button type="button" class="ui-button" id="model-kitchen-set">{esc["ws_cook"]}</button>'
         f'<button type="button" class="ui-button" id="model-gym-set">{esc["ws_gym"]}</button>'
@@ -1179,18 +1196,6 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         f'<button type="button" class="ui-button" id="model-punch">{esc["gym_punch"]}</button>'
         f'<button type="button" class="ui-button" id="model-round" aria-pressed="false">{esc["gym_round"]}</button>'
         '<output id="model-blows" aria-live="polite"></output></div>'
-        '<div class="ui-model-stage-wrap">'
-        f'<svg id="model-stage" viewBox="-10 -10 20 20" role="group" aria-label="{esc["ws_stage_label"]}">'
-        '<rect class="ui-model-stow-rim" x="-9.6" y="-9.6" width="19.2" height="19.2" rx="1.2"></rect>'
-        f'<text class="ui-model-rim-label" x="0" y="-8.2">{esc["ws_rim_label"]}</text>'
-        '<rect class="ui-model-floor" x="-7" y="-7" width="14" height="14" rx=".4"></rect>'
-        f'{grid_lines}'
-        '<line class="ui-model-axis" x1="-7" y1="0" x2="7" y2="0"></line>'
-        '<line class="ui-model-axis" x1="0" y1="-7" x2="0" y2="7"></line>'
-        '<g id="model-stage-objects"></g>'
-        '<circle class="ui-model-marker-point" id="model-marker-point" r=".45" visibility="hidden" aria-hidden="true"></circle>'
-        '</svg>'
-        '</div>'
         f'<details id="model-marker" data-chrome-private><summary>{esc["marker_summary"]}</summary>'
         f'<small class="ui-model-marker-note">{esc["marker_note"]}</small>'
         '<div class="ui-model-marker-controls">'
@@ -1200,6 +1205,7 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         f'<output id="model-marker-status" aria-live="polite">{esc["marker_idle"]}</output>'
         '</div></details>'
         f'<div id="model-stowed" class="ui-model-stowed" role="region" aria-label="{esc["ws_stowed_label"]}" hidden></div>'
+        f'<h3 id="model-precision-title">{esc["ws_precision_title"]}</h3>'
         '<div class="ui-model-dials">'
         f'<label class="ui-model-dial-item" for="model-yaw">{yaw_dial}'
         f'<span>{esc["dial_yaw"]}</span><output id="model-yaw-out" class="ui-model-dial-val">0°</output></label>'
@@ -1213,5 +1219,5 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         f'<button type="submit" class="ui-button" id="model-cmd-run">{esc["cmd_run"]}</button>'
         '</form>'
         f'<details id="model-rotary-panel"><summary>{esc["rotary_summary"]}</summary>{rotary}</details>'
-        '</div>'
+        '</section>'
     )

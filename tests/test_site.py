@@ -1708,7 +1708,7 @@ def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
     vocabulary = {"regions": ("preview", "source"), "movable": (), "variables": ("--ui-model-gap","--ui-model-source")}
     design = psw_theme.validate_design_presets(spec, **vocabulary)
     assert [(p["id"], p["regions"], p["labels"], p["vars"]) for p in design["presets"]] == [
-        ("standard", ["preview", "source"], "iconic", {"--ui-model-gap": "16px","--ui-model-source":"1fr"}),
+        ("standard", ["preview", "source"], "iconic", {"--ui-model-gap": "16px","--ui-model-source":"0.75fr"}),
         ("editing", ["preview", "source"], "words", {"--ui-model-gap": "24px","--ui-model-source":"1.5fr"}),
         ("inspection", ["preview", "source"], "words", {"--ui-model-gap": "16px","--ui-model-source":"0.65fr"}),
     ]
@@ -1722,6 +1722,12 @@ def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
             with pytest.raises(ValueError):
                 psw_theme.validate_design_presets(broken, **vocabulary)
     page = model.model_panel(ui)["tools/#model-studio"]
+    assert rich.app_layout(SITE_READ(model.SOURCE), "model-studio", "page", "workspace")["page"] == [
+        "library", "workspace", "board", "interaction"]
+    ordered = ["model-view", "model-stage", "model-actions", "model-source", "model-board", "model-interaction-title",
+               "model-voice", "model-air", "model-room"]
+    assert all(page.count(f'id="{name}"') == 1 for name in ordered)
+    assert [page.index(f'id="{name}"') for name in ordered] == sorted(page.index(f'id="{name}"') for name in ordered)
     assert page.count('data-ui-design-region="preview" data-ui-design-live') == 1
     assert page.count('data-ui-design-region="source" data-ui-design-live') == 1
     assert page.index('data-ui-design-region="preview"') < page.index('data-ui-design-region="source"')
