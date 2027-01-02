@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
@@ -327,20 +328,29 @@ def test_generated_files_match_the_receipt_and_are_not_committed(tmp_path, monke
     # Observe the actual locked build, including both HTML entrances. The
     # footer's canonical page_doors parser must see the same front document
     # once, not a second render or a process-global navigation cache.
-    front = assets._front_module()
-    render, extract = front.document, assets.front_doors
+    load, extract = assets.load_module, assets.front_doors
     rendered, scanned = [], []
 
-    def observe_render(*args, **kwargs):
-        document = render(*args, **kwargs)
-        rendered.append(document)
-        return document
+    def observe_load(name, path):
+        module = load(name, path)
+        if name == 'front_page' and path == 'scripts/front_page.py':
+            render = module.document
+
+            def observe_render(*args, **kwargs):
+                document = render(*args, **kwargs)
+                rendered.append(document)
+                return document
+
+            module.document = observe_render
+        return module
 
     def observe_doors(document=None, **kwargs):
         scanned.append(document)
         return extract(document, **kwargs)
 
-    monkeypatch.setattr(front, 'document', observe_render)
+    # A fresh build deliberately clears the previous front-module cache.
+    # Observe the actual newly loaded module instead of a stale cached instance.
+    monkeypatch.setattr(assets, 'load_module', observe_load)
     monkeypatch.setattr(assets, 'front_doors', observe_doors)
     assets.build(tmp_path)
     assert len(rendered) == 1
@@ -370,6 +380,8 @@ def test_stage_reuses_verified_output_without_a_second_generation(tmp_path, monk
         assert verified is payload
         calls.append(('assemble', target, source))
 
+    # This fixture models the staging calls, not a real authored source snapshot.
+    monkeypatch.setattr(assets, '_site_build_input', lambda root: nullcontext())
     monkeypatch.setattr(assets, 'generate', generate)
     monkeypatch.setattr(assets, 'copy_source', lambda target, source: calls.append(('copy', target, source)))
     monkeypatch.setattr(assets, 'stage_tools', lambda target, source: calls.append(('stage-tools', target, source)))
@@ -387,6 +399,8 @@ def test_stage_does_not_copy_or_build_when_verification_fails(tmp_path, monkeypa
     def reject(_source):
         raise ValueError('asset hash mismatch')
 
+    # This fixture models the staging calls, not a real authored source snapshot.
+    monkeypatch.setattr(assets, '_site_build_input', lambda root: nullcontext())
     monkeypatch.setattr(assets, 'generate', reject)
     for name in ('copy_source', 'stage_tools', '_write_site'):
         monkeypatch.setattr(assets, name, lambda *args: pytest.fail('writes started before verification'))
@@ -413,6 +427,8 @@ def test_stage_work_receipt_is_aggregate_once_per_actual_stage_and_not_published
         assert rich.site_pages([]) == rich.site_pages([])
         return {'tools/#demo': b'<p>generated</p>'}
 
+    # This fixture models the staging calls, not a real authored source snapshot.
+    monkeypatch.setattr(assets, '_site_build_input', lambda root: nullcontext())
     monkeypatch.setattr(assets, 'generate', generate)
     monkeypatch.setattr(assets, 'copy_source', lambda *args: None)
     monkeypatch.setattr(assets, 'stage_tools', lambda *args: None)
@@ -861,7 +877,7 @@ bins = [json.loads(invoke_json('ssislib.structure_tools', 'geometry', json.dumps
 print(json.dumps({'report': report, 'figures': figures, 'bins': bins, 'composition': composition, 'connections': connections}))
 """
     run = lambda text, fmt, *bins: subprocess.run(
-        [sys.executable, '-S', '-c', code, str(tmp_path), text, fmt, json.dumps(assets.MOLECULE_LABELS), *map(str, bins)],
+        [sys.executable, '-S', '-c', code, str(tmp_path), text, fmt, json.dumps(assets.molecule_data()["labels"]), *map(str, bins)],
         capture_output=True, text=True, timeout=120)
     done = run(pdb, 'pdb')
     assert done.returncode == 0, done.stderr
@@ -965,7 +981,7 @@ for kwargs in ({'bin_index':30},{'bin_index':30,'labels':['salt-bridge-candidate
     assert report['contact_count'] == report['listed_contacts'] == len(report['contacts']) == 3
     assert report['source_sha256'] == doc['connections']['source_sha256'] == hashlib.sha256(rna.encode()).hexdigest()
     assert doc['connections']['records'] == []
-    for key, label, color in assets.MOLECULE_LABELS:
+    for key, label, color in assets.molecule_data()["labels"]:
         if key in ("phosphate-contact-candidate", "ionic-contact-candidate", "metal-coordination-candidate", "rna-wc-edge-candidate", "rna-wobble-edge-candidate"):
             assert report['contact_types'][key] == 1
             assert label in doc['figures'][1] and color in doc['figures'][1]
@@ -1366,6 +1382,10 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
             publish(tmp_path)
         (tmp_path / f'tools/vendor/{folder}.LICENSE.txt').write_text('', encoding='utf-8')
     assert PLAYER == 'tools/listen/audition.mjs' and publish(tmp_path) is True
+    # The Pages module pipeline deliberately runs publication with -S (no installed modules).
+    standalone = subprocess.run([sys.executable, '-S', str(ROOT / 'scripts/publish_composition.py'), str(tmp_path)],
+                                cwd=ROOT, capture_output=True, text=True)
+    assert standalone.returncode == 0, standalone.stderr
 
 
 def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path):

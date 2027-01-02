@@ -265,6 +265,14 @@ python -m http.server 8080 --directory .generated-site
 # → http://localhost:8080
 ```
 
+📜 `--stage` は原稿全体の構造化アーカイブ `docs/site.toon`（`portfolio-site-archive/1`）も生成します。既存 `docs/site.md` と目録のある解説・ワールド等の関連 Markdown、および2つの原本TOONを1つに収録し、ネイティブの値と記法例を区別して保持します。Git上の正規原稿や従来リンクを複製せず、生成物だけを公開します。提供元のコード・機械用登録簿・画像・生成済みガイドはこの原稿アーカイブとは別です。
+
+```bash
+uv run --locked python scripts/project_pages.py --stage .generated-site-from-toon --site-toon .generated-site/docs/site.toon
+```
+
+`--site-toon` の入力は、検証済みの原稿範囲だけを既存の生成器に渡します。元の Markdown やTOONを書き換えません。📝 文書生成工房の保存からも同じアーカイブを明示的に取得できます。取り込む時は主原稿を取り出すかを確認し、サイトの公開・他の原稿の上書きを自動実行しません。
+
 📶 原稿の段階（グラデーション）で見るには `--gradation` を足します。🧰 の各ページの原稿を、最小（題と道具だけ）から全部入り（原稿のあとに 📗 書き方の手引きの記法をすべて）までの段階に切って組みます。原稿そのものは書き換えません（写しから組みます）。
 
 | 📶 段階 | 🧰 各ページの原稿 |

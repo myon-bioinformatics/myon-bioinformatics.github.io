@@ -59,7 +59,8 @@ TEXT_FORMATS = {suffix: kind for _, formats in INPUT_FORMATS.values()
                 for suffix, kind in formats.items() if kind not in ("docx", "base64")}
 SAVES = {"markdown": "📝 Markdown", "docx": "📄 Word", "paged-html": "🌐 HTML（---で改ページ）", "txt": "📃 TXT（原稿）",
          "csv": "🧮 CSV（最初の表）", "json": "🧾 JSON（最初のJSONコード）", "base64": "🧬 Base64（原稿）",
-         "pptx": "📽 PowerPoint", "xlsx": "📊 Excel", "pdf-print": "📄 PDF（印刷）"}
+         "pptx": "📽 PowerPoint", "xlsx": "📊 Excel", "pdf-print": "📄 PDF（印刷）",
+         "toon": "📜 現在の原稿TOON", "site-toon": "📜 公開版サイト全原稿TOON（編集中の内容を含まない）"}
 # 🔍 What lies between the manuscript and the page, shown in the page's place (``layer``); "" is the page itself.
 LAYERS = {"": "📄 仕上がり", "paged": "📑 改ページプレビュー", "blocks": "🧱 ブロック", "html": "🌐 HTML",
           "outline": "🔗 見出し・リンク", "base64": "🧬 Base64・SHA-256"}
@@ -422,7 +423,7 @@ const action = () => {
     say(text);
   };
 };
-let room, booting, asked = 0, manuscriptVersion = 0, later;
+let room, booting, asked = 0, manuscriptVersion = 0, later, fullSiteDraft = false;
 const initialPreset = cfg.source, initialFragment = article.innerHTML;   // 📚 the page's pull-down at its top opens the documents
 let presetValue = initialPreset, presetText = box.value;
 cfg.presets = {[initialPreset]: box.defaultValue, ...cfg.presets};   // 📗 the opened manuscript ships once, in the box
@@ -437,7 +438,9 @@ picker.addEventListener('change', () =>
 const python = async (progress, name, ...args) => {                       // 🐍 this tool's own module, in MAKIMONO's Pyodide room
   room ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.sources, module: 'makimono_pyodide'});   // 📦 the shared bundles, then this tool's own
   if (!room.ready) { progress('⏳ 🐍'); await (booting ??= room.boot().finally(() => { booting = null; })); }
-  return JSON.parse(await room.call('invoke_json', ['rich_markdown', name, JSON.stringify({args})]));
+  // Opening the explicitly chosen full site is bounded separately from ordinary editor calls.
+  const options = name === 'opened_site_archive' ? {timeoutMs: 180000} : undefined;
+  return JSON.parse(await room.call('invoke_json', ['rich_markdown', name, JSON.stringify({args})], undefined, options));
 };
 // ✍️ What is typed is shown in a frame that runs nothing (sandbox, no scripts): typed or opened HTML can only be looked at.
 // The frame wears the screen's own sheets and theme, and is as tall as what it shows.
@@ -623,6 +626,7 @@ layerSelect.addEventListener('change', async () => {
 const show = async (report, prebuilt) => {
   const turn = ++asked;
   pendingDocumentPages();
+  if (fullSiteDraft) { frame.hidden = true; article.hidden = true; return false; }
   try {
     let content = paged ? undefined : prebuilt;
     if (content === undefined) {
@@ -634,6 +638,7 @@ const show = async (report, prebuilt) => {
     const page = await framed();
     if (turn !== asked) return;
     fill(page, content);
+    article.hidden = true; frame.hidden = false;
     commitDocumentPages(page);
     await showLayer(report);
     refreshAppearance();
@@ -648,6 +653,7 @@ box.addEventListener('input', () => {
   ++manuscriptVersion;
   selectManuscript('');
   clearTimeout(later);
+  if (fullSiteDraft) { frame.hidden = true; article.hidden = true; return; }
   // A queued preview may finish after a file or clipboard action. Only the current owner may report status.
   const version = statusVersion;
   const report = text => { if (!activeAction && version === statusVersion) say(text); };
@@ -685,6 +691,7 @@ document.addEventListener('ui-chrome-action', async event => {
   ++manuscriptVersion;
   selectManuscript(path);
   presetText = next;
+  fullSiteDraft = false;
   const report = action(), progress = text => report(text, false);
   try {
     clearTimeout(later);
@@ -726,13 +733,28 @@ input.addEventListener('change', async event => {          // 📂 all declared 
     // Allow the editor's own Base64 output including CRLF. Python bounds the decoded bytes.
     const bytes = cfg.manuscript_mib * 2 ** 20, encoded = 4 * Math.ceil(bytes / 3);
     if (file.size > (coded ? encoded + 2 * Math.ceil(encoded / 76) : bytes)) throw new Error(cfg.manuscript_mib + ' MiB');
+    const text = word ? null : new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer());
+    const full = /\.toon$/i.test(file.name) && text?.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/, 1)[0] === 'schema: portfolio-site-archive/1';
+    if (full) {
+      if (!cfg.site_archive_paths) throw new Error('派生表示ではサイト全原稿を取り込めません');
+      const count = cfg.site_archive_paths.length;
+      if (!window.confirm('サイト全原稿TOONです。主原稿だけを編集します。他の' + count + 'ファイルは元のTOONに残ります。続けますか？')) {
+        report('現在の編集内容を保持しました。'); return;
+      }
+      const opened = await python(progress, 'opened_site_archive', file.name, text, cfg.site_archive_paths);
+      if (!applyImported(version, original, opened.text, report)) return;
+      fullSiteDraft = true; ++asked; pendingDocumentPages(); frame.hidden = true; article.hidden = true;
+      report('主原稿を読み込みました。他の' + opened.companions + 'ファイルは元のTOONに保持されています。全原稿の自動プレビューは行いません。');
+      return;
+    }
     const markdown = word
       ? await python(progress, 'opened', await new Promise((done, lost) => { const reader = new FileReader();
           reader.onload = () => done(reader.result.split(',')[1]); reader.onerror = () => lost(reader.error); reader.readAsDataURL(file); }))
-      : await python(progress, coded ? 'opened_base64' : 'opened_text', file.name, new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer()));
+      : await python(progress, coded ? 'opened_base64' : 'opened_text', file.name, text);
     if (!applyImported(version, original, markdown, report)) return;
+    fullSiteDraft = /\.toon$/i.test(file.name) && text?.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/, 1)[0] === 'schema: portfolio-site-toon/1' && new TextEncoder().encode(markdown).length > 512 * 1024;
     await show(progress);
-    report('📂 ' + file.name);
+    report(fullSiteDraft ? '主原稿を読み込みました。全原稿の自動プレビューは行いません。' : '📂 ' + file.name);
   } catch (error) { report(failure(error)); }
 });
 at('html-convert').addEventListener('click', async () => {
@@ -741,6 +763,7 @@ at('html-convert').addEventListener('click', async () => {
   try {
     const markdown = await python(progress, 'opened_text', 'document.html', source);
     if (!applyImported(version, original, markdown, report)) return;
+    fullSiteDraft = false;
     await show(progress);
     report('HTML → Markdown');
   } catch (error) { report(failure(error)); }
@@ -785,6 +808,21 @@ document.addEventListener('ui-chrome-action', async event => {  // 💾 the head
   try {
     const original = box.value, progress = text => report(text, false);
     let made, bytes;
+    if (key === 'site-toon') {
+      const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
+      try {
+        const response = await fetch(new URL('../docs/site.toon', location.href), {cache: 'no-store', signal: stop.signal});
+        if (!response.ok) throw new Error('公開版サイト全原稿TOONを取得できません');
+        const limit = cfg.manuscript_mib * 2 ** 20, length = Number(response.headers.get('content-length'));
+        if (length > limit) throw new Error(cfg.manuscript_mib + ' MiB');
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (bytes.length > limit) throw new Error(cfg.manuscript_mib + ' MiB');
+        const sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(n => n.toString(16).padStart(2, '0')).join('');
+        if (sha !== cfg.site_toon_sha256) throw new Error('公開版サイト全原稿TOONの照合に失敗しました');
+        downloadText('site.toon', bytes, 'text/plain;charset=utf-8');
+        report('公開版サイト全原稿TOON（現在の編集内容は含みません）'); return;
+      } finally { clearTimeout(timer); }
+    }
     if (key === 'paged-html' || key === 'pdf-print') {
       const pages = await enhance(await python(progress, 'preview', original, cfg.languages, true));
       bytes = pagedDocument(pages, cfg.paged_css);
@@ -960,14 +998,14 @@ def room_files(bundles):
     return {path: json.dumps(files, ensure_ascii=False) for path, files in bundles.items()}
 
 
-def _manifest():
+def _manifest(root=ROOT):
     """🗂️ The preset manifest (``PRESET_MANIFEST``), read at build time: presets, simulations, documentFields, requiredFields and pdfForms."""
-    return _toon().parse_toon((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"))
+    return _toon().parse_toon(manuscript_source(PRESET_MANIFEST, root))
 
 
-def preset_entries():
+def preset_entries(root=ROOT, *, manifest=None, require_files=True):
     """Read the ordered document catalogue at build time, not in the editor worker."""
-    data = _manifest()
+    data = _manifest(root) if manifest is None else manifest
     extra = set(data) - {"presets", "simulations", "documentFields", "requiredFields", "pdfForms"} if isinstance(data, dict) else {"?"}
     if (not isinstance(data, dict) or "presets" not in data or extra
             or not isinstance(data["presets"], list)):
@@ -980,7 +1018,7 @@ def preset_entries():
                 or not isinstance(label := row["label"], str) or not label.strip()
                 or path in entries):
             raise ValueError(f"invalid or duplicate Markdown preset: {row!r}")
-        if not (ROOT / path.partition("#")[0]).is_file():
+        if require_files and not (Path(root) / path.partition("#")[0]).is_file():
             raise ValueError(f"missing Markdown preset: {path}")
         entries[path] = label
     if SOURCE not in entries:
@@ -993,9 +1031,9 @@ def editable_preset_entries():
     return tuple((path, label) for path, label in preset_entries() if path != DOCUMENT_LIBRARY)
 
 
-def simulation_entries():
+def simulation_entries(root=ROOT, *, manifest=None, require_files=True):
     """Science and exam notes opened from the simulation workshop, not from the document library."""
-    data = _manifest()
+    data = _manifest(root) if manifest is None else manifest
     rows = data.get("simulations") if isinstance(data, dict) else None
     if not isinstance(rows, list) or not rows:
         raise ValueError("expected a TOON simulations table")
@@ -1007,7 +1045,7 @@ def simulation_entries():
                 or not isinstance(label := row["label"], str) or not label.strip()
                 or path in entries):
             raise ValueError(f"invalid or duplicate simulation note: {row!r}")
-        if not (ROOT / path).is_file():
+        if require_files and not (Path(root) / path).is_file():
             raise ValueError(f"missing simulation note: {path}")
         entries[path] = label
     return tuple(entries.items())
@@ -1853,6 +1891,12 @@ def opened_text(name, text):
     limit = 2 if kind == "html" else MANUSCRIPT_MIB
     if len(text.encode("utf-8")) > limit * 2 ** 20:
         raise ValueError(f"{limit} MiB")
+    if kind == "toon":
+        schema = _site_toon_schema(text)
+        if schema == SITE_TOON_SCHEMA:
+            return import_site_toon(text)
+        if schema == SITE_ARCHIVE_SCHEMA:
+            raise ValueError("サイト全原稿TOONは明示的な確認が必要です")
     if kind == "markdown":
         return text
     if kind == "html":
@@ -1914,6 +1958,10 @@ def saved(kind, text, when):
     first = blocks[0] if blocks else {}
     named = first.get("kind") == "heading" and first["level"] == 1 and len(first["text"]) <= 200 and all(set(run) == {"text"} for run in first["runs"])
     title = first["text"].strip() if named else ""
+    if kind == "toon":
+        text = _site_toon_text_limit(_toon().dump_toon(site_toon_document(text)))
+        return {"name": f"{_file_name(title)}.toon", "type": "text/plain;charset=utf-8",
+                "base64": base64.b64encode(text.encode("utf-8")).decode("ascii")}
     if kind in ("markdown", "txt", "csv", "json", "base64"):
         suffix, mime = {
             "markdown": ("md", "text/markdown"),
@@ -3748,7 +3796,10 @@ def panel(ui):
     for body in (body for kind in ("blocks", "hypothesis", "ui-mock") for body in _toon_fences(catalogue(), kind)):
         render_fragment(f"```toon\n{body}```\n", build_time=build_time, drawn=drawn)
     fragment = fragments[SOURCE]
-    saves = SAVES
+    # The whole-site archive belongs to a real build, not isolated editor previews or derived grades.
+    active_archive = _SITE_ARCHIVE_ACTIVE.get()
+    archive_root = active_archive[0][0] if active_archive is not None else None
+    saves = SAVES if archive_root is not None else {key: label for key, label in SAVES.items() if key != "site-toon"}
     inputs = []
     for key, (name, formats) in INPUT_FORMATS.items():
         label = html.escape(f'{name}（{"/".join(formats)}）', quote=True)
@@ -3782,6 +3833,8 @@ def panel(ui):
     # 📗 the opened manuscript is the textarea's own text: the script puts it back among the presets, so it ships once.
     config = _psw_shared.script_json({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                              "sources": room_addresses(), "saves": list(saves),
+                             **({"site_toon_sha256": hashlib.sha256(site_toon_bytes(archive_root)).hexdigest(),
+                                 "site_archive_paths": site_archive_paths(archive_root)} if archive_root is not None else {}),
                              "languages": list(build_time), "manuscript_mib": MANUSCRIPT_MIB,
                              "paged_css": shared_css + PREVIEW_CSS + PAGED_CSS,
                              "presets": {path: text for path, text in (presets_map | edits).items()
@@ -3897,10 +3950,58 @@ def panel(ui):
 TOON_FENCE = re.compile(r"^```toon\n(.*?)^```[ \t]*$", re.M | re.S)
 
 
+@functools.cache
+def _markdown_scanner():
+    """The existing Markdown scanner, also in the stdlib-only Pages publication step."""
+    try:
+        import markdown as md
+    except ModuleNotFoundError as error:
+        if error.name != "markdown":
+            raise
+        from scripts.cli_support import cli_args
+        md = cli_args.load_vendored("portfolio_markdown_scanner", ROOT / "vendor/dragowing/vendor/markdown/markdown.py")
+    return md
+
+
+def _strict_scanned_closer(lines, block):
+    """Reject an ambiguous scanner-reported closing line, rather than silently activating its contents."""
+    if not block["closed"]:
+        return
+    mark = re.match(r"[ \t]*(`{3,}|~{3,})", lines[block["line"] - 1])
+    closing = lines[block["end_line"] - 1]
+    if not mark or not re.fullmatch(r"[ \t]*" + re.escape(mark[1][0]) + "{%d,}" % len(mark[1]) + r"[ \t]*\n?", closing):
+        raise ValueError("ambiguous code fence closing line")
+
+
+def heading_sections(text, level=2):
+    """Preserve original sections, splitting only actual headings outside outer code fences."""
+    md = _markdown_scanner()
+
+    lines = text.splitlines(keepends=True)
+    heading_lines = lines.copy()
+    for block in md.extract_code_blocks(text, line_numbers=True):
+        _strict_scanned_closer(lines, block)
+        a, z = block["line"] - 1, block["end_line"]
+        heading_lines[a:z] = [re.sub(r"[^\n]", " ", line) for line in heading_lines[a:z]]
+    starts = [0, *(heading["line"] - 1 for heading in md.extract_sections("".join(heading_lines), line_numbers=True)
+                    if heading["level"] == level), len(lines)]
+    return ["".join(lines[a:z]) for a, z in zip(starts, starts[1:])]
+
+
 def _outside_examples(text):
-    """A manuscript with its longer fences (4+ backticks: a notation shown, as 📗 the handbook does, not used) blanked.
-    Offsets stay, so a fence found here is cut from ``text`` itself."""
-    return re.sub(r"^(`{4,})[^\n]*\n.*?^\1[ \t]*$", lambda m: re.sub(r"[^\n]", " ", m[0]), text, flags=re.M | re.S)
+    """Mask every outer literal/code fence for raw triple-backtick TOON directives; offsets remain unchanged.
+
+    Other supported fences (including live ~~~toon figures) keep their original Markdown for the actual renderer.
+    This projection is only for the strict raw triple-TOON app/gather/table readers.
+    """
+    md = _markdown_scanner()
+
+    lines = text.splitlines(keepends=True)
+    for block in md.extract_code_blocks(text, line_numbers=True):
+        a, z = block["line"] - 1, block["end_line"]
+        if not (block["closed"] and lines[a] == "```toon\n" and re.fullmatch(r"```[ \t]*\n?", lines[z - 1])):
+            lines[a:z] = [re.sub(r"[^\n]", " ", line) for line in lines[a:z]]
+    return "".join(lines)
 
 
 def _sub_outside_examples(pattern, fill, text):
@@ -3912,9 +4013,13 @@ def _sub_outside_examples(pattern, fill, text):
     return "".join(out) + text[at:]
 
 
+def _toon_body_kind(body, kind):
+    return re.match(rf"{re.escape(kind)}(\[\d+\])?:", body)
+
+
 def _toon_fences(text, kind):
     """The bodies of a manuscript's ```toon fences headed ``<kind>:`` or ``<kind>[n]:``, in order, outside the fences it only shows."""
-    return [body for body in TOON_FENCE.findall(_outside_examples(text)) if re.match(rf"{re.escape(kind)}(\[\d+\])?:", body)]
+    return [body for body in TOON_FENCE.findall(_outside_examples(text)) if _toon_body_kind(body, kind)]
 
 
 def toon_values(text, kind):
@@ -3931,7 +4036,7 @@ def toon_fence(kind, value):
 def toon_block(text, refused):
     """📜 The one ```toon fence of a manuscript (or of one of its sections), read with Ironmate's parse_toon; with none or
     several, ``refused`` is raised with how many it found."""
-    blocks = TOON_FENCE.findall(text)
+    blocks = TOON_FENCE.findall(_outside_examples(text))
     if len(blocks) != 1:
         raise ValueError(f"{refused}, not {len(blocks)}")
     return _toon().parse_toon(blocks[0])
@@ -3949,7 +4054,7 @@ def locked_record(destination, schema=None):
 def _toon_tables(text):
     """📜 What a page's ``toon`` tables hold together (``tools``, ``words``, …), each read with Ironmate's parse_toon."""
     data = {}
-    for body in TOON_FENCE.findall(text):
+    for body in TOON_FENCE.findall(_outside_examples(text)):
         data |= _toon().parse_toon(body)
     return data
 
@@ -4135,6 +4240,426 @@ def site_join(pages):
     return "\n\n---\n\n".join(page.strip("\n") for page in pages) + "\n"
 
 
+SITE_TOON_SCHEMA = "portfolio-site-toon/1"
+
+
+def _site_toon_text_limit(text):
+    if type(text) is not str or len(text.encode("utf-8")) > MANUSCRIPT_MIB * 2 ** 20:
+        raise ValueError("invalid manuscript size")
+    return text
+
+
+def _site_toon_same(a, b):
+    """Preserve key order and numeric types, not Python's loose bool/int equality."""
+    return json.dumps(a, ensure_ascii=False, allow_nan=False, separators=(",", ":")) == json.dumps(
+        b, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+
+
+def site_toon_document(text):
+    """Compose the existing page/fence readers into native typed TOON, retaining lexical text only where needed."""
+    md = _markdown_scanner()
+
+    _site_toon_text_limit(text)
+    cursor, pages = 0, []
+    for page in site_split(text):
+        core = page.rstrip("\n")
+        start = text.find(core, cursor)
+        if start < 0:
+            raise ValueError("site page not found")
+        separator, cursor = text[cursor:start], start + len(core)
+        lines, parts, offset = core.splitlines(keepends=True), [], 0
+        for fence in md.extract_code_blocks(core, line_numbers=True):
+            _strict_scanned_closer(lines, fence)
+            a, z = fence["line"] - 1, fence["end_line"]
+            if a > offset:
+                parts.append({"kind": "markdown", "text": "".join(lines[offset:a])})
+            raw = "".join(lines[a:z])
+            opener, closer = lines[a], lines[z - 1] if fence["closed"] else ""
+            body = "".join(lines[a + 1:z - 1]) if fence["closed"] else ""
+            native = _site_toon_native(opener, body, closer, fence)
+            if native is not None:
+                value, canonical = native
+                part = {"kind": "toon", "opening": opener, "closing": closer, "value": value}
+                if body != canonical:
+                    part["original_format"] = body
+            else:
+                part = {"kind": "literal-fence", "text": raw}
+            parts.append(part)
+            offset = z
+        if offset < len(lines):
+            parts.append({"kind": "markdown", "text": "".join(lines[offset:])})
+        pages.append({"separator": separator, "parts": parts})
+    return {"schema": SITE_TOON_SCHEMA, "pages": pages, "tail": text[cursor:]}
+
+
+def _site_toon_dispatch(text, value):
+    """Actual raw directive dispatch must not differ merely because the lexical spelling changed."""
+    masked = _outside_examples(text)
+    bodies = TOON_FENCE.findall(masked)
+    return (tuple(app_named(text)), tuple(key for key in value if any(_toon_body_kind(body, key) for body in bodies)),
+            bool(GATHER.search(masked)), bool(VIDEO_FENCE.search(masked)), len(bodies))
+
+
+def _site_toon_native(opening, body, closing, fence):
+    mark = re.fullmatch(r"(`{3,}|~{3,})toon\n", opening)
+    if not (fence["closed"] and mark and _site_archive_closer(mark[1], closing) and fence["info"] == "toon"):
+        return None
+    try:
+        value = _toon().parse_toon(body)
+        if type(value) is not dict:
+            return None
+        canonical = _toon().dump_toon(value)
+        if not _site_toon_same(_toon().parse_toon(canonical), value):
+            return None
+        if _site_toon_dispatch(opening + body + closing, value) != _site_toon_dispatch(opening + canonical + closing, value):
+            return None
+    except (ValueError, TypeError):
+        return None
+    return value, canonical
+
+
+def _site_archive_closer(mark, closing):
+    return type(closing) is str and re.fullmatch(re.escape(mark[0]) + "{%d,}" % len(mark) + r"[ \t]*\n?", closing)
+
+
+def _site_toon_one_fence(text):
+    md = _markdown_scanner()
+
+    blocks = md.extract_code_blocks(text, line_numbers=True)
+    if len(blocks) != 1 or blocks[0]["line"] != 1 or blocks[0]["end_line"] != len(text.splitlines()):
+        raise ValueError("invalid literal fence extent")
+    _strict_scanned_closer(text.splitlines(keepends=True), blocks[0])
+    return blocks[0]
+
+
+def _site_toon_part(part):
+    md = _markdown_scanner()
+
+    if type(part) is not dict or type(part.get("kind")) is not str:
+        raise ValueError("invalid chunk")
+    kind = part["kind"]
+    if kind in ("markdown", "literal-fence"):
+        if set(part) != {"kind", "text"}:
+            raise ValueError("ambiguous literal")
+        text = _site_toon_text_limit(part["text"])
+        if kind == "markdown" and md.extract_code_blocks(text, line_numbers=True):
+            raise ValueError("fence hidden in prose")
+        if kind == "literal-fence":
+            fence = _site_toon_one_fence(text)
+            lines = text.splitlines(keepends=True)
+            if fence["closed"] and _site_toon_native(lines[0], "".join(lines[1:-1]), lines[-1], fence) is not None:
+                raise ValueError("live native fence must use its native object")
+            return text, fence
+        return text, None
+    fields = {"kind", "opening", "closing", "value"}
+    if kind != "toon" or set(part) not in (fields, fields | {"original_format"}):
+        raise ValueError("unknown chunk")
+    opening, closing, value = part["opening"], part["closing"], part["value"]
+    mark = re.fullmatch(r"(`{3,}|~{3,})toon\n", opening) if type(opening) is str else None
+    if not mark or not _site_archive_closer(mark[1], closing) or type(value) is not dict:
+        raise ValueError("invalid native fence")
+    canonical = _toon().dump_toon(value)
+    if not _site_toon_same(_toon().parse_toon(canonical), value):
+        raise ValueError("native value failed strict identity")
+    if "original_format" in part:
+        original = _site_toon_text_limit(part["original_format"])
+        parsed = _toon().parse_toon(original)
+        prior = _site_toon_one_fence(opening + original + closing)
+        if (not prior["closed"] or prior["language"] != "toon" or type(parsed) is not dict
+                or _site_toon_native(opening, original, closing, prior) is None):
+            raise ValueError("invalid lexical metadata or changed raw directive dispatch")
+        # A stale but valid format never wins over a deliberate native edit.
+        if _site_toon_same(parsed, value):
+            canonical = original
+    result = opening + canonical + closing
+    fence = _site_toon_one_fence(result)
+    if not fence["closed"] or fence["language"] != "toon" or not _site_toon_same(_toon().parse_toon(fence["code"]), value):
+        raise ValueError("native render ambiguity")
+    return result, fence
+
+
+def site_toon_text(document):
+    """Return a manuscript only after strict field, fence and existing page-boundary validation."""
+    md = _markdown_scanner()
+
+    if (type(document) is not dict or set(document) != {"schema", "pages", "tail"}
+            or document["schema"] != SITE_TOON_SCHEMA or type(document["pages"]) is not list
+            or not 1 <= len(document["pages"]) <= 10000):
+        raise ValueError("invalid document schema")
+    if type(document["tail"]) is not str or not re.fullmatch(r"\n*", document["tail"]):
+        raise ValueError("invalid tail")
+    result, cores, total = [], [], 0
+    for i, page in enumerate(document["pages"]):
+        if (type(page) is not dict or set(page) != {"separator", "parts"} or type(page["separator"]) is not str
+                or type(page["parts"]) is not list):
+            raise ValueError("invalid page")
+        if not re.fullmatch(r"\n*" if i == 0 else r"\n*---[ \t]*\n+", page["separator"]):
+            raise ValueError("invalid separator")
+        total += len(page["parts"])
+        if total > 100000:
+            raise ValueError("too many manuscript chunks")
+        parts = [_site_toon_part(part) for part in page["parts"]]
+        core = "".join(text for text, _ in parts)
+        starts, at = {}, 0
+        for number, line in enumerate(core.splitlines(keepends=True)):
+            starts[at] = number
+            at += len(line)
+        expected, at = [], 0
+        for text, fence in parts:
+            if fence is not None:
+                if at not in starts:
+                    raise ValueError("fence must start at an exact line boundary")
+                expected.append({**fence, "line": fence["line"] + starts[at], "end_line": fence["end_line"] + starts[at]})
+            at += len(text)
+        if md.extract_code_blocks(core, line_numbers=True) != expected:
+            raise ValueError("ambiguous chunk boundaries")
+        result.extend((page["separator"], core))
+        cores.append(core)
+    rebuilt = _site_toon_text_limit("".join(result) + document["tail"])
+    if [page.rstrip("\n") for page in site_split(rebuilt)] != cores:
+        raise ValueError("ambiguous page boundaries")
+    return rebuilt
+
+
+def _site_toon_schema(text):
+    first = _site_toon_text_limit(text).removeprefix("\ufeff").partition("\n")[0].rstrip("\r")
+    return first.removeprefix("schema: ") if first.startswith("schema: ") else ""
+
+
+def import_site_toon(text):
+    if _site_toon_schema(text) != SITE_TOON_SCHEMA:
+        raise ValueError("expected structured site TOON")
+    return site_toon_text(_toon().parse_toon(text.removeprefix("\ufeff")))
+
+
+SITE_ARCHIVE_SCHEMA = "portfolio-site-archive/1"
+_SITE_ARCHIVE_EXTRA = (
+    "docs/intro.ja.md", "docs/procedures.md", "docs/icons.md",
+    "docs/world-demo.md", "docs/world-school.md", "docs/world-overworld.md",
+    "docs/world-cities.md", "docs/world-nagoya.md", "docs/world-lessons.md", "docs/world-text.md",
+)
+_SITE_ARCHIVE_NATIVE = ("docs/better-than-word-presets.toon", "scripts/london-dragon.toon")
+_SITE_ARCHIVE_ACTIVE = ContextVar("site_archive_active", default=None)
+_SITE_ARCHIVE_GRADE = ContextVar("site_archive_grade", default=None)
+
+
+def _site_archive_catalog_scope(root, manifest, *, require_files):
+    catalog = {path.partition("#")[0] for path, _ in
+               (*preset_entries(root, manifest=manifest, require_files=require_files),
+                *simulation_entries(root, manifest=manifest, require_files=require_files))}
+    markdown = (catalog - {SITE}) | set(_SITE_ARCHIVE_EXTRA)
+    forbidden = {"docs/world-guide.md", "docs/osaka-guide.md"}
+    if markdown & forbidden:
+        raise ValueError("generated guide is not an authored archive source")
+    return tuple(sorted([*( (path, "markdown") for path in markdown),
+                         *((path, "toon") for path in _SITE_ARCHIVE_NATIVE)]))
+
+
+def site_archive_paths(root=ROOT):
+    """Trusted authored manuscript scope, not generated guides, evidence, code or machine registries."""
+    root = Path(root).resolve()
+    manifest = _toon().parse_toon(_archive_file(root, PRESET_MANIFEST).read_text(encoding="utf-8"))
+    scope = _archive_scope(_site_archive_catalog_scope(root, manifest, require_files=True))
+    for path in (SITE, *(path for path, _ in scope)):
+        _archive_file(root, path)
+    return scope
+
+
+def _archive_scope(expected):
+    if type(expected) not in (tuple, list) or not expected or len(expected) > 1000:
+        raise ValueError("invalid archive scope")
+    result = []
+    for row in expected:
+        if type(row) not in (list, tuple) or len(row) != 2 or any(type(x) is not str for x in row):
+            raise ValueError("invalid archive path")
+        path, kind = row
+        if kind == "markdown":
+            if ((path != "docs/intro.ja.md" and not re.fullmatch(r"docs/[a-z0-9]+(?:-[a-z0-9]+)*\.md", path))
+                    or path in {SITE, "docs/osaka-guide.md", "docs/world-guide.md"}):
+                raise ValueError("non-manuscript archive path")
+        elif kind != "toon" or path not in _SITE_ARCHIVE_NATIVE:
+            raise ValueError("unknown native archive source")
+        result.append((path, kind))
+    if result != sorted(result) or len({path for path, _ in result}) != len(result):
+        raise ValueError("duplicate or unordered archive scope")
+    return tuple(result)
+
+
+def _archive_file(root, path):
+    target = root / path
+    if not target.is_file() or target.resolve() != target:
+        raise ValueError("archive source must be a regular reviewed file")
+    return target
+
+
+def _native_archive_part(path, source):
+    value = _toon().parse_toon(source)
+    canonical = _toon().dump_toon(value)
+    if not _site_toon_same(_toon().parse_toon(canonical), value):
+        raise ValueError("native file changes representation")
+    part = {"path": path, "format": "toon", "value": value}
+    if canonical != source:
+        part["original_format"] = source
+    return part
+
+
+def _native_archive_text(part):
+    if set(part) not in ({"path", "format", "value"}, {"path", "format", "value", "original_format"}):
+        raise ValueError("invalid native companion")
+    value = part["value"]
+    canonical = _toon().dump_toon(value)
+    if not _site_toon_same(_toon().parse_toon(canonical), value):
+        raise ValueError("native file changes representation")
+    if "original_format" in part:
+        raw = _site_toon_text_limit(part["original_format"])
+        if _site_toon_same(_toon().parse_toon(raw), value):
+            return raw
+    return canonical
+
+
+def import_site_archive(text, expected):
+    """Read only the exact trusted manuscript scope; no path from the archive can expand it."""
+    if _site_toon_schema(text) != SITE_ARCHIVE_SCHEMA:
+        raise ValueError("expected full site TOON archive")
+    scope = _archive_scope(expected)
+    doc = _toon().parse_toon(text.removeprefix("\ufeff"))
+    if (type(doc) is not dict or set(doc) != {"schema", "main", "companions"} or doc["schema"] != SITE_ARCHIVE_SCHEMA
+            or type(doc["companions"]) is not list or len(doc["companions"]) != len(scope)):
+        raise ValueError("invalid site archive")
+    sources = {SITE: site_toon_text(doc["main"])}
+    for part, (path, kind) in zip(doc["companions"], scope, strict=True):
+        if type(part) is not dict or part.get("path") != path or part.get("format") != kind:
+            raise ValueError("unexpected, missing or duplicate archive path")
+        if kind == "markdown":
+            if set(part) != {"path", "format", "document"}:
+                raise ValueError("ambiguous Markdown companion")
+            sources[path] = site_toon_text(part["document"])
+        else:
+            sources[path] = _native_archive_text(part)
+    if PRESET_MANIFEST in sources and _site_archive_catalog_scope(ROOT, _toon().parse_toon(sources[PRESET_MANIFEST]), require_files=False) != scope:
+        raise ValueError("archive catalogue changes the trusted source scope")
+    if sum(len(source.encode("utf-8")) for source in sources.values()) > MANUSCRIPT_MIB * 2 ** 20:
+        raise ValueError("restored archive too large")
+    return sources
+
+
+def opened_site_archive(name, text, expected):
+    """The document editor explicitly extracts only the main draft; full companion edits remain in the archive."""
+    if Path(name).suffix.lower() != ".toon":
+        raise ValueError("expected .toon archive")
+    sources = import_site_archive(text, expected)
+    return {"text": sources[SITE], "companions": len(sources) - 1}
+
+
+def _archive_snapshot(root):
+    root = Path(root).resolve()
+    scope = _archive_scope(site_archive_paths(root))
+    signature = tuple((path, _archive_file(root, path).stat().st_mtime_ns, _archive_file(root, path).stat().st_size)
+                      for path in (SITE, *(path for path, _ in scope)))
+    return root, scope, signature
+
+
+def _site_archive_build_pair(root, scope, signature):
+    sources = {path: _archive_file(root, path).read_bytes().decode("utf-8")
+               for path, _, _ in signature}
+    if _archive_snapshot(root) != (root, scope, signature):
+        raise ValueError("archive sources changed during compilation")
+    parts = []
+    for path, kind in scope:
+        source = sources[path]
+        if kind == "markdown":
+            parts.append({"path": path, "format": kind, "document": site_toon_document(source)})
+        else:
+            parts.append(_native_archive_part(path, source))
+    doc = {"schema": SITE_ARCHIVE_SCHEMA, "main": site_toon_document(sources[SITE]), "companions": parts}
+    encoded = _site_toon_text_limit(_toon().dump_toon(doc))
+    restored = import_site_archive(encoded, scope)
+    if restored != sources:
+        raise ValueError("site archive is not lossless")
+    return encoded.encode("utf-8"), restored
+
+
+@contextmanager
+def site_archive_grade_projection(authored):
+    """The existing grade-test expansion is a derived view, never an authored public archive."""
+    if _SITE_ARCHIVE_ACTIVE.get() is not None:
+        raise ValueError("cannot derive a grade during a native archive build")
+    token = _SITE_ARCHIVE_GRADE.set(_site_toon_text_limit(authored))
+    try:
+        yield
+    finally:
+        _SITE_ARCHIVE_GRADE.reset(token)
+
+
+def site_archive_is_grade_projection():
+    return _SITE_ARCHIVE_GRADE.get() is not None
+
+
+def site_archive_guide_source(root=ROOT):
+    """Canonical guide input even while a temporary grade repeats it for display."""
+    authored = _SITE_ARCHIVE_GRADE.get()
+    return site_source(root) if authored is None else authored
+
+
+@contextmanager
+def site_archive_build_input(root=ROOT):
+    """Immutable source snapshot, shared by nested stages and released on every exit."""
+    if site_archive_is_grade_projection():
+        yield False
+        return
+    root = Path(root).resolve()
+    active = _SITE_ARCHIVE_ACTIVE.get()
+    if active is not None:
+        if active[0][0] != root:
+            raise ValueError("nested build source must match")
+        yield False
+        return
+    snapshot = _archive_snapshot(root)
+    pair = _site_archive_build_pair(*snapshot)
+    token = _SITE_ARCHIVE_ACTIVE.set((snapshot, pair))
+    try:
+        yield True
+    finally:
+        _SITE_ARCHIVE_ACTIVE.reset(token)
+
+
+def manuscript_source(path, root=ROOT):
+    root = Path(root).resolve()
+    active = _SITE_ARCHIVE_ACTIVE.get()
+    if active is not None and active[0][0] == root:
+        snapshot, pair = active
+        signature = next((row for row in snapshot[2] if row[0] == path), None)
+        if signature is not None:
+            stat = _archive_file(root, path).stat()
+            if signature[1:] != (stat.st_mtime_ns, stat.st_size):
+                raise ValueError("archive source changed during build")
+            return pair[1][path]
+    return (root / path).read_text(encoding="utf-8")
+
+
+def site_source(root=ROOT):
+    return manuscript_source(SITE, root)
+
+
+def site_toon_bytes(root=ROOT):
+    """The published archive is the same native input used through the build readers."""
+    if site_archive_is_grade_projection():
+        raise ValueError("a derived grade projection is not an authored archive")
+    root = Path(root).resolve()
+    active = _SITE_ARCHIVE_ACTIVE.get()
+    if active is not None and active[0][0] == root:
+        snapshot, pair = active
+    else:
+        snapshot = _archive_snapshot(root)
+        pair = _site_archive_build_pair(*snapshot)
+    if _archive_snapshot(root) != snapshot:
+        raise ValueError("archive source scope changed during build")
+    encoded, restored = pair
+    if any(_archive_file(root, path).read_bytes().decode("utf-8") != source for path, source in restored.items()):
+        raise ValueError("archive source changed during build")
+    return encoded
+
+
 @functools.lru_cache(maxsize=8)
 def _site_page(text, page):
     pages = site_split(text)
@@ -4157,7 +4682,7 @@ def read(source, root=ROOT):
     """📖 A manuscript's text: ``docs/site.md#<tool id or title>`` is that page of the site, ``docs/site.md`` its front page,
     any other path the file itself."""
     path, _, page = source.partition("#")
-    text = (Path(root) / path).read_text(encoding="utf-8")
+    text = manuscript_source(path, root)
     return _site_page(text, page) if path == SITE else text
 
 
@@ -4180,10 +4705,11 @@ def _manuscript_map():
               "道具（app:）の上と下に文章" if row["id"] in app_named(read(f"{SITE}#{row['id']}")) else "原稿だけのページ") for row in tools]
     titles = {f"# {row['title']}" for row in tools}
     rows += [("📄 ページ：" + page.partition("\n")[0][2:], f"{SITE}#{page.partition(chr(10))[0][2:]}", "TOON の原稿")
-             for page in site_split((ROOT / SITE).read_text(encoding="utf-8"))[1:] if page.partition("\n")[0] not in titles]
+             for page in site_split(site_source())[1:] if page.partition("\n")[0] not in titles]
     for path in sorted((ROOT / "docs").glob("world-*.md")):
-        title = re.match(r"# (.+)", path.read_text(encoding="utf-8"))
-        if title and TOON_FENCE.search(path.read_text(encoding="utf-8")):
+        text = manuscript_source(path.relative_to(ROOT).as_posix())
+        title = re.match(r"# (.+)", text)
+        if title and TOON_FENCE.search(_outside_examples(text)):
             rows.append(("🪐 ワールド：" + title[1], f"docs/{path.name}", "TOON の原稿"))
     rows += [(f"📚 ノート：{label}", path, "解説ノート") for path, label in preset_entries()]
     rows += [(f"🪄 ノート：{label}", path, "解説ノート") for path, label in simulation_entries()]

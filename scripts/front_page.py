@@ -358,15 +358,7 @@ def structured(kind: str, name: str, url: str, description: str) -> str:
 
 def _sections(text: str) -> list[str]:
     """The ``## `` sections of a Markdown manuscript, outside code fences, each with its heading line."""
-    parts, fence = [[]], None
-    for line in text.splitlines(keepends=True):
-        mark = re.match(r'(`{3,}|~{3,})', line)
-        if mark and (fence is None or line.startswith(fence)):
-            fence = None if fence else mark[1]
-        elif fence is None and line.startswith('## '):
-            parts.append([])
-        parts[-1].append(line)
-    return [''.join(part) for part in parts if ''.join(part).strip()]
+    return [part for part in _rich_markdown().heading_sections(text) if part.strip()]
 
 
 def manuscript(root: Path | None = None) -> dict:
