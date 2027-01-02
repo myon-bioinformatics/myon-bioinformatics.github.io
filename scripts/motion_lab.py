@@ -93,7 +93,8 @@ CSS = """
 [data-motion-gif] .ui-studio-row{gap:8px 16px}
 [data-motion-gif] .ui-studio-row label{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 #video-lab .ui-studio-row label:has(#video-hold-ms){white-space:nowrap}
-#video-lab .fold-tabs{margin-block:0}
+#video-lab [data-ui-artifact-tabs]{margin-block:0 8px}
+#video-lab [data-video-page]:is([hidden],[inert]){display:none!important}
 @media(min-width:800px){[data-video-preview]{position:sticky;top:8px;max-block-size:calc(100vh - 16px);overflow:auto}}
 """
 
@@ -107,6 +108,9 @@ EDITOR_HTML = """
     <button class="ui-button" type="button" id="video-export-mp4" data-chrome-io="{mp4_export}" hidden>{mp4_export}</button>
     <button class="ui-button" type="button" id="video-save-plan" data-chrome-io="{save_plan_io}" title="{save_plan_tip}">{save_plan}</button>
     <label class="ui-button" title="{open_plan_io}">{open_plan}<input type="file" id="video-open-plan" accept=".toon,application/json,.json" hidden data-chrome-io="{open_plan_io}"></label>
+    <label class="ui-button">{sfx_open}<input type="file" id="video-sfx-files" accept="audio/*" multiple hidden data-chrome-io="{sfx_io}"></label>
+    <label class="ui-button">{gif_open}<input type="file" id="video-gif-files" accept="image/*,.gif" multiple hidden data-chrome-io="{gif_io}"></label>
+    <button type="button" class="ui-button" id="video-annotation-gif" data-chrome-io="{annotation_gif}" hidden>{annotation_gif}</button>
   </div>
   <div class="ui-studio-row"><p class="ui-status" id="video-status" role="status">{ready}</p> <small class="ui-muted" id="video-export-note">{export_note}</small></div>
   <section id="video-archify" hidden>
@@ -132,61 +136,50 @@ EDITOR_HTML = """
   </div>
     </section>
     <section data-video-tracks data-ui-design-region="tracks" data-ui-design-live aria-label="{studio_track_choose}">
-  <div class="fold-tabs">
-  <details name="motion-tracks" open data-motion-script>
-    <summary{script_attrs}>{script}</summary>
+  {track_tabs}
+  <section data-video-page="script" data-motion-script aria-label="{script}">
     <p class="ui-muted">{script_note}</p>
     <textarea class="ui-input" id="motion-script" data-ui-draft="myon-portable-motion-script" rows="12" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="{script}" placeholder="# 見出し|1500&#10;&#10;---" data-room="{room}" data-scenes="{scenes}" data-look="{look}" data-examples="{examples}">{example}</textarea>
     <div class="ui-studio-row"><button class="ui-button" type="button" id="motion-draw"{draw_attrs}>{draw}</button></div>
-  </details>
-  <details name="motion-tracks" data-video-sound>
-    <summary>{sound}</summary>
+  </section>
+  <section data-video-page="sound" data-video-sound aria-label="{sound}" hidden>
     <fieldset class="ui-field" data-video-track="speech" style="--studio-track-color:{speech_color}">
       <legend>{speech}</legend>
       <p class="ui-muted">{speech_note}</p>
       <label class="ui-studio-row">{speech_voice}<select class="ui-input" data-video-voice aria-label="{speech_voice}"></select></label>
       <textarea class="ui-input" id="video-speech" aria-label="{speech}" data-ui-draft="portfolio-video-speech" rows="5" autocomplete="off" autocapitalize="sentences" placeholder="{speech_example}">{speech_example}</textarea>
     </fieldset>
-    <div id="video-extra-speech"></div>
     <fieldset class="ui-field" data-video-track="sfx" style="--studio-track-color:{sfx_color}">
       <legend>{sfx}</legend>
       <p class="ui-muted" data-texts='{sfx_note_texts}'>{sfx_note}</p>
-      <div class="ui-studio-row">
-        <label class="ui-button">{sfx_open}<input type="file" id="video-sfx-files" accept="audio/*" multiple hidden data-chrome-io="{sfx_io}"></label>
-      </div>
       <ul id="video-sfx-list" class="ui-current-items" aria-label="{sfx_list}"></ul>
     </fieldset>
-  </details>
-  <details name="motion-tracks" data-video-visual>
-    <summary>{visual}</summary>
-    <div id="video-extra-display"></div>
-    <div id="video-extra-annotation"></div>
+  </section>
+  <section data-video-page="visual" data-video-visual aria-label="{visual}" hidden>
     <fieldset class="ui-field" data-video-track="gif" style="--studio-track-color:{gif_color}">
       <legend>{gif}</legend>
       <p class="ui-muted">{gif_note}</p>
       <div class="ui-studio-row">
-        <label class="ui-button">{gif_open}<input type="file" id="video-gif-files" accept="image/*,.gif" multiple hidden data-chrome-io="{gif_io}"></label>
         <label>⏱ {hold} <input class="ui-input" type="number" id="video-hold-ms" data-ui-draft="portfolio-video-hold-ms" value="1000" min="40" max="20000" step="10" required> ms</label>
       </div>
       <ul id="video-clips" aria-label="{clips}"></ul>
     </fieldset>
-  </details>
-  <details name="motion-tracks" data-video-look>
-    <summary title="{studio_track_appearance}">{track_look}</summary>
+  </section>
+  <section data-video-page="look" data-video-look aria-label="{track_look}" hidden>
     <div data-video-appearance-host role="group" aria-label="{studio_track_appearance}"></div>
-  </details>
-  <details name="motion-tracks">
-    <summary title="{extra_tracks_note}">{add_tracks}</summary>
+  </section>
+  <section data-video-page="add" aria-label="{add_tracks}" hidden>
     <p class="ui-muted">{extra_tracks_note}</p>
     <div class="ui-studio-row">
       <button type="button" class="ui-button" id="video-add-display">{add_display}</button>
       <button type="button" class="ui-button" id="video-add-speech">{add_speech}</button>
       <button type="button" class="ui-button" id="video-add-annotation">{add_annotation}</button>
-      <button type="button" class="ui-button" id="video-annotation-gif" data-chrome-io="{annotation_gif}" hidden>{annotation_gif}</button>
     </div>
-  </details>
+  </section>
   {gif_maker}
-  </div>
+  <div id="video-extra-speech"></div>
+  <div id="video-extra-display"></div>
+  <div id="video-extra-annotation"></div>
     </section>
   </div>
 </section>
@@ -197,6 +190,7 @@ def studio_js() -> str:
     """Browser module: one observed clock for speech, SFX, GIF holds, timeline, and optional WebM."""
     return r"""import {createMediaTimeline, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
 import {downloadText} from "../vendor/pswb/js/records.js";
+import {bindArtifactTabs} from "../vendor/pswb/js/artifact-tabs.js";
 import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances, appearanceFontCss} from "../vendor/pswb/js/element-appearance.js";
 import {waveformCodec} from "../vendor/pswb/js/sfx.js";
 import {voiceRecipe, voiceAssetKey, createSpeechAssets, speechPcmBuffer} from "./speech.mjs";
@@ -207,7 +201,8 @@ const home = editor.closest("main") ?? document;   // ♻️ the view's own node
 const $ = id => home.querySelector("#" + id);
 const words = JSON.parse(editor.dataset.words);   // 📝 docs/site.md#motion
 const status = $("video-status");
-const say = text => { status.textContent = text; };
+let statusRevision = 0;
+const say = text => { ++statusRevision; status.textContent = text; };
 const timelineHost = $("video-timeline");
 const timeline = timelineHost && createMediaTimeline(timelineHost);
 const frame = $("video-frame");
@@ -265,10 +260,16 @@ const ensureSpeechVoices=()=>speechVoiceReady??=import("../vendor/voice.mjs").th
   speechVoices=[defaultSpeechVoice,...rows];editor.querySelectorAll("[data-video-voice]").forEach(select=>fillVoiceSelect(select));
   return speechVoices;
 }).catch(error=>{speechVoiceReady=null;throw error;});
-const openVoiceCatalogue=()=>ensureSpeechVoices().catch(()=>say(words.speech_voice_unavailable));
+// A lazy catalogue notice belongs only to the still-current explicit tab action.
+const openVoiceCatalogue=announce=>{
+  const revision=statusRevision, selection=videoSelectionRevision;
+  return ensureSpeechVoices().catch(()=>{
+    if(announce&&revision===statusRevision&&selection===videoSelectionRevision&&planViewActive())
+      say(words.speech_voice_unavailable);
+  });
+};
 const mainVoice=editor.querySelector('[data-video-track="speech"] [data-video-voice]');
 fillVoiceSelect(mainVoice); mainVoice.addEventListener("change",()=>refreshPreview());
-editor.querySelector("[data-video-sound]").addEventListener("toggle",event=>{if(event.target.open)openVoiceCatalogue();});
 const chosenVoice=id=>editor.querySelector('[data-video-track="'+id+'"] [data-video-voice]')?.value||defaultSpeechVoice.id;
 const ownVoice=id=>{const choice=chosenVoice(id);return choice===defaultSpeechVoice.id?{}:{voice:choice};};
 const voiceForPlan=(plan,id)=>{const choice=plan.tracks.find(row=>row.id===id)?.voice??defaultSpeechVoice.id;
@@ -319,6 +320,44 @@ let nextTrack = 0;
 const extraKind = id => /^(display|narration|annotation)-[1-9][0-9]{0,8}$/.exec(id)?.[1];
 const trackLabel = id => videoTrackLabels[id]?.() ??
   `${extraKind(id) === "display" ? words.captions : extraKind(id) === "annotation" ? words.annotation : words.speech} ${id.split("-").at(-1)}`;
+// The shared rail projects existing track identities and fixed workshop views; it never changes playback state.
+const fixedVideoPages = [...editor.querySelectorAll("[data-video-page]")].map(panel=>[panel.dataset.videoPage,panel.getAttribute("aria-label")]);
+let activeVideoPage = "script", videoTrackRevision = 0, videoSelectionRevision = 0;
+const videoRail = $("video-track-tabs").closest("[data-ui-artifact-tabs]");
+const selectVideoPage = (id, announceVoice = true) => {
+  if (!fixedVideoPages.some(([key]) => key === id) && !extraTracks.has(id)) return;
+  if (id !== activeVideoPage) closeVideoHandwriting();
+  ++videoSelectionRevision;
+  activeVideoPage = id;
+  for (const panel of editor.querySelectorAll("[data-video-page]")) {
+    const inactive=panel.dataset.videoPage!==id;
+    // The GIF maker owns its input and save sources inside its provider root; the explicit global
+    // header proxies remain usable when its editor is inert and visually absent. Other IO sources
+    // belong to the always-present transport, so ordinary inactive editors can be hidden normally.
+    if(panel.hasAttribute("data-motion-gif"))panel.inert=inactive;
+    else panel.hidden=inactive;
+  }
+  if (id === "sound" || extraKind(id) === "narration") openVoiceCatalogue(announceVoice);
+};
+const moveVideoTrack = (from, to) => {
+  // Fixed controls and built-in lanes keep their documented order. Only the existing extra-track map is reordered.
+  if (!extraTracks.has(from) || !extraTracks.has(to) || from === to) return;
+  const entries = [...extraTracks], start = entries.findIndex(([id]) => id === from), finish = entries.findIndex(([id]) => id === to);
+  entries.splice(finish,0,entries.splice(start,1)[0]);
+  extraTracks.clear(); for (const [id,row] of entries) extraTracks.set(id,row);
+  ++videoTrackRevision; appearancePicker?.refreshOptions(); refreshPreview();
+};
+const videoTabs = bindArtifactTabs(videoRail, {
+  read: () => ({items:[...fixedVideoPages.map(([id,label])=>({id,label})),
+    ...[...extraTracks.keys()].map(id=>({id,label:trackLabel(id)}))],selected:activeVideoPage,
+    canAdd:extraTracks.size<100&&nextTrack<999999999,revision:videoTrackRevision}),
+  select:selectVideoPage, add:()=>{selectVideoPage("add");$("video-add-display").focus()}, move:moveVideoTrack,
+});
+// The common rail has a whole-rail drag capability, not per-item drag flags. Reject fixed navigation drags before its handler.
+videoRail.addEventListener("dragstart", event => {
+  const tab=event.target.closest("[data-ui-artifact-tab]");
+  if(tab&&!extraTracks.has(tab.dataset.uiArtifactTab)){event.preventDefault();event.stopImmediatePropagation()}
+}, true);
 // One active text field; changing/removing a track closes the pending ink session.
 let handTicket = 0, handEdit = null;
 function closeVideoHandwriting(row = null) {
@@ -333,7 +372,7 @@ function openVideoHandwriting(row, id) {
   const ticket = handTicket;
   handEdit = {row, panel:null, binding:null};
   const current = () => ticket === handTicket && handEdit?.row === row && extraTracks.get(id) === row &&
-    row.entry.isConnected && !row.entry.hidden && !editor.closest("[hidden],[inert]") &&
+    row.entry.isConnected && !row.entry.hidden && !row.box.hidden && !editor.closest("[hidden],[inert]") &&
     (row.kind === "display" || (row.kind === "annotation" && row.mark?.value === "text"));
   import("../handwriting-text.mjs").then(({bindJapaneseHandwriting}) => {
     if (!current()) {if(ticket===handTicket)closeVideoHandwriting();return}
@@ -344,7 +383,14 @@ function openVideoHandwriting(row, id) {
     panel.querySelector("[data-hand-close]").onclick = () => {row.entry.focus();closeVideoHandwriting(row)};
   }).catch(() => {if(ticket===handTicket){closeVideoHandwriting();say("手書き入力を準備できませんでした")}});
 }
-window.addEventListener("hashchange", () => closeVideoHandwriting());
+function openVideoHashTarget() {
+  let target; try {target=document.getElementById(decodeURIComponent(location.hash.slice(1)))} catch {return}
+  const panel=target?.closest("[data-video-page]");
+  if(!panel||!editor.contains(panel))return;
+  selectVideoPage(panel.dataset.videoPage); videoTabs.render();
+  target.scrollIntoView({block:"nearest"});
+}
+window.addEventListener("hashchange", () => {closeVideoHandwriting();openVideoHashTarget()});
 window.addEventListener("pagehide", () => closeVideoHandwriting());
 
 const MARKS = ["text", "box", "arrow"];
@@ -393,6 +439,8 @@ const addTextTrack = (kind, saved = null) => {
   const box = document.createElement("fieldset");
   box.className = "ui-field";
   box.dataset.videoTrack = id;
+  box.dataset.videoPage = id;
+  box.hidden = true;
   const legend = document.createElement("legend");
   legend.textContent = trackLabel(id);
   const entry = document.createElement("textarea");
@@ -409,7 +457,6 @@ const addTextTrack = (kind, saved = null) => {
     select.className="ui-input";select.dataset.videoVoice="";select.setAttribute("aria-label",legend.textContent+" "+words.speech_voice);
     fillVoiceSelect(select,saved?.voice??defaultSpeechVoice.id);select.addEventListener("change",refreshPreview);
     label.append(select);box.insertBefore(label,entry);
-    if(!saved)openVoiceCatalogue();
   }
   if (kind === "display" || kind === "annotation") {
     row.handButton = document.createElement("button");
@@ -431,17 +478,19 @@ const addTextTrack = (kind, saved = null) => {
     extraTracks.delete(id);
     look.own.delete(id);
     box.remove();
-    appearancePicker?.syncFields();
-    $("video-add-" + target).closest("details").open = true;
+    appearancePicker?.refreshOptions();
+    ++videoTrackRevision; selectVideoPage("add"); videoTabs.render();
     $("video-add-" + target).focus();
     refreshPreview();
   };
   box.append(remove);
   $("video-extra-" + target).append(box);
-  if (!saved) box.closest("details").open = true;   // 🗂️ the new track's own fold, so its field is there to type in
   extraTracks.set(id, row);
+  ++videoTrackRevision;
+  if (!saved) selectVideoPage(id);   // the new track's own tab, ready to type
+  videoTabs.render();
   syncVideoTrackChrome();
-  appearancePicker?.syncFields();
+  appearancePicker?.refreshOptions();
   refreshPreview();
   if (!saved) entry.focus();
 };
@@ -456,7 +505,8 @@ const hydrateVideoAppearances = ({appearance, tracks} = {}) => {
   for (const row of Array.isArray(tracks) ? tracks : [])
     if (row && (Object.hasOwn(VIDEO_TRACK_COLORS, row.id) || extraTracks.has(row.id)) && !look.own.has(row.id)) look.own.set(row.id, explicitAppearance(row.appearance));
 };
-const videoTrackBoxes = () => [...editor.querySelectorAll("[data-video-track]")];
+const videoTrackBoxes = () => [...editor.querySelectorAll("[data-video-track]:not([data-video-page])"),
+  ...[...extraTracks.values()].map(row=>row.box)];
 const syncVideoTrackChrome = () => videoTrackBoxes().forEach(box =>
   applyTrackChrome(box, readVideoAppearance(box.dataset.videoTrack)));
 const videoTrackLabels = {speech: () => words.speech, sfx: () => words.sfx, gif: () => words.gif};
@@ -1023,10 +1073,11 @@ const addSfx = async files => {
   refreshPreview();
 };
 
-// 🗂️ A file picked in the header's 📂 opens the fold it goes into; 🎨 filling the GIF maker leaves 📝 open.
+// A file picked in the header opens its existing tab; drawing the GIF maker leaves the manuscript selected.
 editor.addEventListener("change", ({target}) => {
-  const fold = target.type === "file" && !$("motion-draw").disabled && target.closest("details");
-  if (fold) fold.open = true;
+  if(target.type!=="file"||$("motion-draw").disabled)return;
+  const page=({"video-sfx-files":"sound","video-gif-files":"visual"})[target.id]??target.closest("[data-video-page]")?.dataset.videoPage;
+  if(page){selectVideoPage(page);videoTabs.render()}
 });
 $("video-gif-files").addEventListener("change", event => {
   addVisuals([...event.target.files || []]);
@@ -1352,8 +1403,12 @@ $("video-save-plan").onclick = async () => {
     if (keptAppearance(record) && !plan.tracks.some(track => track.id === id))
       plan.tracks.push({id, label: trackLabel(id), appearance: keptAppearance(record), clips: []});
   }
-  if(chosenVoice("speech")!==defaultSpeechVoice.id&&!plan.tracks.some(row=>row.id==="speech"))
-    plan.tracks.push({id:"speech",label:trackLabel("speech"),...ownVoice("speech"),clips:[]});
+  if(chosenVoice("speech")!==defaultSpeechVoice.id){
+    // An empty lane with its own appearance may already exist. Keep both properties on the same lane.
+    const lane=plan.tracks.find(row=>row.id==="speech");
+    if(lane)Object.assign(lane,ownVoice("speech"));
+    else plan.tracks.push({id:"speech",label:trackLabel("speech"),...ownVoice("speech"),clips:[]});
+  }
   try {
     keep("video-plan.toon", new Blob([await inRoom(["ironlib.json_structure", "dump_toon"], plan)], {type: "text/plain"}));
     say(words.saved_plan);
@@ -1405,12 +1460,17 @@ const openVideoPlan=async input=>{
     fillVoiceSelect(mainVoice,voices.get("speech")??defaultSpeechVoice.id);
     closeVideoHandwriting();
     for (const row of extraTracks.values()) row.box.remove();
+    const priorPage = activeVideoPage;
     extraTracks.clear();
+    ++videoTrackRevision;
+    if (!fixedVideoPages.some(([id]) => id === activeVideoPage)) selectVideoPage("script");
     nextTrack = 0;
     for (const row of savedTracks) addTextTrack(extraKind(row.id), {...row,voice:voices.get(row.id)});
+    if (extraTracks.has(priorPage)) selectVideoPage(priorPage, false);
+    videoTabs.render();
     hydrateVideoAppearances(plan);
     syncVideoTrackChrome();
-    appearancePicker?.syncFields();
+    appearancePicker?.refreshOptions();
     refreshPreview();
     say(words.restored);
   } catch {
@@ -1419,6 +1479,8 @@ const openVideoPlan=async input=>{
 };
 planInput.addEventListener("change",event=>openVideoPlan(event.target));
 
+videoTabs.render();
+openVideoHashTarget();
 hydrateVideoAppearances(JSON.parse(script.dataset.look));
 syncVideoTrackChrome();
 appearancePicker?.syncFields();
@@ -1431,13 +1493,14 @@ if(planInput.files?.length)openVideoPlan(planInput);
 
 def editor_html(gif_maker: str = "", picker: str = "") -> str:
     """EDITOR_HTML in the manuscript's words (escaped; a `code` span in a note stays code, a line break in a placeholder stays one),
-    with ``gif_maker`` (trusted HTML) as the last of the folds beside the preview, one open at a time."""
+    with ``gif_maker`` (trusted HTML) as its own tab beside the preview."""
     from pswlib import theme as psw_theme
     from pswlib.forms import handwriting_panel_html
+    from pswlib.controls import artifact_tabs_html
     text = {name: html.escape(value, quote=True).replace("\n", "&#10;") for name, value in WORDS.items()}
     for name in ("script_note", "speech_note", "sfx_note", "gif_note"):
         text[name] = re.sub(r"`([^`]+)`", r'<code translate="no">\1</code>', text[name])
-    for name in ("studio_play", "studio_stop", "draw", "script"):
+    for name in ("studio_play", "studio_stop", "draw"):
         text[name+"_attrs"] = psw_theme.design_label_attrs(WORDS[name])
     scenes = _RM.motion(EXAMPLE, draw=lambda body: _RM.render_fragment(body, build_time={}))
     room = {"pyodide": _RM._module("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": [*_RM.room_addresses(), "audio/python.json"]}
@@ -1446,6 +1509,7 @@ def editor_html(gif_maker: str = "", picker: str = "") -> str:
     return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(WORDS), room=attribute(room),
                                        scenes=attribute(scenes), look=attribute(_RM.motion_look(EXAMPLE)),
                                        example=html.escape(EXAMPLE, quote=False), gif_maker=gif_maker, picker=picker,
+                                       track_tabs=artifact_tabs_html(label=WORDS["studio_track_choose"], rail_id="video-track-tabs", add=("video-track-add", WORDS["add_tracks"])),
                                        handwriting_panel=handwriting_panel_html(mode="text"),
                                        examples=attribute([text for _, text in EXAMPLES]),
                                        speech_color=colors["speech"], sfx_color=colors["sfx"], gif_color=colors["gif"],
@@ -1472,15 +1536,15 @@ def motion_document(ui) -> str:
         raise ValueError("🎬 the opened example is the first, the one drawn at build")
     picker = _RM.library_picker(ui, [(str(index), name) for index, (name, _) in enumerate(EXAMPLES)], id="motion-case",
                                 library=library) if EXAMPLES else ""
-    maker = (f'<details name="motion-tracks" data-motion-gif><summary>{html.escape(WORDS["gif_maker"], quote=False)}</summary>'
-             f'{gif}</details>')
+    maker = (f'<section data-video-page="gif-maker" data-motion-gif aria-label="{html.escape(WORDS["gif_maker"], quote=True)}" inert>'
+             f'{gif}</section>')
     body = (
         f'<main class="ui-page" id="motion-design-panel"{design["root"]}>{editor_html(maker, picker + design["chooser"])}<noscript><p>{html.escape(WORDS["noscript"], quote=False)}</p></noscript></main>'
         + psw_chrome.chrome_rows_script({"settings": design["settings"]})
         + _psw_shared.classic_script(psw_sources.js_source("gif.js")) + _psw_shared.module_script(_RM.document_design_js(design, "motion-design-panel"))
         + f'<script type="module" src="/{PLAYER}"></script>'
     )
-    return psw_page.render_document(title=TITLE, trusted_html=body, css=psw_sources.bundled_css() + CSS + _RM.fold_tabs_css() + design["css"] + _RM.LIBRARY_PICKER_CSS)
+    return psw_page.render_document(title=TITLE, trusted_html=body, css=psw_sources.bundled_css() + psw_sources.css_source("artifact-tabs.css") + CSS + design["css"] + _RM.LIBRARY_PICKER_CSS)
 
 
 SPEECH_FILES = (

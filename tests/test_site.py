@@ -1707,7 +1707,7 @@ def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
     vocabulary = {"regions": ("preview", "source"), "movable": (), "variables": ("--ui-model-gap","--ui-model-source")}
     design = psw_theme.validate_design_presets(spec, **vocabulary)
     assert [(p["id"], p["regions"], p["labels"], p["vars"]) for p in design["presets"]] == [
-        ("standard", ["preview", "source"], "iconic", {"--ui-model-gap": "16px","--ui-model-source":"1fr"}),
+        ("standard", ["preview", "source"], "iconic", {"--ui-model-gap": "16px","--ui-model-source":"0.75fr"}),
         ("editing", ["preview", "source"], "words", {"--ui-model-gap": "24px","--ui-model-source":"1.5fr"}),
         ("inspection", ["preview", "source"], "words", {"--ui-model-gap": "16px","--ui-model-source":"0.65fr"}),
     ]
@@ -1721,6 +1721,12 @@ def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
             with pytest.raises(ValueError):
                 psw_theme.validate_design_presets(broken, **vocabulary)
     page = model.model_panel(ui)["tools/#model-studio"]
+    assert rich.app_layout(SITE_READ(model.SOURCE), "model-studio", "page", "workspace")["page"] == [
+        "library", "workspace", "board", "interaction"]
+    ordered = ["model-view", "model-stage", "model-actions", "model-source", "model-board", "model-interaction-title",
+               "model-voice", "model-air", "model-room"]
+    assert all(page.count(f'id="{name}"') == 1 for name in ordered)
+    assert [page.index(f'id="{name}"') for name in ordered] == sorted(page.index(f'id="{name}"') for name in ordered)
     assert page.count('data-ui-design-region="preview" data-ui-design-live') == 1
     assert page.count('data-ui-design-region="source" data-ui-design-live') == 1
     assert page.index('data-ui-design-region="preview"') < page.index('data-ui-design-region="source"')
@@ -2357,6 +2363,7 @@ def test_the_places_lead_to_each_other_and_keep_what_was_done_there():
     """🚪 Following 👉 alone goes the whole way round, from the bench's own solid through the room, the kitchen, the plate, the table and the gym and on to the next dish. A place is as it was
     left, each step is one step for ↩️, a file holds all of the places, and nothing stands in anything else. Small things stand on furniture, go with it, and not on a chair's back."""
     import random
+    import runpy
     from scripts import model_studio as model
     data = PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio")
     seed = random.Random(20270107)
@@ -2385,7 +2392,7 @@ def test_the_places_lead_to_each_other_and_keep_what_was_done_there():
         errors:[key(home,go("home")),key(hydrateWorkspace({...file,away:{}}),{type:"go",to:"bench"}),key(home,go("kitchen",desk.id)),key(kitchen,go("home",of(kitchen,"フライパン").id)),key(home,go("bench",guest.id)),key(home,{type:"on",id:desk.id,under:table.id}),key(home,{type:"on",id:guest.id,under:of(home,"椅子").id}),key(home,{type:"eat"}),key(kitchen,{type:"serve",recipes}),key(home,go("cellar"))],
         bad:[d=>{d.away.home.objects[0].paint="red"},d=>{d.away.kitchen=structuredClone(d.away.home)},d=>{d.away.home.away={}},d=>{d.away=[]},d=>{d.away.gym=structuredClone(d.away.home)},d=>{d.away.home.objects[0].pose.position[0]=9},d=>{d.objects.find(o=>o.kind==="dish").meal="x"},d=>{d.objects.find(o=>o.kind==="food").left=1}].map(bad),
         words:["台所へ","部屋に戻って","ジムへ","作業台へ","チャーハンを食卓へ運んで","お皿を部屋へ","運動する","料理を食べる","皿に盛って","卵を盛り付けて"].map(text=>parseWorkspaceCommand(text,kitchen,say).op),
-        put:["黒電話を机に置いて","机に黒電話を載せて"].map(text=>{const {type,id,under}=parseWorkspaceCommand(text,phone,say).op;return [type,id===call,under===desk.id]}),plateId:of(kitchen,"お皿").id,size:JSON.stringify(serializeWorkspace(seen.clear),null,2).length}));""",
+        put:["黒電話を机に置いて","机に黒電話を載せて"].map(text=>{const {type,id,under}=parseWorkspaceCommand(text,phone,say).op;return [type,id===call,under===desk.id]}),plateId:of(kitchen,"お皿").id,trims:[seen.carry,seen.salt].map(state=>trimmings(state).map(({name,shape,paint,opacity})=>({name,shape,paint,opacity}))),size:JSON.stringify(serializeWorkspace(seen.clear),null,2).length}));""",
         {"rooms": {**model.furnished_rooms(data), "phone": model.tool_mesh([2, 1.6, 1.2], .6)}, "recipes": data["recipes"], "spots": spots})
     assert got["steps"] == ["bench show", "home cook", "kitchen oil", "kitchen beat", "kitchen fire", "kitchen put", "kitchen toss", "kitchen salt", "kitchen wait", "kitchen serve", "kitchen carry",
                             "home eat", "home gym", "gym home", "home clear"]
@@ -2400,6 +2407,12 @@ def test_the_places_lead_to_each_other_and_keep_what_was_done_there():
     to = lambda place, along=False, **more: {"type": "go", "to": place, "along": along, **more}
     assert got["words"] == [to("kitchen"), to("home"), to("gym"), to("bench"), to("home", True), to("home", id=got["plateId"]), {"type": "gym", "on": True}, {"type": "eat"}, {"type": "serve"}, {"type": "serve"}]
     assert got["put"] == [["on", True, True]] * 2
+    # 🕶️ what is seen on the things goes to the AR viewer too, each part a solid with its own colour
+    assert ["".join(part["name"] for part in trims) for trims in got["trims"]] == ["🍽️🍽️🍽️", "🫗🤐🤐🧂🧂"]
+    usdz = runpy.run_path(str(ROOT / "vendor/aoi_mesh3d.py"))["mesh3d_export_payload"]
+    for trims in got["trims"]:
+        file = usdz([{"mesh": part["shape"], "color_rgba": [*(int(part["paint"][n:n + 2], 16) / 255 for n in (1, 3, 5)), part["opacity"]]} for part in trims], "usdz", "m", True, "workspace", .4)
+        assert base64.b64decode(file["base64"]).count(b'def Mesh "object_') == len(trims)
     assert got["size"] < 256 * 1024   # 📂 opens what 💾 keeps, with every place in it
 
 

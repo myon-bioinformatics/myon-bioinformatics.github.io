@@ -13,6 +13,7 @@ import re
 import runpy
 import struct
 import subprocess
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 import zipfile
@@ -135,13 +136,17 @@ def scroll_strip(strip, step):
     assert same >= 2, f"the strip's scroll and cursor never settled at {last}"
 
 
-def motion_fold(page, inside):
-    """🗂️ 🎬 Press the button of the fold that holds ``inside`` (📝 🔊 🎞 🎨 ➕ GIF: one is open at a time)."""
-    fold = page.locator(f'details[name="motion-tracks"]:has({inside})')
-    if fold.get_attribute("open") is None:
-        fold.locator("> summary").click()
-    expect(page.locator('details[name="motion-tracks"][open]')).to_have_count(1)
-    expect(fold).to_have_attribute("open", "")
+def motion_tab(page, inside):
+    """Open the shared artifact tab that owns an existing motion editor control."""
+    panel = page.locator(inside).evaluate("el => el.closest('[data-video-page]').dataset.videoPage")
+    tab = page.locator(f'#video-track-tabs [data-ui-artifact-tab="{panel}"]')
+    expect(tab).to_be_visible()
+    if tab.get_attribute("aria-current") != "page":
+        tab.click()
+    expect(page.locator('#video-track-tabs [aria-current="page"]')).to_have_count(1)
+    expect(tab).to_have_attribute("aria-current", "page")
+    expect(page.locator('[data-video-editor] [data-video-page]:not([inert]):not([hidden])')).to_have_count(1)
+    expect(page.locator(f'[data-video-page="{panel}"]')).to_be_visible()
 
 
 def saved_plan(page, *, timeout=PYODIDE_BOOT_TIMEOUT_MS):
@@ -3875,17 +3880,40 @@ def test_model_studio_drop_swap_repaints_after_rejected_partner(molecule_chromiu
 
         before=fixture(False)
         load(before)
-        drag("touchStart",on_pad(-2))
+        start=on_pad(-2)
+        held_box=stage.bounding_box()
+        drag("touchStart",start)
         for x in (-1.5,-1,0,.9,1.8,2.5):
             drag("touchMove",on_pad(x))
             page.wait_for_timeout(70)
         page.wait_for_timeout(200)
+        assert stage.bounding_box()==held_box   # one or two feedback lines must not move the floor under the held finger
         drag("touchEnd")
         expect(status).to_have_text("🔀 2つの場所を入れ替えました。")
         got=workspace_record(page)
         assert got["objects"][0]["pose"]["position"]==[2.5,0,0] and got["objects"][1]["pose"]["position"]==[-2,0,0]
         assert [(p["shape"],p["pose"]["rotation"],p["pose"]["scale"]) for p in got["objects"]]==[(p["shape"],p["pose"]["rotation"],p["pose"]["scale"]) for p in before["objects"]]
         drawn_at(2.5)
+        _model_history(page, "undo")
+        assert workspace_record(page)==before
+        drawn_at(-2)
+
+        # An unavoidable reflow (for example, a font wraps while held) must not lose the
+        # captured floor origin at release. Keep the pointer at the original partner position.
+        drag("touchStart",on_pad(-2))
+        for x in (-1.5,-1,0,.9,1.8,2.5):
+            drag("touchMove",on_pad(x))
+            page.wait_for_timeout(70)
+        page.wait_for_timeout(200)
+        old_box=stage.bounding_box()
+        page.evaluate("""() => {document.documentElement.style.overflowAnchor='none';
+          const status=document.querySelector('#model-status');status.style.minHeight=(status.getBoundingClientRect().height+26)+'px'}""")
+        page.wait_for_function("y=>document.querySelector('#model-stage').getBoundingClientRect().top>=y+25",arg=old_box["y"])
+        drag("touchEnd")
+        expect(status).to_have_text("🔀 2つの場所を入れ替えました。")
+        assert workspace_record(page)==got
+        page.evaluate("""() => {document.documentElement.style.removeProperty('overflow-anchor');
+          document.querySelector('#model-status').style.removeProperty('min-height')}""")
         _model_history(page, "undo")
         assert workspace_record(page)==before
         drawn_at(-2)
@@ -3948,7 +3976,7 @@ def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
         page.locator("#model-kitchen-set").click()
         expect(status).to_contain_text("本物の火や刃物は使いません")
         expect(cooked).to_have_text("🍳 フライパンは空です。")
-        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 13")   # eleven things, and the pouch's track and slider
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 14")   # eleven things, and the pouch's track and slider
         page.wait_for_timeout(500)
         expect(fire).to_have_attribute("aria-pressed", "false")
 
@@ -4019,12 +4047,23 @@ def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
 
 
 # 🧂 One unbroken gesture on the pad, in its own shares: down on the first place, to the second, and there to and fro a few times before it is let go.
-SHAKE_JS = """(el, [[x0, y0], [x1, y1], kind]) => { const box = el.getBoundingClientRect(), fire = (type, x, y) => el.dispatchEvent(new PointerEvent(type, {bubbles: true, cancelable: true, pointerId: 7, pointerType: kind, isPrimary: true, button: 0, clientX: box.x + x * box.width, clientY: box.y + y * box.height}));
-    const wait = ms => { const end = performance.now() + ms; while (performance.now() < end); };
+# The in-browser synthetic recording has a defined cadence. Rendering a real 3D frame can
+# delay delivery; it must not silently turn a recorded 60 ms sample into a >300 ms camera gap.
+SHAKE_EXPECTED = {"times": [0, 30, 60, 90, 120, *range(180, 901, 60), 1050], "gapHits": 0}
+SHAKE_JS = """async (el, [[x0, y0], [x1, y1], kind]) => { const box = el.getBoundingClientRect(), start = performance.now(), times = []; let elapsed = 0;
+    const fire = (type, x, y) => { const event = new PointerEvent(type, {bubbles: true, cancelable: true, pointerId: 7, pointerType: kind, isPrimary: true, button: 0, clientX: box.x + x * box.width, clientY: box.y + y * box.height});
+      Object.defineProperty(event, "timeStamp", {value: start + elapsed}); el.dispatchEvent(event); times.push(Math.round(event.timeStamp - start)); };
+    const wait = ms => { elapsed += ms; const end = performance.now() + ms; while (performance.now() < end); };
     fire("pointerdown", x0, y0);
     for (const part of [.25, .5, .75, 1]) { wait(30); fire("pointermove", x0 + (x1 - x0) * part, y0 + (y1 - y0) * part); }
     for (let n = 1; n <= 13; n++) { wait(60); fire("pointermove", x1 + .1 * [0, .5, 1, .5][n % 4], y1); }
-    wait(150); fire("pointerup", x1, y1); }"""
+    wait(150); fire("pointerup", x1, y1);
+    // A deliberately gapped recording must still cancel in the actual canonical detector.
+    const {shakeMotion} = await import("/tools/vendor/pswb/js/hand.js"), slow = shakeMotion(), size = Math.min(box.width, box.height); let gapHits = 0;
+    const sample = (x, y, time) => { if (slow.sample({x: x * box.width / size, y: y * box.height / size}, time)) gapHits++; };
+    sample(x1, y1, 0); sample(x1 + .1, y1, 60);
+    for (let n = 1; n <= 13; n++) sample(x1 + .1 * [0, .5, 1, .5][n % 4], y1, 60 + n * 361);
+    return {times, gapHits}; }"""
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
@@ -4046,7 +4085,7 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         cam, cdp = gif_recorder.GifCamera(page), context.new_cdp_session(page) if touch else None
         page.locator("#model-kitchen-set").click()
-        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 13")
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 14")
         page.wait_for_timeout(500)
         pieces = lambda: {row["label"].split(" ", 1)[1]: row for row in workspace_record(page)["objects"]}
         place = lambda name: pieces()[name]["pose"]["position"][:2]
@@ -4083,7 +4122,7 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
         expect(page.locator("#model-oil")).to_have_attribute("aria-pressed", "true")
         # 🧂 by the shaker: one hold, however many pinches, is one step
         steady()
-        stage.evaluate(SHAKE_JS, [share(*place("塩入れ")), share(pan[0] - .05, pan[1]), "touch" if touch else "mouse"])
+        assert stage.evaluate(SHAKE_JS, [share(*place("塩入れ")), share(pan[0] - .05, pan[1]), "touch" if touch else "mouse"]) == SHAKE_EXPECTED
         expect(cooked).to_contain_text("🧂")
         pinches = pieces()["トマト"]["salt"]
         assert pinches >= 2 and "salt" not in pieces()["卵"] and pieces()["塩入れ"] == before["塩入れ"]
@@ -4178,7 +4217,7 @@ def test_model_studio_fried_rice_from_the_oil_to_the_salt(molecule_chromium, wid
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         cam, cdp = gif_recorder.GifCamera(page), context.new_cdp_session(page) if touch else None
         page.locator("#model-kitchen-set").click()
-        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 13")
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 14")
         page.wait_for_timeout(500)
         pieces = lambda: {row["label"].split(" ", 1)[1]: row for row in workspace_record(page)["objects"]}
         place = lambda name: pieces()[name]["pose"]["position"][:2]
@@ -4235,7 +4274,7 @@ def test_model_studio_fried_rice_from_the_oil_to_the_salt(molecule_chromium, wid
         # 🍳 by the handle, to and fro
         stood = pieces()
         stage.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
-        stage.evaluate(SHAKE_JS, [share(.05, .33), share(.04, .3), "touch" if touch else "mouse"])
+        assert stage.evaluate(SHAKE_JS, [share(.05, .33), share(.04, .3), "touch" if touch else "mouse"]) == SHAKE_EXPECTED
         shaken = pieces()
         assert min(shaken[name]["toss"] for name in ("卵", "ご飯")) >= 3 and shaken["フライパン"] == stood["フライパン"] and "toss" not in shaken["トマト"]
         cam.hold(300)
@@ -4255,7 +4294,7 @@ def test_model_studio_fried_rice_from_the_oil_to_the_salt(molecule_chromium, wid
         turn("flame", "3")
         expect(cooked).to_have_text("🍽️ 🍚 チャーハンのできあがり（ちょうどよい塩加減）", timeout=30000)
         expect(page.locator("#model-fire")).to_have_attribute("aria-pressed", "false")
-        expect(ahead).to_be_disabled()
+        expect(ahead).to_have_text("👉 🍽️ 皿に盛る")
         cam.hold(600)
         kept = pieces()
         page.reload()
@@ -4275,6 +4314,130 @@ def test_model_studio_fried_rice_from_the_oil_to_the_salt(molecule_chromium, wid
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
         name = f"model-fried-rice-{width}"
+        gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_the_places_lead_to_each_other(molecule_chromium, width):
+    """🚪 From the bench's own solid to the room, the kitchen, the table and the gym by 👉 and by hand (a finger at 390, a mouse at 1280): the pan is tipped out over the plate, the plate
+    carried home and set on other furniture, where it goes with it, and eaten with a touch. Each place is as it was left, also after a reload, and ↩️ goes back through the doors.
+    Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-places-<width>-<UTC>.gif."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch) as context:
+        page = context.new_page()
+        errors = []
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#model-studio")
+        status, stage, ahead, bench = (page.locator("#model-" + name) for name in ("status", "stage", "next", "bench"))
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        cam, cdp = gif_recorder.GifCamera(page), context.new_cdp_session(page) if touch else None
+        named = lambda name: next(row for row in workspace_record(page)["objects"] if row["label"].split(" ", 1)[1] == name)
+        place = lambda name: named(name)["pose"]["position"]
+        signs = lambda: {row["label"]: row["pose"] for row in workspace_record(page)["objects"]}
+
+        def say(text):
+            page.locator("#model-cmd").fill(text)
+            page.locator("#model-cmd").press("Enter")
+
+        def carry(half, *spots, tap=False):
+            stage.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+            page.wait_for_timeout(200)
+            box = stage.bounding_box()
+            at = [(box["x"] + (x / half * 7 + 10) / 20 * box["width"], box["y"] + (10 - y / half * 7) / 20 * box["height"]) for x, y in spots]
+            for n, (x, y) in enumerate(at):
+                if touch:
+                    cdp.send("Input.dispatchTouchEvent", {"type": "touchMove" if n else "touchStart", "touchPoints": [{"x": x, "y": y, "id": 0}]})
+                else:
+                    page.mouse.move(x, y)
+                    if not n:
+                        page.mouse.down()
+                cam.snap()
+            page.wait_for_timeout(50 if tap else 200)
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}) if touch else page.mouse.up()
+            page.wait_for_timeout(100)
+
+        own = workspace_record(page)
+        expect(ahead).to_have_text("👉 🏠 この立体を部屋に飾る")
+        expect(bench).to_be_hidden()
+        ahead.click()
+        expect(status).to_contain_text("🧺 持ってきました")
+        home = signs()
+        assert len(home) == 9 and home["物体 1"]["position"][2] == pytest.approx(.38)   # on the low table
+        expect(ahead).to_have_text("👉 🍳 料理をする")
+        bench.click()
+        expect(status).to_contain_text("前に離れた時のまま")
+        assert workspace_record(page)["objects"] == own["objects"]
+        page.locator("#model-furnish").click()
+        assert signs() == home
+        ahead.click()
+        expect(status).to_contain_text("🍳 👉 の順に料理します")
+        for words in ("油を多めに", "卵を溶いて", "卵を入れて", "ご飯を入れて", *["フライパンを振って"] * 3, "塩をふって", "強火にして"):
+            say(words)
+        expect(page.locator("#model-cook")).to_contain_text("🍚 チャーハンのできあがり", timeout=30000)
+        expect(ahead).to_have_text("👉 🍽️ 皿に盛る")
+        # 🍳 tipped out over the plate, the pan is empty and back on the stove
+        stove, plate = named("フライパン")["pose"], place("お皿")
+        carry(.5, (.05, .1), (.03, -.1), (.01, -.3), plate[:2])
+        meal = named("お皿")
+        assert (meal["meal"], meal["left"]) == ("🍚 チャーハン", 3) and named("フライパン")["pose"] == stove and "oil" not in named("フライパン")
+        assert named("ご飯")["heat"] == 0 and math.dist(place("ご飯"), (.3, -.28, 0)) < .05
+        expect(page.locator("#model-cook")).to_have_text("🍳 フライパンは空です。")
+        cam.hold(400)
+        _model_history(page, "undo")
+        assert "meal" not in named("お皿") and named("ご飯")["toss"] >= 3
+        _model_history(page, "redo")
+        expect(ahead).to_have_text("👉 🧺 食卓へ運ぶ")
+        ahead.click()
+        expect(status).to_contain_text("🧺 持ってきました")
+        assert place("お皿")[2] == pytest.approx(.38) and {name: pose for name, pose in signs().items() if name != "🍽️ お皿"} == home
+        page.wait_for_function("document.querySelector('#model-view').data.some(d => d.name === '🍽️')")
+        # 🪑 over the sofa's back nothing holds it, on the desk it stands, and the desk takes it along
+        was = place("お皿")
+        carry(2.8, was[:2], (was[0], -1.8), (-.2, -2.3))
+        expect(status).to_contain_text("そこには乗りません")
+        assert place("お皿") == was
+        desk = place("机")
+        carry(2.8, was[:2], (.2, .5), (.9, 2), (desk[0] - .35, desk[1]))
+        expect(status).to_contain_text("🪑 上に置きました")
+        up = place("お皿")
+        assert up[2] == pytest.approx(.72) and up[0] == pytest.approx(desk[0] - .35, abs=.1)
+        say("机を左に0.5")
+        assert place("お皿")[0] == pytest.approx(up[0] - .5, abs=.002) and place("お皿")[2] == up[2]
+        # 😋 a touch is a bite
+        carry(2.8, place("お皿")[:2], tap=True)
+        assert named("お皿")["left"] == 2
+        ahead.click()
+        say("料理を食べる")
+        expect(status).to_contain_text("ごちそうさまでした")
+        assert "meal" not in named("お皿")
+        expect(ahead).to_have_text("👉 🥊 腹ごなしに打つ")
+        ahead.click()
+        expect(page.locator("#model-gym")).to_be_visible()
+        page.locator("#model-punch").click()
+        ahead.click()
+        expect(status).to_contain_text("前に離れた時のまま")
+        expect(ahead).to_have_text("👉 🧽 お皿を台所へ")
+        kept = workspace_record(page)
+        page.reload()
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        assert workspace_record(page) == kept
+        # 🧺 what is selected goes through any door, when it is small enough
+        ahead.click()
+        assert "meal" not in named("お皿") and len(signs()) == 12
+        page.locator("#model-along").click()
+        page.locator("#model-furnish").click()
+        expect(page.locator("#model-along")).to_have_attribute("aria-pressed", "false")
+        assert "🍽️ お皿" in signs()
+        _model_history(page, "undo")
+        assert len(signs()) == 12 and page.locator("#model-kitchen").is_visible()
+        page.locator("#model-kitchen-set").click()   # the place that is shown is furnished anew
+        expect(status).to_contain_text("🍳 👉 の順に料理します")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
+        name = f"model-places-{width}"
         gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
         assert not errors, errors
 
@@ -4455,13 +4618,21 @@ def test_model_studio_virtual_bell_held_touch_mouse_and_camera(molecule_chromium
         expect(status).to_contain_text("鈴を置きました")
         assert page.evaluate("bellTest.ready")==0 and page.evaluate("air.asked.length")==0
         bell=next(o for o in workspace_record(page)["objects"] if o.get("kind")=="bell");shape=bell["shape"]
-        cdp=context.new_cdp_session(page) if touch else None
+        cdp=context.new_cdp_session(page)
         def seen():
             view.scroll_into_view_if_needed()
             page.wait_for_timeout(150)
             return view.evaluate("""el=>{const s=el._fullLayout.scene._scene,c=s.glplot.cameraParams,b=s.container.getBoundingClientRect(),d=el.data.filter(d=>d.type==='mesh3d')[1],mean=a=>a.reduce((x,y)=>x+y,0)/a.length;let q=[mean(d.x),mean(d.y),mean(d.z)].map((v,i)=>v*s.dataScale[i]).concat(1);for(const m of [c.model,c.view,c.projection])q=[0,1,2,3].map(r=>m[r]*q[0]+m[4+r]*q[1]+m[8+r]*q[2]+m[12+r]*q[3]);return [b.x+(q[0]/q[3]+1)*b.width/2,b.y+(1-q[1]/q[3])*b.height/2,Math.min(b.width,b.height)]}""")
-        def act(kind,x=None,y=None):
-            if touch:
+        def act(kind,x=None,y=None,stamp=None):
+            if stamp is not None:
+                if touch:
+                    cdp.send("Input.dispatchTouchEvent",{"type":{"down":"touchStart","move":"touchMove","up":"touchEnd"}[kind],"touchPoints":[] if kind=="up" else [{"x":x,"y":y,"id":0}],"timestamp":stamp})
+                else:
+                    if kind=="down":
+                        cdp.send("Input.dispatchMouseEvent",{"type":"mouseMoved","x":x,"y":y,"button":"none","buttons":0,"timestamp":stamp-.001})
+                    cdp.send("Input.dispatchMouseEvent",{"type":{"down":"mousePressed","move":"mouseMoved","up":"mouseReleased"}[kind],
+                        "x":x,"y":y,"button":"none" if kind=="move" else "left","buttons":0 if kind=="up" else 1,"clickCount":1,"timestamp":stamp})
+            elif touch:
                 cdp.send("Input.dispatchTouchEvent",{"type":{"down":"touchStart","move":"touchMove","up":"touchEnd","cancel":"touchCancel"}[kind],"touchPoints":[] if kind in ("up","cancel") else [{"x":x,"y":y,"id":0}]})
             elif kind=="down":
                 page.mouse.move(x,y);page.mouse.down()
@@ -4471,10 +4642,20 @@ def test_model_studio_virtual_bell_held_touch_mouse_and_camera(molecule_chromium
                 page.evaluate("document.querySelector('#model-view').dispatchEvent(new PointerEvent('pointercancel',{bubbles:true}))");page.mouse.up()
         def shake():
             x,y,size=seen();bounds=view.bounding_box();a=.12*size*(-1 if x>bounds['x']+bounds['width']/2 else 1)
-            act("down",x,y)
-            for dx in (a/3,a*2/3,a,a*2/3,a/3,0):
-                act("move",x+dx,y);page.wait_for_timeout(24)
-            page.wait_for_timeout(180);act("up")
+            # Real trusted input with explicit sampling time: runner scheduling pauses are
+            # not hand-motion pauses. Keep the authored motion and detector thresholds fixed.
+            view.evaluate("""el=>{el._bellPointerTrace=[];if(!el._bellPointerObserve){el._bellPointerObserve=e=>{
+                if(e.isTrusted&&(e.type!=='pointermove'||e.buttons))el._bellPointerTrace.push([e.type,e.timeStamp,e.pointerType]);
+            };for(const type of ['pointerdown','pointermove','pointerup'])el.addEventListener(type,el._bellPointerObserve,true);}}""")
+            stamp=time.time()
+            act("down",x,y,stamp)
+            for n,dx in enumerate((a/3,a*2/3,a,a*2/3,a/3,0),1):
+                act("move",x+dx,y,stamp+n*.024);page.wait_for_timeout(24)
+            page.wait_for_timeout(180);act("up",x,y,stamp+.324)
+            trace=view.evaluate("el=>el._bellPointerTrace")
+            assert [row[0] for row in trace]==["pointerdown"]+["pointermove"]*6+["pointerup"],trace
+            assert all(row[2]==("touch" if touch else "mouse") for row in trace),trace
+            assert all(abs(row[1]-trace[0][1]-delta)<=1 for row,delta in zip(trace,(0,24,48,72,96,120,144,324),strict=True)),trace
         shake()
         assert page.evaluate("bellTest.tones.length")==0
         bell_sound.click();expect(bell_sound).to_have_attribute("aria-pressed","true")
@@ -4671,6 +4852,80 @@ ROOM_JS = """({viewer}) => {
         writeMesh(event.detail.input).then(event.detail.resolve, event.detail.reject);
     }, true);
 }"""
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with actual model view")
+@pytest.mark.parametrize("width,theme", [(width, theme) for width in (320, 390, 1280) for theme in ("github-like", "terminal")])
+def test_model_studio_primary_work_area_and_shared_panels(molecule_chromium, width, theme):
+    """The same live model and floor precede optional input, with no hidden or duplicated operation."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    height = 640 if width == 320 else 844 if width == 390 else 848
+    with molecule_chromium.new_context(viewport={"width": width, "height": height}, has_touch=width < 500) as context:
+        page = context.new_page()
+        errors, requests = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: requests.append(request.url))
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.goto(f"{origin}/tools/#model-studio")
+        root = page.locator("#model-design-panel")
+        view, floor, editor = (page.locator("#model-" + name) for name in ("view", "stage", "source"))
+        expect(page.locator("#model-status")).to_have_text("✅ 描画しました。", timeout=30000)
+        settings = page.locator('#tools-chrome [data-menu="settings"]')
+        settings.locator(":scope > summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        settings.locator(":scope > summary").click()
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        page.evaluate("window.scrollTo(0,0)")
+        expect(root).to_have_attribute("data-ui-design", "standard")
+        ids = ["view", "stage", "actions", "source", "board", "interaction-title", "voice", "air", "room"]
+        for name in ids:
+            expect(root.locator("#model-" + name)).to_have_count(1)
+        assert root.evaluate("""(el,ids)=>ids.every((key,i)=>!i ||
+          (el.querySelector('#model-'+ids[i-1]).compareDocumentPosition(el.querySelector('#model-'+key)) & Node.DOCUMENT_POSITION_FOLLOWING))""", ids)
+        plot, pad = view.bounding_box(), floor.bounding_box()
+        assert plot and pad and plot["height"] >= 240 and pad["width"] >= 240
+        assert 0 <= pad["y"] - (plot["y"] + plot["height"]) <= 112, (plot,pad)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        if width < 500:
+            # On a shorter 320x640 phone the common header need not shrink the
+            # usable 3D surface: explicit scroll must expose the whole model.
+            view.scroll_into_view_if_needed()
+            plot = view.bounding_box()
+            footer = page.locator(".ui-door-foot").bounding_box()
+            assert plot and footer and plot["y"] >= 0 and plot["y"] + plot["height"] <= footer["y"] + 2, (plot,footer)
+        else:
+            source_box = root.locator('[data-ui-design-region="source"]').bounding_box()
+            assert plot["width"] > source_box["width"] * 1.2
+        assert root.locator("#model-workspace-box.ui-panel").count() == 1
+        assert root.locator('[data-ui-design-region="source"].ui-panel').count() == 1
+        assert root.locator("#model-workspace-box .ui-model-ws-actions .ui-button:visible").evaluate_all(
+            "es=>es.every(el=>el.getBoundingClientRect().height>=44)")
+        expect(root.locator("#model-air small").first).to_contain_text("表示・保存・送信しません")
+        expect(root.locator("#model-air-press")).to_have_attribute("aria-pressed", "false")
+        assert not any("hand-landmarker" in url for url in requests)
+        # The shared workshop contents menu, not a second navigation widget.
+        spots = page.locator('#tools-chrome [data-menu="spots"]')
+        spots.locator(":scope > summary").click()
+        for heading in ("model-workspace-title", "model-editor-title", "model-board-title", "model-interaction-title"):
+            expect(spots.locator(f'a[data-head="{heading}"]')).to_have_count(1)
+        spots.locator('a[data-head="model-interaction-title"]').click()
+        page.wait_for_function("uiViews.current==='model-studio'")
+        assert root.locator("#model-interaction-title").evaluate("el=>el.getBoundingClientRect().top<innerHeight")
+        assert not any("hand-landmarker" in url for url in requests)
+        before = workspace_record(page)
+        page.evaluate("""() => {const view=document.querySelector('#model-view');
+          window.modelPrimaryNodes=[view,document.querySelector('#model-stage'),document.querySelector('#model-source')]}""")
+        page.locator("#model-furnish").click()
+        expect(page.locator("#model-status")).to_contain_text("家具を並べました")
+        assert len(workspace_record(page)["objects"]) == 8
+        _model_history(page, "undo")
+        assert workspace_record(page) == before
+        _model_history(page, "redo")
+        assert len(workspace_record(page)["objects"]) == 8
+        assert page.evaluate("""() => {const view=document.querySelector('#model-view');
+          return !!view.querySelector('canvas')&&[view,document.querySelector('#model-stage'),document.querySelector('#model-source')]
+            .every((node,i)=>node===window.modelPrimaryNodes[i])}""")
+        assert not errors, errors
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
@@ -4903,6 +5158,26 @@ def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
         assert pose()["position"] == pytest.approx([moved["position"][0] + 1, moved["position"][1] + 1, 0], abs=.002)
         cam.hold(300)
 
+        # 🚪 another place on the same spot of the table, as wide as the first, and its things are held there; then back to the bench
+        solid = workspace_record(page)["objects"]
+        over.locator("#model-furnish").click()
+        expect(status).to_contain_text("🏠 家具を並べました")
+        frames()
+        home = workspace_record(page)["objects"]
+        assert len(home) == 8
+        page.evaluate("ar.stand([0, 1.4, 0])")
+        frames()
+        sofa = next(n for n, row in enumerate(home) if "ソファ" in row["label"])
+        metres = .4 / 5.47   # the furniture reaches from wall to wall
+        x, y, _ = home[sofa]["pose"]["position"]
+        slide("one", [x * metres, .76 + .2 * metres, -.68 - y * metres], [x * metres + .1, .76 + .2 * metres, -.68 - y * metres])
+        release("one")
+        assert pose(sofa)["position"][0] > x + .5
+        over.locator("#model-bench").click()
+        frames()
+        assert workspace_record(page)["objects"] == solid
+        cam.hold(300)
+
         kept = workspace_record(page)
         over.locator("#model-room-leave").click()
         expect(status).to_have_text("✅ 部屋から戻りました。動かした結果はそのままです。")
@@ -4962,6 +5237,9 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
     origin = os.environ["STUDIO_ORIGIN"]
     with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=width == 390, is_mobile=width == 390) as context:
         page = context.new_page()
+        # This detector returns authored synthetic landmarks. Control their
+        # sampling time here; the following real detector test keeps wall time.
+        page.clock.install()
         errors, asked = [], []
         page.route("**/pyodide*", lambda route: route.abort())
         page.route("**/vendor/hand-landmarker/vision_bundle.mjs", lambda route: route.fulfill(content_type="text/javascript", body=FINDER_JS))
@@ -4982,10 +5260,17 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         assert page.evaluate("air.asked.length") == 1 and camera["audio"] is False and camera["video"]["facingMode"] == {"exact": "user"}
         assert all(url.startswith(origin) for url in page.evaluate("[...Object.values(finder.files), finder.options.baseOptions.modelAssetPath]"))
         expect(dot).to_be_hidden()
+        page.clock.pause_at(page.evaluate("Date.now()/1000") + .1)
+        controlled = True
+
+        def wait(ms):
+            if controlled:
+                page.clock.run_for(ms)
+            page.wait_for_timeout(ms)  # actual asynchronous Plotly paint, clock paused
 
         def solid():
             """Where the solid's middle is drawn, as a share of the view."""
-            page.wait_for_timeout(200)
+            wait(200)
             return view.evaluate("""el => { const s = el._fullLayout.scene._scene, c = s.glplot.cameraParams, d = el.data.find(d => d.type === "mesh3d"), mean = a => a.reduce((x, y) => x + y) / a.length;
                 let p = [mean(d.x), mean(d.y), mean(d.z)].map((n, a) => n * s.dataScale[a]).concat(1);
                 for (const m of [c.model, c.view, c.projection]) p = [0, 1, 2, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r] * p[3]);
@@ -4998,8 +5283,29 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
             place = lambda at, shut, side: dict(x=(at[0] - .5) * .7 + .5, y=(at[1] - .5) * .7 + .5, shut=shut, side=side)
             page.evaluate("hands => { palm = hands; }", [*([place(at, shut, "Left")] if at is not None else []), *([place(other, other_shut, "Right")] if other is not None else [])])
             count = page.evaluate("finder.times.length")
-            page.wait_for_function("count => finder.times.length >= count + 4", arg=count)
-            cam.snap()
+            def samples():
+                if controlled:
+                    page.clock.run_for(4 * 33)
+                    times = page.evaluate("n=>finder.times.slice(n)", count)
+                    assert len(times) == 4 and all(abs(t-s-33)<=1 for s,t in zip(times,times[1:])), times
+                else:
+                    page.wait_for_function("count => finder.times.length >= count + 4", arg=count)
+            samples()
+            # Screenshot capture can stall a software GPU for >300 ms.
+            # That is a genuine lost-hand interval, intentionally cancelled by
+            # the provider. Keep the same actual input samples and capture the
+            # open/released states instead of pausing a continuous held motion.
+            if not shut and not other_shut:
+                cam.snap()
+                count = page.evaluate("finder.times.length")
+                samples()
+
+        def gesture_evidence():
+            return page.evaluate("""() => {const ts=finder.times.slice(-120),gaps=ts.slice(1).map((t,i)=>Math.round(t-ts[i]));
+              return {maxGap:Math.max(...gaps),longGaps:gaps.filter(t=>t>100),gaps,
+                floorGhosts:document.querySelectorAll('#model-stage .ui-model-was').length,
+                plotGhosts:document.querySelector('#model-view').data.filter(d=>d.type==='mesh3d'&&d.opacity<1).length,
+                status:document.querySelector('#model-status').textContent};}""")
 
         def carry(start, end):
             hand(start)
@@ -5018,12 +5324,12 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         goal = [start[0] + .18, start[1] + .06]
         carry(start, goal)
         expect(dot).to_have_attribute("data-holding", "")
-        page.wait_for_timeout(200)
+        wait(200)
         was = view.evaluate(WAS_JS)
-        assert len(was) == 1 and page.locator("#model-stage .ui-model-was").count() == 1   # 👻
+        assert len(was) == 1 and page.locator("#model-stage .ui-model-was").count() == 1, gesture_evidence()   # 👻
         hand(goal)
         expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
-        page.wait_for_timeout(200)
+        wait(200)
         assert view.evaluate(WAS_JS) == [] and page.locator("#model-stage .ui-model-was").count() == 0
         moved = pose()
         assert moved["pose"]["position"] != first["pose"]["position"] and moved["shape"] == first["shape"]
@@ -5044,9 +5350,9 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         expect(second).to_have_attribute("data-holding", "")
         for n in range(1, 7):
             hand(here, True, aside(-.3 - .05 * n), True)
-        page.wait_for_timeout(200)
+        wait(200)
         assert pose()["pose"] == moved["pose"]   # kept only when it is let go
-        assert len(view.evaluate(WAS_JS)) == 1
+        assert len(view.evaluate(WAS_JS)) == 1, gesture_evidence()
         hand(here, True, aside(-.6))
         hand(here, False, aside(-.6))
         expect(second).not_to_have_attribute("data-holding", "")
@@ -5055,7 +5361,7 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         page.evaluate("document.querySelector('#model-undo').click()")
         assert pose()["pose"] == moved["pose"]
         hand(here)
-        page.wait_for_timeout(600)   # down, and up again at another place
+        wait(600)   # down, and up again at another place
         hand(here, other=aside(-.3))
         hand(here, True, aside(-.3))
         hand(here, True, aside(-.3), True)
@@ -5076,19 +5382,37 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         hand(None, other=foreign)
         expect(dot).to_be_hidden()
         expect(second).to_be_visible()
-        page.wait_for_timeout(600)
+        wait(600)
         assert pose()["pose"] == moved["pose"] and pose()["shape"] == moved["shape"]
         assert math.dist(solid(), here) < .02
         assert view.evaluate(WAS_JS) == [] and page.locator("#model-stage .ui-model-was").count() == 0
         page.evaluate("palm = null")
-        page.wait_for_timeout(400)
+        wait(400)
 
         # 🫥 gone while it holds: after a moment the solid is where it was
         carry(here, [here[0] - .2, here[1]])
+        wait(200)
+        assert len(view.evaluate(WAS_JS)) == 1 and page.locator("#model-stage .ui-model-was").count() == 1, gesture_evidence()
         page.evaluate("palm = null")
+        wait(4 * 33)
         expect(dot).to_be_hidden()
-        page.wait_for_timeout(600)
+        wait(600)
         assert pose()["pose"] == moved["pose"] and math.dist(solid(), here) < .02
+
+        # A genuine sampling gap while the same hand remains closed must also
+        # cancel. The synthetic timeline advances once by >300 ms, deliberately
+        # unlike the normal four exact 33 ms samples above.
+        carry(here, [here[0] - .16, here[1]])
+        wait(200)
+        assert len(view.evaluate(WAS_JS)) == 1 and page.locator("#model-stage .ui-model-was").count() == 1, gesture_evidence()
+        last = page.evaluate("finder.times.at(-1)")
+        page.clock.fast_forward(301)
+        assert page.evaluate("finder.times.at(-1)") - last > 300
+        expect(dot).to_be_hidden()
+        wait(200)
+        assert pose()["pose"] == moved["pose"] and view.evaluate(WAS_JS) == []
+        assert page.locator("#model-stage .ui-model-was").count() == 0
+        hand(here)
         # 📤 let go outside the view: kept aside
         carry(here, [1.12, here[1]])
         expect(status).to_have_text("📤 ここで放すと退避します。")
@@ -5101,6 +5425,7 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         expect(press).to_have_text("✋ 手をかざして動かす")
         expect(dot).to_be_hidden()
         assert page.evaluate("air.tracks.every(track => track.readyState === 'ended')")
+        page.clock.resume(); controlled = False
         # 🎚️ the reader's own fit: a hand has further to go while it is looked at, and the camera on the back, which is no mirror, is another press
         page.evaluate("palm = null")
         press.click()
@@ -8525,7 +8850,7 @@ def test_video_archify_uses_local_viewer_and_restores_timeline(staged_chromium, 
         page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         speech = page.locator("#video-speech")
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         speech.fill("水位を比較する|1200")
         assert not modules
         diagram = {"schema_version": 1, "diagram_type": "tree", "meta": {"title": "FFSS"},
@@ -8959,7 +9284,7 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
 
     with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
         page, slot, color, font, size = open_studio(context)
-        motion_fold(page, "[data-video-appearance-host]")
+        motion_tab(page, "[data-video-appearance-host]")
         slot.select_option("speech")
         expect(size).to_have_value("40")   # 📝 the example manuscript's ``video:`` block sets it
         slot.select_option("")             # 🌐 all tracks: a font here is what every track without its own shows
@@ -8970,9 +9295,9 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         expect(font).to_have_attribute("placeholder", "Yu Gothic")
         expect(page.locator("#video-caption")).to_have_css("font-family", re.compile("Yu Gothic"))
         slot.select_option("speech")
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         page.locator("#video-speech").fill("見出しを読む|1200")
-        motion_fold(page, "[data-video-appearance-host]")
+        motion_tab(page, "[data-video-appearance-host]")
         color.fill("#ab1234")
         font.fill("Yu Mincho")
         size.fill("42")
@@ -9002,7 +9327,7 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         page.locator("#video-open-plan").set_input_files(
             {"name": "plan.toon", "mimeType": "text/plain", "buffer": saved})
         expect(page.locator("#video-speech")).to_have_value("見出しを読む|1200", timeout=60000)
-        motion_fold(page, "[data-video-appearance-host]")
+        motion_tab(page, "[data-video-appearance-host]")
         slot.select_option("speech")
         expect(color).to_have_value("#ab1234")
         expect(font).to_have_value("Yu Mincho")
@@ -9043,12 +9368,12 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         speech = page.locator("#video-speech")
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         speech.fill("既定の字幕|2000")
         expect(page.locator("[data-video-track]")).to_have_count(3)
         for ident, text in [("display-1", "表示一|1800"), ("display-2", "表示二|2200"),
                             ("narration-3", "読み上げ一|1800"), ("narration-4", "読み上げ二|2000")]:
-            motion_fold(page, "#video-add-display")      # 🗂️ a new track opens the fold it stands in, its field focused
+            motion_tab(page, "#video-add-display")      # 🗂️ a new track opens its own tab, its field focused
             page.locator("#video-add-display" if ident.startswith("display") else "#video-add-speech").click()
             expect(page.locator(f"[data-video-track='{ident}'] textarea")).to_be_focused()
             page.locator(f"[data-video-track='{ident}'] textarea").fill(text)
@@ -9073,7 +9398,7 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         assert all(duration > 0.2 for duration in page.evaluate("spoken"))
         page.locator("#video-stop").click()
         expect(page.locator("#video-overlays span")).to_have_text(["表示一", "表示二"])
-        motion_fold(page, "#video-extra-display")
+        motion_tab(page, "[data-video-track='display-1']")
         page.locator("[data-video-track='display-1']").get_by_role("button", name="トラックを削除", exact=True).click()
         expect(page.locator("#video-overlays span")).to_have_text(["表示二"])
         expect(page.locator("#video-add-display")).to_be_focused()
@@ -9081,10 +9406,196 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         expect(page.locator("[data-video-track='display-5']")).to_have_count(1)
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with the common artifact rail")
+@pytest.mark.parametrize("width,theme", [(320,"modern"),(320,"github-like"),(1280,"modern"),(1280,"github-like")])
+def test_video_artifact_tabs_keep_track_edits_and_export(staged_chromium, width, theme):
+    """One track editor tab at a time; the existing silent timeline, plan, and GIF output still see every track."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width":width,"height":900}, accept_downloads=True) as context:
+        page = context.new_page()
+        errors, requests = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda req: requests.append(req.url))
+        assert page.goto(origin + "/tools/#motion").ok
+        page.wait_for_function("uiViews.current === 'motion'")
+        page.locator('[data-ui-theme-switch]').first.evaluate("(s,v)=>{s.value=v;s.dispatchEvent(new Event('change'))}", theme)
+        rail = page.locator("#video-track-tabs")
+        fixed = ["script","sound","visual","look","add","gif-maker"]
+        order = lambda: rail.locator("[data-ui-artifact-tab]").evaluate_all("tabs=>tabs.map(tab=>tab.dataset.uiArtifactTab)")
+        selected = lambda id: expect(rail.locator("[aria-current=page]")).to_have_attribute("data-ui-artifact-tab",id)
+        expect(page.locator("#video-stage")).to_be_visible()
+        selected("script")
+        assert order() == fixed
+        expect(page.locator("#gif-make")).to_be_hidden()
+        assert page.locator("[data-motion-gif]").evaluate("el=>el.inert")
+        assert page.locator("#gif-make").evaluate("el=>{el.focus();return document.activeElement!==el}")
+        # The old manual's direct links still expose their owning subpage.
+        page.evaluate("location.hash='video-speech'")
+        selected("sound")
+        page.locator("#video-speech").fill("")
+        page.locator("#video-track-add").click()
+        selected("add")
+        expect(page.locator("#video-add-display")).to_be_focused()
+        for ident, field, text in (("display-1","display","First|1500"),("display-2","display","Second|2100"),
+                                   ("annotation-3","annotation","Marker"),("narration-4","speech","")):
+            motion_tab(page,"#video-add-display")
+            page.locator("#video-add-"+field).click()
+            selected(ident)
+            entry=page.locator(f'[data-video-track="{ident}"] textarea')
+            expect(entry).to_be_focused()
+            entry.fill(text)
+            expect(page.locator('[data-video-editor] [data-video-page]:not([inert]):not([hidden])')).to_have_count(1)
+        expect(page.locator("#video-overlays span")).to_have_text(["First","Second"])
+        expect(page.locator("#video-annotations text")).to_contain_text("Marker")
+        motion_tab(page,"[data-video-appearance-host]")
+        appearance=page.locator("[data-video-appearance-host]")
+        appearance.locator("select").first.select_option("display-2")
+        appearance.locator("input[type=color]").fill("#ab1234")
+        expect(page.locator("#video-overlays span").nth(1)).to_have_css("color","rgb(171, 18, 52)")
+        first,second=(rail.locator(f'[data-ui-artifact-tab="{ident}"]') for ident in ("display-1","display-2"))
+        first.click()
+        first.press("ArrowRight")
+        selected("display-2")
+        expect(second).to_be_focused()
+        # A drag changes the existing extra-track Map order, never the fixed navigation or clock.
+        second.drag_to(first)
+        assert order()==fixed+["display-2","display-1","annotation-3","narration-4"]
+        expect(page.locator("#video-overlays span")).to_have_text(["Second","First"])
+        motion_tab(page,"[data-video-appearance-host]")
+        choices=page.locator('[data-video-appearance-host] select').first.locator('option').evaluate_all('rows=>rows.map(row=>row.value)')
+        assert choices==["","speech","sfx","gif","display-2","display-1","annotation-3","narration-4"], choices
+        expect(appearance.locator("select").first).to_have_value("display-2")
+        expect(appearance.locator("input[type=color]")).to_have_value("#ab1234")
+        page.locator('[data-ui-artifact-tab="annotation-3"]').click()
+        plan=saved_plan(page)
+        assert plan["duration_us"]==2100000 and not plan["speech"] and not plan["sfx"]
+        assert [row["id"] for row in plan["text_tracks"]]==["display-2","display-1","annotation-3","narration-4"]
+        assert [row["text"] for row in plan["text_tracks"]]==["Second|2100","First|1500","Marker",""]
+        assert next(row for row in plan["tracks"] if row["id"]=="display-2")["appearance"]=={"color":"#ab1234"}
+        page.locator('[data-video-track="annotation-3"] textarea').fill("Changed")
+        page.locator("#video-open-plan").set_input_files({"name":"tabs-plan.json","mimeType":"application/json","buffer":json.dumps(plan).encode()})
+        expect(page.locator("#video-status")).to_contain_text("計画の読み上げを復元しました")
+        selected("annotation-3")
+        expect(page.locator('[data-video-track="annotation-3"] textarea')).to_have_value("Marker")
+        assert order()==fixed+["display-2","display-1","annotation-3","narration-4"]
+        expect(page.locator("#video-overlays span")).to_have_text(["Second","First"])
+        expect(page.locator("#video-overlays span").first).to_have_css("color","rgb(171, 18, 52)")
+        # The global Save action remains available from the annotation editor without exposing the Add view.
+        menu=page.locator('#tools-chrome [data-menu="save"]')
+        if menu.get_attribute("open") is None:
+            menu.locator(":scope > summary").click()
+        with page.expect_download(timeout=30000) as gif:
+            menu.locator("[data-chrome-io-row] button").filter(has_text="注釈つきGIF").click()
+        raw=Path(gif.value.path()).read_bytes()
+        assert raw[:6] in (b"GIF87a",b"GIF89a") and struct.unpack_from("<HH",raw,6)==(360,640)
+        # The existing locally imported WAV path is still reachable after switching tabs. Tiny PCM silence needs no codec/model.
+        frames=b"\0"*40
+        wav=b"RIFF"+struct.pack("<I",36+len(frames))+b"WAVEfmt "+struct.pack("<IHHIIHH",16,1,1,8000,16000,2,16)+b"data"+struct.pack("<I",len(frames))+frames
+        opening=page.locator('#tools-chrome [data-menu="open"]')
+        if opening.get_attribute("open") is None:
+            opening.locator(":scope > summary").click()
+        opening.locator("[data-chrome-io-row] label").filter(has_text="効果音を追加").locator('input[type=file]').set_input_files(
+            {"name":"silence.wav","mimeType":"audio/wav","buffer":wav})
+        selected("sound")
+        clip=page.locator("#video-sfx-list li")
+        expect(clip).to_have_count(1)
+        expect(clip).to_contain_text("silence.wav")
+        clip.locator("input").fill("0.25")
+        motion_tab(page,"[data-video-track='narration-4']")
+        page.locator("[data-video-track='narration-4']").get_by_role("button",name="トラックを削除",exact=True).click()
+        selected("add")
+        expect(page.locator("#video-add-speech")).to_be_focused()
+        page.locator("#video-add-display").click()
+        selected("display-5")
+        assert order()==fixed+["display-2","display-1","annotation-3","display-5"]
+        motion_tab(page,"#video-speech")
+        expect(clip.locator("input")).to_have_value("0.25")
+        kept=saved_plan(page)
+        assert kept["sfx"]==[{"id":"sfx-0","label":"silence.wav","start_us":250000,"duration_us":40000}]
+        assert not any(re.search(r"/tools/vendor/(?:mame-tts|kome-tts|speech)/",url) for url in requests)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+        assert not errors,errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages voice catalogue")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_video_artifact_tabs_voice_catalogue(staged_chromium, width):
+    """A failed optional catalogue must not replace a successful restore; real selected voices stay per track."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    legacy = {"schema":"portfolio-video-plan/1","speech":[],"text_tracks":[{"id":"narration-1","text":""}],
+              "speech_voice":"fixture-en"}
+    restored = "計画の読み上げを復元しました"
+    unavailable = "音声の一覧を読み込めませんでした"
+    def open_plan(page, plan):
+        page.locator("#video-open-plan").set_input_files(
+            {"name":"voices.json","mimeType":"application/json","buffer":json.dumps(plan).encode()})
+    def start(page):
+        page.goto(origin+"/tools/#motion")
+        page.wait_for_function("uiViews.current === 'motion'")
+        motion_tab(page,"#video-add-speech")
+        page.locator("#video-add-speech").click()
+        expect(page.locator("#video-track-tabs [aria-current=page]")).to_have_attribute("data-ui-artifact-tab","narration-1")
+    with staged_chromium.new_context(viewport={"width":width,"height":800}) as context:
+        page=context.new_page()
+        pending=[]
+        page.route("**/vendor/voice.mjs",lambda route:route.abort() if pending else pending.append(route))
+        with page.expect_request("**/vendor/voice.mjs"):
+            start(page)
+        page.wait_for_function("document.querySelector('[data-video-track=narration-1] select').options.length === 1")
+        assert len(pending)==1
+        open_plan(page,legacy)
+        expect(page.locator("#video-status")).to_contain_text(restored)
+        expect(page.locator("#video-track-tabs [aria-current=page]")).to_have_attribute("data-ui-artifact-tab","narration-1")
+        # Reject the very same delayed catalogue request only after the file was restored.
+        pending[0].abort()
+        page.evaluate("url=>import(url).catch(()=>null)", origin+"/tools/vendor/voice.mjs")
+        expect(page.locator("#video-status")).to_contain_text(restored)
+        # An explicit subsequent voice-choice action still reports the missing optional catalogue.
+        motion_tab(page,"#video-speech")
+        expect(page.locator("#video-status")).to_contain_text(unavailable)
+        expect(page.locator('[data-video-track=speech] [data-video-voice]')).to_have_value("openjtalk:mei_normal")
+    with staged_chromium.new_context(viewport={"width":width,"height":800},accept_downloads=True) as context:
+        page=context.new_page()
+        requests=[]
+        page.on("request",lambda sent:requests.append(sent.url))
+        start(page)
+        selected=page.locator('[data-video-track=narration-1] [data-video-voice]')
+        expect(selected.locator('option[value="mame:mio"]')).to_have_count(1)
+        selected.select_option("mame:mio")
+        motion_tab(page,"#video-speech")
+        page.locator("#video-speech").fill("")
+        main=page.locator('[data-video-track=speech] [data-video-voice]')
+        main.select_option("mame:heart")
+        motion_tab(page,"[data-video-track=narration-1]")
+        plan=saved_plan(page)
+        assert {row["id"]:row["voice"] for row in plan["tracks"] if "voice" in row}=={"speech":"mame:heart","narration-1":"mame:mio"}, plan
+        selected.select_option("openjtalk:mei_normal")
+        open_plan(page,plan)
+        expect(page.locator("#video-status")).to_contain_text(restored)
+        expect(selected).to_have_value("mame:mio")
+        expect(main).to_have_value("mame:heart")
+        assert saved_plan(page)==plan
+        # Invalid explicit catalogue metadata remains a failed transaction, not a silent default.
+        invalid={**plan,"tracks":[{**row,"voice":"fixture-unknown"} if row["id"]=="narration-1" else row for row in plan["tracks"]]}
+        open_plan(page,invalid)
+        expect(page.locator("#video-status")).to_contain_text("計画（TOON・JSON）を読めませんでした")
+        expect(selected).to_have_value("mame:mio")
+        expect(main).to_have_value("mame:heart")
+        # Return both voices to their default; the empty main lane's own appearance persists independently.
+        selected.select_option("openjtalk:mei_normal")
+        motion_tab(page,"#video-speech")
+        main.select_option("openjtalk:mei_normal")
+        default=saved_plan(page)
+        assert all("voice" not in row for row in default["tracks"])
+        assert next(row for row in default["tracks"] if row["id"]=="speech")=={
+            key:value for key,value in next(row for row in plan["tracks"] if row["id"]=="speech").items() if key!="voice"}
+        assert not any(re.search(r"/tools/vendor/(?:mame-tts|kome-tts|speech)/",url) for url in requests)
+
+
 @pytest.mark.parametrize("width", [320, 1280])
 def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, request, width):
     """📏 #748: rows of 48px controls, a 48px colour swatch, one-line labels, a named 🌐 track choice, 🔇 the WebM note in
-    view, and the folds (🎞 the GIF maker among them) in one place beside the preview."""
+    view, and the tabs (🎞 the GIF maker among them) in one place beside the preview."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
         page = context.new_page()
@@ -9092,7 +9603,7 @@ def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, 
         page.wait_for_function("uiViews.current === 'motion'")
         expect(page.locator("#video-export-note")).to_be_visible()
         expect(page.locator("#video-export-note")).to_contain_text("WebM")
-        motion_fold(page, "[data-video-appearance-host]")
+        motion_tab(page, "[data-video-appearance-host]")
         row = page.locator("#video-lab .ui-studio-track-appearance").first
         expect(row).to_be_visible()
         slot = row.locator("select").first
@@ -9114,17 +9625,17 @@ def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, 
             assert page.locator("#video-stage").evaluate("e => getComputedStyle(e).backgroundColor") != "rgb(17, 17, 17)"
         maker, speech = page.locator("#gif-make"), page.locator("#video-speech")
         stage = page.locator("#video-stage").bounding_box()
-        for inside, control in (("#gif-make", maker), ("#video-speech", speech)):   # 🗂️ each fold opens in the same place, beside (or under) the preview
-            motion_fold(page, inside)
+        for inside, control in (("#gif-make", maker), ("#video-speech", speech)):   # 🗂️ each tab opens in the same place, beside (or under) the preview
+            motion_tab(page, inside)
             box = control.bounding_box()
             if width >= 800:
                 assert stage["x"] + stage["width"] <= box["x"], box
             else:
                 assert stage["y"] + stage["height"] <= box["y"], box
-        motion_fold(page, "#gif-make")
+        motion_tab(page, "#gif-make")
         assert not page.locator("[data-motion-gif] .ui-studio-row label").evaluate_all("""labels => labels.filter(label => label.offsetParent
           && label.getBoundingClientRect().height > 56).map(label => label.textContent.trim())"""), "a setting's label stays on one line"
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 
@@ -9135,18 +9646,20 @@ def test_video_annotations_stay_visual_and_export_to_gif(staged_chromium, reques
         page = context.new_page()
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         page.locator("#video-speech").fill("")
         for kind in ("text", "box", "arrow"):
-            motion_fold(page, "#video-add-annotation")   # 🗂️ a new track opens the fold it stands in, ready to type
+            motion_tab(page, "#video-add-annotation")   # 🗂️ a new track opens its own tab, ready to type
             page.locator("#video-add-annotation").click()
             row = page.locator("[data-video-track^='annotation-']").last
             row.locator("select").select_option(kind)
         text = page.locator("[data-video-track='annotation-1'] textarea")
+        motion_tab(page, "[data-video-track='annotation-1']")
         text.fill("注釈 🙂 <rect>")
         expect(page.locator("#video-annotations text")).to_contain_text("🙂")
         expect(page.locator("#video-annotations [data-layer='annotation-2'] rect")).to_have_count(1)
         expect(page.locator("#video-annotations [data-layer='annotation-3'] polygon")).to_have_count(1)
+        motion_tab(page, "[data-video-track='annotation-3']")
         page.locator("[data-video-track='annotation-3'] [data-annotation-field='at']").fill("1")
         expect(page.locator("#video-annotations polygon")).to_have_count(0)
         plan = saved_plan(page)
@@ -9190,7 +9703,7 @@ def test_video_mp4_uses_real_native_mime_or_keeps_webm(staged_chromium, request,
         page = context.new_page()
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         page.locator("#video-speech").fill("MP4|800")
         supported = page.evaluate("Boolean(globalThis.MediaRecorder?.isTypeSupported('video/mp4;codecs=avc1.42001f'))")
         control = page.locator("#video-export-mp4")
@@ -9256,7 +9769,7 @@ def test_motion_webm_uses_only_present_tracks(staged_chromium, request, width):
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         speech = page.locator("#video-speech")
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         speech.fill("")
         menu = page.locator('#tools-chrome [data-menu="save"]')
         label = page.locator("#video-export").get_attribute("data-chrome-io")
@@ -9336,7 +9849,7 @@ def test_motion_lines_wait_for_the_voice_above_with_a_gif(staged_chromium, reque
         page.wait_for_function("uiViews.current === 'motion'")
         page.locator("#motion-draw").click()
         expect(page.locator("#video-clips li")).to_have_count(3)
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         lines = ["今日は晴れ、風はおだやかです。", "動画の見本です|700", "終わり|1500"]
         page.locator("#video-speech").fill("\n".join(lines))
         for hold, ms in zip(page.locator("#video-clips input").all(), (1350, 700, 1500), strict=True):
@@ -11216,7 +11729,7 @@ def test_video_japanese_handwriting_only_updates_text_annotation(staged_chromium
         assert page.goto(origin + "/tools/#motion").ok
         page.wait_for_function("uiViews.current === 'motion'")
         for _ in range(2):
-            motion_fold(page, "#video-add-annotation")
+            motion_tab(page, "#video-add-annotation")
             page.locator("#video-add-annotation").click()
             row = page.locator("[data-video-track^='annotation-']").last
             row.locator("select").select_option("text")
@@ -11272,14 +11785,14 @@ def test_video_common_voice_assets_restore_without_resynthesis(staged_chromium, 
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         main = page.locator("[data-video-track='speech'] select[data-video-voice]")
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         expect(main.locator("option")).to_have_count(5)
         assert main.locator("option").evaluate_all("els=>els.map(el=>el.value)") == [
             "openjtalk:mei_normal", "mame:mio", "mame:yamato", "mame:heart", "mame:michael"]
         expect(main).to_have_value("openjtalk:mei_normal")
         main.select_option("mame:mio")
         page.locator("#video-speech").fill("Hello.|1000")
-        motion_fold(page, "#video-add-speech")
+        motion_tab(page, "#video-add-speech")
         page.locator("#video-add-speech").click()
         extra = page.locator("[data-video-track='narration-1']")
         extra.locator("select[data-video-voice]").select_option("mame:yamato")
@@ -11321,6 +11834,7 @@ def test_video_common_voice_assets_restore_without_resynthesis(staged_chromium, 
         assert page.evaluate("voiceCalls.packed") == 2
         assert page.evaluate("voiceCalls.restored") == 4
         page.locator("#video-stop").click()
+        motion_tab(page, "#video-speech")
         page.locator("#video-speech").fill("A new original sentence for stop.|1000")
         page.locator("#video-play").click()
         expect(page.locator("#video-status")).to_contain_text("音声にしています")
@@ -11331,6 +11845,7 @@ def test_video_common_voice_assets_restore_without_resynthesis(staged_chromium, 
         page.wait_for_function("uiViews.current==='motion'")
         expect(page.locator("#video-status")).to_contain_text("停止")
         assert page.evaluate("voiceCalls.rates.length") == 4
+        motion_tab(page, "#video-speech")
         page.locator("#video-speech").fill("Hello.|1000")
         menu = page.locator('#tools-chrome [data-menu="save"]')
         if menu.get_attribute("open") is None:
@@ -11400,7 +11915,7 @@ def test_video_common_voice_assets_restore_without_resynthesis_imported_wav(stag
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         page.locator('[data-ui-theme-switch]').first.evaluate("(s,v)=>{s.value=v;s.dispatchEvent(new Event('change'))}", theme)
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         page.locator("#video-speech").fill("")
         audio = page.locator("#video-sfx-files")
         audio.set_input_files([{"name": name, "mimeType": "audio/wav", "buffer": original} for name in ("one.wav", "later.wav")])

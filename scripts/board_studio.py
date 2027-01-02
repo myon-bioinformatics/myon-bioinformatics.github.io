@@ -115,7 +115,7 @@ def python_sources():
             **{name: Path(path).read_text(encoding='utf-8') for name,path in rich.ffss_files('grid_placement.py', 'color_number_match.py').items()}}
 
 
-CSS = '''#model-board{min-width:0;margin-block:1rem}#model-board .board-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#model-board :is(.ui-button,.ui-input){min-height:44px;max-width:100%;min-width:0}#model-board-view svg{width:min(100%,320px);height:auto;color:#161616;margin:auto;touch-action:manipulation}#model-board-view rect{cursor:pointer}#model-board-view .selected{stroke:#066;stroke-width:.08px}#model-board-status{overflow-wrap:anywhere}#model-card-match{min-width:0;margin-top:1rem}#model-card-match .card-hand{display:flex;flex-wrap:wrap;gap:6px;min-width:0}#model-card-match .card-hand button{min-width:44px;min-height:44px;max-width:100%;border-inline-start:6px solid var(--card-color,currentColor);white-space:normal}#model-card-match [data-card-color=red]{--card-color:#b91c1c}#model-card-match [data-card-color=blue]{--card-color:#2563eb}#model-card-match [data-card-color=green]{--card-color:#15803d}#model-card-match [data-card-color=amber]{--card-color:#b45309}#model-card-match [aria-pressed=true]{outline:2px solid var(--ui-accent,currentColor)}'''
+CSS = '''#model-board{min-width:0;margin-block:1rem}#model-board>summary>h2{display:inline;font-size:1.1rem;margin:0}#model-board .board-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#model-board :is(.ui-button,.ui-input){min-height:44px;max-width:100%;min-width:0}#model-board-view svg{width:min(100%,320px);height:auto;color:#161616;margin:auto;touch-action:manipulation}#model-board-view rect{cursor:pointer}#model-board-view .selected{stroke:#066;stroke-width:.08px}#model-board-status{overflow-wrap:anywhere}#model-card-match{min-width:0;margin-top:1rem}#model-card-match .card-hand{display:flex;flex-wrap:wrap;gap:6px;min-width:0}#model-card-match .card-hand button{min-width:44px;min-height:44px;max-width:100%;border-inline-start:6px solid var(--card-color,currentColor);white-space:normal}#model-card-match [data-card-color=red]{--card-color:#b91c1c}#model-card-match [data-card-color=blue]{--card-color:#2563eb}#model-card-match [data-card-color=green]{--card-color:#15803d}#model-card-match [data-card-color=amber]{--card-color:#b45309}#model-card-match [aria-pressed=true]{outline:2px solid var(--ui-accent,currentColor)}'''
 SCRIPT = r'''import {pythonRoom} from "./vendor/pswb/js/async-task.js";
 import {downloadText} from "./vendor/pswb/js/records.js";
 import {deadlineClock,formatCountdown} from "./vendor/pswb/js/deadline-clock.js";
@@ -336,7 +336,7 @@ def panel(words):
             +f'<label>{e("board_to")} <select id="model-board-to" class="ui-input" data-board-control></select></label>'
             +button('move')+button('swap')+button('replace')+'</div><p id="model-board-status" role="status" aria-live="polite"></p>'
             +'</section>')
-    body = (f'<details id="model-board"><summary>{e("board_group_title")}</summary>'
+    body = (f'<details class="ui-panel" id="model-board"><summary><h2 id="model-board-title">{e("board_group_title")}</h2></summary>'
             + tabs_html([(words["board_title"], board_panel), (words["card_title"], card_panel)], id="model-board-games")
             + f'<script type="application/json" data-board-config>{cfg}</script></details>')
     return body, module_script(SCRIPT), rich.room_files(rooms)
