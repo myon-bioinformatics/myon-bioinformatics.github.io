@@ -12115,25 +12115,33 @@ def test_rich_markdown_live_esm_site_toon_download_is_explicit(staged_chromium, 
         assert sum(url.endswith("/docs/site.toon") for url in requests) == 1
         assert sum("pyodide@" in url for url in requests) == seen_runtime
         assert page.locator("#rich-markdown-source").input_value() == original
+        # Exercise the shared Open menu's native proxy and its correct format-specific
+        # source, not a hidden data-only input for ordinary Markdown files.
+        def open_document(name, data, *, markdown=False):
+            opening = page.locator('.ui-chrome [data-menu="open"]')
+            if opening.get_attribute("open") is None:
+                opening.locator(":scope > summary").click()
+            selector = 'input[accept=".md,.markdown"]' if markdown else 'input[accept^=".xml,"]'
+            expect(opening.locator(selector)).to_have_count(1)
+            opening.locator(selector).set_input_files(
+                {"name": name, "mimeType": "text/plain", "buffer": data})
+
         # Full archives are not silently reduced to the main draft. Cancel before loading a Python room.
         page.once("dialog", lambda dialog: dialog.dismiss())
-        page.locator("#rich-markdown-file-data").set_input_files(
-            {"name": "site.toon", "mimeType": "text/plain", "buffer": expected_full_site_toon})
+        open_document("site.toon", expected_full_site_toon)
         expect(page.locator("#rich-markdown-status")).to_contain_text("現在の編集内容を保持")
         assert page.locator("#rich-markdown-source").input_value() == original
         assert sum("pyodide@" in url for url in requests) == seen_runtime
         if width == 1280:
             # Exercise a previously initialized frame, so resetting the full-draft guard
             # must reveal the same normal preview again rather than leave it hidden.
-            page.locator("#rich-markdown-file-data").set_input_files(
-                {"name": "warm.md", "mimeType": "text/plain", "buffer": b"# Warm document\n"})
+            open_document("warm.md", b"# Warm document\n", markdown=True)
             expect(page.frame_locator("#rich-markdown-live").locator("h1")).to_have_text(
                 "Warm document", timeout=PYODIDE_BOOT_TIMEOUT_MS)
             expect(page.locator("#rich-markdown-live")).to_be_visible()
             notices = []
             page.once("dialog", lambda dialog: (notices.append(dialog.message), dialog.accept()))
-            page.locator("#rich-markdown-file-data").set_input_files(
-                {"name": "site.toon", "mimeType": "text/plain", "buffer": Path(download.value.path()).read_bytes()})
+            open_document("site.toon", Path(download.value.path()).read_bytes())
             source = (Path(__file__).resolve().parents[1] / "docs/site.md").read_text(encoding="utf-8")
             expect(page.locator("#rich-markdown-source")).to_have_value(source, timeout=PYODIDE_BOOT_TIMEOUT_MS)
             count = len(rich.site_archive_paths())
@@ -12147,8 +12155,11 @@ def test_rich_markdown_live_esm_site_toon_download_is_explicit(staged_chromium, 
             page.wait_for_timeout(700)  # Beyond the existing 400ms preview debounce.
             expect(page.locator("#rich-markdown-live")).to_be_hidden()
             assert page.evaluate("window.siteToonPreviewCalls") == previews
-            page.locator("#rich-markdown-file-data").set_input_files(
-                {"name": "normal.md", "mimeType": "text/plain", "buffer": b"# Normal document\n"})
+            assert page.evaluate("uiViews.current") == "better-than-word"
+            expect(page.locator("#rich-markdown-file-data")).to_have_count(1)
+            expect(page.locator("#rich-markdown-file")).to_have_count(1)
+            open_document("normal.md", b"# Normal document\n", markdown=True)
+            expect(editor).to_have_value("# Normal document\n", timeout=WARM_PYODIDE_TIMEOUT_MS)
             expect(page.frame_locator("#rich-markdown-live").locator("h1")).to_have_text(
                 "Normal document", timeout=WARM_PYODIDE_TIMEOUT_MS)
             expect(page.locator("#rich-markdown-live")).to_be_visible()
