@@ -1553,9 +1553,28 @@ def test_workshop_draws_round_face_header_preference(staged_chromium, request, w
         expect(icon).to_be_hidden()
         home.click()
         page.wait_for_url(origin + "/index.html#tools")
+        # Force the existing save/TOON host's import to arrive later than the fast view.
+        # The persisted header preference must still be accepted by the actual host on the first ask.
+        delayed = []
+        def delay_room(route):
+            delayed.append(route.request.url)
+            time.sleep(1)
+            route.continue_()
+        page.route("**/vendor/pswb/js/async-task.js", delay_room)
+        page.add_init_script("""(() => {
+          window.faceRestoreAsks=[]; const dispatch=EventTarget.prototype.dispatchEvent;
+          EventTarget.prototype.dispatchEvent=function(event) {
+            const result=dispatch.call(this,event);
+            if(event.type==='ui-toon' && event.detail?.op==='dump' && event.detail?.input?.blocks?.[0]?.type==='face')
+              faceRestoreAsks.push({claimed:!result&&event.defaultPrevented});
+            return result;
+          };
+        })();""")
         assert page.goto(base + "#round-face-studio").ok
         expect(face).to_be_visible()
         expect(color).to_have_value("#1565c0", timeout=180000)
+        assert delayed and page.evaluate("faceRestoreAsks.length>0 && faceRestoreAsks.every(ask=>ask.claimed)")
+        page.unroute("**/vendor/pswb/js/async-task.js", delay_room)
         expect(style).to_have_value("solid", timeout=180000)
         expect(face.locator(".ui-face-shadow")).to_have_count(1)
         assert face.inner_html() == preview.inner_html()
@@ -4386,6 +4405,7 @@ def test_model_studio_pad_coordinates_webkit(playwright, width, tmp_path):
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with Plotly")
+@pytest.mark.skipif("webkit" not in os.environ.get("STUDIO_BROWSERS", "chromium").split(","), reason="Requires the existing Pages WebKit lane")
 @pytest.mark.parametrize("width", [320, 1280])
 def test_model_studio_pad_coordinates_webkit_restore_drafts(playwright, width):
     """A committed shape and a separate unfinished source draft survive reload independently."""

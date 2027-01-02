@@ -3897,8 +3897,8 @@ def share_site_scripts(front: str, tools: str) -> tuple[str, str, dict[str, byte
     )
 
     def replace(document: str, prefix: str, *, views: bool = False) -> str:
-        # Shared sources retain their exact bytes. The tools screen's chrome must initialize before
-        # its inline views module can mount and announce the first visible joined view.
+        # Shared sources retain their exact bytes. The tools screen's chrome and save/TOON
+        # event host must initialize before its inline views module mounts the first joined view.
         # A missing, changed or repeated module is a build error, not a silent fall-back.
         for target, tag, label in shared_tags:
             if document.count(tag) != 1:
@@ -3910,13 +3910,19 @@ def share_site_scripts(front: str, tools: str) -> tuple[str, str, dict[str, byte
             hosts = [m for m in _module_scripts(document) if '/* PSWB views:' in m.group(1)]
             if len(hosts) != 1:
                 raise ValueError('the tools screen must carry one PSWB views module')
-            host = hosts[0]
-            if host.start() < chrome_match.start():
-                # Parser-inserted, non-async modules run in document order. The shared chrome
-                # binds its saved locale synchronously, before the host starts its first fetch.
-                document = document[:host.start()] + chrome_tag + document[host.start():chrome_match.start()] + document[chrome_match.end():]
-            else:
-                document = document[:chrome_match.start()] + chrome_tag + document[chrome_match.end():]
+            room_hosts = [m for m in _module_scripts(document) if '#save-config' in m.group(1)
+                          and 'target.addEventListener("ui-toon", toon)' in m.group(1)]
+            if len(room_hosts) != 1:
+                raise ValueError('the tools screen must carry one save/TOON event host')
+            room = room_hosts[0]
+            room_tag = room.group(0)
+            # Parser-inserted, non-async modules run in document order. Both the saved
+            # preferences and the shared TOON event listener must be available when a
+            # deferred editor initializes; a fast view otherwise loses its first ask.
+            for match in sorted((chrome_match, room), key=lambda m: m.start(), reverse=True):
+                document = document[:match.start()] + document[match.end():]
+            host = next(m for m in _module_scripts(document) if '/* PSWB views:' in m.group(1))
+            document = document[:host.start()] + chrome_tag + room_tag + document[host.start():]
         else:
             document = document[:chrome_match.start()] + chrome_tag + document[chrome_match.end():]
         page_match = _page_chat_script(document)

@@ -95,13 +95,22 @@ def test_shared_site_controls_preserve_the_exact_inline_script():
     all_tags = ''.join(tag for _, _, tag, _, _ in shared)
     front = chrome + all_tags + chat('./tools/')
     host = module_script('/* PSWB views: */')
-    tools = host + chrome + all_tags + chat('./')
+    room = module_script('const cfg = document.querySelector("#save-config"); target.addEventListener("ui-toon", toon);')
+    tools = host + chrome + all_tags + room + chat('./')
     first, second, assets = PAGES.share_site_scripts(front, tools)
     chrome_tag = f'<script type="module" src="../{PAGES.CHAT_CHROME_FILE}"></script>'
-    assert second.startswith(chrome_tag + host) and second.count(chrome_tag) == 1
+    assert second.startswith(chrome_tag + room + host) and second.count(chrome_tag) == second.count(room) == 1
+    actual = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
+    modules = PAGES._module_scripts(actual)
+    actual_host, = [m for m in modules if '/* PSWB views:' in m.group(1)]
+    actual_room, = [m for m in modules if '#save-config' in m.group(1) and 'target.addEventListener("ui-toon", toon)' in m.group(1)]
+    assert actual.index(chrome_tag) < actual_room.start() < actual_host.start()
     assert first.startswith(f'<script type="module" src="./{PAGES.CHAT_CHROME_FILE}"></script>')
     for altered in (tools.replace(host, ''), tools.replace(host, host + host)):
         with pytest.raises(ValueError, match='one PSWB views module'):
+            PAGES.share_site_scripts(front, altered)
+    for altered in (tools.replace(room, ''), tools.replace(room, room + room)):
+        with pytest.raises(ValueError, match='one save/TOON event host'):
             PAGES.share_site_scripts(front, altered)
     for target, source, tag, _, match in shared:
         assert assets[target] == source.encode('utf-8')
