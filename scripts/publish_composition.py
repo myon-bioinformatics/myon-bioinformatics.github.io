@@ -122,10 +122,10 @@ def editor_html():
     <button class="ui-button" type="button" id="song-stop"{design_label_attrs(WORDS["studio_stop"])}>{w("studio_stop")}</button>
     <label class="ui-button" title="{w("song_repeat")}"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" switch aria-label="{w("song_repeat")}"> 🔁 {w("song_repeat_label")}</label>''', label=WORDS["song_title"]) + f"""
     <button class="ui-button" type="button" id="song-preview" disabled{design_label_attrs("🔍 " + WORDS["song_timeline"])}>🔍 {w("song_timeline")}</button>
-    <button class="ui-button" type="button" id="song-save" data-chrome-io="{w("song_export")}" title="{w("song_export")}">💾</button>
-    <label class="ui-button" title="{w("song_import")}">📂<input type="file" id="song-open" accept=".musicxml,.xml" data-chrome-io="{w("song_import")}" hidden></label>
+    <button class="ui-button" type="button" id="song-save" data-chrome-io="{w("song_export")}" title="{w("song_export")}" aria-label="{w("song_export")}">💾</button>
+    <label class="ui-button" title="{w("song_import")}">📂<input type="file" id="song-open" accept=".musicxml,.xml" data-chrome-io="{w("song_import")}" class="ui-visually-hidden"></label>
     <button class="ui-button" type="button" id="song-save-toon" data-chrome-io="{w("song_export_toon")}" title="{w("song_export_toon")}">💾 TOON</button>
-    <label class="ui-button" title="{w("song_import_toon")}">📂 TOON<input type="file" id="song-open-toon" accept=".toon,text/plain" data-chrome-io="{w("song_import_toon")}" hidden></label>
+    <label class="ui-button" title="{w("song_import_toon")}">📂 TOON<input type="file" id="song-open-toon" accept=".toon,text/plain" data-chrome-io="{w("song_import_toon")}" class="ui-visually-hidden"></label>
   </div>
 """ + artifact_tabs_html(label=WORDS["studio_track_choose"], rail_id="song-track-tabs", add=("song-track-add", WORDS["song_add_track"])) + f"""
   <div class="listen-grid" data-song-tracks role="group" aria-label="{w("studio_track_choose")}">
@@ -149,7 +149,7 @@ def editor_html():
   <p class="ui-status" id="song-status" role="status"></p>
   <ol class="ui-current-items" id="song-sections" aria-label="{w("song_order")}"></ol>
   <div id="song-timeline" hidden></div>
-  <p class="ui-status" id="song-timeline-status" hidden></p>
+  <p class="ui-status" id="song-timeline-status" role="status" hidden></p>
   <div class="fold-tabs" data-song-folds>
   <details class="ui-panel listen-fold" id="song-keys-fold" data-keys-panel>
     <summary title="{w("song_keypad_title")}">{w("song_keypad")}</summary>
@@ -222,6 +222,7 @@ def editor_html():
       <button class="ui-button" type="button" id="song-test-mic" aria-pressed="false">{w("song_mic_level")}</button>
     </div>
     <p class="ui-status" id="song-soundtest-status" role="status">{_marked("song_soundtest_hint", "dBFS")}</p>
+    <p class="ui-muted" id="song-mic-meter" hidden></p>
   </details>
 """ + cochlea_html() + (effects_html() + "\n" if SFX else "") + "  </div>\n</section>"
 
@@ -472,7 +473,7 @@ const decodePadSample=async sample=>{
 let padAudio = null;
 const padContext = () => {
   if (!padAudio) padAudio = new (window.AudioContext || window.webkitAudioContext)();
-  if (padAudio.state === "suspended") padAudio.resume();
+  if (padAudio.state === "suspended") padAudio.resume().catch(() => {});
   return padAudio;
 };
 const schedulePadSample=(ctx,midi,sample,start,duration,ended=()=>{})=>{
@@ -1203,23 +1204,27 @@ if (editor) {
     cochleaHoldUntil = Math.max(cochleaHoldUntil, performance.now() + ms);
     if (!cochleaTimer) cochleaTimer = setInterval(stepCochlea, 50);
   };
+  let stopOutputTest = () => {};
+  const stopSampleRec = () => {
+    sampleRequest = null;
+    stopSample?.();
+    stopSample = null;
+  };
   const stopMic = () => {
     micRequest = null;
-    sampleRequest = null;
     micSource?.disconnect();
     micSource = null;
     micStream?.getTracks().forEach(t => t.stop());
     micStream = null;
-    stopSample?.();
-    stopSample = null;
     if (cochleaTimer && !micStream) { clearInterval(cochleaTimer); cochleaTimer = 0; }
     const btn = $("song-cochlea-mic");
     if (btn) { btn.textContent = words.song_mic; btn.setAttribute("aria-pressed", "false"); }
   };
-  document.addEventListener("studio-audio-stop", stopMic);
-  window.addEventListener("pagehide", stopMic);
-  if ($("song-cochlea-mic")) $("song-cochlea-mic").onclick = async () => {
-    if (micRequest) { stopMic(); return; }
+  const stopAllAudio = () => { stopMic(); stopSampleRec(); stopOutputTest(); };
+  document.addEventListener("studio-audio-stop", stopAllAudio);
+  window.addEventListener("pagehide", stopAllAudio);
+  const startMic = async () => {
+    if (micRequest) return;
     if (!navigator.mediaDevices?.getUserMedia) {
       $("song-cochlea-status").textContent = words.song_no_mic;
       return;
@@ -1239,8 +1244,8 @@ if (editor) {
       micSource.connect(cochleaAnalyser);
       activeAnalyser = cochleaAnalyser;
       activeSampleRate = ctx.sampleRate;
-      $("song-cochlea-mic").textContent = words.song_mic_stop;
-      $("song-cochlea-mic").setAttribute("aria-pressed", "true");
+      const btn = $("song-cochlea-mic");
+      if (btn) { btn.textContent = words.song_mic_stop; btn.setAttribute("aria-pressed", "true"); }
       startCochleaLoop(1e9);
     } catch (error) {
       if (micRequest !== request) return;
@@ -1248,6 +1253,7 @@ if (editor) {
       $("song-cochlea-status").textContent = words.song_mic_failed + (error?.message ?? error);
     }
   };
+  if ($("song-cochlea-mic")) $("song-cochlea-mic").onclick = () => (micRequest ? stopMic() : startMic());
   if ($("song-cochlea-python")) $("song-cochlea-python").onclick = async () => {
     const status = $("song-cochlea-status");
     try {
@@ -1299,12 +1305,21 @@ if (editor) {
       const chunks = [];
       const rec = request.rec = new MediaRecorder(stream);
       rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      rec.onerror = event => {
+        if (sampleRequest !== request) return;
+        release();
+        stopSample = null;
+        sampleRequest = null;
+        status.textContent = words.song_cannot_record + (event?.error?.message ?? event?.message ?? "");
+      };
       rec.onstop = async () => {
         if (sampleRequest !== request) return;
         release();
         stopSample = null;
         try {
-          const buf = await ctx.decodeAudioData(await new Blob(chunks).arrayBuffer());
+          if (!chunks.length) throw new Error("empty recording");
+          const blob = new Blob(chunks, rec.mimeType ? {type: rec.mimeType} : undefined);
+          const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
           if (sampleRequest !== request) return;
           status.textContent = words.song_finding_note;
           let base = 60, trouble = "";                                   // 🐍 no Python: the take still plays, from C4
@@ -1339,6 +1354,11 @@ if (editor) {
     if (!ctx) return;
     const now = ctx.currentTime, gain = ctx.createGain();
     gain.connect(filterNode || ctx.destination);
+    const cleanup = node => () => {
+      node.onended = null;
+      try { node.disconnect(); } catch {}
+      try { gain.disconnect(); } catch {}
+    };
     if (useTrackSample && $("song-sample-use")?.checked && sampledBuffer) {
       const src = ctx.createBufferSource();
       src.buffer = sampledBuffer;
@@ -1346,6 +1366,7 @@ if (editor) {
       gain.gain.setValueAtTime(0.9, now);
       gain.gain.exponentialRampToValueAtTime(0.01, now + Math.min(1.2, sampledBuffer.duration));
       src.connect(gain);
+      src.onended = cleanup(src);
       src.start(now);
       src.stop(now + Math.min(1.25, sampledBuffer.duration));
     } else {
@@ -1356,6 +1377,7 @@ if (editor) {
       gain.gain.linearRampToValueAtTime(0.18, now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
       osc.connect(gain);
+      osc.onended = cleanup(osc);
       osc.start(now);
       osc.stop(now + 0.36);
     }
@@ -1458,10 +1480,11 @@ if (editor) {
     if (!sampledBuffer) return $("song-pad-status").textContent = words.song_pad_need_sample;
     const sample = {buffer: sampledBuffer, baseMidi: sampledBaseMidi};
     padSamples.set(pad.index, sample);
-    try { await rememberPadSample(pad.index, sample); } catch {}
+    let persisted = true;
+    try { await rememberPadSample(pad.index, sample); } catch { persisted = false; }
     fillPadSelect();
     $("song-pad").value = String(pad.index);
-    $("song-pad-status").textContent = word("song_pad_registered", {pad: pad.label});
+    $("song-pad-status").textContent = word("song_pad_registered", {pad: pad.label}) + (persisted ? "" : " ⚠️");
   });
   // 🎙 The recording as a track of its own: it goes on a free pad of a pitched voice (as "register" does) and a new track
   // plays that pad, so its degrees play the key's scale from the recording's own note. The recording stays in this browser.
@@ -1474,13 +1497,14 @@ if (editor) {
     if (!pad) return status.textContent = words.song_pad_empty;
     const sample = {buffer: sampledBuffer, baseMidi: sampledBaseMidi};
     padSamples.set(pad.index, sample);
-    try { await rememberPadSample(pad.index, sample); } catch {}
+    let persisted = true;
+    try { await rememberPadSample(pad.index, sample); } catch { persisted = false; }
     const name = word("song_sample_name", {n: trackBoxes().length + 1});
     const box = addTrackBox({name, voice: pad.voice, pad: pad.index});
     touch(box);
     fillPadSelect();
     keepDraft();
-    status.textContent = word("song_sample_added", {name, pad: pad.label});
+    status.textContent = word("song_sample_added", {name, pad: pad.label}) + (persisted ? "" : " ⚠️");
   });
   $("song-pad-assign")?.addEventListener("click", () => {
     const pad = selectedPad(), box = selectedChannel();
@@ -1571,16 +1595,31 @@ if (editor) {
   const stopTestMic = () => {
     clearInterval(micLevelTimer);
     micLevelTimer = 0;
+    const meter = $("song-mic-meter");
+    if (meter) { meter.textContent = ""; meter.hidden = true; }
     const btn = $("song-test-mic");
     if (btn) { btn.textContent = words.song_mic_level; btn.setAttribute("aria-pressed", "false"); }
   };
   document.addEventListener("studio-audio-stop", stopTestMic);
   window.addEventListener("pagehide", stopTestMic);
   const playOutputTest = (pan, sweep) => {
+    stopOutputTest();
     const ctx = ensureAudio();
     if (!ctx) return;
     const now = ctx.currentTime, osc = ctx.createOscillator(), gain = ctx.createGain();
+    let panner = null, released = false;
     const dur = sweep ? 1.5 : 0.45;
+    const release = () => {
+      if (released) return;
+      released = true;
+      osc.onended = null;
+      try { osc.stop(); } catch {}
+      try { osc.disconnect(); } catch {}
+      try { gain.disconnect(); } catch {}
+      try { panner?.disconnect(); } catch {}
+      if (stopOutputTest === release) stopOutputTest = () => {};
+    };
+    stopOutputTest = release;
     osc.type = "sine";
     if (sweep) {
       osc.frequency.setValueAtTime(100, now);
@@ -1593,7 +1632,7 @@ if (editor) {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     osc.connect(gain);
     if (ctx.createStereoPanner && pan !== 0) {
-      const panner = ctx.createStereoPanner();
+      panner = ctx.createStereoPanner();
       panner.pan.setValueAtTime(pan, now);
       gain.connect(panner);
       panner.connect(ctx.destination);
@@ -1603,6 +1642,7 @@ if (editor) {
     if (cochleaAnalyser) gain.connect(cochleaAnalyser);
     activeAnalyser = cochleaAnalyser;
     activeSampleRate = ctx.sampleRate;
+    osc.onended = release;
     osc.start(now);
     osc.stop(now + dur + 0.02);
     if ($("song-cochlea-canvas")?.closest("details")?.open) startCochleaLoop((dur + 0.1) * 1000);
@@ -1614,12 +1654,15 @@ if (editor) {
   if ($("song-test-right")) $("song-test-right").onclick = () => playOutputTest(1, false);
   if ($("song-test-sweep")) $("song-test-sweep").onclick = () => playOutputTest(0, true);
   if ($("song-test-mic")) $("song-test-mic").onclick = async () => {
-    const btn = $("song-test-mic"), status = $("song-soundtest-status");
+    const btn = $("song-test-mic"), status = $("song-soundtest-status"), meter = $("song-mic-meter");
     if (micLevelTimer) { stopTestMic(); stopMic(); status.textContent = words.song_mic_test_stopped; return; }
-    if (!micStream && $("song-cochlea-mic")) await $("song-cochlea-mic").click();
+    if (!micStream) await startMic();
     if (!micStream || !cochleaAnalyser) return;
     btn.textContent = words.song_level_stop;
     btn.setAttribute("aria-pressed", "true");
+    status.textContent = words.song_mic_level;
+    if (meter) meter.hidden = false;
+    let clipped = false;
     const timeBuf = new Float32Array(cochleaAnalyser.fftSize);
     micLevelTimer = setInterval(() => {
       if (!micStream) { stopTestMic(); return; }
@@ -1633,7 +1676,11 @@ if (editor) {
       const rms = Math.sqrt(sum / timeBuf.length);
       const rmsDb = rms > 1e-6 ? (20 * Math.log10(rms)).toFixed(1) : "-∞";
       const peakDb = peak > 1e-6 ? (20 * Math.log10(peak)).toFixed(1) : "-∞";
-      status.textContent = `🎙 RMS ${rmsDb} dBFS / Peak ${peakDb} dBFS${peak >= 0.98 ? " ⚠️ CLIP!" : ""}`;
+      const clipping = peak >= 0.98;
+      if (clipping && !clipped) status.textContent = "⚠️ CLIP!";
+      clipped = clipping;
+      const target = meter || status;
+      target.textContent = `🎙 RMS ${rmsDb} dBFS / Peak ${peakDb} dBFS${clipping ? " ⚠️ CLIP!" : ""}`;
     }, 100);
   };
   // ⌨️ The number row is the song key's scale (Python's number_row: SSIS reads the degrees): 1–7 its degrees, 1 the key's own
@@ -1958,7 +2005,7 @@ if (editor) {
       const text = await python("ironlib.music_xml", "write_score", {key: $("song-key").value, bpm: Number($("song-bpm").value),
         order: $("song-order").value, lyrics: $("song-lyrics").value, tracks: parts});
       if (mine !== turn) return;
-      downloadText("song.musicxml", text, "application/vnd.recordare.musicxml+xml");
+      downloadText("song.musicxml", text, "application/vnd.recordare.musicxml+xml;charset=utf-8");
       report("💾 song.musicxml");
     } catch (error) { if (mine === turn) report(say(error, words.song_cannot_save)); }
   };
@@ -1987,7 +2034,7 @@ if (editor) {
       report("⏳ 🐍");
       const text = await python("song_toon", "write_document", scoreDocument(true), kits());
       if (mine !== turn) return;
-      downloadText("song.toon", text, "text/plain");
+      downloadText("song.toon", text, "text/plain;charset=utf-8");
       report(words.song_saved_toon);
     } catch (error) { if (mine === turn) report(say(error, words.song_cannot_save)); }
   };

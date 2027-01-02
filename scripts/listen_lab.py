@@ -339,7 +339,8 @@ LISTEN_CSS = ("[data-song-track]{border:1px solid var(--ui-border);border-left:4
               "[data-song-track][data-current]{box-shadow:inset 0 0 0 1px var(--studio-track-color,var(--ui-accent))}"
               "[data-track-parts] [data-part-name]{inline-size:6rem}[data-track-parts] .ui-button{padding-inline:8px}"
               "#song-bpm{min-inline-size:96px}"   # 🥁 three digits beside the spinner and the presets' arrow (#620)
-              "[data-music-editor] input[type=checkbox]{accent-color:var(--ui-accent)}")
+              "[data-music-editor] input[type=checkbox]{accent-color:var(--ui-accent)}"
+              "[data-music-editor] label.ui-button:has(input.ui-visually-hidden:focus-visible){outline:2px solid var(--ui-accent);outline-offset:2px}")
 # ▶ only on a click: nothing plays by itself (no autoplay, preload="none"); one sound at a time, from its start.
 LISTEN_SCRIPT = """const root = document.getElementById('listen-lab');
 if (root && !root.dataset.bound) {
