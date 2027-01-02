@@ -125,20 +125,39 @@ def world_motion_sample(segment: dict[str, Any], elapsed: float) -> list[float]:
 # A floor may carry a tile grid and props (desks, chairs, a blackboard ...). Solid props block walking; the walk
 # is planned on the grid (breadth first, fixed neighbour order, so Python and the browser pick the same path) and
 # played as a chain of the same constant-speed segments as above.
-WORLD_PROPS = {"desk": True, "board": True, "wall": True, "shelf": True, "chair": False, "rug": False, "fire": False,
-               "shadow": False, "grass": False, "sand": False, "road": False, "bridge": False,
-               "water": True, "tree": True, "cactus": True, "mountain": True, "house": True, "castle": True,
-               "plant": True, "lab": True, "book": True, "pc": True, "mat": False}   # kind -> blocks walking
-# Ground kinds are laid first and open the tiles they cover (a road through trees, a bridge over water); the other kinds only block.
-WORLD_GROUND = frozenset({"grass", "sand", "road", "bridge"})
-# How the terrain kinds look: a colour (none: the ground shows through) and, for some, an emoji repeated once per tile, or drawn once across
-# the prop (CSS only, written for the kinds a world uses). A floor becomes another place by swapping its kinds; the walking rules above are
-# all the grid needs.
-WORLD_LOOK = {"grass": ("#8fd694", "", False), "sand": ("#efd9a0", "", False), "road": ("#d2b48c", "", False), "bridge": ("#a9784a", "", False),
-              "water": ("#5aaae0", "🌊", False), "mountain": ("#b8a58f", "⛰️", False), "tree": ("", "🌲", False), "cactus": ("", "🌵", False),
-              "house": ("", "🏠", False), "castle": ("", "🏰", True), "fire": ("", "🔥", False), "shadow": ("", "👤", False),
-              "plant": ("", "🪴", False), "lab": ("#bdd9df", "🧪", False), "book": ("#dac8a2", "📚", False),
-              "pc": ("#c8d7eb", "💻", False), "mat": ("#aec2dc", "", False)}
+def world_prop_catalogue(text: str) -> tuple[dict[str, bool], frozenset[str], dict[str, tuple[str, str, bool]]]:
+    """One authored TOON row per prop: walking, ground-opening and optional extra appearance."""
+    # Like the other manuscript extracts, ignore literal notation shown inside longer example fences.
+    data = _rich_markdown.toon_block(_rich_markdown._outside_examples(text),
+                                     "a prop catalogue has one TOON props table")
+    if not isinstance(data, dict) or set(data) != {"props"} or not isinstance(data["props"], list) or not data["props"]:
+        raise ValueError("a prop catalogue has a nonempty props table")
+    props, ground, look = {}, set(), {}
+    for row in data["props"]:
+        if not isinstance(row, dict) or set(row) != {"kind", "blocks", "opens", "colour", "glyph", "once"}:
+            raise ValueError("a prop row has kind, blocks, opens, colour, glyph and once")
+        kind, blocks, opens, colour, glyph, once = (row[key] for key in ("kind", "blocks", "opens", "colour", "glyph", "once"))
+        if not isinstance(kind, str) or not _WORLD_ID.fullmatch(kind) or kind in props:
+            raise ValueError("a prop kind is a unique identifier")
+        if type(blocks) is not bool or type(opens) is not bool or blocks and opens:
+            raise ValueError("prop blocks and opens are booleans and cannot both be true")
+        if (not isinstance(colour, str) or colour and not _WORLD_HEX.fullmatch(colour)
+                or not isinstance(glyph, str) or any(c in glyph for c in "<>&")
+                or once != "" and type(once) is not bool
+                or once == "" and (colour or glyph) or once is True and not glyph):
+            raise ValueError("a prop look has a hex colour, a glyph, and a boolean once (or no extra look)")
+        props[kind] = blocks
+        if opens:
+            ground.add(kind)
+        if once != "":
+            look[kind] = (colour, glyph, once)
+    return props, frozenset(ground), look
+
+
+# Ground kinds are laid first and open the tiles they cover; the other kinds only block.
+# CSS is written for the kinds a world uses. Walking and appearance share the authored catalogue.
+WORLD_PROPS, WORLD_GROUND, WORLD_LOOK = world_prop_catalogue(
+    (Path(__file__).resolve().parents[1] / "docs/world-classroom.md").read_text(encoding="utf-8"))
 # 🖼 A prop's glyph as a 32×32 tile picture: world_css draws each kind's, worldBloom a cleared target's (the same SVG).
 GLYPH_TILE_SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text x='16' y='25' font-size='26' text-anchor='middle'>{glyph}</text></svg>"
 _WORLD_STEPS = ((1, 0), (-1, 0), (0, 1), (0, -1))

@@ -78,6 +78,66 @@ def classroom(**kw):
     return W.world_validate({"schema": W.WORLD_SCHEMA, "id": "school", "floors": [W.classroom_floor(**kw)]})["floors"][0]
 
 
+def test_world_prop_catalogue_is_the_authored_walking_and_appearance_table():
+    from scripts.cli_support import toon
+
+    source = (ROOT / "docs/world-classroom.md").read_text(encoding="utf-8")
+    props, ground, look = W.world_prop_catalogue(source)
+    assert props == W.WORLD_PROPS and ground == W.WORLD_GROUND and look == W.WORLD_LOOK
+    assert W.world_blocked(32, 32, 32, [{"kind": kind, "x": 0, "y": 0, "w": 32, "h": 32}
+                                       for kind in ("water", "bridge")]) == ["0"]
+    assert props["desk"] is True and "desk" not in look
+    assert look["castle"][1:] == ("🏰", True)
+    # Only the TOON row defines a kind: no separate Python registry to update.
+    changed = {"props": [{"kind": "test-kind", "blocks": False, "opens": True,
+                          "colour": "#112233", "glyph": "🌱", "once": False}]}
+    assert W.world_prop_catalogue("\n".join(("```toon", toon.dump_toon(changed).rstrip(), "```"))) == (
+        {"test-kind": False}, frozenset({"test-kind"}), {"test-kind": ("#112233", "🌱", False)})
+
+
+@pytest.mark.parametrize("change", [
+    {"kind": "INVALID"}, {"blocks": 1}, {"opens": "false"}, {"opens": True, "blocks": True},
+    {"colour": "red"}, {"glyph": "<tag>"}, {"once": 0}, {"once": True, "glyph": ""},
+    {"once": "", "colour": "#112233"}, {"extra": True},
+])
+def test_world_prop_catalogue_refuses_bad_rows(change):
+    from scripts.cli_support import toon
+
+    row = {"kind": "test-kind", "blocks": False, "opens": False,
+           "colour": "#112233", "glyph": "🌱", "once": False}
+    manuscript = "```toon\n" + toon.dump_toon({"props": [{**row, **change}]}) + "```"
+    with pytest.raises(ValueError):
+        W.world_prop_catalogue(manuscript)
+
+
+def test_world_prop_catalogue_ignores_literal_toon_examples_in_the_manuscript():
+    from scripts.cli_support import toon
+
+    source = (ROOT / "docs/world-classroom.md").read_text(encoding="utf-8")
+    row = {"kind": "example", "blocks": False, "opens": False, "colour": "", "glyph": "", "once": ""}
+    notation = "```toon\n" + toon.dump_toon({"props": [row]}) + "```"
+    example = "\n````markdown\n" + notation + "\n````\n"
+    expected = W.world_prop_catalogue(source)
+    assert W.world_prop_catalogue(source + example) == expected
+    assert W.world_prop_catalogue(example + source) == expected
+    with pytest.raises(ValueError, match="not 2"):
+        W.world_prop_catalogue(source + "\n" + notation + "\n" + example)
+    with pytest.raises(ValueError, match="not 0"):
+        W.world_prop_catalogue(example)
+
+
+def test_world_prop_catalogue_refuses_missing_duplicate_or_multiple_tables():
+    from scripts.cli_support import toon
+
+    row = {"kind": "test-kind", "blocks": False, "opens": False, "colour": "", "glyph": "", "once": ""}
+    one = "```toon\n" + toon.dump_toon({"props": [row]}) + "```"
+    for manuscript in ("none", one + "\n" + one,
+                       "```toon\n" + toon.dump_toon({"props": [row, row]}) + "```",
+                       "```toon\n" + toon.dump_toon({"props": []}) + "```"):
+        with pytest.raises(ValueError):
+            W.world_prop_catalogue(manuscript)
+
+
 def test_path_is_shortest_and_avoids_solid_tiles():
     path = W.world_path(GRID, [0, 0], [4, 4])
     assert path[0] == [0, 0] and path[-1] == [4, 4] and len(path) == 9
