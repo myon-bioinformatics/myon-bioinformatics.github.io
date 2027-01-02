@@ -1065,8 +1065,15 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
     if tool == "examples":   # 🪶 #1061: ▶ stands in the tools' sections, each fetched when opened; 📖 全部開く fetches every one
         page.locator("#examples-panel .ui-nav-every").first.check()
         expect(page.locator("#examples-panel .ui-nav-section:has(> h2) > template[data-src]")).to_have_count(0, timeout=30000)
-    targets = view.locator(f"#{'home' if tool == 'top' else tool}-hint [data-ui-coach-target]").evaluate_all(
-        "steps => steps.map(step => [step.dataset.uiCoachTarget, !!step.ownerDocument.querySelector(step.dataset.uiCoachTarget)])")
+    steps = view.locator(f"#{'home' if tool == 'top' else tool}-hint [data-ui-coach-target]")
+    observe = "steps => steps.map(step => [step.dataset.uiCoachTarget, !!step.ownerDocument.querySelector(step.dataset.uiCoachTarget)])"
+    targets = steps.evaluate_all(observe)
+    if tool == "motion":
+        # The shell is ready before the video module renders its shared artifact tabs.
+        # Await the actual coach targets, then retain the same complete atomic observation.
+        for selector, _ in targets:
+            expect(view.locator(selector).first).to_be_attached()
+        targets = steps.evaluate_all(observe)
     assert targets and all(found for _, found in targets), targets
     if tool in {"pdf-studio", "slide-studio", "simplex-cells", "model-studio", "maps", "worlds", "chat", "motion", "listen-compose", "molecule", "judgment"}:
         page.locator('.ui-chrome [data-menu="help"] > summary').click()
