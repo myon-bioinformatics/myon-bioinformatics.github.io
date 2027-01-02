@@ -7141,6 +7141,14 @@ def test_pdf_workshop_reuses_the_existing_discovery_form_without_duplicate_ids()
         assert markup.count('data-discovery-results') == 1
         assert markup.count('data-discovery-status') == 1
         assert 'data-chrome-private' in markup and 'autocomplete="off"' in markup
+    # 🧰 #1220: every visible label wraps its own control, so the pair wraps as one unit on a narrow screen, and
+    # the form's sheet caps each control at the form's width however long the options filled in after a search are.
+    for markup, name in ((home, 'discovery'), (pdf, 'pdf-reference')):
+        assert re.search(rf'<label for="{name}-query">(?:(?!</label>).)*?<input[^>]* id="{name}-query"[^>]*></label>', markup)
+        assert re.search(rf'<label for="{name}-topic">(?:(?!</label>).)*?<select[^>]* id="{name}-topic"[^>]*>.*?</select></label>', markup)
+    assert re.search(r'<label for="discovery-kind">(?:(?!</label>).)*?<select[^>]* id="discovery-kind"[^>]*>.*?</select></label>', home)
+    assert 'flex-wrap:wrap' in PAGES.DISCOVERY_FORM_CSS and 'min-width:0' in PAGES.DISCOVERY_FORM_CSS
+    assert 'max-width:100%' in PAGES.DISCOVERY_FORM_CSS
     assert set(re.findall(r' id="([^"]+)"', home)).isdisjoint(re.findall(r' id="([^"]+)"', pdf))
     assert 'name="kind" value="form"' in pdf and 'value="Tool:pdf-studio"' in pdf
     assert 'data-discovery-pdf' in pdf and 'data-discovery-pdf' not in home
@@ -7152,6 +7160,7 @@ def test_pdf_workshop_reuses_the_existing_discovery_form_without_duplicate_ids()
     assert 'id="portfolio-discovery-form"' not in staged
     whole = PAGES.whole_screen(SITE)
     assert whole.count('id="portfolio-discovery-form"') == whole.count('id="pdf-reference-form"') == 1
+    assert whole.count(PAGES.DISCOVERY_FORM_CSS) == 1   # 🧰 #1220: one sheet in the screen covers both forms
 
 
 def test_discovery_uses_actual_graph_routes_and_pinned_reference_metadata(monkeypatch, tmp_path):
@@ -7535,6 +7544,12 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
                 assert not model_requests
                 assert page.locator('#discovery-results li').first.get_attribute('data-discovery-match') in ('label', 'metadata')
                 assert page.locator('#discovery-query').bounding_box()['width'] <= width
+                # 🧰 #1220: after a search fills the topic options in, no control stretches past the form's frame.
+                form_box = form.bounding_box()
+                for selector in ('#discovery-query', '#discovery-kind', '#discovery-topic'):
+                    box = page.locator(selector).bounding_box()
+                    assert box and form_box and box['x'] >= form_box['x'] - 1, (width, selector, box, form_box)
+                    assert box['x'] + box['width'] <= form_box['x'] + form_box['width'] + 1, (width, selector, box, form_box)
             page.select_option('#discovery-kind', 'topic')
             page.select_option('#discovery-topic', 'Tool:unit-studio')
             page.fill('#discovery-query', '手書き')

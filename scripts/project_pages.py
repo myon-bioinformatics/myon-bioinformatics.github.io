@@ -3417,6 +3417,17 @@ def whole_screen(site: Path) -> str:
                   (site / SHELL_PAGE).read_text(encoding='utf-8'))
 
 
+# 🧰 #1220: each label wraps its own control and the pair wraps as one flex item, so a narrow screen never leaves a
+# label at a row's end with its control on the next row; min-width:0 with width:100% keeps a select whose options
+# were filled in after a search inside the form instead of stretching to its longest option.
+DISCOVERY_FORM_CSS = (
+    'form[data-portfolio-discovery]{display:flex;flex-wrap:wrap;gap:.5rem;align-items:end;box-sizing:border-box;max-width:100%}'
+    'form[data-portfolio-discovery]>label{display:flex;flex-direction:column;gap:.25rem;flex:1 1 10rem;min-width:0}'
+    'form[data-portfolio-discovery]>label:first-of-type{flex-grow:2}'
+    'form[data-portfolio-discovery] :is(input,select){width:100%;max-width:100%;min-width:0;box-sizing:border-box}'
+    'form[data-portfolio-discovery]>:is(p,ul){flex:1 1 100%;min-width:0;margin:0}')
+
+
 def discovery_form(*, pdf: bool = False) -> str:
     """One discovery control, with a PDF-only instance in the existing PDF view."""
     ui_text = _front_module().ui_text
@@ -3433,11 +3444,11 @@ def discovery_form(*, pdf: bool = False) -> str:
             if pdf else ui_text("Keyword matches first; similar text is only a candidate. PDF references lead to the source record, not a completed official form.",
                                 "キーワード一致を優先し、ベクトルで近い候補も表示します。PDF参照は出典記録への案内であり、公式提出用の完成様式ではありません。"))
     kind = ('<input type="hidden" name="kind" value="form">' if pdf else
-            '<label for="discovery-kind">' + ui_text("Content type", "種類") + '</label>'
-            '<select class="ui-input" id="discovery-kind" name="kind">'
+            '<label for="discovery-kind">' + ui_text("Content type", "種類")
+            + '<select class="ui-input" id="discovery-kind" name="kind">'
             + option('', 'All types', 'すべて') + option('workshop', 'Workshops', '工房')
             + option('topic', 'Topics', 'トピック') + option('form', 'PDF reference forms', 'PDF参考様式')
-            + option('repository', 'Repositories', 'リポジトリ') + '</select>')
+            + option('repository', 'Repositories', 'リポジトリ') + '</select></label>')
     topic = option('Tool:pdf-studio', 'All PDF sources', 'すべてのPDF出典') if pdf else option('', 'All topics', 'すべてのトピック')
     placeholder = "様式名" if pdf else "工房・トピック・様式"
     # Keep the casebook preview reachable on the first mobile screen; the reference search is explicit.
@@ -3446,10 +3457,10 @@ def discovery_form(*, pdf: bool = False) -> str:
     end = '</details>' if pdf else '</section>'
     return (start + f'<p>{note}</p>'
             f'<form id="{form_id}" class="ui-panel" data-portfolio-discovery' + (' data-discovery-pdf' if pdf else '') + '>'
-            f'<label for="{name}-query">{ui_text("Search terms", "検索語")}</label>'
-            f'<input type="search" class="ui-input" id="{name}-query" name="query" maxlength="160" autocomplete="off" enterkeyhint="search" data-chrome-private placeholder="{placeholder}">'
-            + kind + f'<label for="{name}-topic">{ui_text("Source scope", "出典の絞り込み") if pdf else ui_text("Topic scope", "トピックの絞り込み")}</label>'
-            f'<select class="ui-input" id="{name}-topic" name="topic">' + topic + '</select>'
+            f'<label for="{name}-query">{ui_text("Search terms", "検索語")}'
+            f'<input type="search" class="ui-input" id="{name}-query" name="query" maxlength="160" autocomplete="off" enterkeyhint="search" data-chrome-private placeholder="{placeholder}"></label>'
+            + kind + f'<label for="{name}-topic">{ui_text("Source scope", "出典の絞り込み") if pdf else ui_text("Topic scope", "トピックの絞り込み")}'
+            f'<select class="ui-input" id="{name}-topic" name="topic">' + topic + '</select></label>'
             f'<button type="submit" class="ui-button">{ui_text("Search", "検索")}</button>'
             f'<p id="{name}-status" data-discovery-status role="status" aria-live="polite"></p>'
             f'<ul id="{name}-results" data-discovery-results></ul></form>' + end)
@@ -3527,7 +3538,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     # ⚙ A closed <details> hides its panel, but the shared sheet's display:flex on .ui-world-tools .ui-world-panel
     # overrides that, so the hosted 画面デザイン select stayed on screen inside a panel squeezed to its padding (#836).
     css = screen['css'] + ('\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}'
-                           '\n#tools-chrome .ui-world-menu:not([open]) > .ui-world-panel{display:none}') + TOOL_WORLD_RAIL_CSS + _rich().LOCAL_MANUSCRIPT_CSS
+                           '\n#tools-chrome .ui-world-menu:not([open]) > .ui-world-panel{display:none}') + TOOL_WORLD_RAIL_CSS + DISCOVERY_FORM_CSS + _rich().LOCAL_MANUSCRIPT_CSS
     address = _site_url().rstrip('/') + '/' + posixpath.dirname(SHELL_PAGE) + '/'
     page = psw_page.render_document(title=SHELL_TITLE, theme='modern', trusted_html=mark, css=css, url=address)   # 🔗 canonical + og:url (#735 C)
     # 📱 Share and browser-chrome meta, as the front page's head_html writes them (#621).
