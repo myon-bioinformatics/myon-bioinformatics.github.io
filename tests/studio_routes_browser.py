@@ -1345,7 +1345,11 @@ def test_workshop_draws_compact_chrome_and_late_view_language(staged_chromium, r
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": width, "height": 844},
                                      is_mobile=mobile, has_touch=mobile, reduced_motion="reduce") as context:
-        context.add_init_script("""window.chosenLocaleFrames=[];
+        context.add_init_script("""window.chosenLocaleFrames=[];window.firstRealHeader=null;
+            const visible=e=>!!e?.getClientRects().length&&getComputedStyle(e).visibility==='visible';
+            const watch=()=>{const chrome=document.querySelector('#tools-chrome'),home=chrome?.querySelector('.ui-world-home');
+                if(visible(home)){firstRealHeader={lang:chrome.lang,theme:document.body.dataset.uiTheme};return}
+                requestAnimationFrame(watch)};requestAnimationFrame(watch);
             document.addEventListener('ui-chrome-view',e=>{const {name,root}=e.detail||{};
                 requestAnimationFrame(()=>{const heading=root?.querySelector?.('h1')?.textContent;
                     if(heading)chosenLocaleFrames.push({name,heading,
@@ -1356,6 +1360,7 @@ def test_workshop_draws_compact_chrome_and_late_view_language(staged_chromium, r
         # even if the browser's existing chrome module response is slower than the joined view.
         delay_chrome = False
         delayed = False
+        pending = []
         def serve(route):
             nonlocal delayed
             url = route.request.url
@@ -1363,7 +1368,8 @@ def test_workshop_draws_compact_chrome_and_late_view_language(staged_chromium, r
                 return route.abort()
             if delay_chrome and url == origin + "/assets/site-chat-chrome.js":
                 delayed = True
-                page.wait_for_timeout(750)  # deliberate network fault injection, not an assertion wait
+                pending.append(route)   # deliberately hold the actual deployed common module
+                return
             return route.continue_()
         # No camera, reader, or external asset is needed to verify the host chrome.
         context.route("**/*", serve)
@@ -1412,15 +1418,34 @@ def test_workshop_draws_compact_chrome_and_late_view_language(staged_chromium, r
         expect(settings).not_to_have_attribute("open", "")
         expect(settings.locator("[data-lang]")).to_have_value("ar")
         assert page.evaluate("JSON.parse(localStorage.getItem('ui-chrome:tools-chrome')).lang") == "ar"
-        delay_chrome = width == 320 and theme == "github-like"
-        page.locator('a.ui-console[href="./tools/#model-studio"]').click()
+        delay_chrome = True
+        with page.expect_request(origin + "/assets/site-chat-chrome.js"):
+            page.locator('a.ui-console[href="./tools/#model-studio"]').click(no_wait_after=True)
+        page.wait_for_url(origin + "/tools/#model-studio", wait_until="commit")
+        placeholder = chrome.locator("[data-ui-chrome-placeholder]")
+        try:
+            expect(placeholder).to_be_visible()
+            expect(placeholder.locator("progress")).to_be_visible()
+            expect(placeholder.locator("a")).to_have_attribute("href", "../index.html#tools")
+            expect(chrome.locator(".ui-world-home")).to_be_hidden()
+            expect(page.locator("#home main")).to_be_visible()
+            page.wait_for_function("performance.getEntriesByType('paint').some(x=>x.name==='first-contentful-paint')")
+            assert page.evaluate("firstRealHeader") is None
+            assert delayed and len(pending) == 1
+            page.wait_for_timeout(500 if width == 320 else 1000)  # controlled slow response, never an assertion wait
+            assert page.evaluate("firstRealHeader") is None
+        finally:
+            for route in pending:
+                route.continue_()
+            pending.clear()
         page.wait_for_function("window.uiViews?.current === 'model-studio'")
-        if delay_chrome:
-            assert delayed
+        page.wait_for_function("firstRealHeader !== null")
+        assert page.evaluate("firstRealHeader") == {"lang": "ar", "theme": theme}
+        expect(placeholder).to_be_hidden()
+        assert placeholder.locator("a").get_attribute("href") is None
         page.wait_for_function("chosenLocaleFrames.some(x=>x.name==='model-studio')")
         first = page.evaluate("chosenLocaleFrames.find(x=>x.name==='model-studio')")
-        if delay_chrome:
-            page.wait_for_load_state("domcontentloaded")  # release the injected response before failure teardown; first is already captured
+        page.wait_for_load_state("domcontentloaded")  # shared response already released; the first frame was captured
         assert first["visible"] and "استوديو" in first["heading"] and first["close"] == "إغلاق" and first["lang"] == "ar", first
         assert_controls()
         draft = page.locator("#model-source")
@@ -1431,6 +1456,30 @@ def test_workshop_draws_compact_chrome_and_late_view_language(staged_chromium, r
         summary.click()
         expect(page.locator("#model-studio h1")).to_contain_text("3D工房")
         expect(draft).to_have_value(authored)
+
+    if not mobile and theme == "github-like":
+        # A failed common module must not strand the existing route or native home.
+        with staged_chromium.new_context(viewport={"width": width, "height": 844}) as context:
+            context.route("**/*", lambda route: route.abort() if not route.request.url.startswith((origin + "/", "data:", "blob:"))
+                          or route.request.url == origin + "/assets/site-chat-chrome.js" else route.continue_())
+            page = context.new_page()
+            assert page.goto(origin + "/tools/#model-studio").ok
+            chrome = page.locator("#tools-chrome")
+            expect(chrome.locator("[data-ui-chrome-placeholder]")).to_be_hidden()
+            expect(chrome.locator(".ui-world-home")).to_be_visible()
+            expect(chrome.locator(".ui-world-home")).to_have_attribute("href", "../index.html#tools")
+            assert not page.locator("html").evaluate("e=>e.hasAttribute('data-ui-chrome-startup')")
+            page.wait_for_function("window.uiViews?.current === 'model-studio'")
+            expect(page.locator("#model-studio h1")).to_be_visible()
+        with staged_chromium.new_context(java_script_enabled=False, viewport={"width": width, "height": 844}) as context:
+            context.route("**/*", lambda route: route.continue_() if route.request.url.startswith((origin + "/", "data:", "blob:")) else route.abort())
+            page = context.new_page()
+            for path in ("/", "/tools/"):
+                assert page.goto(origin + path).ok
+                chrome = page.locator("#tools-chrome")
+                expect(chrome.locator("[data-ui-chrome-placeholder]")).to_be_hidden()
+                expect(chrome.locator(".ui-world-home")).to_be_visible()
+                assert not page.locator("html").evaluate("e=>e.hasAttribute('data-ui-chrome-startup')")
 
 
 @pytest.mark.parametrize("width", [320, 1280])

@@ -240,3 +240,64 @@ def test_weighted_replay_distinguishes_unreachable_and_corrupt_result(monkeypatc
     monkeypatch.setattr(algorithms, "minimum_spanning_forest_trace", lambda *a, **kw: forest)
     with pytest.raises(ValueError, match="reconstruct"):
         lab.forest_replay(article, words)
+
+
+
+def test_sort_replay_parameters_are_authored_in_native_toon():
+    from dataclasses import asdict
+    import runpy
+
+    from pswlib.pyramid_sort_wave import pyramid_sort_wave_html
+    from scripts.cli_support import rich_markdown as rich
+    from scripts.sort_wave_lab import sort_replay_options
+
+    article = rich.read("docs/site.md#pyramid-sort-wave")
+    data = rich.app_data(article, "pyramid-sort-wave")
+    ffss = runpy.run_path(str(ROOT / "vendor/pyramid_sort_wave_ffss.py"))["run_experiment"]
+    expected = [asdict(trace) for trace in ffss(n=48, checkpoint_every=12)]
+    actual = [asdict(trace) for trace in ffss(**sort_replay_options(data))]
+    assert actual == expected
+    assert len(actual) == 18
+    assert pyramid_sort_wave_html(traces=actual) == pyramid_sort_wave_html(traces=expected)
+    changed = article.replace("bar_count: 48\n  checkpoint_every: 12",
+                              "bar_count: 24\n  checkpoint_every: 8")
+    assert changed != article
+    options = sort_replay_options(rich.app_data(changed, "pyramid-sort-wave"))
+    alternate = [asdict(trace) for trace in ffss(**options)]
+    assert len(alternate) == 18 and all(trace["bar_count"] == 24 for trace in alternate)
+    assert pyramid_sort_wave_html(traces=alternate) != pyramid_sort_wave_html(traces=actual)
+    for bad in ({}, {"bar_count": True, "checkpoint_every": 12},
+                {"bar_count": 48.0, "checkpoint_every": 12},
+                {"bar_count": 1, "checkpoint_every": 12},
+                {"bar_count": 65, "checkpoint_every": 12},
+                {"bar_count": 48, "checkpoint_every": 0},
+                {"bar_count": 64, "checkpoint_every": 1},
+                {"bar_count": 48, "checkpoint_every": 1025},
+                {"bar_count": 48, "checkpoint_every": 12, "seed": 1}):
+        with pytest.raises(ValueError):
+            sort_replay_options({"sort_replay": bad})
+
+
+def test_task_replay_headers_are_authored_without_changing_queue_receipts():
+    from scripts.cli_support import rich_markdown as rich
+    from scripts.sort_wave_lab import task_queue_replay, task_replay_headers
+
+    article = rich.read("docs/site.md#pyramid-sort-wave")
+    _, words, _ = rich.app_words(article, "pyramid-sort-wave")
+    plan = rich.app_data(article, "pyramid-sort-wave")["task_replay"]
+    headers = ["Task / 作業", "Priority / 優先度", "State / 状態", "Prerequisites / 前提"]
+    assert task_replay_headers(plan) == headers
+    actual = task_queue_replay(article, words)
+    changed = article.replace("task: Task / 作業", "task: Task id / 作業ID")
+    assert changed != article
+    alternate = task_queue_replay(changed, words)
+    receipt = lambda html: re.search(r'<script type="application/json" data-queryu-trace="tasks">(.*?)</script>', html, re.S)[1]
+    assert receipt(alternate) == receipt(actual)
+    assert actual.count("Task / 作業") == 17
+    assert alternate.count("Task id / 作業ID") == 17
+    assert alternate.replace("Task id / 作業ID", "Task / 作業") == actual
+    for bad in ({}, {"task": ""}, dict(plan["headers"], task=" "),
+                dict(plan["headers"], task="Priority / 優先度"),
+                dict(plan["headers"], task=1), dict(plan["headers"], extra="x")):
+        with pytest.raises(ValueError):
+            task_replay_headers({"headers": bad})

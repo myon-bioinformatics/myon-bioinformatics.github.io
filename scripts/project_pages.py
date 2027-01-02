@@ -3949,6 +3949,20 @@ def _head_span(page: str, label: str) -> tuple[int, int]:
     return match.start(1), match.end(1)
 
 
+
+def _chrome_startup_at_head_end(page: str) -> str:
+    """Keep PSWB's one canonical prepaint bootstrap in head, after the contiguous shared style blocks."""
+    from pswlib.chrome import CHROME_STARTUP_JS
+    from pswlib.shared import classic_script
+
+    tag = classic_script(CHROME_STARTUP_JS)
+    start, end = _head_span(page, 'common startup')
+    head = page[start:end]
+    if page.count(tag) != 1 or tag not in head:
+        raise ValueError('each common page must carry one PSWB startup bootstrap in head')
+    return page[:start] + head.replace(tag, '', 1) + tag + page[end:]
+
+
 def share_site_styles(front: str, tools: str) -> tuple[str, str, dict[str, bytes]]:
     """Move the contiguous identical chrome <style> blocks shared in <head> into one external stylesheet."""
     f_start, f_end = _head_span(front, 'front page')
@@ -4359,7 +4373,7 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
                 xmlns='http://www.sitemaps.org/schemas/sitemap/0.9')]}) + b'\n'
     shell = render_shell(ui, panels, samples, doors=snapshot[1], files=payload)   # 🪶 the heavy views beside it, as files
     front, tools, shared = share_site_scripts(payload['index.html'].decode('utf-8'), shell.decode('utf-8'))
-    front, tools, shared_styles = share_site_styles(front, tools)
+    front, tools, shared_styles = share_site_styles(_chrome_startup_at_head_end(front), _chrome_startup_at_head_end(tools))
     payload['index.html'] = front.encode('utf-8')
     payload.update(shared)
     payload.update(shared_styles)

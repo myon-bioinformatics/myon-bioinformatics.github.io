@@ -4,7 +4,7 @@
 as a Word, PowerPoint or Excel file (``saved``: Ironmate writes Office XML from the Markdown library's blocks); 📂 takes a
 Markdown or a Word file back (``opened``); both are the header's rows while this view shows, the same formats under the same
 names in both (``INPUT_FORMATS``, ``SAVES``), 🧬 Base64 included (``opened_base64``). 🔍 shows what lies between the manuscript and
-the page instead of the page (``LAYERS``, ``layer``). What Word has no words for (a figure, math, a colored fence, a footnote) stays
+the page instead of the page (the authored layer choices, ``layer``). What Word has no words for (a figure, math, a colored fence, a footnote) stays
 in the file as the Markdown that was typed, so it opens again as it was. This file is also the room's module."""
 from __future__ import annotations
 
@@ -61,9 +61,7 @@ SAVES = {"markdown": "📝 Markdown", "docx": "📄 Word", "paged-html": "🌐 H
          "csv": "🧮 CSV（最初の表）", "json": "🧾 JSON（最初のJSONコード）", "base64": "🧬 Base64（原稿）",
          "pptx": "📽 PowerPoint", "xlsx": "📊 Excel", "pdf-print": "📄 PDF（印刷）",
          "toon": "📜 現在の原稿TOON", "site-toon": "📜 公開版サイト全原稿TOON（編集中の内容を含まない）"}
-# 🔍 What lies between the manuscript and the page, shown in the page's place (``layer``); "" is the page itself.
-LAYERS = {"": "📄 仕上がり", "paged": "📑 改ページプレビュー", "blocks": "🧱 ブロック", "html": "🌐 HTML",
-          "outline": "🔗 見出し・リンク", "base64": "🧬 Base64・SHA-256"}
+
 
 # This belongs to the nested scriptless document, not the joined host view.
 # Escape it as a srcdoc attribute so the host's metadata stripping cannot
@@ -2191,7 +2189,7 @@ def append_appearance_block(text):
 
 
 def layer(kind, text):
-    """🔍 One of ``LAYERS`` for the manuscript, as text to read and copy: 🧱 the Markdown library's blocks (what 💾 Word, PowerPoint and
+    """🔍 One of the supported intermediate layers for the manuscript, as text to read and copy: 🧱 the Markdown library's blocks (what 💾 Word, PowerPoint and
     Excel are written from), 🌐 its HTML before figures are drawn, 🔗 the headings and links, 🧬 its bytes as Base64 with their SHA-256
     and the round trip checked."""
     import hashlib
@@ -3575,6 +3573,48 @@ def valid_pdf_reader(pdf):
     return True
 
 
+def _authored_choice_rows(data, key, known, scope):
+    """A closed list of existing semantic IDs with ordered authored labels."""
+    rows = data.get(key)
+    if (type(rows) is not list or len(rows) != len(known)
+            or any(type(row) is not dict or set(row) != {"id", "label"}
+                   or type(row["id"]) is not str or row["id"] not in known
+                   or type(row["label"]) is not str or not row["label"].strip()
+                   for row in rows)
+            or set(row["id"] for row in rows) != set(known)):
+        raise ValueError(f"invalid {scope} {key}")
+    return rows
+
+
+def document_layer_choices(data):
+    """Authored display choices, with the existing normal preview as default."""
+    rows = _authored_choice_rows(data, "layers", ("", "paged", "blocks", "html", "outline", "base64"), "document")
+    return "".join(
+        f'<option value="{row["id"]}"' + (" selected" if row["id"] == "" and rows[0]["id"] != "" else "")
+        + f'>{html.escape(row["label"])}</option>' for row in rows)
+
+
+def pdf_review_choices(data):
+    """Render the manuscript's actual PDF modes and review classifications."""
+    modes = {"frames": "pdf-studio-view-frames", "form": "pdf-studio-text-visible"}
+    kinds = ("other", "heading", "field-label", "instruction")
+    default = data.get("previewDefault")
+    if type(default) is not str or default not in modes:
+        raise ValueError("invalid PDF previewDefault")
+    mode_rows = _authored_choice_rows(data, "previewModes", modes, "PDF")
+    kind_rows = _authored_choice_rows(data, "reviewKinds", kinds, "PDF")
+    radios = " ".join(
+        f'<label><input type="radio" name="pdf-studio-view" id="{modes[row["id"]]}" value="{row["id"]}"'
+        + (" checked" if row["id"] == default else "")
+        + f'> {html.escape(row["label"])}</label>' for row in mode_rows)
+    # Unclassified is the runtime's existing safe default even if the author
+    # reorders the classification list; never silently classify an unread region.
+    options = "".join(
+        f'<option value="{row["id"]}"' + (" selected" if row["id"] == "other" and kind_rows[0]["id"] != "other" else "")
+        + f'>{html.escape(row["label"])}</option>' for row in kind_rows)
+    return radios, options
+
+
 def pdf_panel(ui, guide=None):
     """Independent, library-backed PDF workspace. The casebook and print path remain shared."""
     from pswlib import shared as _psw_shared
@@ -3605,7 +3645,9 @@ def pdf_panel(ui, guide=None):
     manuscript = read(f"{SITE}#pdf-studio")
     layout = app_layout(manuscript, "pdf-studio", "page", "workspace")
     design = app_design(ui, manuscript, "pdf-studio", layout["workspace"], movable=(), variables=("--ui-document-gap","--ui-document-preview"))
-    library_rows = app_data(manuscript, "pdf-studio").get("library")
+    app = app_data(manuscript, "pdf-studio")
+    library_rows = app.get("library")
+    preview_modes, review_kinds = pdf_review_choices(app)
     library = (
         library_picker(ui, [("library", "文書事例集・記入フォーム"), *((item["id"], item["label"]) for item in geometries)],
                          id="pdf-studio-case", library=library_rows)
@@ -3619,8 +3661,7 @@ def pdf_panel(ui, guide=None):
         document_field_form(fields, scope="pdf-studio", state="open" + library_hidden, groups=document_field_groups(source, fields))
         + f'<div id="pdf-studio-mode"{geometry_hidden}>'
         + '<div role="radiogroup" aria-label="表示">'
-        + '<label><input type="radio" name="pdf-studio-view" id="pdf-studio-view-frames" value="frames"> 枠線のみ</label> '
-        + '<label><input type="radio" name="pdf-studio-view" id="pdf-studio-text-visible" value="form" checked> 枠＋様式</label>'
+        + preview_modes
         + '</div></div>'
         + "".join(f'<div data-pdf-value-case="{item["id"]}" hidden>'
                   + document_field_form(item["fields"], scope="pdf-studio-value-"+item["id"], state="open", geometry=True)
@@ -3645,8 +3686,7 @@ def pdf_panel(ui, guide=None):
         '<label for="pdf-review-region">原文候補</label><select id="pdf-review-region" class="ui-input"></select>'
         '<label for="pdf-review-text">原本で確認した文字／OCR候補</label><textarea id="pdf-review-text" class="ui-input" maxlength="200" autocomplete="off" placeholder="原本で確認した文字" data-chrome-private></textarea>'
         '<label for="pdf-review-kind">文字の種類</label><select id="pdf-review-kind" class="ui-input">'
-        '<option value="other">その他・未分類</option><option value="heading">見出し</option>'
-        '<option value="field-label">項目名</option><option value="instruction">注意書き</option></select>'
+        + review_kinds + '</select>'
         '<button id="pdf-review-manual" type="button" class="ui-button">OCR・手動転記を候補にする</button>'
         '<label for="pdf-review-output">対応する出力文字</label><select id="pdf-review-output" class="ui-input"></select>'
         '<fieldset id="pdf-review-position" hidden data-chrome-private><legend>原本を見て指定する横書き位置（pt、上端から）</legend>'
@@ -3928,7 +3968,8 @@ def panel(ui):
         element_appearance_controls_html, studio_inspector_html,
     )
 
-    layers = "".join(f'<option value="{key}">{html.escape(label)}</option>' for key, label in LAYERS.items())
+    manuscript = read(f"{SITE}#{TOOL}")
+    layers = document_layer_choices(app_data(manuscript, TOOL))
     intermediate = (
         '<p><label for="rich-markdown-layer">🔍 プレビュー・中間データ</label> '
         f'<select class="ui-input" id="rich-markdown-layer">{layers}</select></p>'
@@ -3946,7 +3987,6 @@ def panel(ui):
         appearance + psw_forms.button("文書ブロックを追加", id="rich-markdown-appearance-add")
         + '<p id="rich-markdown-appearance-note" role="status"></p>'
     ), intermediate_html=intermediate)
-    manuscript = read(f"{SITE}#{TOOL}")
     layout = app_layout(manuscript, TOOL, "page", "workspace")
     design = app_design(ui, manuscript, TOOL, layout["workspace"], movable=(), variables=("--ui-document-gap","--ui-document-preview"))
     editor = (

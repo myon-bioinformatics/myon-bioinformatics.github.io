@@ -239,6 +239,29 @@ def forest_replay(manuscript, words):
 
 
 
+def sort_replay_options(data):
+    """Bound the authored Canvas demonstration; FFSS still owns every trace."""
+    options = data.get("sort_replay")
+    if (type(options) is not dict or set(options) != {"bar_count", "checkpoint_every"}
+            or type(bars := options["bar_count"]) is not int or not 2 <= bars <= 64
+            or type(every := options["checkpoint_every"]) is not int or not 1 <= every <= 1024
+            or bars * bars > 512 * every):
+        raise ValueError("sort_replay requires 2..64 bars and a bounded positive checkpoint interval")
+    return {"n": bars, "checkpoint_every": every}
+
+
+def task_replay_headers(plan):
+    """Author the four column labels without changing their semantic order."""
+    fields = ("task", "priority", "state", "prerequisites")
+    headers = plan.get("headers") if type(plan) is dict else None
+    if (type(headers) is not dict or set(headers) != set(fields)
+            or any(type(text) is not str or not text.strip() or len(text) > 80
+                   or any(ord(char) < 32 or ord(char) == 127 for char in text) for text in headers.values())
+            or len(set(headers.values())) != len(fields)):
+        raise ValueError("task_replay headers must name four distinct nonempty columns")
+    return [headers[field] for field in fields]
+
+
 def task_queue_replay(manuscript, words):
     """Display the canonical QueRyu queue's observed states of an authored, synthetic plan.
 
@@ -250,6 +273,7 @@ def task_queue_replay(manuscript, words):
 
     task_plan = rich.app_data(manuscript, "pyramid-sort-wave")["task_replay"]
     tasks, actions = task_plan["tasks"], task_plan["actions"]
+    headers = task_replay_headers(task_plan)
     if not 1 <= len(tasks) <= 8 or not 1 <= len(actions) <= 24:
         raise ValueError("task replay must be a small synthetic demonstration")
     TaskQueue = load_module("portfolio_task_queue", ROOT / "vendor/queryulib/task_queue.py").TaskQueue
@@ -271,7 +295,7 @@ def task_queue_replay(manuscript, words):
                 state.append({key: status[key] for key in ("id", "priority", "state", "attempt")} |
                              {"dependencies": queue.dependencies(identity)})
             events.append({"kind": kind, "task_id": task_id, "state": state})
-            table = {"type": "table", "headers": ["Task / 作業", "Priority / 優先度", "State / 状態", "Prerequisites / 前提"],
+            table = {"type": "table", "headers": headers,
                      "rows": [[task_state["id"], str(task_state["priority"]), task_state["state"] + " #" + str(task_state["attempt"]),
                                ", ".join(dep["prerequisite_id"] + ":" + dep["state"] for dep in task_state["dependencies"]) or "—"]
                               for task_state in state]}
@@ -316,16 +340,17 @@ def pyramid_panel(ui):
     from pswlib.pyramid_sort_wave import pyramid_sort_wave_html
 
     def make(title, words):
-        # FFSS records comparable 48-bar traces at build time; Canvas replays only recorded states.
+        # FFSS records comparable authored traces at build time; Canvas replays only recorded states.
+        from scripts.cli_support import rich_markdown as rich
+        manuscript = rich.read("docs/site.md#pyramid-sort-wave")
+        options = sort_replay_options(rich.app_data(manuscript, "pyramid-sort-wave"))
         ffss = runpy.run_path(str(ROOT / "vendor/pyramid_sort_wave_ffss.py"))   # 📦 vendor.lock.json pins it
-        traces = [dataclasses.asdict(trace) for trace in ffss["run_experiment"](n=48, checkpoint_every=12)]
+        traces = [dataclasses.asdict(trace) for trace in ffss["run_experiment"](**options)]
         # 🔤 PSWB draws it in its own UI_FONT (Meiryo first, as the Pages font check asks); 🔢 its algorithm name is a heading under the view's h1 (#620)
         own = {name: words[name] for name in ("play", "next", "speed", "algorithm", "controls", "ops", "status", "done", "capped")}
         demo = _in_english(pyramid_sort_wave_html(title=title, element_id="pyramid-sort-wave-demo", traces=traces, design=True,
                                                   show_title=False, words=own), words)
-        from scripts.cli_support import rich_markdown as rich
         from scripts.math_replay import algorithm_replay
-        manuscript = rich.read("docs/site.md#pyramid-sort-wave")
         # 🔺 the common sort chart first, then the seven replays: their names side by side, the picked one's steps below them (one at a time)
         replays = "".join((graph_replay(manuscript, words), search_replay(manuscript, words, "bfs"), search_replay(manuscript, words, "dfs"),
                            graph_replay(manuscript, words, "astar"), forest_replay(manuscript, words), task_queue_replay(manuscript, words),

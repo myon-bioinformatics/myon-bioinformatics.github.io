@@ -627,20 +627,34 @@ def _sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def _eps_archive(raw):
-    if not isinstance(raw, bytes) or not raw or len(raw) > SHOW_MAX:
-        raise ValueError("epsilon archive size")
-    doc = toon.parse_toon(raw)
-    if (type(doc) is not dict or set(doc) != {"schema", "history_commit", "format", "records"}
-            or doc["schema"] != EPS_ARCHIVE_SCHEMA or doc["format"] != "json-indent-1-utf8-lf"
-            or doc["history_commit"] != EPS_HISTORY
-            or type(doc["records"]) is not list or len(doc["records"]) != len(_EPS_PATHS)):
-        raise ValueError("invalid epsilon archive schema")
-    members = []
-    for row in doc["records"]:
+EPS_ARCHIVE_SCHEMA_V2 = "aoi-epsilon-summary-archive/2"
+EPS_POSTHOC_HISTORY = "7721120cb14e84f946577dffdd59569de28fd7fb"
+_EPS_POSTHOC = (
+    "results-physical/posthoc_scale_tolerance",
+    "results-random/daily/eps_range_profile",
+    "results-random/daily/posthoc_eps_ladder",
+    "results-random/monthly/eps_range_profile",
+    "results-random/monthly/posthoc_eps_ladder",
+    "results-random/staple/eps_range_profile",
+    "results-random/staple/posthoc_eps_ladder",
+    "results-random/staple/posthoc_scale_tolerance",
+    "results-random/window-crossing/posthoc_window_crossing",
+    "results/posthoc_boundary_forms",
+)
+_EPS_SUMMARY_MEMBERS = {p.removeprefix(_EPS_PREFIX).removesuffix("/eps_generality.json"): p for p in sorted(_EPS_PATHS)}
+_EPS_POSTHOC_MEMBERS = {"posthoc/" + ident: _EPS_PREFIX + ident + ".json" for ident in _EPS_POSTHOC}
+
+
+def _eps_section(section, history, paths, namespace=""):
+    if (type(section) is not dict or set(section) != {"history_commit", "format", "records"}
+            or section["format"] != "json-indent-1-utf8-lf" or section["history_commit"] != history
+            or type(section["records"]) is not list or len(section["records"]) != len(paths)):
+        raise ValueError("invalid epsilon archive section")
+    records, members = [], []
+    for row in section["records"]:
         if (type(row) is not dict or set(row) != {"id", "path", "bytes", "projection", "markdown_sha256"}
-                or type(row["path"]) is not str or row["path"] not in _EPS_PATHS
-                or type(row["id"]) is not str or row["path"] != _EPS_PREFIX + row["id"] + "/eps_generality.json"
+                or type(row["id"]) is not str or namespace + row["id"] not in paths
+                or row["path"] != paths[namespace + row["id"]]
                 or type(row["bytes"]) is not int or not 0 < row["bytes"] <= SHOW_MAX
                 or type(row["projection"]) is not dict
                 or type(row["markdown_sha256"]) is not str or not re.fullmatch(r"[0-9a-f]{64}", row["markdown_sha256"])):
@@ -648,10 +662,31 @@ def _eps_archive(raw):
         digest = row["projection"].get("source_sha256")
         if type(digest) is not str or not re.fullmatch(r"[0-9a-f]{64}", digest):
             raise ValueError("invalid epsilon member digest")
-        members.append({"id": row["id"], "bytes": row["bytes"], "sha256": digest})
-    if [row["path"] for row in doc["records"]] != sorted(_EPS_PATHS):
+        ident = namespace + row["id"]
+        records.append({**row, "id": ident} if namespace else row)
+        members.append({"id": ident, "bytes": row["bytes"], "sha256": digest})
+    if [m["id"] for m in members] != list(paths):
         raise ValueError("duplicate, missing or unordered epsilon archive member")
-    return doc, members
+    return records, members
+
+
+def _eps_archive(raw):
+    if not isinstance(raw, bytes) or not raw or len(raw) > SHOW_MAX:
+        raise ValueError("epsilon archive size")
+    doc = toon.parse_toon(raw)
+    if type(doc) is not dict:
+        raise ValueError("invalid epsilon archive schema")
+    if doc.get("schema") == EPS_ARCHIVE_SCHEMA and set(doc) == {"schema", "history_commit", "format", "records"}:
+        records, members = _eps_section({k: doc[k] for k in ("history_commit", "format", "records")}, EPS_HISTORY, _EPS_SUMMARY_MEMBERS)
+        history = {"history_commit": EPS_HISTORY}
+    elif doc.get("schema") == EPS_ARCHIVE_SCHEMA_V2 and set(doc) == {"schema", "summaries", "posthoc"}:
+        records, members = _eps_section(doc["summaries"], EPS_HISTORY, _EPS_SUMMARY_MEMBERS)
+        posthoc, extra = _eps_section(doc["posthoc"], EPS_POSTHOC_HISTORY, _EPS_POSTHOC_MEMBERS, "posthoc/")
+        records, members = records + posthoc, members + extra
+        history = {"history_commit": EPS_HISTORY, "posthoc_history_commit": EPS_POSTHOC_HISTORY}
+    else:
+        raise ValueError("invalid epsilon archive schema")
+    return history, records, members
 
 
 def _eps_member_bytes(row):
@@ -667,27 +702,36 @@ def eps_archive_receipt(raw, commit, expected_bytes):
     """Build-time validation: exact pinned archive and all original JSON members."""
     if type(commit) is not str or not re.fullmatch(r"[0-9a-f]{40}", commit) or type(expected_bytes) is not int:
         raise ValueError("epsilon archive commit or size")
-    doc, members = _eps_archive(raw)
+    history, records, members = _eps_archive(raw)
     if len(raw) != expected_bytes:
         raise ValueError("epsilon archive tree size mismatch")
-    for row in doc["records"]:
+    for row in records:
         _eps_member_bytes(row)
-    return {"schema": "chat-epsilon-archive/1", "path": EPS_ARCHIVE_PATH, "source_commit": commit,
-            "history_commit": doc["history_commit"], "bytes": len(raw), "sha256": _sha256(raw), "members": members}
+    return {"schema": "chat-epsilon-archive/2" if "posthoc_history_commit" in history else "chat-epsilon-archive/1",
+            "path": EPS_ARCHIVE_PATH, "source_commit": commit, **history, "bytes": len(raw), "sha256": _sha256(raw), "members": members}
 
 
 def _eps_receipt(index):
     """Only compact, scoped metadata participates in find; never read an archive here."""
     rec = index.get("epsilon_archive")
     fields = {"schema", "path", "source_commit", "history_commit", "bytes", "sha256", "members"}
-    if (index.get("owner", OWNER) != OWNER or type(rec) is not dict or set(rec) != fields
-            or rec["schema"] != "chat-epsilon-archive/1" or rec["path"] != EPS_ARCHIVE_PATH
+    if type(rec) is not dict:
+        return None
+    paths = _EPS_SUMMARY_MEMBERS
+    if rec.get("schema") == "chat-epsilon-archive/2":
+        fields.add("posthoc_history_commit")
+        paths = {**paths, **_EPS_POSTHOC_MEMBERS}
+        if rec.get("posthoc_history_commit") != EPS_POSTHOC_HISTORY:
+            return None
+    elif rec.get("schema") != "chat-epsilon-archive/1":
+        return None
+    if (index.get("owner", OWNER) != OWNER or set(rec) != fields or rec["path"] != EPS_ARCHIVE_PATH
             or type(index.get("commits")) is not dict or rec["source_commit"] != index["commits"].get("Aoi")
             or type(rec["source_commit"]) is not str or not re.fullmatch(r"[0-9a-f]{40}", rec["source_commit"])
             or rec["history_commit"] != EPS_HISTORY
             or type(rec["bytes"]) is not int or not 0 < rec["bytes"] <= SHOW_MAX
             or type(rec["sha256"]) is not str or not re.fullmatch(r"[0-9a-f]{64}", rec["sha256"])
-            or type(rec["members"]) is not list or len(rec["members"]) != len(_EPS_PATHS)
+            or type(rec["members"]) is not list or len(rec["members"]) != len(paths)
             or type(index.get("files")) is not list):
         return None
     archive_rows = [row for row in index["files"] if type(row) in (list, tuple) and len(row) >= 2
@@ -697,11 +741,11 @@ def _eps_receipt(index):
         return None
     for member in rec["members"]:
         if (type(member) is not dict or set(member) != {"id", "bytes", "sha256"}
-                or type(member["id"]) is not str or member["id"] not in _EPS_FOLDERS
+                or type(member["id"]) is not str or member["id"] not in paths
                 or type(member["bytes"]) is not int or not 0 < member["bytes"] <= SHOW_MAX
                 or type(member["sha256"]) is not str or not re.fullmatch(r"[0-9a-f]{64}", member["sha256"])):
             return None
-    if [m["id"] for m in rec["members"]] != [p.removeprefix(_EPS_PREFIX).removesuffix("/eps_generality.json") for p in sorted(_EPS_PATHS)]:
+    if [m["id"] for m in rec["members"]] != list(paths):
         return None
     return rec
 
@@ -709,8 +753,12 @@ def _eps_receipt(index):
 def _eps_member(index, name, path):
     prefix = EPS_ARCHIVE_PATH + "#"
     member_id = path.removeprefix(prefix) if path.startswith(prefix) else None
-    receipt = _eps_receipt(index) if name == "Aoi" and member_id in _EPS_FOLDERS else None
-    return (receipt, next(m for m in receipt["members"] if m["id"] == member_id)) if receipt else (None, None)
+    receipt = _eps_receipt(index) if name == "Aoi" and member_id is not None else None
+    if receipt:
+        member = next((m for m in receipt["members"] if m["id"] == member_id), None)
+        if member is not None:
+            return receipt, member
+    return None, None
 
 
 def _search_file_rows(index):
@@ -723,7 +771,8 @@ def _search_file_rows(index):
     if receipt:
         # The validated native member is the authority even during temporary
         # producer overlap; literal tracked files remain factual in the index.
-        rows = [row for row in rows if not (row[0] == "Aoi" and row[1] in _EPS_PATHS)]
+        paths = _EPS_PATHS | (set(_EPS_POSTHOC_MEMBERS.values()) if receipt["schema"] == "chat-epsilon-archive/2" else set())
+        rows = [row for row in rows if not (row[0] == "Aoi" and row[1] in paths)]
         existing = {(name, path) for name, path, _ in rows}
         rows += [("Aoi", EPS_ARCHIVE_PATH + "#" + m["id"], m["bytes"]) for m in receipt["members"]
                  if ("Aoi", EPS_ARCHIVE_PATH + "#" + m["id"]) not in existing]
@@ -737,10 +786,12 @@ def _read_eps_member(receipt, member, raw_text):
     raw = raw_text.encode("utf-8")
     if len(raw) != receipt["bytes"] or len(raw) > SHOW_MAX or _sha256(raw) != receipt["sha256"]:
         raise ValueError("epsilon archive receipt mismatch")
-    doc, members = _eps_archive(raw)
-    if doc["history_commit"] != receipt["history_commit"] or members != receipt["members"]:
+    history, records, members = _eps_archive(raw)
+    if (history != {k: receipt.get(k) for k in history}
+            or ("posthoc_history_commit" in history) != (receipt["schema"] == "chat-epsilon-archive/2")
+            or members != receipt["members"]):
         raise ValueError("epsilon archive member receipt mismatch")
-    row = next(row for row in doc["records"] if row["id"] == member["id"])
+    row = next(row for row in records if row["id"] == member["id"])
     data = _eps_member_bytes(row)
     if len(data) != member["bytes"] or _sha256(data) != member["sha256"]:
         raise ValueError("epsilon member receipt mismatch")
