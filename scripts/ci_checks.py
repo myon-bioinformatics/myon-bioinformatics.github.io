@@ -200,8 +200,42 @@ def _cmd_prepare_catalog_delta(_args: argparse.Namespace) -> int:
     return 0
 
 
+def collect_stagehand_tooling_meta(timeout=10.0):
+    """Advisory dual-SDK tooling metadata; timeout seconds per fixed command probe."""
+    import importlib.metadata
+    import gh_identity
+
+    def package(name):
+        try:
+            return importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            return None
+
+    commands = ("node", "npm", "npx", "git", "gh")
+    versions = gh_identity.tool_versions(commands, include_python=True, stdout_only=True,
+                                         timeout=timeout)
+    try:
+        sha = gh_identity.checkout_sha(timeout=timeout)
+    except (OSError, ValueError, gh_identity.GitInspectionError):
+        sha = None
+    return {
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "sha": sha,
+        "python": versions.get("python"),
+        "python_stagehand": package("stagehand"),
+        "pytest": package("pytest"),
+        **{name: versions.get(name) for name in commands},
+    }
+
+
+def _cmd_stagehand_meta_json(_args: argparse.Namespace) -> int:
+    print(json.dumps(collect_stagehand_tooling_meta(), indent=2))
+    return 0
+
+
 def _cmd_write_stagehand_meta(_args: argparse.Namespace) -> int:
-    res = _run([sys.executable, "scripts/stagehand_tooling_meta.py"], cwd=ROOT, capture=True)
+    # Keep advisory probe execution and failure in its child process, rooted at the checkout.
+    res = _run([sys.executable, "-m", "scripts.ci_checks", "stagehand-meta-json"], cwd=ROOT, capture=True)
     (ROOT / "stagehand-v4-tooling-meta.json").write_text(res.stdout, encoding="utf-8")
     return 0
 
@@ -499,6 +533,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("prepare-catalog-codec").set_defaults(func=_cmd_prepare_catalog_codec)
     sub.add_parser("prepare-catalog-delta").set_defaults(func=_cmd_prepare_catalog_delta)
     sub.add_parser("write-stagehand-meta").set_defaults(func=_cmd_write_stagehand_meta)
+    sub.add_parser("stagehand-meta-json").set_defaults(func=_cmd_stagehand_meta_json)
     sub.add_parser("capture-stagehand-screenshots").set_defaults(func=_cmd_capture_stagehand_screenshots)
     pswb = sub.add_parser("verify-pswb-assets")
     pswb.add_argument("--with-suite", action="store_true", help="Then run the test suite (the follow-main check).")

@@ -24467,6 +24467,9 @@ layout[3]: head,stage,controls
 design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size}:
   standard,A · 標準,iconic,0.75rem,0.45rem,0.75rem
   compact,B · 文字操作・コンパクト,words,0.35rem,0.3rem,0.9rem
+canvas:
+  width: 480
+  height: 320
 words:
   shake: 🫨 振る
   sensor: 📳 センサー
