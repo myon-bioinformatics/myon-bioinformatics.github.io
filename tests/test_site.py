@@ -9983,11 +9983,20 @@ def test_python_rooms_load_what_they_share_from_one_bundle_each():
     """📦 A module several rooms run ships once: each room lists the shared bundles it holds whole, then its own (MAKIMONO's
     pythonRoom writes them in order), so nothing of 50 KB or more ships twice in the site's bundles. Bytes a room
     holds under two paths (each provider's own pin) ship once too: the second is ``{same: file}``."""
+    from scripts import board_studio, unit_studio
     rich = _front()._rich_markdown()
     bundles = {path.relative_to(SITE).as_posix(): json.loads(path.read_text(encoding='utf-8'))
-               for path in sorted((SITE / 'tools').glob('*/*.json')) if path.name in ('python.json', 'sources.json') or path.parent.name == 'python'}
+               for path in sorted((SITE / 'tools').glob('*/*.json'))
+               if path.name in ('python.json', 'sources.json') or path.parent.name == 'python'
+               or path.relative_to(SITE).as_posix() == board_studio.RIG_ROOM}
     assert {name for name in bundles if name.startswith('tools/python/')} == {f'tools/python/{name}.json' for name in rich.SHARED_ROOMS}
     assert {'tools/chat/sources.json', 'tools/molecule/python.json', rich.ROOM} <= set(bundles)
+    assert bundles[board_studio.RIG_ROOM] == {'pythdragoras_joint_kinematics_3d.py': board_studio.rig_provider_source()}
+    assert 'pythdragoras_joint_kinematics_3d.py' not in bundles[board_studio.ROOM]
+    assert bundles[unit_studio.EXACT_SOURCES] == {
+        'pythdragoras.py': (ROOT / 'vendor/pythdragoras.py').read_text(encoding='utf-8'),
+        'unit_studio.py': (ROOT / 'scripts/unit_studio.py').read_text(encoding='utf-8')}
+    assert 'pythdragoras.py' not in bundles[unit_studio.SOURCES]
     assert bundles[PAGES.SAVE_SOURCES] == {'aoi_mesh3d.py': (ROOT / 'vendor/aoi_mesh3d.py').read_text(encoding='utf-8'),
                                            'aoi_pdf_text_coverage.py': (ROOT / 'vendor/aoi_pdf_text_coverage.py').read_text(encoding='utf-8'),
                                            'application_assistance.py': (ROOT / 'vendor/aoi_application_assistance.py').read_text(encoding='utf-8')}
@@ -10973,3 +10982,35 @@ forms[1]:
     assert group["href"].endswith("#L3-L11")
     assert report.splitlines()[2] == "```toon"
     assert report.splitlines()[10] == "```"
+
+
+def test_model_studio_explicit_rig_uses_canonical_provider_and_lazy_bundle():
+    import copy
+    import hashlib
+    import math
+    import pysaiyanweboo as ui
+    from scripts import board_studio, model_studio
+    rich = PAGES._rich()
+    rig = rich.app_data(SITE_READ(model_studio.SOURCE), "model-studio")["rig"]
+    assert set(rig) == {"dog", "eagle"}
+    codec = rich._toon()
+    dog = board_studio.rig_figure(codec.dump_toon(rig["dog"]))
+    assert dog["positions"] == [(1,0,-1),(-1,0,-1),(0,0,0),(2,0,-1),(0,-2,0)]
+    changed = copy.deepcopy(rig["dog"])
+    changed["joints"][0]["angles_rad"] = [0,0,math.pi/2]
+    got = board_studio.rig_figure(codec.dump_toon(changed))
+    assert got["positions"][3] == pytest.approx((1,1,-1))
+    assert got["positions"][:3] == dog["positions"][:3] and got["positions"][4] == dog["positions"][4]
+    for bad in ({"schema":"bad"}, {**changed,"joints":[{**changed["joints"][0],"parent":0}, *changed["joints"][1:]]}):
+        with pytest.raises(ValueError):
+            board_studio.rig_figure(codec.dump_toon(bad))
+    parts = model_studio.model_panel(ui)
+    page = parts["tools/#model-studio"]
+    assert page.count('id="ui-tabs-model-board-games-2"') == 1
+    assert page.count('id="model-rig-source"') == 1
+    board = json.loads(parts[board_studio.ROOM])
+    own = json.loads(parts[board_studio.RIG_ROOM])
+    assert "pythdragoras_joint_kinematics_3d.py" not in board
+    assert set(own) == {"pythdragoras_joint_kinematics_3d.py"}
+    assert own["pythdragoras_joint_kinematics_3d.py"] == board_studio.rig_provider_source()
+    assert hashlib.sha256(own["pythdragoras_joint_kinematics_3d.py"].encode()).hexdigest() == "48b75b736ae418179ef944c6e2b7103cc956910e6d6e52567cd9551d37b6a406"

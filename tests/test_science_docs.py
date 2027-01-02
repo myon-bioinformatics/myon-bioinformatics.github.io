@@ -2762,3 +2762,38 @@ def test_contextual_unit_formulas_use_the_provider_for_values_roles_and_graph():
     # The handbook covers the current canonical calculator's row fields, not a second schema.
     assert all(f"`{key}`" in symbol_row for key in calc._SYMBOL_KEYS)
     assert all(f"`{key}`" in result_row for key in calc._ROW_KEYS)
+
+def test_unit_studio_exact_arithmetic_uses_pinned_provider_and_native_toon():
+    from scripts import unit_studio
+    from scripts.cli_support import load_module, rich_markdown as rich
+
+    codec = rich._toon()
+    provider = load_module("pythdragoras", "vendor/pythdragoras.py")
+    data = rich.app_data(rich.read("docs/site.md#unit-studio"), "unit-studio")
+    run = lambda spec: codec.parse_toon(unit_studio.exact_arithmetic(
+        codec.dump_toon(spec), provider=provider, codec=codec))
+    expected = [run(case["source"]) for case in data["exact_arithmetic"]]
+    assert [row["rank"] for row in expected[:2]] == [2, 1]
+    assert (expected[2]["valuation"], expected[2]["absolute"]) == (2, "1/9")
+    assert expected[3]["valuation"] is None and expected[3]["valuation_text"] == "+infinity"
+    assert expected[3]["absolute"] == "0"
+    assert run({"operation": "rank", "prime": 2,
+                "matrix": [["9007199254740993","0"],["0","2"]]})["rank"] == 1
+    for bad in (
+        {"operation":"rank","prime":4,"matrix":[["1"]]},
+        {"operation":"rank","prime":3,"matrix":[["1/3"]]},
+        {"operation":"rank","prime":None,"matrix":[[1]]},
+        {"operation":"rank","prime":None,"matrix":[["1/0"]]},
+        {"operation":"rank","prime":None,"matrix":[["1"],["1","2"]]},
+        {"operation":"valuation","prime":True,"value":"1"},
+        {"operation":"valuation","prime":2,"value":"1/2","extra":True},
+        {"operation":"valuation","prime":2,"value":"1.2"},
+        {"operation":"rank","prime":None,"matrix":[["1"]]*17},
+    ):
+        with pytest.raises(ValueError):
+            run(bad)
+    ordinary = unit_studio.python_sources()
+    exact = unit_studio.exact_python_sources()
+    assert "pythdragoras.py" not in ordinary and "unit_studio.py" not in ordinary
+    assert exact["pythdragoras.py"] == (ROOT / "vendor/pythdragoras.py").read_text()
+    assert "ironlib/json_structure.py" in exact

@@ -712,7 +712,8 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     import pysaiyanweboo as ui
     studio = assets.load_module('unit_studio', 'scripts/unit_studio.py')
     made = studio.unit_panel(ui)
-    assert set(made) == {'tools/#unit-studio', 'tools/python/room.json', studio.SOURCES}
+    assert set(made) == {'tools/#unit-studio', 'tools/python/room.json', 'tools/python/toon.json', studio.SOURCES, studio.EXACT_SOURCES}
+    assert studio.EXACT_SOURCES == 'tools/unit-studio/python.json'
     page, record = made['tools/#unit-studio'], studio.units_in_use()
     assert page.count('<h1>') == 1 and '<h1>📐 単位付き算出工房</h1>' in page
     assert [row['unit'] for row in record['units'][:6]] == ['m', 'kg', 's', 'A', 'K', 'mol']       # SI base units lead Aoi's record
@@ -763,6 +764,13 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     sources = json.loads(made['tools/python/room.json']) | json.loads(made[studio.SOURCES])
     assert set(sources) == {'makimono_pyodide.py', 'unitcalc.py'} and set(json.loads(made[studio.SOURCES])) == {'unitcalc.py'}
     assert sources['unitcalc.py'] == (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8')
+    config = json.loads(re.search(r'<script type="application/json" id="unit-studio-config">(.*?)</script>', page)[1])
+    assert config['sources'] == ['./python/room.json', './python/unit.json']
+    assert config['exact_sources'] == ['./python/toon.json', './python/room.json', './unit-studio/python.json']
+    assert json.loads(made[studio.EXACT_SOURCES]) == {
+        'pythdragoras.py': (ROOT / 'vendor/pythdragoras.py').read_text(encoding='utf-8'),
+        'unit_studio.py': (ROOT / 'scripts/unit_studio.py').read_text(encoding='utf-8')}
+    assert json.loads(made['tools/python/toon.json']) == rich.toon_sources()
     for name, text in sources.items():
         (tmp_path / name).write_text(text, encoding='utf-8')
     code = """import json, sys
@@ -1033,6 +1041,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/tetris-board-trace.json',                                                      # 🧱 FFSS's board frames (sort_wave_lab.py)
         'scripts/procedure_guide.py', 'docs/procedures.md', 'vendor/pythdragoras_conditions.py', 'vendor/pythdragoras_observable_choice.py',   # 🧭 the procedures guide and PythDRagoras's decisions
         'scripts/unit_studio.py', 'vendor/unitcalc.py', 'vendor/units-in-use.toon', 'vendor/wolfram.py',   # 📐 Aoi's unit calculator, its record of the units in use, 🐺 MAKIMONO's way to Wolfram|Alpha
+        'vendor/pythdragoras.py', 'vendor/pythdragoras_joint_kinematics_3d.py',  # exact arithmetic and explicit rig, identical pinned providers
         'vendor/ssislib/centroid.py', 'vendor/ssislib/structure_tools.py',                        # 📏 the molecule viewer's Python (python.json)
         'vendor/browser_entry.py',                                                             # ⚛️ the molecule viewer's entry (MAKIMONO)
         'vendor/queryu.py', 'vendor/ironlib/music_xml.py', 'vendor/ironlib/xml_structure.py',  # 🎵 the composer's row ordering and MusicXML (python.json)
