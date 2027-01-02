@@ -79,6 +79,7 @@ const draw = (got, focus) => {
 // 🪜 途中式 is a switch under the header's 🔘 button (a row of this page): PySaiyanWeBoo's chrome keeps it and says it on <html>
 const steps = () => (document.documentElement.dataset.uiOn || "").split(" ").includes("steps");
 const ask = async (said, name, payload) => {   // 🐍 one unitcalc function in the one room, which starts on the first ask
+  stopExact();
   room ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.sources, module: "makimono_pyodide"});
   if (!room.ready) { said.textContent = cfg.words.booting; await room.boot(); }
   return JSON.parse(await room.call("invoke_json", ["unitcalc", name, JSON.stringify(payload)]));
@@ -198,6 +199,63 @@ for (const form of home.querySelectorAll("[data-unit-formula]")) {
     }
   });
 }
+
+const exactForm = home.querySelector("[data-unit-exact]");
+const exactSource = exactForm.querySelector("[data-exact-source]");
+const exactResult = exactForm.querySelector("[data-exact-result]");
+const exactStatus = exactForm.querySelector("[role=status]");
+const exactSubmit = exactForm.querySelector("button[type=submit]");
+let exactRoom, exactTurn = 0;
+const invalidateExact = () => {
+  ++exactTurn;
+  exactResult.textContent = ""; exactStatus.textContent = ""; exactSubmit.disabled = false;
+};
+const stopExact = () => {
+  if (!exactRoom) return;
+  const pending = exactSubmit.disabled;
+  ++exactTurn; exactRoom.close(); exactRoom = undefined;
+  exactSubmit.disabled = false;
+  if (pending) exactStatus.textContent = cfg.words.exact_cancelled;
+};
+exactSource.addEventListener("input", invalidateExact);
+exactForm.querySelector("[data-exact-example]").addEventListener("change", event => {
+  exactSource.value = cfg.exact_cases[Number(event.target.value)];
+  invalidateExact();
+});
+exactForm.addEventListener("submit", async event => {
+  event.preventDefault(); invalidateExact();
+  if (room) {
+    ++turn; clearTimeout(timer); room.close(); room = undefined;
+    run.disabled = false; status.textContent = "";
+  }
+  const text = exactSource.value, mine = exactTurn;
+  exactSubmit.disabled = true;
+  exactStatus.textContent = cfg.words.booting;
+  const held = exactRoom ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.exact_sources, module: "makimono_pyodide"});
+  try {
+    await held.boot();
+    if (mine !== exactTurn) return;
+    const result = JSON.parse(await held.call("invoke_json", ["unit_studio", "exact_arithmetic", JSON.stringify({args: [text]})]));
+    if (mine !== exactTurn) return;
+    if (typeof result !== "string") throw new TypeError("expected native TOON result");
+    exactResult.textContent = result;
+    exactStatus.textContent = cfg.words.formula_updated;
+  } catch (error) {
+    if (mine !== exactTurn) return;
+    exactStatus.textContent = held.ready ? cfg.words.exact_invalid : cfg.words.failed;
+  } finally {
+    if (mine === exactTurn) exactSubmit.disabled = false;
+  }
+});
+const stopHiddenExact = () => {
+  if (document.hidden || !exactForm.getClientRects().length) stopExact();
+};
+home.addEventListener("change", stopHiddenExact);
+$("formulas").addEventListener("toggle", stopHiddenExact);
+window.addEventListener("hashchange", stopExact);
+window.addEventListener("pagehide", stopExact);
+document.addEventListener("visibilitychange", stopHiddenExact);
+
 home.addEventListener("click", event => {
   const button = event.target.closest("[data-unit-studio-key]");
   const key = button?.dataset.unitStudioKey;
@@ -229,6 +287,8 @@ CSS = ("[data-unit-handwriting]{display:none}"
        "[data-ui-design=reading] [data-unit-studio-workspace]>#unit-studio-keys{grid-template-columns:minmax(0,1fr)}"
        "[data-unit-more]{display:none}[data-ui-design=reading] [data-unit-more]{display:inline-flex}"
        "[data-ui-design=reading] #unit-studio-tries[data-expanded=false] [data-unit-studio-fill]:nth-child(n+2){display:none}"
+       "[data-unit-exact]{display:grid;gap:8px;min-width:0}[data-unit-exact] textarea{width:100%;box-sizing:border-box;min-width:0;resize:vertical}"
+       "[data-unit-exact] pre{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}"
        "#unit-studio-expr{flex:1 1 16rem;min-width:0}"
        "[data-unit-studio-workspace],[data-unit-studio-workspace]>[data-ui-design-region]{display:grid;gap:var(--ui-unit-gap,8px);min-width:0}"
        # 📱 the wide unit list scrolls inside its box, never the page: a <details> lays its body out in ::details-content where the
@@ -271,6 +331,73 @@ def python_sources(root: Path = ROOT) -> dict[str, str]:
     from scripts.cli_support import makimono_room_source
     return {**makimono_room_source(),
             "unitcalc.py": (root / "vendor/unitcalc.py").read_text(encoding="utf-8")}
+
+
+
+
+def exact_arithmetic(source: str, *, provider=None, codec=None) -> str:
+    """Transport only: strict native TOON to PythDRagoras' exact arithmetic."""
+    import re
+    from fractions import Fraction
+
+    if not isinstance(source, str) or len(source.encode("utf-8")) > 8192:
+        raise ValueError("expected at most 8192 UTF-8 bytes of exact arithmetic TOON")
+    if provider is None:
+        import pythdragoras as provider
+    if codec is None:
+        from ironlib import json_structure as codec
+    data = codec.parse_toon(source)
+
+    def rational(value):
+        if (type(value) is not str
+                or not re.fullmatch(r"[+-]?[0-9]{1,128}(?:/[0-9]{1,128})?", value)):
+            raise ValueError("quote integer or numerator/denominator as a string")
+        if "/" in value and not int(value.partition("/")[2]):
+            raise ValueError("denominator must not be zero")
+        return Fraction(value)
+
+    if type(data) is not dict:
+        raise ValueError("expected one exact arithmetic mapping")
+    operation, prime = data.get("operation"), data.get("prime")
+    if operation == "valuation" and set(data) == {"operation", "prime", "value"}:
+        value = rational(data["value"])
+        valuation = provider.rational_p_adic_valuation(value, prime)
+        result = {"operation": operation, "prime": prime, "value": str(value),
+                  "valuation": valuation, "valuation_text": "+infinity" if valuation is None else str(valuation),
+                  "absolute": str(provider.rational_p_adic_absolute(value, prime))}
+    elif operation == "rank" and set(data) == {"operation", "prime", "matrix"}:
+        rows = data["matrix"]
+        if (type(rows) is not list or not 1 <= len(rows) <= 16
+                or any(type(row) is not list or not 1 <= len(row) <= 16 for row in rows)):
+            raise ValueError("workshop matrix dimensions must be 1 through 16")
+        result = {"operation": operation, "field": "Q" if prime is None else f"F_{prime}",
+                  "prime": prime, "rank": provider.exact_matrix_rank(
+                      [[rational(value) for value in row] for row in rows], prime=prime)}
+    else:
+        raise ValueError("unknown exact arithmetic operation or extra/missing field")
+    return codec.dump_toon(result)
+
+
+def exact_python_sources(root: Path = ROOT) -> dict[str, str]:
+    """The shared worker modules plus one lazily fetched exact arithmetic room."""
+    from scripts.cli_support import makimono_room_source, rich_markdown as rich
+    return {**makimono_room_source(), **rich.toon_sources(root),
+            "pythdragoras.py": (root / "vendor/pythdragoras.py").read_text(encoding="utf-8"),
+            "unit_studio.py": Path(__file__).read_text(encoding="utf-8")}
+
+
+def exact_form_html(cases, words):
+    esc = lambda value: html.escape(str(value), quote=True)
+    options = "".join(f'<option value="{index}">{esc(case["label"])}</option>'
+                      for index, case in enumerate(cases))
+    return (f'<form data-unit-exact><p>{esc(words["exact_help"])}</p>'
+            f'<label>{esc(words["exact_example"])} <select class="ui-input" data-exact-example>{options}</select></label>'
+            f'<label for="unit-exact-source">{esc(words["exact_source"])}</label>'
+            f'<textarea id="unit-exact-source" data-exact-source class="ui-input" rows="10" maxlength="8192" '
+            f'translate="no" spellcheck="false" autocomplete="off">{esc(cases[0]["text"])}</textarea>'
+            f'<button type="submit" class="ui-button">{esc(words["run"])}</button>'
+            f'<p role="status" aria-live="polite"></p><p id="unit-exact-result-label">{esc(words["exact_result"])}</p>'
+            f'<pre id="unit-exact-result" aria-labelledby="unit-exact-result-label" data-exact-result translate="no"></pre></form>')
 
 
 
@@ -341,6 +468,13 @@ def unit_panel(ui) -> dict[str, str]:
     if wrong := [row["label"] for row in examples if not row["ok"]]:
         raise ValueError(f"📐 見込みと違う見本: {wrong}")
     formulas = formula_cases(data, rich._equation_unitcalc())
+    from scripts.cli_support import load_module
+    provider = load_module("pythdragoras", "vendor/pythdragoras.py")
+    exact_cases = []
+    for case in data["exact_arithmetic"]:
+        text_case = rich._toon().dump_toon(case["source"])
+        exact_arithmetic(text_case, provider=provider, codec=rich._toon())
+        exact_cases.append({"label": case["label"], "text": text_case})
     digits = data["digits"]
     if not isinstance(digits, list) or any(type(n) is not int or not 1 <= n <= 15 for n in digits) or len(set(digits)) != len(digits) or 15 not in digits:
         raise ValueError("電卓の表示有効桁は1〜15、既定15")
@@ -397,20 +531,24 @@ def unit_panel(ui) -> dict[str, str]:
             f'<div id="unit-studio-keys" data-ui-design-region="keys" data-ui-design-live translate="no"><div class="unit-studio-pad" role="group" aria-label="{said["keys"]}">{pad}</div><div class="unit-studio-drawers">{drawers}'
             f'<div class="unit-studio-row" id="unit-studio-asked" role="group" aria-label="{said["asked"]}"><span title="{said["asked"]}">🐺</span>{asked}</div></div></div>'
             f'<details id="unit-studio-formulas" data-ui-design-region="formulas" data-ui-design-live><summary>{said["formulas"]}</summary>'
-            + formula_html(formulas, words) + '</details>'
+            + psw_page.tabs_html([(words['formula_ordinary'], formula_html(formulas, words)),
+                                      (words['exact_title'], exact_form_html(exact_cases, words))], id='unit-formulas') + '</details>'
             f'<details id="unit-studio-units" data-ui-design-region="units" data-ui-design-live><summary>{said["units"]}（{len(record["units"])}）</summary>'
             f'<p class="ui-muted">{said["units_note"]}</p>'
             f'<div class="unit-studio-scroll"><table class="unit-studio-table"><thead>{head}</thead><tbody>{rows}</tbody></table></div></details></div>'
             f'<noscript><p>{said["noscript"]}</p></noscript></main>')
-    rooms = rich.room_bundles(python_sources(), SOURCES)   # 📦 the room module is the bundle other rooms load too
+    rooms = rich.room_bundles(python_sources(), SOURCES)
+    exact_rooms = rich.room_bundles(exact_python_sources(), "tools/python/unit-exact.json")   # 📦 the room module is the bundle other rooms load too
     config = _psw_shared.script_json({"pyodide": rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": ["./" + path.removeprefix("tools/") for path in rooms],   # 🧰 from tools/
                          "formulas": {key: source for key, (source, _) in formulas.items()},
-                         "words": {name: words[name] for name in ("booting", "failed", "prefix", "copied", "not_copied", "formula_pending", "formula_invalid", "formula_updated")}})
+                         "exact_cases": [case["text"] for case in exact_cases],
+                         "exact_sources": ["./" + path.removeprefix("tools/") for path in exact_rooms],
+                         "words": {name: words[name] for name in ("booting", "failed", "prefix", "copied", "not_copied", "formula_pending", "formula_invalid", "formula_updated", "exact_invalid", "exact_cancelled")}})
     page = psw_page.render_document(
-        title=title, css=psw_sources.bundled_css() + rich.notation_css(body, md) + CSS + rich.LIBRARY_PICKER_CSS + design["css"],
+        title=title, css=psw_sources.bundled_css() + psw_page.tabs_css() + rich.notation_css(body, md) + CSS + rich.LIBRARY_PICKER_CSS + design["css"],
         trusted_html=body + f'<script type="application/json" id="unit-studio-config">{config}</script>'
         + psw_chrome.chrome_rows_script({"settings": [*design["settings"], rich.emoji_sign_row("switch.steps", "steps", False)]})   # 🔘 🪜 under the header's 🔘 button; the sign is TaxOntOy's
         + _psw_shared.module_script(SCRIPT))
     page = psw_page.add_part(page, {"js": rich.document_design_js(design, "unit-studio-panel")})   # ⚙️ the shared preference binder
-    return {"tools/#unit-studio": page, **{path: json.dumps(files, ensure_ascii=False) for path, files in rooms.items()}}
+    return {"tools/#unit-studio": page, **{path: json.dumps(files, ensure_ascii=False) for path, files in (rooms | exact_rooms).items()}}

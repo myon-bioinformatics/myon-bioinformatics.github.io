@@ -20533,6 +20533,14 @@ words:
   booting: ⏳ 🐍 計算の準備をしています（Pyodide）。初回は数十秒かかることがあります…
   failed: ⚠️ 計算を始められませんでした。通信を確かめて、もう一度 ▶ を押してください。
   formulas: 🧮 定数と変数を分けて計算
+  formula_ordinary: 定数・変数
+  exact_title: 厳密な数論・行列
+  exact_help: "p進付値と絶対値、有理数体 Q または有限体 Fₚ の行列階数を求めます。整数・分数は文字列（\"1\"、\"9/25\"）で、p は素数、Q のとき prime: null。行列は16×16まで。値は丸めず、外部に送信しません。"
+  exact_example: 見本
+  exact_source: 入力 TOON
+  exact_result: 結果 TOON
+  exact_invalid: ⚠️ 入力・素数・分母・行列の形を確かめてください。
+  exact_cancelled: 計算を停止しました。
   formula_variable: 入力変数
   formula_constant: 固定定数
   formula_result: 計算結果
@@ -20624,6 +20632,31 @@ formulas:
     results[2]{id,symbol,label,expression,unit}:
       frequency,ν,振動数,c_0/λ,Hz
       photon_energy,E,光子のエネルギー,h_P*ν,eV
+exact_arithmetic[4]:
+  - label: 有理数の階数 Q
+    source:
+      operation: rank
+      prime: null
+      matrix[2]:
+        - [2]: "1","0"
+        - [2]: "0","6"
+  - label: 有限体 F₃ の階数
+    source:
+      operation: rank
+      prime: 3
+      matrix[2]:
+        - [2]: "1","0"
+        - [2]: "0","6"
+  - label: p進絶対値
+    source:
+      operation: valuation
+      prime: 3
+      value: 9/25
+  - label: p進付値のゼロ
+    source:
+      operation: valuation
+      prime: 2
+      value: "0"
 graph:
   type: Tool
   name: name
@@ -20652,6 +20685,7 @@ graph:
 | 電卓の表示有効桁 | 6・10・15 桁から選ぶ。変わるのは見せる桁数だけで、根・対数・三角関数の近似の精度ではない |
 | 📚 ライブラリ | 見本を選ぶと、式を欄に入れて計算する |
 | 🧮 定数と変数を分けて計算 | 入力変数の数値だけを変えて計算する。定数・単位・成り立つ条件・値の範囲も並んでいる |
+| 厳密な数論・行列 | TOONで有理数・素数・行列を指定する。PythDRagorasの厳密計算を使い、単位電卓の表示桁数とは分離する |
 | ▶ の横の 🐺 | 式をコピーして Wolfram\|Alpha を開く。式が渡るのは、開いた先に自分で貼り付けたときだけ |
 | キーの下の 🐺 | 測定値や物質の性質など、この電卓に無いものを聞く例。押すと Wolfram\|Alpha の結果が新しい画面で開く |
 | 上の 🔘 の 🪜 途中式 | 近似が入ったところの途中式を足す |
@@ -20715,6 +20749,67 @@ library[4]{case,note}:
   toon,同じ四角錐を TOON の短い書き方で読む
   hair-original,楕円体の頭皮に同じ規則で並べた直線の毛束
   hair-cut,同じ毛束を水平面でカットした見本
+rig:
+  dog:
+    schema: explicit-rig/1
+    unit: cm
+    root_translation[3]: 0,0,0
+    joints[5]:
+      - name: front-left
+        parent: 2
+        offset[3]: 1,0,-1
+        euler_order: XYZ
+        angles_rad[3]: 0,0,0
+      - name: front-right
+        parent: 2
+        offset[3]: -1,0,-1
+        euler_order: XYZ
+        angles_rad[3]: 0,0,0
+      - name: root
+        parent: -1
+        offset[3]: 0,0,0
+        euler_order: XYZ
+        angles_rad[3]: 0,0,0
+      - name: toe
+        parent: 0
+        offset[3]: 1,0,0
+        euler_order: XYZ
+        angles_rad[3]: 0,0,0
+      - name: tail
+        parent: 2
+        offset[3]: 0,-2,0
+        euler_order: XYZ
+        angles_rad[3]: 0,0,0
+  eagle:
+    schema: explicit-rig/1
+    unit: m
+    root_translation[3]: 1,2,3
+    joints[5]:
+      - name: root
+        parent: -1
+        offset[3]: 0,0,0
+        euler_order: XYZ
+        angles_rad[3]: 0,0,0
+      - name: left
+        parent: 0
+        offset[3]: 0,1,0
+        euler_order: XYZ
+        angles_rad[3]: 0,0,0
+      - name: right
+        parent: 0
+        offset[3]: 0,-1,0
+        euler_order: XYZ
+        angles_rad[3]: 0,0,0
+      - name: left-tip
+        parent: 1
+        offset[3]: 1,0,0
+        euler_order: XYZ
+        angles_rad[3]: 0,0,0
+      - name: right-tip
+        parent: 2
+        offset[3]: 1,0,0
+        euler_order: XYZ
+        angles_rad[3]: 0,0,0
 hair:
   radii[3]: 0.9,0.72,1
   angles[3]: 25,55,80
@@ -20865,7 +20960,27 @@ design[3]{id,label,labels,model-gap,model-source}:
   editing,編集優先（文字・広めの間隔）,words,24px,1.5fr
   inspection,観察優先（広いプレビュー・操作カード）,words,16px,0.65fr
 words:
-  board_group_title: ♟️ 盤・カード遊び
+  board_group_title: ♟️ 盤・カード・骨格
+  rig_title: 🦴 骨格と関節
+  rig_note: 親の番号・親座標での位置・局所軸の角度（rad）を自分で指定します。動画や身体からの推定ではありません。元の立体・盤・カードとは独立しています。プレビュー更新を押すまで計算しません。
+  rig_sample: 見本
+  rig_dog: 仮想の犬型分岐
+  rig_eagle: 仮想の鳥型分岐
+  rig_source: 骨格 TOON
+  rig_apply: ▶️ プレビュー更新
+  rig_open: 📂 骨格 TOON
+  rig_save: 💾 骨格 TOON
+  rig_pending: ⏳ 骨格を計算中…
+  rig_ready: ✅ 明示した関節から骨格を計算しました。
+  rig_invalid: 骨格を更新できません。最後の正常な表示を維持します。
+  rig_changed: 編集中です。プレビュー更新で反映します。
+  rig_replace: 編集中の骨格を見本に置き換えますか？
+  rig_undo: 1つ戻る
+  rig_undo_2: 2つ戻る
+  rig_redo: 1つ進む
+  rig_redo_2: 2つ進む
+  rig_hold: 一時保持
+  rig_restore: 保持から戻す
   board_title: ♟️ 盤上配置（手動）
   board_note: 駒を選んで移動・交換・置換します。ルール判定はありません。通常は時間制限なし、持ち時間ありは明示開始します。手番ボタンで交代し、時計の停止・再開と盤面終了を選べます。保存時の残り時間を保持し、再読込・カードへのタブ切替・工房移動・画面非表示では時計を停止します。3Dの作業空間とは独立しています。
   board_white: 白の手番 → 黒へ

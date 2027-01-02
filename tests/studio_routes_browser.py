@@ -14502,3 +14502,162 @@ def test_rich_markdown_live_esm_terminal_prompt_text_art_roundtrip(staged_chromi
             expect(page.locator("[data-ui-read]")).to_have_attribute("data-state", "off")
             assert page.locator("#rich-markdown-source").input_value() == source
         assert not errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages and pinned Python/Plotly runtimes")
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["github-like", "terminal"])
+def test_model_studio_explicit_rig_tab_lazy_calculation_save_history(molecule_chromium, width, theme):
+    """The existing board/card tab lifecycle also owns the optional explicit rig; no camera or inferred rotations."""
+    from ironlib.json_structure import parse_toon, dump_toon
+    import math
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width":width,"height":848}, has_touch=width<500, accept_downloads=True) as context:
+        page=context.new_page()
+        requests, errors = [], []
+        page.on("request", lambda req: requests.append(req.url))
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script("""window.rigCameraCalls=0;
+          if(navigator.mediaDevices?.getUserMedia){const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+            navigator.mediaDevices.getUserMedia=(...args)=>{rigCameraCalls++;return get(...args);};}
+          window.heldRig={hold:false}; const post=Worker.prototype.postMessage;
+          Worker.prototype.postMessage=function(message,...args){
+            if(heldRig.hold&&Array.isArray(message)&&message[1]==="invoke_json"&&message[2]?.[0]==="board_studio"&&message[2]?.[1]==="rig_figure"){
+              heldRig.hold=false;heldRig.release=()=>post.call(this,message,...args);return;}
+            return post.call(this,message,...args);};""")
+        page.goto(f"{origin}/tools/#model-studio")
+        expect(page.locator("#model-status")).to_have_text("✅ 描画しました。", timeout=30000)
+        page.locator("[data-ui-theme-switch]").first.evaluate("(e,t)=>{e.value=t;e.dispatchEvent(new Event('change',{bubbles:true}));}", theme)
+        mesh = page.locator("#model-source").input_value()
+        before=workspace_record(page)
+        page.locator("#model-furnish").click()
+        expect(page.locator("#model-status")).to_contain_text("家具を並べました")
+        _model_history(page, "undo");assert workspace_record(page)==before
+        page.locator("#model-board summary").click()
+        expect(page.locator("#model-undo")).to_have_attribute("data-chrome-history","undo")
+        expect(page.locator("#model-rig-undo")).not_to_have_attribute("data-chrome-history","undo")
+        tab=lambda i:page.locator(f'label[for="ui-tabs-model-board-games-{i}"]').click()
+        # Warm the existing board-only worker: provider source is not fetched.
+        with page.expect_download(timeout=PYODIDE_BOOT_TIMEOUT_MS):
+            page.locator("#model-board-save").click()
+        assert not any("/model-board/rig.json" in url for url in requests)
+        tab(2)
+        expect(page.locator("#model-rig-undo")).to_have_attribute("data-chrome-history","undo")
+        expect(page.locator("#model-undo")).not_to_have_attribute("data-chrome-history","undo")
+        assert not any("/model-board/rig.json" in url for url in requests)
+        source,status,apply,save=(page.locator("#model-rig-"+key) for key in ("source","status","apply","save"))
+        original=source.input_value()
+        def ready():
+            expect(status).to_contain_text("骨格を計算しました",timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        graph=page.locator("#model-rig-view .rig-graph:not(.rig-pending)")
+        def coords():return graph.evaluate("g=>[g.data[1].x,g.data[1].y,g.data[1].z]")
+        apply.click();ready()
+        assert any("/model-board/rig.json" in url for url in requests)
+        assert coords()[0][3]==2
+        changed=parse_toon(original);changed["joints"][0]["angles_rad"]=[0,0,math.pi/2];changed=dump_toon(changed)
+        source.fill(changed);apply.click();ready()
+        assert coords()[0][3]==pytest.approx(1) and coords()[1][3]==pytest.approx(1)
+        _model_history(page, "hold")
+        _model_history(page, "undo");ready();assert coords()[0][3]==2
+        _model_history(page, "redo");ready();assert coords()[1][3]==pytest.approx(1)
+        _model_history(page, "undo");ready()
+        _model_history(page, "restore");ready();assert coords()[1][3]==pytest.approx(1)
+        source.fill("schema: invalid\n");apply.click()
+        expect(status).to_contain_text("更新できません",timeout=WARM_PYODIDE_TIMEOUT_MS)
+        assert coords()[1][3]==pytest.approx(1)
+        expect(save).to_be_disabled()
+        source.fill(changed);apply.click();ready()
+        with page.expect_download() as download:save.click()
+        assert Path(download.value.path()).read_text()==changed
+        page.locator("#model-rig-file").set_input_files({"name":"rig.toon","mimeType":"text/plain","buffer":original.encode()})
+        expect(source).to_have_value(original,timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        ready();assert coords()[0][3]==2
+        # Hold a real worker request, switch the existing tab, and release the stale request.
+        page.evaluate("heldRig.hold=true")
+        source.fill(changed);apply.click()
+        page.wait_for_function("typeof heldRig.release==='function'", timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        tab(0);expect(graph).to_be_hidden()
+        page.evaluate("heldRig.release()")
+        expect(page.locator("#model-undo")).to_have_attribute("data-chrome-history","undo")
+        page.locator("#model-furnish").click()
+        expect(page.locator("#model-status")).to_contain_text("家具を並べました")
+        _model_history(page, "undo");assert workspace_record(page)==before
+        expect(page.locator("#model-rig-undo")).not_to_have_attribute("data-chrome-history","undo")
+        tab(2);expect(graph).to_be_visible();assert coords()[0][3]==2
+        assert source.input_value()==changed
+        apply.click();ready();assert coords()[1][3]==pytest.approx(1)
+        page.locator("#model-board summary").click()
+        expect(page.locator("#model-undo")).to_have_attribute("data-chrome-history","undo")
+        page.locator("#model-board summary").click()
+        expect(page.locator("#model-rig-undo")).to_have_attribute("data-chrome-history","undo")
+        page.evaluate("location.hash='home'");page.wait_for_function("uiViews.current==='home'")
+        page.evaluate("location.hash='model-studio'");page.wait_for_function("uiViews.current==='model-studio'")
+        assert page.locator("#model-source").input_value()==mesh and page.evaluate("rigCameraCalls")==0
+        assert not errors and page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+
+@pytest.mark.parametrize("width,theme", [(320,"modern"),(1280,"github-like")])
+def test_unit_studio_exact_arithmetic_native_toon(staged_chromium, request, width, theme):
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}) as context:
+        page = context.new_page()
+        errors, requested = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: requested.append(request.url))
+        assert page.goto(f"{origin}/tools/#unit-studio").ok
+        settings = page.locator('#tools-chrome [data-menu="settings"]')
+        settings.locator(":scope > summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        settings.locator(":scope > summary").click()
+        page.locator("#unit-studio-expr").fill("1 kg")
+        page.locator("#unit-studio-run").click()
+        expect(page.locator("#unit-studio-shown")).to_contain_text("= 1", timeout=120_000)
+        assert not any("unit-exact.json" in url for url in requested)
+        page.locator("#unit-studio-formulas > summary").click()
+        page.locator('label[for="ui-tabs-unit-formulas-1"]').click()
+        form = page.locator("[data-unit-exact]")
+        expect(form).to_be_visible()
+        assert not any("unit-exact.json" in url for url in requested)
+        out = form.locator("[data-exact-result]")
+        submit = form.locator("button[type=submit]")
+        if width == 320:
+            held = []
+            page.route("**/python/unit-exact.json", lambda route: held.append(route))
+            with page.expect_request("**/python/unit-exact.json", timeout=120_000):
+                submit.click()
+            page.locator('label[for="ui-tabs-unit-formulas-0"]').click()
+            expect(form).not_to_be_visible()
+            page.locator('label[for="ui-tabs-unit-formulas-1"]').click()
+            expect(form.locator("[role=status]")).to_contain_text("停止しました")
+            expect(submit).to_be_enabled()
+            expect(out).to_have_text("")
+            page.unroute("**/python/unit-exact.json")
+            for route in held:
+                try:
+                    route.continue_()
+                except Exception:
+                    pass  # Worker already closed; its late reply must not be displayed.
+        submit.click()
+        expect(out).to_contain_text("rank: 2", timeout=120_000)
+        assert any("unit-exact.json" in url for url in requested)
+        samples = form.locator("[data-exact-example]")
+        for value, shown in (("1", "rank: 1"), ("2", "absolute: 1/9"), ("3", "valuation_text: +infinity")):
+            samples.select_option(value)
+            expect(out).to_have_text("")
+            submit.click()
+            expect(out).to_contain_text(shown, timeout=120_000)
+        source = form.locator("[data-exact-source]")
+        source.fill('operation: rank\nprime: 2\nmatrix[2]:\n  - [2]: "9007199254740993","0"\n  - [2]: "0","2"\n')
+        submit.click()
+        expect(out).to_contain_text("rank: 1")
+        source.fill('operation: rank\nprime: 3\nmatrix[1]:\n  - [1]: 1/3\n')
+        expect(out).to_have_text("")
+        submit.click()
+        expect(form.locator("[role=status]")).to_contain_text("確かめて")
+        expect(out).to_have_text("")
+        page.locator('label[for="ui-tabs-unit-formulas-0"]').click()
+        expect(form).not_to_be_visible()
+        page.locator("#unit-studio-expr").fill("2 kg")
+        page.locator("#unit-studio-run").click()
+        expect(page.locator("#unit-studio-shown")).to_contain_text("= 2", timeout=120_000)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert not errors, errors

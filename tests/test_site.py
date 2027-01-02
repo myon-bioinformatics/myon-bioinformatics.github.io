@@ -10973,3 +10973,35 @@ forms[1]:
     assert group["href"].endswith("#L3-L11")
     assert report.splitlines()[2] == "```toon"
     assert report.splitlines()[10] == "```"
+
+
+def test_model_studio_explicit_rig_uses_canonical_provider_and_lazy_bundle():
+    import copy
+    import hashlib
+    import math
+    import pysaiyanweboo as ui
+    from scripts import board_studio, model_studio
+    rich = PAGES._rich()
+    rig = rich.app_data(SITE_READ(model_studio.SOURCE), "model-studio")["rig"]
+    assert set(rig) == {"dog", "eagle"}
+    codec = rich._toon()
+    dog = board_studio.rig_figure(codec.dump_toon(rig["dog"]))
+    assert dog["positions"] == [(1,0,-1),(-1,0,-1),(0,0,0),(2,0,-1),(0,-2,0)]
+    changed = copy.deepcopy(rig["dog"])
+    changed["joints"][0]["angles_rad"] = [0,0,math.pi/2]
+    got = board_studio.rig_figure(codec.dump_toon(changed))
+    assert got["positions"][3] == pytest.approx((1,1,-1))
+    assert got["positions"][:3] == dog["positions"][:3] and got["positions"][4] == dog["positions"][4]
+    for bad in ({"schema":"bad"}, {**changed,"joints":[{**changed["joints"][0],"parent":0}, *changed["joints"][1:]]}):
+        with pytest.raises(ValueError):
+            board_studio.rig_figure(codec.dump_toon(bad))
+    parts = model_studio.model_panel(ui)
+    page = parts["tools/#model-studio"]
+    assert page.count('id="ui-tabs-model-board-games-2"') == 1
+    assert page.count('id="model-rig-source"') == 1
+    board = json.loads(parts[board_studio.ROOM])
+    own = json.loads(parts[board_studio.RIG_ROOM])
+    assert "pythdragoras_joint_kinematics_3d.py" not in board
+    assert set(own) == {"pythdragoras_joint_kinematics_3d.py"}
+    assert own["pythdragoras_joint_kinematics_3d.py"] == board_studio.rig_provider_source()
+    assert hashlib.sha256(own["pythdragoras_joint_kinematics_3d.py"].encode()).hexdigest() == "48b75b736ae418179ef944c6e2b7103cc956910e6d6e52567cd9551d37b6a406"

@@ -310,6 +310,24 @@
     {
       "repository": "myon-bioinformatics/PythDRagoras",
       "ref": "main",
+      "commit": "f97638dd01504e5fc7533ad0357b5c7431b44e5f",
+      "source": "pythlib/joint_kinematics_3d.py",
+      "destination": "vendor/pythdragoras_joint_kinematics_3d.py",
+      "blob_sha": "6b9c4167b87303d7c1d727559038e67caf2c0fff",
+      "sha256": "48b75b736ae418179ef944c6e2b7103cc956910e6d6e52567cd9551d37b6a406"
+    },
+    {
+      "repository": "myon-bioinformatics/PythDRagoras",
+      "ref": "main",
+      "commit": "f97638dd01504e5fc7533ad0357b5c7431b44e5f",
+      "source": "pythdragoras.py",
+      "destination": "vendor/pythdragoras.py",
+      "blob_sha": "3fb2f25f3625ddc7946ebbb250e7501216903e36",
+      "sha256": "6a0d580edee42c57a6393089663e819954e9c7490efe394a8e3b74233a0a6770"
+    },
+    {
+      "repository": "myon-bioinformatics/PythDRagoras",
+      "ref": "main",
       "commit": "9c91ef5ec9f6e16f026854b6dd43a78c49c0c69d",
       "source": "LICENSE",
       "destination": "vendor/pythdragoras-LICENSE",
