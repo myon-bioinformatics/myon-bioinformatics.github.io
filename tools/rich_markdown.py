@@ -790,10 +790,20 @@ input.addEventListener('change', async event => {          // 📂 all declared 
       report('主原稿を読み込みました。他の' + opened.companions + 'ファイルは元のTOONに保持されています。全原稿の自動プレビューは行いません。');
       return;
     }
-    const markdown = word
+    // The canonical opened_text() maps these suffixes to unchanged Markdown
+    // after the same strict UTF-8 and 16 MiB checks above. Do not wait for a
+    // conversion Worker merely to install already-decoded text in its editor.
+    // A name such as .md alone has no suffix in pathlib; keep its normal error path.
+    const basename = file.name.replace(/\/+$/, '').split('/').at(-1);
+    const dot = basename.lastIndexOf('.');
+    const plain = dot > 0 && cfg.identity_suffixes.includes(basename.slice(dot).toLowerCase());
+    const markdown = plain ? text : word
       ? await python(progress, 'opened', await new Promise((done, lost) => { const reader = new FileReader();
           reader.onload = () => done(reader.result.split(',')[1]); reader.onerror = () => lost(reader.error); reader.readAsDataURL(file); }))
       : await python(progress, coded ? 'opened_base64' : 'opened_text', file.name, text);
+    if (plain && (!box.isConnected || box.closest('[hidden],[inert],[aria-hidden=true]'))) {
+      report('原稿の表示が変更されたため読み込み結果を適用しませんでした。'); return;
+    }
     if (!applyImported(version, original, markdown, report)) return;
     fullSiteDraft = /\.toon$/i.test(file.name) && text?.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/, 1)[0] === 'schema: portfolio-site-toon/1' && new TextEncoder().encode(markdown).length > 512 * 1024;
     await show(progress);
@@ -3896,6 +3906,7 @@ def panel(ui):
                              **({"site_toon_sha256": hashlib.sha256(site_toon_bytes(archive_root)).hexdigest(),
                                  "site_archive_paths": site_archive_paths(archive_root)} if archive_root is not None else {}),
                              "languages": list(build_time), "manuscript_mib": MANUSCRIPT_MIB,
+                             "identity_suffixes": sorted(suffix for suffix, kind in TEXT_FORMATS.items() if kind == "markdown"),
                              "paged_css": shared_css + PREVIEW_CSS + PAGED_CSS,
                              "presets": {path: text for path, text in (presets_map | edits).items()
                                          if path != SOURCE and path not in far}, "source": SOURCE, "far": far,

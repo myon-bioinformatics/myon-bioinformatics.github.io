@@ -12304,10 +12304,33 @@ def test_rich_markdown_live_esm_site_toon_download_is_explicit(staged_chromium, 
         requests = []
         page.on("request", lambda request: requests.append(request.url))
         page.add_init_script("""window.siteToonPreviewCalls=0;
+          window.siteToonOpenEvidence={proxyChanges:0,sourceChanges:0,sourceInputEvents:0,openRequests:0,openReplies:0,openErrors:0};
+          document.addEventListener('change',event=>{
+            const input=event.target;
+            if(input.matches?.('input[type=file]')&&input.files?.[0]?.name==='normal.md') {
+              if(input.closest('.ui-chrome [data-menu="open"]'))++siteToonOpenEvidence.proxyChanges;
+              if(input.id==='rich-markdown-file')++siteToonOpenEvidence.sourceChanges;
+            }
+          },true);
+          document.addEventListener('input',event=>{
+            if(event.target.id==='rich-markdown-source')++siteToonOpenEvidence.sourceInputEvents;
+          },true);
           const post=Worker.prototype.postMessage;
           Worker.prototype.postMessage=function(message,...args) {
-            if(Array.isArray(message)&&message[1]==="invoke_json"&&message[2]?.[0]==="rich_markdown"&&message[2]?.[1]==="preview")
-              ++window.siteToonPreviewCalls;
+            if(Array.isArray(message)&&message[1]==="invoke_json"&&message[2]?.[0]==="rich_markdown") {
+              if(message[2]?.[1]==="preview")++window.siteToonPreviewCalls;
+              if(message[2]?.[1]==="opened_text"&&JSON.parse(message[2][2]).args[0]==='normal.md') {
+                ++siteToonOpenEvidence.openRequests;
+                const worker=this,id=message[0],reply=event=>{
+                  if(Array.isArray(event.data)&&event.data[0]===id) {
+                    ++siteToonOpenEvidence.openReplies;
+                    if(event.data[1]!=null)++siteToonOpenEvidence.openErrors;
+                    worker.removeEventListener('message',reply);
+                  }
+                };
+                worker.addEventListener('message',reply);
+              }
+            }
             return post.call(this,message,...args);
           };""")
         assert page.goto(origin + "/tools/#better-than-word").ok
@@ -12368,7 +12391,17 @@ def test_rich_markdown_live_esm_site_toon_download_is_explicit(staged_chromium, 
             expect(page.locator("#rich-markdown-file-data")).to_have_count(1)
             expect(page.locator("#rich-markdown-file")).to_have_count(1)
             open_document("normal.md", b"# Normal document\n", markdown=True)
-            expect(editor).to_have_value("# Normal document\n", timeout=WARM_PYODIDE_TIMEOUT_MS)
+            # Diagnose a lost native proxy event, pending conversion, or stale
+            # source generation without printing the complete draft on timeout.
+            try:
+                page.wait_for_function("document.querySelector('#rich-markdown-source')?.value === '# Normal document\\n'",
+                                       timeout=WARM_PYODIDE_TIMEOUT_MS)
+            except sync_api_timeout:
+                evidence = page.evaluate("""() => ({...window.siteToonOpenEvidence,previewCalls:siteToonPreviewCalls,
+                  status:document.querySelector('#rich-markdown-status')?.textContent?.slice(0,160),
+                  sourceLength:document.querySelector('#rich-markdown-source')?.value?.length,
+                  view:uiViews.current,frameHidden:document.querySelector('#rich-markdown-live')?.hidden})""")
+                pytest.fail(f"ordinary Markdown reopen was not applied: {evidence!r}", pytrace=False)
             expect(page.frame_locator("#rich-markdown-live").locator("h1")).to_have_text(
                 "Normal document", timeout=WARM_PYODIDE_TIMEOUT_MS)
             expect(page.locator("#rich-markdown-live")).to_be_visible()
@@ -12491,3 +12524,88 @@ def test_rich_markdown_live_esm_page_add_uses_native_editor_history(staged_chrom
         layer.select_option("")
         expect(nav).to_be_hidden()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+def test_rich_markdown_live_esm_plain_reopen_does_not_wait_for_conversion(staged_chromium, expected_full_site_toon):
+    """Identity-mapped local text installs without a conversion Worker, but keeps the import transaction."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
+        page = context.new_page()
+        page.add_init_script("""window.heldPlainConversion=null;window.releasePlainRead=null;
+          const send=Worker.prototype.postMessage;
+          Worker.prototype.postMessage=function(message,...args) {
+            if(Array.isArray(message)&&message[1]==='invoke_json'&&message[2]?.[0]==='rich_markdown'&&message[2]?.[1]==='opened_text'&&
+                JSON.parse(message[2][2]).args[0]==='normal.md') {
+              window.heldPlainConversion=()=>send.call(this,message,...args);return;
+            }
+            return send.call(this,message,...args);
+          };
+          const read=File.prototype.arrayBuffer;
+          File.prototype.arrayBuffer=function() {
+            if(['race.md','route.md'].includes(this.name)) {
+              const file=this;return new Promise((resolve,reject)=>{
+                window.releasePlainRead=()=>{window.releasePlainRead=null;read.call(file).then(resolve,reject)};
+              });
+            }
+            return read.call(this);
+          };""")
+        assert page.goto(origin + "/tools/#better-than-word").ok
+        page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
+        source = page.locator("#rich-markdown-source")
+        status = page.locator("#rich-markdown-status")
+        preview = page.frame_locator("#rich-markdown-live")
+
+        def opened(name, data, selector='input[accept=".md,.markdown"]'):
+            opening = page.locator('.ui-chrome [data-menu="open"]')
+            if opening.get_attribute("open") is None:
+                opening.locator(":scope > summary").click()
+            opening.locator(selector).set_input_files({"name":name,"mimeType":"text/plain","buffer":data})
+
+        opened("warm.md", b"# Warm document\n")
+        expect(preview.locator("h1")).to_have_text("Warm document", timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        page.once("dialog", lambda dialog: dialog.accept())
+        opened("site.toon", expected_full_site_toon, 'input[accept^=".xml,"]')
+        expect(status).to_contain_text("全原稿の自動プレビューは行いません", timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        expect(page.locator("#rich-markdown-live")).to_be_hidden()
+        source.evaluate("e=>{e.value+='\\nDraft edit';e.dispatchEvent(new Event('input',{bubbles:true}))}")
+        opened("normal.md", b"# Normal document\n")
+        expect(source).to_have_value("# Normal document\n")
+        expect(preview.locator("h1")).to_have_text("Normal document", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        expect(page.locator("#rich-markdown-live")).to_be_visible()
+        assert page.evaluate("window.heldPlainConversion") is None
+
+        # Same existing TextDecoder and native textarea behavior: valid UTF-8,
+        # BOM removal and textarea line-ending normalization are not a new parser.
+        opened("note.MARKDOWN", b"\xef\xbb\xbf# BOM\r\nText\r\n")
+        expect(source).to_have_value("# BOM\nText\n")
+        opened("note.TXT", "# Text\n本文\n".encode(), 'input[accept=".txt"]')
+        expect(source).to_have_value("# Text\n本文\n")
+        opened("empty.md", b"")
+        expect(source).to_have_value("")
+        opened("valid.md", b"# Stable\n")
+        expect(preview.locator("h1")).to_have_text("Stable")
+        for filename, data in (("bad.md",b"\xff"),("large.md",b"x"*(16*2**20+1)),(".md",b"# Unsupported\n")):
+            opened(filename,data)
+            expect(status).to_contain_text("⚠️")
+            expect(source).to_have_value("# Stable\n")
+
+        # Reading bytes is still asynchronous: a newer edit wins, and a view
+        # that was left cannot receive the late file result.
+        opened("race.md", b"# Old request\n")
+        page.wait_for_function("window.releasePlainRead !== null")
+        if not source.is_visible():
+            page.locator("#rich-markdown-workspace details > summary").first.click()
+        source.fill("# Newer author edit\n")
+        page.evaluate("window.releasePlainRead()")
+        expect(status).to_contain_text("原稿が変更されたため読み込み結果を適用しませんでした")
+        expect(source).to_have_value("# Newer author edit\n")
+        expect(preview.locator("h1")).to_have_text("Newer author edit")
+        page.evaluate("window.routeBox=document.querySelector('#rich-markdown-source');window.routeStatus=document.querySelector('#rich-markdown-status')")
+        opened("route.md",b"# Late route file\n")
+        page.wait_for_function("window.releasePlainRead !== null")
+        page.evaluate("location.hash='unit-studio'")
+        page.wait_for_function("uiViews.current === 'unit-studio'")
+        page.evaluate("window.releasePlainRead()")
+        page.wait_for_function("window.routeStatus.textContent.includes('原稿の表示が変更されたため')")
+        assert page.evaluate("window.routeBox.value") == "# Newer author edit\n"
