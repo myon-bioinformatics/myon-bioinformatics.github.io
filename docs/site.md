@@ -10596,6 +10596,7 @@ blocks[1]{type,src,alt,width,height}:
 | `bars` | `progress` | — |
 | `columns` | `gallery`（`look: wide`） | 中に本物の部品が入る |
 | `stepper`・`breadcrumb`・`rating`・`divider`・`progress`・`stats`・`table`・`text`・`image` | 同じ名前 | `stepper` は `current`（1から）より前に ✓ |
+| `chart`・`formula`・`code`・`flow`・`box` | 同じ名前 | 工房図の部品。ページでは静的な図と端末の文字になる |
 | `chrome` の `window`・`phone`・`browser` | `screen` | 枠の中に本物の部品が入る |
 | `chrome` の `dialog` | `dialog` | ボタンで開き、✕・Esc・外側で閉じる |
 | `statusbar`・`appbar`・`fab` | 絵のまま | ページには共通ヘッダーがある |
@@ -11374,11 +11375,11 @@ slides[2]:
 | `field` | `label` | `text`、`note`、`invalid` |
 | `rows` | `items`（1〜8。1件は `text`、省ける `icon`・`note`） | |
 | `table` | `rows`（2〜8行。1行は同じ数の 2〜5 個、1行目が見出し） | `foot`（合計行。表と同じ幅、罫の下）、`tones`（1〜24個。`cell`・`tone`。ますの文字か位置 `r2c3`） |
-| `chart` | `series`（1〜6件。`label`・`points`（x,yの並び、2〜32点）） | `text`、`x_label`・`y_label`、`look: scatter`、`threshold`・`cursor`・`band`・`diagonal`、`marks`（1〜8個。`x`・`y`・`text`）、系列ごとの `tone`・`note` |
+| `chart` | `series`（1〜6件。`label`・`points`（x,yの並び、2〜32点）） | `text`、`x_label`・`y_label`、`look`（`scatter`）、`threshold`・`cursor`・`band`・`diagonal`、`marks`（1〜8個。`x`・`y`・`text`）、系列ごとの `tone`・`note` |
 | `formula` | `text`（Unicodeの式） | `items`（1〜8件。`label`・`value` で記号の定義）、`note` |
 | `code` | `lines`（1〜8行、各72文字まで） | `text`（言語やファイル名）、`tone` |
-| `flow` | `items`（2〜6件。`text`、省ける `note`・`tone`・`mark`（✓・×）） | |
-| `box` | `items`（1〜4件。`label`・`width`・`height`、縮尺どおり） | 項目ごとの `note`・`tone`（0は空の破線） |
+| `flow` | `items`（2〜6件。各件の文字、省ける `note`・`tone`・`mark`（✓・×）） | `text`（見出し） |
+| `box` | `items`（1〜4件。`label`・`width`・`height`、縮尺どおり） | `text`（見出し）、項目ごとの `note`・`tone`（0は空の破線） |
 | `stats` | `items`（1〜4。1件は `label`・`value`） | |
 | `nav` | `items`（2〜5。1件は `label` または `icon`、両方も可） | `selected` |
 | `accordion` | `items`（1〜5。1件は `text`、省ける `open`） | |
@@ -11558,6 +11559,13 @@ panel:
 | `media-timeline` | `tracks`・`duration_us` | `label`、`position_us` |
 | `tool-screen` | `pattern` と、その型の項目 | `id` |
 | `params` | `controls` | `id`、`title`、`fields`、`choices`、`buttons`、`metrics`、`note`、`note_id` |
+| `chart` | `series`（1件は `label`・`points`） | `title`、`x_label`、`y_label`、`cursor_x`、`threshold_y`、`diagonal`、`markers` |
+| `formula` | `expression` | `title`、`symbols`、`note` |
+| `flow` | `nodes`・`edges` | `title` |
+| `compare` | | `title`、`panels`、`headers`、`rows` |
+| `code` | `text` か `lines` | `title`、`language`、`tone`、`note` |
+| `box` | `items`（1件は `label`・`width`・`height`） | `title`、`text`、`note` |
+| `dashboard` | `stats`（1件は `label`・`value`） | `title`、`note` |
 :::
 
 :::details 📋 クイズの書き方
