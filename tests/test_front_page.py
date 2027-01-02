@@ -1466,11 +1466,42 @@ def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading
     # a link in the document to an id that stands before it (the frame's wrapper, the raw paragraph): nothing moves
     frame.locator("#rich-markdown-document").evaluate("""article => article.insertAdjacentHTML('beforeend',
       '<p><a id="wrapper-link" href="#rich-markdown-document">枠</a> <a id="raw-link" href="#foo">生</a></p>')""")
+    # Wait for the native frame ResizeObserver to commit the newly inserted paragraph.
+    page.wait_for_function("""() => {
+      const frame = document.querySelector('#rich-markdown-live');
+      return parseFloat(frame.style.height) === Math.ceil(frame.contentDocument.body.getBoundingClientRect().height);
+    }""")
+    # A zero inner scroll can hide an erroneous jump of the outer page. Observe the
+    # target's actual call as well, while retaining the original exact scroll check.
+    live.evaluate("""f => {
+      f.contentWindow.anchorJumps = [];
+      for (const id of ['rich-markdown-document', 'foo']) {
+        const el = f.contentDocument.getElementById(id), jump = el.scrollIntoView;
+        el.scrollIntoView = function(...args) { f.contentWindow.anchorJumps.push(id); return jump.apply(this, args); };
+      }
+    }""")
     before = live.evaluate("f => [f.contentDocument.documentElement.scrollTop, f.contentDocument.body.scrollTop]")
+    before_host = page.evaluate("[scrollX, scrollY]")
     for probe in ("wrapper-link", "raw-link"):
         frame.locator("#" + probe).dispatch_event("click")
+        assert live.evaluate("f => f.contentWindow.anchorJumps") == []
         assert live.evaluate("f => [f.contentDocument.documentElement.scrollTop, f.contentDocument.body.scrollTop]") == before
+        assert page.evaluate("[scrollX, scrollY]") == before_host
         assert live.evaluate("f => f.contentDocument.location.href") == "about:srcdoc"
+    # Canonically rendered footnotes remain navigable in both directions, even though
+    # neither destination is a heading. The page-1 link has its existing separate test.
+    page.locator("#rich-markdown-source").fill("# 脚注\n\n本文[^n]\n\n[^n]: 注釈")
+    expect(frame.locator("section.footnotes li#fn-n")).to_be_visible(timeout=PYODIDE_BOOT_TIMEOUT_MS)
+    live.evaluate("""f => {
+      f.contentWindow.anchorJumps = [];
+      for (const id of ['fn-n', 'fnref-n']) {
+        const el = f.contentDocument.getElementById(id), jump = el.scrollIntoView;
+        el.scrollIntoView = function(...args) { f.contentWindow.anchorJumps.push(id); return jump.apply(this, args); };
+      }
+    }""")
+    frame.locator('sup.footnote-ref > a').dispatch_event("click")
+    frame.locator('a.footnote-backref').dispatch_event("click")
+    assert live.evaluate("f => f.contentWindow.anchorJumps") == ["fn-n", "fnref-n"]
     assert not errors
 
 

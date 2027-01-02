@@ -404,6 +404,16 @@ const jump = target => {
   target?.scrollIntoView({behavior: 'instant', block: 'start'});
 };
 // 🧰 another page of this screen, or a heading of it (its id opens with the page's: #examples-maps): its route opens it
+// Only the native document destinations are eligible for a local jump. The
+// wrapper and arbitrary raw HTML IDs are not headings, and must not scroll.
+const localLinkTarget = (root, link, target) => {
+  if (!target || target === root || !root.contains(target)) return false;
+  if (/^h[1-6]$/.test(target.localName)) return true;
+  if (target.parentElement === root && target.matches('section.markdown-page[id]') && /^page-[1-9]\d*$/.test(target.id)) return true;
+  // Markdown's canonical footnote reference and backreference are reciprocal.
+  return (link.matches('sup.footnote-ref > a') && target.matches('section.footnotes > ol > li[id^="fn-"]'))
+    || (link.matches('a.footnote-backref') && target.matches('sup.footnote-ref > a[id^="fnref-"]'));
+};
 const elsewhere = id => [...document.querySelectorAll('[data-ui-view]')].some(view => id.split('?', 1)[0] === view.id || id.startsWith(view.id + '-'));
 article.addEventListener('click', event => { const link = event.target.closest?.('a[href^="#"]'); if (!link) return;
   const id = link.getAttribute('href').slice(1);
@@ -411,7 +421,7 @@ article.addEventListener('click', event => { const link = event.target.closest?.
   const target = id && document.getElementById(id);
   if (!article.contains(target) && elsewhere(id)) return;
   event.preventDefault();
-  if (target && article.contains(target)) jump(target);
+  if (localLinkTarget(article, link, target)) jump(target);
 });
 let statusVersion = 0, activeAction = false;
 const action = () => {
@@ -511,7 +521,8 @@ const framed = () => framing ??= (async () => {
     const link = event.target.closest?.('a[href]'); if (!link) return;
     event.preventDefault(); const href = link.getAttribute('href');
     if (href.startsWith('#')) { const id = href.slice(1), target = id && page.getElementById(id);
-      if (target && page.body.firstElementChild.contains(target)) jump(target);   // within this document first
+      const root = page.body.firstElementChild;
+      if (target && root.contains(target)) { if (localLinkTarget(root, link, target)) jump(target); }   // a local non-destination is deliberately ignored
       else if (elsewhere(id)) location.hash = href; }
     else if (/^https?:/.test(link.href)) window.open(link.href, '_blank', 'noopener'); });
   const sized = new ResizeObserver(() => { frame.style.height = Math.ceil(page.body.getBoundingClientRect().height) + 'px'; });

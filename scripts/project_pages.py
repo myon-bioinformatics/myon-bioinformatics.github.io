@@ -1892,67 +1892,84 @@ const python = async (name, args = [], kwargs) => {
   await boot();
   return room.call(name, args, kwargs);
 };
-// Home discovery uses this same lazy Python room. No model, no submitted text to an external service.
-const discoveryForm = document.getElementById("portfolio-discovery-form");
-if (discoveryForm) {
-  const query = discoveryForm.querySelector("[name=query]"), kind = discoveryForm.querySelector("[name=kind]"),
-        topic = discoveryForm.querySelector("[name=topic]"), resultList = discoveryForm.querySelector("#discovery-results"),
-        resultStatus = discoveryForm.querySelector("#discovery-status");
+// Both discovery views use this same lazy Python room, including a deferred PDF view.
+const discoveryVersions = new WeakMap(), discoveryPending = new Set();
+const discoveryVersion = form => discoveryVersions.get(form) ?? 0;
+const discoveryClear = form => {
+  discoveryVersions.set(form, discoveryVersion(form) + 1);
+  discoveryPending.delete(form);
+  form.removeAttribute("aria-busy");
+  form.querySelector("[data-discovery-results]").replaceChildren();
+  form.querySelector("[data-discovery-status]").textContent = "";
+};
+const discoveryFormOf = event => event.target.closest?.("form[data-portfolio-discovery]");
+for (const eventName of ["input", "change"]) document.addEventListener(eventName, event => {
+  const form = discoveryFormOf(event);
+  if (form) discoveryClear(form);
+});
+addEventListener("hashchange", () => {
+  // Preserve completed searches in their own view, but never show a late result after leaving.
+  for (const form of discoveryPending) discoveryClear(form);
+});
+document.addEventListener("submit", async event => {
+  const discoveryForm = discoveryFormOf(event);
+  if (!discoveryForm) return;
+  event.preventDefault();
+  const query = discoveryForm.elements.namedItem("query"), kind = discoveryForm.elements.namedItem("kind"),
+        topic = discoveryForm.elements.namedItem("topic"), resultList = discoveryForm.querySelector("[data-discovery-results]"),
+        resultStatus = discoveryForm.querySelector("[data-discovery-status]");
+  const pdf = discoveryForm.hasAttribute("data-discovery-pdf");
   const local = (ja, en) => lang() === "ja" ? ja : en;
   const route = href => href.startsWith("https://myon-bioinformatics.github.io/tools/#") ? "#" + href.split("#")[1] : href;
-  let searchVersion = 0;
-  const clear = () => {
-    ++searchVersion;
-    discoveryForm.removeAttribute("aria-busy");
-    resultList.replaceChildren(); resultStatus.textContent = "";
-  };
-  discoveryForm.addEventListener("input", clear);
-  discoveryForm.addEventListener("change", clear);
-  discoveryForm.addEventListener("submit", async event => {
-    event.preventDefault();
-    const text = query.value.trim(), token = ++searchVersion;
-    resultList.replaceChildren();
-    if (!text) {discoveryForm.removeAttribute("aria-busy");resultStatus.textContent = local("検索語を入力してください。","Enter search terms.");return;}
-    discoveryForm.setAttribute("aria-busy","true");
-    resultStatus.textContent = local("検索中…","Searching…");
-    try {
-      const answer = JSON.parse(await python("navigation_search_json", [text], {kind:kind.value,topic:topic.value}));
-      if (token !== searchVersion) return;
-      if (!answer.available) {
-        resultStatus.textContent = local("索引を取得できませんでした。","The discovery index is unavailable.");
-        return;
-      }
-      // Scope choices arrive from explicit graph parent and about relations only.
-      const selected = topic.value;
-      topic.replaceChildren(topic.options[0], ...answer.topics.map(row => new Option(row.label, row.id)));
-      topic.value = selected;
-      for (const row of answer.rows) {
-        const item = document.createElement("li"), anchor = document.createElement("a"), reason = document.createElement("small");
-        anchor.href = route(row.href); anchor.textContent = row.label;
-        const match = row.match_scope === "label" ? local("名称のキーワード一致","Label keyword match")
-          : row.match_scope === "metadata" ? local("記録のキーワード一致","Metadata keyword match") : local("ベクトル候補","Vector candidate");
-        reason.textContent = match + (row.vector_score === null ? "" : " · " + row.vector_score.toFixed(3))
-          + (row.reference_only ? local(" · 参考資料（提出可否未確認）"," · Reference only (submission not verified)") : "");
-        item.dataset.discoveryMatch = row.match_scope;
-        item.append(anchor, document.createTextNode(" "), reason);
-        // Reference-only rows link to the pinned Aoi record, not the raw PDF.
-        if (row.workshop) {
-          const workshop = document.createElement("a");
-          workshop.href = route(row.workshop); workshop.textContent = local("申請・PDF工房","Applications & PDF workshop");
-          item.append(document.createTextNode(" · "), workshop);
-        }
-        resultList.append(item);
-      }
-      resultStatus.textContent = (answer.rows.length
-        ? local("候補 ", "Candidates: ") + answer.rows.length : local("候補なし","No candidates"))
-        + (answer.pdf_available ? "" : local("（PDF参照の取得記録なし）"," (PDF references unavailable)"));
-    } catch (_) {
-      if (token === searchVersion) resultStatus.textContent = local("検索を完了できませんでした。","Search could not complete.");
-    } finally {
-      if (token === searchVersion) discoveryForm.removeAttribute("aria-busy");
+  discoveryClear(discoveryForm);
+  const text = query.value.trim(), token = discoveryVersion(discoveryForm);
+  const current = () => discoveryForm.isConnected && token === discoveryVersion(discoveryForm);
+  if (!text) {resultStatus.textContent = local("検索語を入力してください。","Enter search terms.");return;}
+  discoveryPending.add(discoveryForm);
+  discoveryForm.setAttribute("aria-busy","true");
+  resultStatus.textContent = local("検索中…","Searching…");
+  try {
+    const scope = pdf && !topic.value.startsWith("PdfSource:") ? "Tool:pdf-studio" : topic.value;
+    const answer = JSON.parse(await python("navigation_search_json", [text], {kind:pdf ? "form" : kind.value,topic:scope}));
+    if (!current()) return;
+    if (!answer.available || (pdf && !answer.pdf_available)) {
+      resultStatus.textContent = pdf
+        ? local("PDF参照索引を取得できませんでした。","The PDF reference index is unavailable.")
+        : local("索引を取得できませんでした。","The discovery index is unavailable.");
+      return;
     }
-  });
-}
+    // Scope choices arrive from explicit graph parents, not inferred relations.
+    const selected = topic.value, topics = pdf ? answer.topics.filter(row => row.id.startsWith("PdfSource:")) : answer.topics;
+    topic.replaceChildren(topic.options[0], ...topics.map(row => new Option(row.label, row.id)));
+    topic.value = selected;
+    for (const row of answer.rows) {
+      const item = document.createElement("li"), anchor = document.createElement("a"), reason = document.createElement("small");
+      anchor.href = route(row.href); anchor.textContent = row.label;
+      const match = row.match_scope === "label" ? local("名称のキーワード一致","Label keyword match")
+        : row.match_scope === "metadata" ? local("記録のキーワード一致","Metadata keyword match") : local("ベクトル候補","Vector candidate");
+      reason.textContent = match + (row.vector_score === null ? "" : " · " + row.vector_score.toFixed(3))
+        + (row.reference_only ? local(" · 参考資料（提出可否未確認）"," · Reference only (submission not verified)") : "");
+      item.dataset.discoveryMatch = row.match_scope;
+      item.append(anchor, document.createTextNode(" "), reason);
+      // Reference-only rows link to the pinned Aoi record, not the raw PDF.
+      if (row.workshop && !pdf) {
+        const workshop = document.createElement("a");
+        workshop.href = route(row.workshop); workshop.textContent = local("申請・PDF工房","Applications & PDF workshop");
+        item.append(document.createTextNode(" · "), workshop);
+      }
+      resultList.append(item);
+    }
+    resultStatus.textContent = (answer.rows.length
+      ? local("候補 ", "Candidates: ") + answer.rows.length : local("候補なし","No candidates"))
+      + (answer.pdf_available ? "" : local("（PDF参照の取得記録なし）"," (PDF references unavailable)"));
+  } catch (_) {
+    if (current()) resultStatus.textContent = local("検索を完了できませんでした。","Search could not complete.");
+  } finally {
+    if (token === discoveryVersion(discoveryForm)) {
+      discoveryPending.delete(discoveryForm); discoveryForm.removeAttribute("aria-busy");
+    }
+  }
+});
 
 const {lite: liteUrl, ...normalRuntime} = cfg.runtime;
 const generateAnswer=createLocalModel(normalRuntime,{leanGb:3});   // 🧠 lean: half the context, compact prompts and no tool schemas
@@ -3393,31 +3410,42 @@ def whole_screen(site: Path) -> str:
                   (site / SHELL_PAGE).read_text(encoding='utf-8'))
 
 
-def discovery_form() -> str:
-    """Native discovery controls on the existing Tools home (no second screen)."""
+def discovery_form(*, pdf: bool = False) -> str:
+    """One discovery control, with a PDF-only instance in the existing PDF view."""
     ui_text = _front_module().ui_text
+    name = "pdf-reference" if pdf else "discovery"
+    form_id = "pdf-reference-form" if pdf else "portfolio-discovery-form"
 
     def option(value, en, ja):
         words = html.escape(json.dumps({'en': en, 'ja': ja}, ensure_ascii=False), quote=True)
         return f'<option value="{value}" data-texts="{words}">{html.escape(ja)}</option>'
 
-    return ('<section class="ui-panel" aria-labelledby="discovery-heading">'
-            f'<h2 id="discovery-heading">{ui_text("Find a workshop or topic", "工房・トピック・様式を探す")}</h2>'
-            f'<p>{ui_text("Keyword matches first; similar text is only a candidate. PDF references lead to the source record, not a completed official form.", "キーワード一致を優先し、ベクトルで近い候補も表示します。PDF参照は出典記録への案内であり、公式提出用の完成様式ではありません。")}</p>'
-            '<form id="portfolio-discovery-form" class="ui-panel">'
-            f'<label for="discovery-query">{ui_text("Search terms", "検索語")}</label>'
-            '<input type="search" class="ui-input" id="discovery-query" name="query" maxlength="160" autocomplete="off" enterkeyhint="search" placeholder="工房・トピック・様式">'
-            f'<label for="discovery-kind">{ui_text("Content type", "種類")}</label>'
+    heading = ui_text("Find a PDF reference form", "PDF参考様式を探す") if pdf else ui_text("Find a workshop or topic", "工房・トピック・様式を探す")
+    note = (ui_text("Search names locally. Open the pinned reference record to find the official source. These are not editable or approved submission forms.",
+                    "名称で端末内検索し、固定版の出典記録から公式の資料を確認します。ここでは編集用様式や提出可否が確認済みの様式として配布しません。")
+            if pdf else ui_text("Keyword matches first; similar text is only a candidate. PDF references lead to the source record, not a completed official form.",
+                                "キーワード一致を優先し、ベクトルで近い候補も表示します。PDF参照は出典記録への案内であり、公式提出用の完成様式ではありません。"))
+    kind = ('<input type="hidden" name="kind" value="form">' if pdf else
+            '<label for="discovery-kind">' + ui_text("Content type", "種類") + '</label>'
             '<select class="ui-input" id="discovery-kind" name="kind">'
             + option('', 'All types', 'すべて') + option('workshop', 'Workshops', '工房')
             + option('topic', 'Topics', 'トピック') + option('form', 'PDF reference forms', 'PDF参考様式')
-            + option('repository', 'Repositories', 'リポジトリ') + '</select>'
-            f'<label for="discovery-topic">{ui_text("Topic scope", "トピックの絞り込み")}</label>'
-            '<select class="ui-input" id="discovery-topic" name="topic">'
-            + option('', 'All topics', 'すべてのトピック') + '</select>'
+            + option('repository', 'Repositories', 'リポジトリ') + '</select>')
+    topic = option('Tool:pdf-studio', 'All PDF sources', 'すべてのPDF出典') if pdf else option('', 'All topics', 'すべてのトピック')
+    placeholder = "様式名" if pdf else "工房・トピック・様式"
+    # Keep the casebook preview reachable on the first mobile screen; the reference search is explicit.
+    start = (f'<details id="pdf-reference-search" class="ui-panel"><summary id="{name}-heading">{heading}</summary>'
+             if pdf else f'<section class="ui-panel" aria-labelledby="{name}-heading"><h2 id="{name}-heading">{heading}</h2>')
+    end = '</details>' if pdf else '</section>'
+    return (start + f'<p>{note}</p>'
+            f'<form id="{form_id}" class="ui-panel" data-portfolio-discovery' + (' data-discovery-pdf' if pdf else '') + '>'
+            f'<label for="{name}-query">{ui_text("Search terms", "検索語")}</label>'
+            f'<input type="search" class="ui-input" id="{name}-query" name="query" maxlength="160" autocomplete="off" enterkeyhint="search" data-chrome-private placeholder="{placeholder}">'
+            + kind + f'<label for="{name}-topic">{ui_text("Source scope", "出典の絞り込み") if pdf else ui_text("Topic scope", "トピックの絞り込み")}</label>'
+            f'<select class="ui-input" id="{name}-topic" name="topic">' + topic + '</select>'
             f'<button type="submit" class="ui-button">{ui_text("Search", "検索")}</button>'
-            '<p id="discovery-status" role="status" aria-live="polite"></p>'
-            '<ul id="discovery-results"></ul></form></section>')
+            f'<p id="{name}-status" data-discovery-status role="status" aria-live="polite"></p>'
+            f'<ul id="{name}-results" data-discovery-results></ul></form>' + end)
 
 
 def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset(), *,
@@ -3448,6 +3476,11 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
         name = psw_views.view_name(source, SHELL_PAGE)
         tool = tools.get(name, {})
         page = data and data.decode('utf-8')
+        if name == 'pdf-studio' and page:
+            heading = '<h1>📄 申請・PDF工房</h1>'
+            if page.count(heading) != 1:
+                raise ValueError('PDF workshop must have one reference discovery location')
+            page = page.replace(heading, heading + discovery_form(pdf=True), 1)
         if page and repository == 'myon-bioinformatics/Ironmate':
             page = _ironmate_frame_csp(page)
         page = page and _rich().figure_css_once(page)                      # 🧹 each view's figures share one <style> (#620)
