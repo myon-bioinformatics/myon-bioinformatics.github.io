@@ -6913,6 +6913,8 @@ def test_pdf_workshop_reuses_the_existing_discovery_form_without_duplicate_ids()
     assert set(re.findall(r' id="([^"]+)"', home)).isdisjoint(re.findall(r' id="([^"]+)"', pdf))
     assert 'name="kind" value="form"' in pdf and 'value="Tool:pdf-studio"' in pdf
     assert 'data-discovery-pdf' in pdf and 'data-discovery-pdf' not in home
+    assert '<details id="pdf-reference-search" class="ui-panel">' in pdf
+    assert '<summary id="pdf-reference-heading">' in pdf and 'id="pdf-reference-search"' not in home
     assert '提出可否が確認済みの様式として配布しません' in pdf
     staged = PAGES.view_markup(SITE, 'pdf-studio')
     assert staged.count('id="pdf-reference-form"') == 1
@@ -7275,7 +7277,12 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             # A direct/deferred PDF route can cold-start the same local Pyodide room,
             # not a model or a second search engine.
             page.goto(base + 'tools/#pdf-studio')
+            pdf_search = page.locator('#pdf-reference-search')
+            pdf_search.wait_for(timeout=180_000)
+            assert not pdf_search.evaluate("detail => detail.open")
             pdf_form = page.locator('#pdf-reference-form')
+            assert pdf_form.is_hidden()
+            pdf_search.locator(':scope > summary').press('Enter')
             pdf_form.wait_for(timeout=180_000)
             pdf_form.locator('[name=query]').fill('設立認証申請書')
             pdf_form.locator('button[type=submit]').click()
@@ -7331,6 +7338,10 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             # The deferred PDF workshop has the same local search with its own scope and results.
             home_query = page.locator('#discovery-query').input_value()
             page.evaluate("location.hash = '#pdf-studio'")
+            pdf_search = page.locator('#pdf-reference-search')
+            pdf_search.wait_for(timeout=180_000)
+            if not pdf_search.evaluate("detail => detail.open"):
+                pdf_search.locator(':scope > summary').press('Enter')
             pdf_form = page.locator('#pdf-reference-form')
             pdf_form.wait_for(timeout=180_000)
             for width in (320, 1280):

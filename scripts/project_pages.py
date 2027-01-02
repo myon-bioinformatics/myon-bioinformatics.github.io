@@ -3457,8 +3457,11 @@ def discovery_form(*, pdf: bool = False) -> str:
             + option('repository', 'Repositories', 'リポジトリ') + '</select>')
     topic = option('Tool:pdf-studio', 'All PDF sources', 'すべてのPDF出典') if pdf else option('', 'All topics', 'すべてのトピック')
     placeholder = "様式名" if pdf else "工房・トピック・様式"
-    return (f'<section class="ui-panel" aria-labelledby="{name}-heading">'
-            f'<h2 id="{name}-heading">{heading}</h2><p>{note}</p>'
+    # Keep the casebook preview reachable on the first mobile screen; the reference search is explicit.
+    start = (f'<details id="pdf-reference-search" class="ui-panel"><summary id="{name}-heading">{heading}</summary>'
+             if pdf else f'<section class="ui-panel" aria-labelledby="{name}-heading"><h2 id="{name}-heading">{heading}</h2>')
+    end = '</details>' if pdf else '</section>'
+    return (start + f'<p>{note}</p>'
             f'<form id="{form_id}" class="ui-panel" data-portfolio-discovery' + (' data-discovery-pdf' if pdf else '') + '>'
             f'<label for="{name}-query">{ui_text("Search terms", "検索語")}</label>'
             f'<input type="search" class="ui-input" id="{name}-query" name="query" maxlength="160" autocomplete="off" enterkeyhint="search" data-chrome-private placeholder="{placeholder}">'
@@ -3466,7 +3469,7 @@ def discovery_form(*, pdf: bool = False) -> str:
             f'<select class="ui-input" id="{name}-topic" name="topic">' + topic + '</select>'
             f'<button type="submit" class="ui-button">{ui_text("Search", "検索")}</button>'
             f'<p id="{name}-status" data-discovery-status role="status" aria-live="polite"></p>'
-            f'<ul id="{name}-results" data-discovery-results></ul></form></section>')
+            f'<ul id="{name}-results" data-discovery-results></ul></form>' + end)
 
 
 def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset(), *,
