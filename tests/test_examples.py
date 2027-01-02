@@ -670,7 +670,7 @@ def test_every_contact_kind_and_record_is_measured_in_an_example() -> None:
             for record in report["connections"]["records"]:
                 records.add(record["record"])
                 assert all(record.get("ends", [1]))          # 🔗 both ends are atoms of the file
-    assert kinds == set(tools.CONTACT_LABELS) == {key for key, _, _ in project_pages.MOLECULE_LABELS}
+    assert kinds == set(tools.CONTACT_LABELS) == {key for key, _, _ in project_pages.molecule_data()["labels"]}
     assert records == {*tools._PDB_CONNECTIONS, "_struct_conn"}
 
 
@@ -685,8 +685,8 @@ def test_what_the_molecule_fields_take_is_what_they_offer() -> None:
     ids = rows_for(MOLECULE, "#molecule-id")
     assert {bool(re.fullmatch(rule, row["write"].upper())) for row in ids} == {True, False}
     for row in ids:
-        assert row["shows"] == ("" if re.fullmatch(rule, row["write"].upper()) else "⚠️ " + project_pages.MOLECULE_WORDS["pdb_id_rule"])
-    words = project_pages.MOLECULE_WORDS
+        assert row["shows"] == ("" if re.fullmatch(rule, row["write"].upper()) else "⚠️ " + project_pages.molecule_data()["words"]["pdb_id_rule"])
+    words = project_pages.molecule_data()["words"]
     refused = {entry["file"]: refusal(entry) for entry in example_entries(MOLECULE) if entry["language"] and refusal(entry)}
     assert refused == {"water.smi": words["unsupported"].format(name="water.smi"), "empty.pdb": words["no_atoms"]}
     assert "smi" not in project_pages.MOLECULE_FORMATS

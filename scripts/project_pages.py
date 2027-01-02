@@ -28,6 +28,7 @@ from collections import Counter
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 import functools
 import hashlib
 import html
@@ -871,8 +872,14 @@ def maps_panel(ui) -> str:
 MOLECULE_FORMATS = {'pdb': 'pdb', 'ent': 'pdb', 'cif': 'cif', 'mmcif': 'cif', 'sdf': 'sdf', 'mol': 'sdf', 'mol2': 'mol2', 'xyz': 'xyz'}
 # ⚛️ What the viewer says is docs/site.md#molecule's (its ``app: molecule`` fence); here are only the contact kinds' order and
 # optional overlay colours, each kind's label being the manuscript word of its id. Neither measurement nor figure implementation.
-MOLECULE_TITLE, MOLECULE_WORDS, MOLECULE_ABBR = _rich().app_words(_rich().read('docs/site.md#molecule'), 'molecule')
-MOLECULE_LABELS = tuple((row['id'], row['label'], row['color'] or None) for row in _rich().app_data(_rich().read('docs/site.md#molecule'), 'molecule')['kinds'])
+def molecule_data():
+    """Read the current authored molecule labels through the shared manuscript source."""
+    rich = _rich()
+    manuscript = rich.read('docs/site.md#molecule')
+    title, words, abbr = rich.app_words(manuscript, 'molecule')
+    labels = tuple((row['id'], row['label'], row['color'] or None) for row in rich.app_data(manuscript, 'molecule')['kinds'])
+    return {'title': title, 'words': words, 'abbr': abbr, 'labels': labels}
+
 
 MOLECULE_SCRIPT = """
 const home = document.getElementById("molecule-view").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
@@ -1467,10 +1474,11 @@ def molecule_panel(ui) -> dict[str, str]:
     from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page, controls as psw_controls
     entry = load_module('makimono_browser_entry', 'vendor/browser_entry.py').entry_module
-    words = {name: html.escape(text, quote=True) for name, text in MOLECULE_WORDS.items()}
-    words["report_tabs"] = psw_controls.artifact_tabs_html(label=MOLECULE_WORDS["report_tabs"], rail_id="molecule-report-rail", wrap_layout=True)
-    words.update(title=html.escape(MOLECULE_TITLE, quote=False), accept=','.join('.' + extension for extension in MOLECULE_FORMATS),
-                 **{name: _rich().abbr_marked(MOLECULE_WORDS[name], MOLECULE_ABBR) for name in ('fetch', 'status')})
+    data = molecule_data()
+    words = {name: html.escape(text, quote=True) for name, text in data["words"].items()}
+    words["report_tabs"] = psw_controls.artifact_tabs_html(label=data["words"]["report_tabs"], rail_id="molecule-report-rail", wrap_layout=True)
+    words.update(title=html.escape(data["title"], quote=False), accept=','.join('.' + extension for extension in MOLECULE_FORMATS),
+                 **{name: _rich().abbr_marked(data["words"][name], data["abbr"]) for name in ('fetch', 'status')})
     # 📚 the PDB IDs to try, in the pull-down at the page's top (the one 📝 📄 🪄 use): picking one fetches it as ⬇️ does
     rich = _rich()
     manuscript = rich.read('docs/site.md#molecule')
@@ -1479,7 +1487,7 @@ def molecule_panel(ui) -> dict[str, str]:
                              variables=('--ui-molecule-gap',))
     words['design_root'], words['design_chooser'] = design['root'], design['chooser']
     for name in ('measure', 'composition_title', 'sources_title'):
-        words[name + '_attrs'] = psw_theme.design_label_attrs(MOLECULE_WORDS[name])
+        words[name + '_attrs'] = psw_theme.design_label_attrs(data["words"][name])
     library = rich.app_data(manuscript, 'molecule')['library']
     words['picker'] = rich.library_picker(ui, [('', '🔎 PDB ID'), *((row['case'], f"🧬 {row['case']}") for row in library)],
                                           id='molecule-case', library=library)
@@ -1527,9 +1535,9 @@ def molecule_panel(ui) -> dict[str, str]:
             '<noscript><p>{noscript}</p></noscript></main>').format_map(words)
     rooms = rich.room_bundles(molecule_python_sources(), 'tools/molecule/python.json')   # 📦 DRAgoWing is the bundle 📝 loads too
     source = entry('./vendor/3dmol.mjs', MOLECULE_SCRIPT + rich.document_design_js(design, 'molecule-panel'), data={
-        'formats': MOLECULE_FORMATS, 'labels': MOLECULE_LABELS, 'words': MOLECULE_WORDS, 'measured': ['pdb', 'cif'], 'pyodide': _chat().RUNTIME['pyodide'],
+        'formats': MOLECULE_FORMATS, 'labels': data["labels"], 'words': data["words"], 'measured': ['pdb', 'cif'], 'pyodide': _chat().RUNTIME['pyodide'],
         'sources': ['./' + posixpath.relpath(path, 'tools') for path in rooms], 'modules': shipped_modules()})   # 🧰 from tools/
-    page = psw_page.render_document(title=MOLECULE_TITLE,
+    page = psw_page.render_document(title=data["title"],
                               trusted_html=body + psw_chrome.chrome_rows_script({"settings": design["settings"]}) + _psw_shared.module_script(source),
                               css=psw_sources.bundled_css() + psw_sources.css_source("artifact-tabs.css") + MOLECULE_CSS + rich.LIBRARY_PICKER_CSS + design["css"] +
                               '[data-ui-design-scope=molecule][data-ui-design=study] [data-molecule-workspace]{grid-template-columns:minmax(0,1fr);gap:var(--ui-molecule-gap)}')
@@ -2469,8 +2477,8 @@ def chat_sources() -> dict[str, str]:
     sources = {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                'discovery.py': (ROOT / 'scripts/discovery.py').read_text(encoding='utf-8'),
                'ontolib/knowledgegraph.py': (ROOT / 'vendor/ontolib/knowledgegraph.py').read_text(encoding='utf-8'),
-               'chat.md': chat.manuscript_page((ROOT / 'docs/site.md').read_text(encoding='utf-8')),   # 💬 the commands' page, beside chat.py
-               'toon-guide.md': chat.toon_guide_text((ROOT / 'docs/site.md').read_text(encoding='utf-8')),  # 📗 🗃️ derived from the manuscript the site is made of
+               'chat.md': chat.manuscript_page(_rich().site_source()),   # 💬 the commands' page, beside chat.py
+               'toon-guide.md': chat.toon_guide_text(_rich().site_archive_guide_source()),  # 📗 🗃️ derived from the manuscript the site is made of
                'toon-contracts.toon': toon.dump_toon(toon_contracts()),  # graph-derived provider facts
                'unitcalc.py': (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8'),  # shared unit room, no duplicate delivery
                **_rich().toon_sources()}   # 📜 Ironmate's parse_toon and the pinned codec the manuscript is read with
@@ -2846,7 +2854,7 @@ def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = Non
             fences(text, f'Document:{key}', key)
     for name, record in pocket_lab.definitions().items():
         keep(graphs.table_graph(record, scope=f'{pocket_lab.TOOL}/{name}'))
-    units, icons, moods = toon.parse_toon((root / 'vendor/units-in-use.toon').read_text(encoding='utf-8')), rich._toon_tables((root / 'docs/icons.md').read_text(encoding='utf-8')), rich._emoji_moods()[1]
+    units, icons, moods = toon.parse_toon((root / 'vendor/units-in-use.toon').read_text(encoding='utf-8')), rich._toon_tables(rich.manuscript_source('docs/icons.md', root)), rich._emoji_moods()[1]
     read({'units': [{**row, 'unit': shown(row['unit'])} for row in units['units']]}, units['graph'])
     read(icons, icons['graph'], 'icons')
     read(moods, moods['graph'])
@@ -3581,7 +3589,35 @@ def _site_url() -> str:
     return json.loads((ROOT / 'services.json').read_text(encoding='utf-8'))['services']['portfolio']['pages']['url']
 
 
+def _clear_site_build_views():
+    for cached in (_world, _front_module, _site, spell_keys, _chat, toon_contracts, chat_rooms, _sibling):
+        cached.cache_clear()
+
+
+@contextmanager
+def _site_build_input(root):
+    with _rich().site_archive_build_input(root) as fresh:
+        if fresh:
+            _clear_site_build_views()
+        try:
+            if fresh:
+                # Existing package imports retain authored data at import time. Refresh once per build.
+                import importlib
+                for name in ('scripts.world', 'scripts.world_shell', 'scripts.osaka_guide', 'scripts.world_guide'):
+                    if (module := sys.modules.get(name)) is not None and Path(module.__file__).resolve().parents[1] == Path(root).resolve():
+                        importlib.reload(module)
+            yield
+        finally:
+            if fresh:
+                _clear_site_build_views()
+
+
 def generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str, bytes]:
+    with _site_build_input(root):
+        return _generate(root, ui, commit)
+
+
+def _generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str, bytes]:
     commit = commit or installed_commit()
     verify_pin(commit, root)
     if ui is None:
@@ -3603,7 +3639,10 @@ def generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str,
     result['tools/spell.mjs'] = spell_module()
     result['tools/handwriting-text.mjs'] = load_module('handwriting_text', 'scripts/handwriting_text.py').module_source().encode('utf-8')
     guides = guide_documents(root)
-    return {**result, **pages, **{path: data for path, data in guides.items() if path.endswith(".toon")}, **knowledge_documents(root, guides)}
+    knowledge = knowledge_documents(root, guides)
+    if not _rich().site_archive_is_grade_projection():
+        result["docs/site.toon"] = _rich().site_toon_bytes(root)
+    return {**result, **pages, **{path: data for path, data in guides.items() if path.endswith(".toon")}, **knowledge}
 
 
 def validate_output(output: Path, root: Path = ROOT) -> None:
@@ -3614,7 +3653,8 @@ def validate_output(output: Path, root: Path = ROOT) -> None:
 
 def build(output: Path, root: Path = ROOT) -> None:
     validate_output(output, root)
-    _write_site(output, root, generate(root))
+    with _site_build_input(root):
+        _write_site(output, root, generate(root))
 
 
 def _subpage_id(token: str | None, tools: set[str], worlds: set[str]) -> str | None:
@@ -4310,6 +4350,8 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
             payload[name] = distinguish_duplicate_labels(japanese_tools_labels(data.decode('utf-8')), 'ja').encode('utf-8')
     if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
         raise ValueError('site assembly replaced shared assets or their receipt')
+    if not _rich().site_archive_is_grade_projection() and generated.get('docs/site.toon') != _rich().site_toon_bytes(root):
+        raise ValueError('site archive source changed during build')
     for name, data in payload.items():
         path = output / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -4469,7 +4511,7 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
     cards = [card for card in _front_module().portal_tools() if 'source' in card]
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in cards)
     # ✍️ count Markdown TOON fences eligible for rendering in docs/, except the samples of the handbook and of 🗃️'s catalogue.
-    used = sum((_honesty_toon_kinds(path.read_text(encoding='utf-8'))
+    used = sum((_honesty_toon_kinds(rich.manuscript_source(path.relative_to(ROOT).as_posix(), ROOT))
                 for path in sorted((ROOT / 'docs').rglob('*.md'))), Counter())
     used.subtract(_honesty_toon_kinds(rich.read(rich.SOURCE)))
     used.subtract(_honesty_toon_kinds(rich.catalogue()))
@@ -4580,7 +4622,7 @@ def stage(output: Path, root: Path = ROOT) -> None:
     validate_output(output, root)
     work = WorkObservation(source_commit_sha=_stage_source_commit(root))
     try:
-        with _rich().observe_site_classification(work):
+        with _site_build_input(root), _rich().observe_site_classification(work):
             generated = generate(root)  # Verify provenance before copying anything; keep the exact generated bytes.
             copy_source(output, root)
             stage_tools(output, root)   # 🧰 first: the screen takes in the tools that are its panels
@@ -4612,6 +4654,57 @@ def stage_once(output: Path, root: Path = ROOT) -> Path:
     return output
 
 
+@contextmanager
+def _stage_source_copy(root):
+    """One isolated source copy for explicit alternate builds; share the pinned test dependencies."""
+    with tempfile.TemporaryDirectory(prefix='portfolio-source-') as temporary:
+        copy = Path(temporary) / 'source'
+        shutil.copytree(root, copy, symlinks=True, ignore=shutil.ignore_patterns(
+            '.git', '.venv', '.test-deps', 'node_modules', 'test-results', 'reports', '_site', '__pycache__'))
+        if (root / '.test-deps').is_dir():
+            (copy / '.test-deps').symlink_to((root / '.test-deps').resolve(), target_is_directory=True)
+        yield copy
+
+
+def stage_site_toon(output: Path, manuscript: Path, root: Path = ROOT) -> None:
+    """Explicitly build a native TOON manuscript in the existing staging layout, never overwrite the authored file."""
+    validate_output(output, root)
+    if output.resolve().is_relative_to(root.resolve()):
+        raise ValueError('site TOON stage output must be outside the source snapshot')
+    limit = _rich().MANUSCRIPT_MIB * 2 ** 20
+    with manuscript.open('rb') as stream:
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError('site TOON is too large')
+    restored = _rich().import_site_archive(raw.decode('utf-8'), _rich().site_archive_paths(root))
+    with _stage_source_copy(root) as copy:
+        for path, text in restored.items():
+            target = copy / path
+            if not target.is_file() or target.resolve() != target:
+                raise ValueError('archive target is not an existing regular manuscript')
+            target.write_bytes(text.encode('utf-8'))
+        # Refresh the existing public projections only inside the isolated source copy.
+        for path in ('profile.json', 'projects.json', 'manifest.webmanifest', 'README.md',
+                     'docs/osaka-guide.md', 'docs/world-guide.md'):
+            target = copy / path
+            if not target.is_file() or target.resolve() != target:
+                raise ValueError('derived target is not an existing regular file')
+        subprocess.run([sys.executable, str(copy / 'scripts/project_pages.py'), '--refresh-content'],
+                       check=True, cwd=copy)
+        # These tracked Markdown guides are derived from authored world manuscripts.
+        # Regenerate only inside the isolated snapshot, using the same existing guide CLIs.
+        with tempfile.TemporaryDirectory(prefix='portfolio-guides-') as derived:
+            for name in ('osaka', 'world'):
+                subprocess.run([sys.executable, str(copy / f'scripts/{name}_guide.py'), derived],
+                               check=True, cwd=copy)
+                target = copy / f'docs/{name}-guide.md'
+                if not target.is_file() or target.resolve() != target:
+                    raise ValueError('derived guide target is not an existing regular file')
+                target.write_bytes((Path(derived) / f'{name}-guide.md').read_bytes())
+        subprocess.run([sys.executable, str(copy / 'scripts/project_pages.py'), '--stage', str(output.resolve())],
+                       check=True, cwd=copy)
+
+
 def stage_gradation(output: Path, level: str, root: Path = ROOT) -> None:
     """📶 Stage the site with every 🧰 page's manuscript (docs/site.md) cut to one ``level`` of its gradation
     (tools/rich_markdown.py ``gradation``, from bare to everything). It is staged from a copy of the source by that copy's own
@@ -4619,15 +4712,13 @@ def stage_gradation(output: Path, level: str, root: Path = ROOT) -> None:
     if level not in _rich().GRADATION:
         raise ValueError(f'📶 a level of {_rich().GRADATION}: {level!r}')
     validate_output(output, root)
-    with tempfile.TemporaryDirectory(prefix='portfolio-gradation-') as temporary:
-        copy = Path(temporary) / 'source'
-        shutil.copytree(root, copy, ignore=shutil.ignore_patterns(
-            '.git', '.venv', '.test-deps', 'node_modules', 'test-results', 'reports', '_site', '__pycache__'))
-        if (root / '.test-deps').is_dir():
-            (copy / '.test-deps').symlink_to((root / '.test-deps').resolve(), target_is_directory=True)
+    with _stage_source_copy(root) as copy:
         rich, wired = _rich(), _front_module().wiring(_front_module().manuscript(root), root)
         tools = {rich.read(tool['source'], root) for tool in wired.values() if 'source' in tool}
-        pages = rich.site_split((root / rich.SITE).read_text(encoding='utf-8'))
+        authored = rich.site_source(root)
+        authored_file = copy.parent / 'authored-site.md'
+        authored_file.write_bytes(authored.encode('utf-8'))
+        pages = rich.site_split(authored)
         def graded_page(page):
             if page not in tools:
                 return page
@@ -4638,7 +4729,7 @@ def stage_gradation(output: Path, level: str, root: Path = ROOT) -> None:
             return graded
         (copy / rich.SITE).write_text(rich.site_join(graded_page(page) for page in pages), encoding='utf-8')
         try:
-            subprocess.run([sys.executable, str(copy / 'scripts/project_pages.py'), '--stage', str(Path(output).resolve())],
+            subprocess.run([sys.executable, str(copy / 'scripts/project_pages.py'), '--stage', str(Path(output).resolve()), '--derived-grade', str(authored_file)],
                            check=True, cwd=copy)
         finally:
             _preserve_level_work(copy, root, level)
@@ -4692,6 +4783,8 @@ def main(argv=None):
     parser.add_argument('--output', type=Path, help='write the generated assets under this directory')
     parser.add_argument('--copy-source', type=Path, metavar='DIR', help='copy the static files served verbatim by Pages')
     parser.add_argument('--stage', type=Path, help='write the whole site (source tree plus generated assets) under this directory')
+    parser.add_argument('--site-toon', type=Path, metavar='FILE', help='with --stage, build this structured TOON in an isolated source copy')
+    parser.add_argument('--derived-grade', type=Path, help=argparse.SUPPRESS)
     parser.add_argument('--gradation', choices=_rich().GRADATION, metavar='LEVEL',
                         help=f"📶 with --stage: every 🧰 page's manuscript cut to LEVEL ({' / '.join(_rich().GRADATION)})")
     parser.add_argument('--refresh-content', action='store_true',
@@ -4701,6 +4794,20 @@ def main(argv=None):
     parser.add_argument('--record', type=Path, metavar='DIR',
                         help="📼 what is recorded at deploy time, under DIR (guide demos, each card's record: 💬 media/chat/), and 🧰 the tools the cards build from other repositories' default branches (DIR/tools/<id>/)")
     args = parser.parse_args(argv)
+    if args.derived_grade:
+        if not args.stage or any((args.site_toon, args.gradation, args.output, args.copy_source, args.refresh_content, args.record_samples, args.record)):
+            parser.error('--derived-grade requires only --stage')
+        source = args.derived_grade.resolve()
+        if source != ROOT.parent / 'authored-site.md' or not source.is_file() or args.derived_grade.is_symlink():
+            parser.error('expected the isolated grade original')
+        with _rich().site_archive_grade_projection(source.read_bytes().decode('utf-8')):
+            stage(args.stage)
+        return
+    if args.site_toon:
+        if not args.stage or any((args.gradation, args.output, args.copy_source, args.refresh_content, args.record_samples, args.record)):
+            parser.error('--site-toon requires only --stage')
+        stage_site_toon(args.stage, args.site_toon)
+        return
     for target in (args.output, args.stage, args.copy_source):
         if target:
             validate_output(target)

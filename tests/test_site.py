@@ -394,6 +394,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                                  'python/room.json', 'python/look.json', 'python/cache.json', 'python/unit.json', 'python/song.json', 'python/onto.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': rich.room_addresses(),
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
+                      'site_toon_sha256': hashlib.sha256((SITE / 'docs/site.toon').read_bytes()).hexdigest(),
+                      'site_archive_paths': [list(row) for row in rich.site_archive_paths()],
                       # 📗 the opened manuscript ships once, as the textarea's text (checked above); the script puts it back
                       'presets': {path: text for path, text in {**rich.site_edits(), **presets}.items()
                                   if path != 'docs/site.md#handbook' and path != 'docs/site.md#pdf-studio'
@@ -9738,3 +9740,232 @@ def test_procedure_guide_search_preview_is_not_an_answer(guide):
     for wrong in ("", "unknown", "https://example.test", "iryohi-kojo&x=1"):
         assert tool.view(ready, state, words, preview=wrong) == {"selected": ""}
     assert state == tool.start()
+
+
+def test_native_site_toon_is_exact_actual_staged_input():
+    from scripts.cli_support import rich_markdown as rich, toon
+
+    source = (ROOT / "docs/site.md").read_bytes().decode("utf-8")
+    asset = (SITE / "docs/site.toon").read_bytes()
+    assert rich._SITE_ARCHIVE_ACTIVE.get() is None
+    assert rich.site_source(ROOT) == source
+    scope = rich.site_archive_paths(ROOT)
+    restored = rich.import_site_archive(asset.decode("utf-8"), scope)
+    assert set(restored) == {"docs/site.md", *(path for path, _ in scope)}
+    with rich.site_archive_build_input(ROOT) as fresh:
+        assert fresh and rich.site_toon_bytes(ROOT) == asset
+        assert all(text.encode("utf-8") == (ROOT / path).read_bytes() == rich.manuscript_source(path, ROOT).encode("utf-8")
+                   for path, text in restored.items())
+    assert rich._SITE_ARCHIVE_ACTIVE.get() is None
+    assert "docs/site.toon" not in PAGES.PUBLIC_SOURCE_FILES
+    archive = toon.parse_toon(asset)
+    assert archive["schema"] == rich.SITE_ARCHIVE_SCHEMA
+    document = archive["main"]
+    assert len(document["pages"]) == len(rich.site_split(source))
+    assert any(part["kind"] == "toon" and part["value"].get("app") == "unit-studio"
+               for page in document["pages"] for part in page["parts"])
+    ui = next(part for part in archive["companions"] if part["path"] == "docs/ui-mock-screens.md")
+    assert any(part["kind"] == "toon" and part["opening"].startswith("~~~")
+               for page in ui["document"]["pages"] for part in page["parts"])
+    assert not (SITE / "docs/site.md").exists()
+    assert "/docs/site.toon" not in (SITE / "sitemap.xml").read_text(encoding="utf-8")
+    registry = next(part for part in archive["companions"] if part["path"] == rich.PRESET_MANIFEST)
+    registry["value"]["presets"].append({"path": "docs/unreviewed.md", "label": "unreviewed"})
+    with pytest.raises(ValueError, match="scope"):
+        rich.import_site_archive(toon.dump_toon(archive), scope)
+
+
+def test_native_site_toon_stale_format_never_overrides_edit():
+    from scripts.cli_support import rich_markdown as rich, toon
+
+    tick = chr(96) * 3
+    literal = tick + tick[0] + "markdown\n" + tick + "toon\nwords:\n  label: literal\n" + tick + "\n" + tick + tick[0] + "\n"
+    native = tick + 'toon\napp: unit-studio\nwords:\n  expression: "before"\n' + tick + "\n"
+    text = "# One\n\n" + literal + "\n" + native + "\n--- \t\n\n# Two\n\nEnd\n\n"
+    packed = rich.site_toon_document(text)
+    assert any(part["kind"] == "literal-fence" and part["text"] == literal for part in packed["pages"][0]["parts"])
+    part = next(part for part in packed["pages"][0]["parts"] if part["kind"] == "toon")
+    assert 'original_format' in part
+    assert rich.import_site_toon(toon.dump_toon(packed)) == text
+    part["value"]["words"]["expression"] = "after"
+    changed = rich.import_site_toon(toon.dump_toon(packed))
+    assert rich.app_data(rich.site_split(changed)[0], "unit-studio")["words"] == {"expression": "after"}
+    assert literal in changed and rich.site_split(changed)[1] == rich.site_split(text)[1]
+    assert "before" not in changed
+    assert rich.opened_text("unknown.toon", "plain: value") == __import__("markdown").code_block("plain: value", "toon")
+    assert rich.opened_text("site.toon", toon.dump_toon(packed)) == changed
+    saved = rich.saved("toon", text, None)
+    assert rich.opened_text(saved["name"], base64.b64decode(saved["base64"]).decode("utf-8")) == text
+    part["original_format"] = 'words: "unterminated'
+    with pytest.raises(ValueError):
+        rich.import_site_toon(toon.dump_toon(packed))
+    with pytest.raises(ValueError):
+        rich.import_site_toon("schema: " + rich.SITE_TOON_SCHEMA + "\nschema: duplicate\n")
+
+
+def test_site_archive_scope_and_companion_native_edit_are_strict():
+    from scripts.cli_support import rich_markdown as rich, toon
+    import copy
+
+    main = "# Main\nText\n"
+    tilde = '~~~toon\nvalue: "before"\n~~~\n'
+    literal = chr(96)*4 + 'markdown\n~~~toon\nvalue: literal\n~~~\n' + chr(96)*4 + '\n'
+    companion = "# Companion\n\n" + literal + "\n" + tilde
+    scope = (("docs/intro.ja.md", "markdown"), ("scripts/london-dragon.toon", "toon"))
+    native = {"path": "scripts/london-dragon.toon", "format": "toon", "value": {"label": "before"},
+              "original_format": 'label: "before"\n'}
+    archive = {"schema": rich.SITE_ARCHIVE_SCHEMA, "main": rich.site_toon_document(main),
+               "companions": [{"path": scope[0][0], "format": "markdown", "document": rich.site_toon_document(companion)}, native]}
+    original = rich.import_site_archive(toon.dump_toon(archive), scope)
+    assert original == {"docs/site.md": main, scope[0][0]: companion, scope[1][0]: 'label: "before"\n'}
+    part = next(part for part in archive["companions"][0]["document"]["pages"][0]["parts"] if part["kind"] == "toon")
+    assert part["original_format"] and part["opening"] == "~~~toon\n"
+    part["value"]["value"] = "after"
+    native["value"]["label"] = "after"
+    changed = rich.import_site_archive(toon.dump_toon(archive), scope)
+    assert changed["docs/site.md"] == main and literal in changed[scope[0][0]]
+    assert 'value: after' in changed[scope[0][0]] and changed[scope[1][0]] == "label: after\n"
+    assert rich.opened_site_archive("site.toon", toon.dump_toon(archive), scope) == {"text": main, "companions": 2}
+    assert rich.opened_site_archive("site.toon", "\ufeff" + toon.dump_toon(archive).replace("\n","\r\n"), scope) == {"text": main, "companions": 2}
+    with pytest.raises(ValueError):
+        rich.opened_text("site.toon", toon.dump_toon(archive))
+    for edit in (lambda d: d["companions"].pop(), lambda d: d["companions"].append(copy.deepcopy(d["companions"][0])),
+                 lambda d: d["companions"][0].update({"path": "../private.md"}),
+                 lambda d: d["companions"][0].update({"format": "toon"}),
+                 lambda d: d.update({"schema": "unknown/1"})):
+        bad = copy.deepcopy(archive)
+        edit(bad)
+        with pytest.raises(ValueError):
+            rich.import_site_archive(toon.dump_toon(bad), scope)
+
+
+def test_site_toon_fence_boundaries_and_raw_dispatch_match_actual_scanner():
+    from scripts.cli_support import rich_markdown as rich, toon
+    import copy
+
+    tick = chr(96) * 3
+    inner = tick + 'toon\napp: unit-studio\nwords:\n  expression: hidden\n' + tick + '\n'
+    literal = "# A\n\n~~~markdown\n" + inner + "~~~\n"
+    assert rich.app_named(literal) == []
+    packed = rich.site_toon_document(literal)
+    assert rich.import_site_toon(toon.dump_toon(packed)) == literal
+    assert all(part["kind"] != "toon" for page in packed["pages"] for part in page["parts"])
+    active = "# A\n\n" + tick + 'toon\napp: unit-studio\nwords:\n  expression: active\n' + tick + "\n"
+    native = rich.site_toon_document(active)
+    assert rich.app_named(rich.import_site_toon(toon.dump_toon(native))) == ["unit-studio"]
+    bad = copy.deepcopy(native)
+    part = next(part for part in bad["pages"][0]["parts"] if part["kind"] == "toon")
+    part["original_format"] = "# ignored metadata\napp: unit-studio\nwords:\n  expression: active\n"
+    with pytest.raises(ValueError, match="dispatch"):
+        rich.import_site_toon(toon.dump_toon(bad))
+    bad = copy.deepcopy(native)
+    bad["pages"][0]["parts"][0]["text"] = "# A\nBefore"
+    with pytest.raises(ValueError, match="boundary|boundaries"):
+        rich.import_site_toon(toon.dump_toon(bad))
+    bad = copy.deepcopy(native)
+    bad["pages"][0]["parts"][1] = {"kind": "literal-fence", "text": active.split("\n\n", 1)[1].rstrip("\n")}
+    with pytest.raises(ValueError, match="native object"):
+        rich.import_site_toon(toon.dump_toon(bad))
+    assert rich.import_site_toon("\ufeff" + toon.dump_toon(native).replace("\n","\r\n")) == active
+    assert rich.opened_text("site.toon", toon.dump_toon(native).replace("\n","\r\n")) == active
+
+
+def test_site_archive_snapshot_is_scoped_and_recompiles_after_edit(tmp_path, monkeypatch):
+    from scripts.cli_support import rich_markdown as rich
+
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    main = docs / "site.md"
+    other = docs / "intro.ja.md"
+    main.write_text("# A\n", encoding="utf-8")
+    other.write_text("# Other\n", encoding="utf-8")
+    scope = (("docs/intro.ja.md", "markdown"),)
+    monkeypatch.setattr(rich, "site_archive_paths", lambda root=rich.ROOT: scope)
+    assert rich._SITE_ARCHIVE_ACTIVE.get() is None
+    with rich.site_archive_build_input(tmp_path) as fresh:
+        assert fresh and rich.site_source(tmp_path) == "# A\n"
+        first = rich.site_toon_bytes(tmp_path)
+        with rich.site_archive_build_input(tmp_path) as nested:
+            assert not nested and rich.site_toon_bytes(tmp_path) == first
+        main.write_text("# B edited\n", encoding="utf-8")
+        with pytest.raises(ValueError, match="changed"):
+            rich.site_source(tmp_path)
+    assert rich._SITE_ARCHIVE_ACTIVE.get() is None and rich.site_source(tmp_path) == "# B edited\n"
+    with rich.site_archive_build_input(tmp_path) as fresh:
+        assert fresh and rich.site_source(tmp_path) == "# B edited\n"
+        second = rich.site_toon_bytes(tmp_path)
+        assert second != first and rich.import_site_archive(second.decode(), scope)["docs/site.md"] == "# B edited\n"
+    assert rich._SITE_ARCHIVE_ACTIVE.get() is None
+    with pytest.raises(RuntimeError):
+        with rich.site_archive_build_input(tmp_path):
+            raise RuntimeError("test teardown")
+    assert rich._SITE_ARCHIVE_ACTIVE.get() is None
+
+
+def test_native_site_toon_nested_literal_headings_never_activate_world_floor():
+    from copy import deepcopy
+    from scripts import world, front_page
+    from scripts.cli_support import rich_markdown as rich, toon
+
+    source = (ROOT / "docs/world-demo.md").read_text(encoding="utf-8")
+    original = world.world_manuscript(source)
+    floor = deepcopy(original["floors"][0])
+    floor["id"] = "hidden-floor"
+    floor["spots"] = [dict(floor["spots"][0], id="hidden-spot")]
+    for key in ("props", "actors", "portals", "links"):
+        floor.pop(key, None)
+    block = "## Hidden\n```toon\n" + toon.dump_toon({"floor": floor}) + "```\n"
+    literal = source + "\n~~~markdown\n" + block + "~~~\n"
+    restored = rich.import_site_toon(toon.dump_toon(rich.site_toon_document(literal)))
+    assert restored == literal and world.world_validate(world.world_manuscript(restored)) == world.world_validate(original)
+    active = source + "\n" + block
+    assert len(world.world_validate(world.world_manuscript(active))["floors"]) == len(original["floors"]) + 1
+    front = "# Front\n\n~~~markdown\n~~~not-a-closer\n## Hidden\n```toon\nprofile: hidden\n```\n~~~\n## Real\nText\n"
+    with pytest.raises(ValueError, match="ambiguous code fence"):
+        front_page._sections(front)
+    with pytest.raises(ValueError, match="ambiguous code fence"):
+        rich.site_toon_document(front)
+    valid = front.replace("~~~not-a-closer\n", "literal text\n")
+    assert len(front_page._sections(valid)) == 2 and front_page._sections(valid)[1] == "## Real\nText\n"
+
+
+def test_toon_guide_ignores_other_projected_pages_but_rejects_duplicate_owner_sections():
+    from scripts.cli_support import rich_markdown as rich
+    source = rich.site_source(ROOT)
+    original = CHAT.toon_guide_text(source)
+    extra = "\n---\n\n# Another display\n\n### TOON の書き方（早見）\nFake projection\n\n### 📖 項目の一覧（部品ごと・全部）\nFake fields\n"
+    assert CHAT.toon_guide_text(source + extra) == original
+    marker = "### TOON の書き方（早見）\n"
+    assert marker in source
+    duplicate = source.replace(marker, marker + "Fake duplicate\n\n" + marker, 1)
+    with pytest.raises(ValueError, match="duplicate TOON guide section"):
+        CHAT.toon_guide_text(duplicate)
+
+
+def test_explicit_site_archive_worker_deadline_does_not_change_ordinary_editor_calls():
+    from scripts.cli_support import rich_markdown as rich
+    start = rich.SCRIPT.index("const python = async (progress, name, ...args)")
+    end = rich.SCRIPT.index("\n};", start) + 3
+    runner = """
+let calls = [], booting;
+const room = {ready: true, call: async (method, args, kwargs, options) => {
+  calls.push({method, name: args[1], options: options ?? null});
+  if (JSON.parse(args[2]).args[0] === 'invalid') throw new Error('invalid archive');
+  return JSON.stringify('ok');
+}};
+""" + rich.SCRIPT[start:end] + """
+(async () => {
+  const normal = await python(() => {}, 'preview', 'ordinary');
+  const archive = await python(() => {}, 'opened_site_archive', 'site.toon');
+  let rejected = false;
+  try { await python(() => {}, 'opened_site_archive', 'invalid'); }
+  catch (err) { rejected = err.message === 'invalid archive'; }
+  console.log(JSON.stringify({normal, archive, rejected, calls}));
+})();
+"""
+    observed = json.loads(subprocess.check_output(["node", "-e", runner], text=True))
+    assert observed == {"normal": "ok", "archive": "ok", "rejected": True, "calls": [
+        {"method": "invoke_json", "name": "preview", "options": None},
+        {"method": "invoke_json", "name": "opened_site_archive", "options": {"timeoutMs": 180000}},
+        {"method": "invoke_json", "name": "opened_site_archive", "options": {"timeoutMs": 180000}},
+    ]}
