@@ -95,6 +95,27 @@ def test_world_prop_catalogue_is_the_authored_walking_and_appearance_table():
         {"test-kind": False}, frozenset({"test-kind"}), {"test-kind": ("#112233", "🌱", False)})
 
 
+def test_world_prop_catalogue_is_native_in_the_site_archive():
+    from scripts.cli_support import rich_markdown as rich
+
+    path = "docs/world-classroom.md"
+    assert (path, "markdown") in rich.site_archive_paths(ROOT)
+    source = (ROOT / path).read_bytes().decode("utf-8")
+    document = rich.site_toon_document(source)
+    assert rich.site_toon_text(document) == source
+    native, = [part for page in document["pages"] for part in page["parts"]
+               if part["kind"] == "toon" and "props" in part["value"]]
+    rows = native["value"]["props"]
+    assert len(rows) == len(W.WORLD_PROPS) == 23
+    before = W.world_prop_catalogue(source)
+    grass = next(row for row in rows if row["kind"] == "grass")
+    grass["colour"] = "#112233"
+    after = W.world_prop_catalogue(rich.site_toon_text(document))
+    assert after[:2] == before[:2]
+    assert after[2] == {**before[2], "grass": ("#112233", "", False)}
+    assert (ROOT / path).read_bytes() == source.encode("utf-8")
+
+
 @pytest.mark.parametrize("change", [
     {"kind": "INVALID"}, {"blocks": 1}, {"opens": "false"}, {"opens": True, "blocks": True},
     {"colour": "red"}, {"glyph": "<tag>"}, {"once": 0}, {"once": True, "glyph": ""},

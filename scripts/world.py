@@ -157,7 +157,7 @@ def world_prop_catalogue(text: str) -> tuple[dict[str, bool], frozenset[str], di
 # Ground kinds are laid first and open the tiles they cover; the other kinds only block.
 # CSS is written for the kinds a world uses. Walking and appearance share the authored catalogue.
 WORLD_PROPS, WORLD_GROUND, WORLD_LOOK = world_prop_catalogue(
-    (Path(__file__).resolve().parents[1] / "docs/world-classroom.md").read_text(encoding="utf-8"))
+    _rich_markdown.manuscript_source("docs/world-classroom.md"))
 # 🖼 A prop's glyph as a 32×32 tile picture: world_css draws each kind's, worldBloom a cleared target's (the same SVG).
 GLYPH_TILE_SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text x='16' y='25' font-size='26' text-anchor='middle'>{glyph}</text></svg>"
 _WORLD_STEPS = ((1, 0), (-1, 0), (0, 1), (0, -1))

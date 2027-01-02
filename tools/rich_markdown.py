@@ -4446,7 +4446,7 @@ def import_site_toon(text):
 SITE_ARCHIVE_SCHEMA = "portfolio-site-archive/1"
 _SITE_ARCHIVE_EXTRA = (
     "docs/intro.ja.md", "docs/procedures.md", "docs/icons.md",
-    "docs/world-demo.md", "docs/world-school.md", "docs/world-overworld.md",
+    "docs/world-classroom.md", "docs/world-demo.md", "docs/world-school.md", "docs/world-overworld.md",
     "docs/world-cities.md", "docs/world-nagoya.md", "docs/world-lessons.md", "docs/world-text.md",
 )
 _SITE_ARCHIVE_NATIVE = ("docs/better-than-word-presets.toon", "scripts/london-dragon.toon")
