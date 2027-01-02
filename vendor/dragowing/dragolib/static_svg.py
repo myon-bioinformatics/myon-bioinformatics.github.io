@@ -21,6 +21,7 @@ that makes its code in the browser. The shapes are their owners' (a code's modul
 """
 from __future__ import annotations
 
+import colorsys
 import json, math, re
 from copy import deepcopy
 from html import escape, unescape
@@ -439,26 +440,142 @@ class _Svg:
         self.out.append(element)
 
     def done(self, bg: str, light=None) -> str:
-        """``light`` (``layout.meta.illumination``: glow px, cycle_s) lets every mark shine in its own colour: one blur of
-        the drawing beneath itself, whatever was drawn. A cycle turns the hues by CSS, still for reduced motion."""
+        """``light`` (``layout.meta.illumination``: glow px, cycle_s) lets every mark shine in its own colour."""
         head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{self.h}" '
                 f'viewBox="0 0 {self.w} {self.h}"><rect width="{self.w}" height="{self.h}" fill="{escape(bg)}"/>')
         body = ''.join(self.out)
         if isinstance(light, dict):
-            glow, cycle = light.get('glow', 0), light.get('cycle_s')
-            if glow:   # the id says all of its definition: the same figure twice on a page shares it unharmed
-                name = f'{self.id_prefix}glow-{_n(glow).replace(".", "_")}'
-                body = (f'<filter id="{name}" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">'
-                        f'<feGaussianBlur stdDeviation="{_n(glow)}" result="far"/>'
-                        f'<feGaussianBlur in="SourceGraphic" stdDeviation="{_n(glow / 3)}" result="near"/>'
-                        '<feMerge><feMergeNode in="far"/><feMergeNode in="near"/><feMergeNode in="SourceGraphic"/></feMerge>'
-                        f'</filter><g filter="url(#{name})">{body}</g>')
-            if cycle:
-                turn = f'{self.id_prefix}hue-turn'
-                body = (f'<style>@keyframes {turn}{{to{{filter:hue-rotate(360deg)}}}}'
-                        f'@media (prefers-reduced-motion:reduce){{[data-illumination]{{animation:none!important}}}}</style>'
-                        f'<g data-illumination="" style="animation:{turn} {_n(cycle)}s linear infinite">{body}</g>')
+            body = _shine(body, light.get('glow', 0), light.get('cycle_s'), self.id_prefix, (0, 0, self.w, self.h))
         return head + body + '</svg>\n'
+
+
+# --- 💡 illumination: one colour rule and one glow, for figures here and for any other SVG --------------
+
+NIGHT, LIGHT_INK = '#0b1030', '#f4f7ff'
+
+
+def check_illumination(colors=(), night: str = NIGHT, glow=3, cycle_s=None) -> tuple[list, str]:
+    """The options both entry points take, checked: (colors, night) as lower-case #rrggbb."""
+    def solid(color):
+        if not isinstance(color, str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', color):
+            raise ValueError('illumination colors and night are #RRGGBB values')
+        return color.lower()
+    colors = [solid(color) for color in ([colors] if isinstance(colors, str) else colors)]
+    if len(colors) > 24:
+        raise ValueError('illumination colors are 1..24 #RRGGBB values')
+    if type(glow) not in (int, float) or not 0 <= glow <= 12:
+        raise ValueError('illumination glow is 0..12 px')
+    if cycle_s is not None and (type(cycle_s) not in (int, float) or not 1 <= cycle_s <= 600):
+        raise ValueError('illumination cycle_s is 1..600 seconds or null')
+    return colors, solid(night)
+
+
+def tube_light(colors=()):
+    """🎨 The colour rule as one function over a drawing's colours, keeping what it has already given out: with
+    ``colors`` each distinct colour takes the next one; without, it keeps its hue as a tube light; a grey becomes ink."""
+    seen = {}
+
+    def lit(color: str) -> str:
+        solid = '#' + ''.join(f'{v:02x}' for v in _rgb(color))
+        if solid == LIGHT_INK:
+            return solid
+        if colors:
+            return colors[seen.setdefault(solid, len(seen)) % len(colors)]
+        hue, light, saturation = colorsys.rgb_to_hls(*(v / 255 for v in _rgb(color)))
+        if saturation < .1:
+            return LIGHT_INK
+        return '#' + ''.join(f'{round(v * 255):02x}' for v in colorsys.hls_to_rgb(hue, min(max(light, .6), .75), 1))
+    return lit
+
+
+def _shine(body: str, glow, cycle_s, prefix: str, box) -> str:
+    """✨ One blur of the drawing beneath itself, whatever was drawn, and a CSS hue cycle (still for reduced motion).
+    The filter region is the drawing's own box, so a flat line shines too. Each id says all of its definition."""
+    if glow:
+        x, y, w, h = box
+        name = f'{prefix}glow-{"-".join(_n(v) for v in (glow, x, y, w, h)).replace(".", "_")}'
+        body = (f'<filter id="{name}" filterUnits="userSpaceOnUse" x="{_n(x)}" y="{_n(y)}" width="{_n(w)}" '
+                f'height="{_n(h)}" color-interpolation-filters="sRGB">'
+                f'<feGaussianBlur stdDeviation="{_n(glow)}" result="far"/>'
+                f'<feGaussianBlur in="SourceGraphic" stdDeviation="{_n(glow / 3)}" result="near"/>'
+                '<feMerge><feMergeNode in="far"/><feMergeNode in="near"/><feMergeNode in="SourceGraphic"/></feMerge>'
+                f'</filter><g filter="url(#{name})">{body}</g>')
+    if cycle_s:
+        turn = f'{prefix}hue-turn'
+        body = (f'<style>@keyframes {turn}{{to{{filter:hue-rotate(360deg)}}}}'
+                f'@media (prefers-reduced-motion:reduce){{[data-illumination]{{animation:none!important}}}}</style>'
+                f'<g data-illumination="" style="animation:{turn} {_n(cycle_s)}s linear infinite">{body}</g>')
+    return body
+
+
+def illuminate_svg(svg: str, *, colors=(), night: str = NIGHT, glow=3, cycle_s=None, id_prefix: str = '') -> str:
+    """💡 Any finished ``<svg>`` text as an illumination at night, whoever drew it (a figure, a face, a diagram).
+
+    Only tags change: ``fill``/``stroke``/``stop-color`` (attribute or inline style) take ``tube_light``'s colour,
+    ``currentColor`` is the pale ink, ``light-dark(a,b)`` takes its dark-page value, a rect covering the whole drawing
+    is the night, and the body shines (``glow``) and may turn its hues (``cycle_s``). Geometry and words are kept.
+    Colours set by a ``<style>`` sheet or classes are not rewritten. ``<mask>`` keeps its own colours.
+    """
+    colors, night = check_illumination(colors, night, glow, cycle_s)
+    found = re.fullmatch(r'(?s)(.*?)(<svg\b[^>]*?)(/?)>(.*)</svg>(\s*)', svg)
+    if not found or found[3]:
+        raise ValueError('illuminate_svg needs one <svg> element with content')
+    before, head, _, body, after = found.groups()
+    view = re.search(r'\bviewBox="([^"]*)"', head)
+    size = [re.search(rf'\s{name}="([\d.]+)(?:px)?"', head) for name in ('width', 'height')]
+    if view:
+        box = tuple(float(v) for v in view[1].replace(',', ' ').split())
+    elif all(size):
+        box = (0.0, 0.0, float(size[0][1]), float(size[1][1]))
+    else:
+        raise ValueError('illuminate_svg needs a viewBox or a width and height')
+    lit = tube_light(colors)
+    literal = re.compile(r'#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3}|rgba?\([^)]*\)|white|black')
+
+    def colour(value: str) -> str:
+        value = value.strip()
+        pair = re.fullmatch(r'light-dark\(\s*(?:[^(),]|\([^)]*\))+,\s*((?:[^(),]|\([^)]*\))+?)\s*\)', value)
+        value = pair[1] if pair else value
+        if value == 'currentColor':
+            return LIGHT_INK
+        if not literal.fullmatch(value):
+            return value
+        parts = value[value.find('(') + 1:-1].split(',') if value.startswith('rgb') else []
+        if len(parts) == 4:
+            if float(parts[3]) == 0:
+                return value
+            return 'rgba({},{},{},{})'.format(*_rgb(lit(value)), parts[3].strip())
+        return lit(value)
+
+    def full(tag: str) -> bool:
+        got = {name: value for name, value in re.findall(r'\s(x|y|width|height)="([^"]*)"', tag)}
+        return (got.get('width') in ('100%', _n(box[2])) and got.get('height') in ('100%', _n(box[3]))
+                and got.get('x', '0') in ('0', _n(box[0])) and got.get('y', '0') in ('0', _n(box[1])))
+
+    def tag(text: str) -> str:
+        if text.startswith('<rect') and full(text):
+            return re.sub(r'\sfill="[^"]*"', f' fill="{night}"', text)
+        text = re.sub(r'(\s(?:fill|stroke|stop-color)=")([^"]*)"', lambda m: m[1] + colour(m[2]) + '"', text)
+        return re.sub(r'(\sstyle=")([^"]*)"', lambda m: m[1] + re.sub(
+            r'((?:^|;)\s*(?:fill|stroke|stop-color|color)\s*:\s*)([^;]+)', lambda d: d[1] + colour(d[2]), m[2]) + '"', text)
+
+    masked = 0
+    parts = re.split(r'(<[^>]*>)', body)
+    for k, part in enumerate(parts):
+        if part.startswith('<mask') and not part.endswith('/>'):
+            masked += 1
+        elif part.startswith('</mask'):
+            masked -= 1
+        elif part.startswith('<') and not masked:
+            parts[k] = tag(part)
+    # A shape that names no fill is black by SVG's default: on the night it is the ink, like currentColor.
+    if not re.search(r'\sfill=', head):
+        head += f' fill="{LIGHT_INK}"'
+    head = tag(head)
+    paper = (f'<rect x="{_n(box[0])}" y="{_n(box[1])}" width="{_n(box[2])}" height="{_n(box[3])}" '
+             f'fill="{night}" stroke="none"/>')
+    prefix = id_prefix + '-' if id_prefix else ''
+    return f'{before}{head}>{paper}{_shine("".join(parts), glow, cycle_s, prefix, box)}</svg>{after}'
 
 
 def _dash(dash, width) -> str:

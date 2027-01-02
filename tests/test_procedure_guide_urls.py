@@ -96,6 +96,35 @@ class ProcedureGuideUrlValidationTests(unittest.TestCase):
         pub = procedure_guide.published(data, {})
         self.assertEqual(len(procedure_guide.validate_program_urls(pub["programs"])), len(checked))
 
+    def test_source_only_receipt_still_validates_urls_without_weakening_full_program(self) -> None:
+        source = {"url": "https://example.test/official", "title": "official",
+                  "checked": "2026-12-30", "as_of": "", "quotes": ["対象条件"]}
+        receipt = {"id": "example", "sources": [source]}
+        data = {"programs": [receipt]}
+        result = procedure_guide.published(data, {})["programs"][0]
+        self.assertEqual(result["sources"][0]["url"], source["url"])
+        self.assertFalse(result["held"])
+        self.assertEqual(result["sources"][0]["observation"], "unverified")
+
+        # The exception is restricted to this receipt envelope and exact row shape.
+        with self.assertRaises(ValueError):
+            procedure_guide.validate_program_urls([receipt])
+        for invalid in (
+            {"events": [], "facts": [], "says": [], **data},
+            {"programs": [{**receipt, "name": "full but missing form"}]},
+            {"programs": [{**receipt, "form": {}}]},
+            {"programs": [{**receipt, "form": {"url": "javascript:alert(1)"}}]},
+            {"programs": [{**receipt, "sources": [{**source, "url": "http://example.test/"}]}]},
+            {"programs": [{**receipt, "sources": [{**source, "url": "javascript:alert(1)"}]}]},
+        ):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValueError):
+                    procedure_guide.published(invalid, {})
+        form = {"url": "https://example.test/form"}
+        full = {"programs": [{**receipt, "form": form}]}
+        self.assertEqual(procedure_guide.validate_program_urls(full["programs"]), [form["url"], source["url"]])
+        self.assertEqual(procedure_guide.published(full, {})["programs"][0]["form"], form)
+
     def test_rejects_disallowed_schemes_and_malformed_urls(self) -> None:
         bad_urls = (
             "javascript:alert(1)",

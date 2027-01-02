@@ -17,6 +17,10 @@ const $ = id => root.querySelector("#stick-studio-" + id);
 const controls = [...root.querySelectorAll("[data-stick-control]")];
 let state = cfg.initial, turns = cfg.turns, room, busy = false, generation = 0;
 let settledStatus = $("status").textContent;
+// 💡 The posture scenes are built with the page: keep them as built, and let the room light copies of them.
+const scenes = [...root.querySelectorAll("#stick-scene figure.dragowing-figure")];
+const unlit = scenes.map(figure => figure.innerHTML);
+let sceneLight = "off";
 const draw = got => {
   state = got.state; turns = got.turns;
   for (const [id, shown] of Object.entries(got.shown)) $(id).innerHTML = shown;
@@ -58,6 +62,13 @@ async function act(action, reset = false) {
     const got = JSON.parse(await currentRoom.call("invoke_json", ["stick_studio", "act", JSON.stringify({args: [reset ? cfg.initial : state, action, cfg.words, $("light").value]})]));
     if (version !== generation) return;
     draw(got);
+    const light = $("light").value;
+    if (light !== sceneLight) {
+      const lit = light === "off" ? unlit : JSON.parse(await currentRoom.call("invoke_json", ["stick_studio", "lit", JSON.stringify({args: [unlit, light]})]));
+      if (version !== generation) return;
+      scenes.forEach((figure, i) => { figure.innerHTML = lit[i]; });
+      sceneLight = light;
+    }
     settledStatus = $("status").textContent = cfg.words.ready;
   } catch(error) {
     if (version !== generation) return;
@@ -69,7 +80,7 @@ async function act(action, reset = false) {
 }
 $("role").addEventListener("change", () => act({kind:"select",id:$("role").value}));
 $("step").addEventListener("change", () => act({kind:"step",index:Number($("step").value)}));
-$("light").addEventListener("change", () => act(null));   // 💡 the same state, drawn again in the chosen light
+$("light").addEventListener("change", () => act(null));   // 💡 the same state and scenes, drawn again in the chosen light
 // 🗂️ A field filled from outside (例の工房の ▶) opens the tab it stands in.
 for (const [at, panel] of [...root.querySelectorAll(":scope>[data-ui-tabs]>.ui-tab-panel")].entries())
   panel.addEventListener("change", () => { root.querySelectorAll(":scope>[data-ui-tabs]>.ui-tab-row input")[at].checked = true; });
@@ -160,6 +171,17 @@ def _drawn(got, draw, light="off"):
     got["svg"] = "".join(drawings)
     return got
 
+def lit(figures, light, draw=None):
+    """💡 The built posture scenes in the chosen light: DRAW's illumination for any finished SVG."""
+    if light not in LIGHTS:
+        raise ValueError("light is one of " + ", ".join(repr(name) for name in LIGHTS))
+    if LIGHTS[light] is None:
+        return figures
+    if draw is None:   # in the page's Python room; a caller outside it hands in DRAW, as for _drawn
+        import dragowing as draw
+    shine = draw.static_svg().illuminate_svg
+    return [shine(svg, id_prefix=f"scene-{at}", **LIGHTS[light]) for at, svg in enumerate(figures)]
+
 def initial_result(state=None):
     from scripts.cli_support import rich_markdown as rich
     if str(ROOT / "vendor") not in sys.path:
@@ -241,8 +263,7 @@ def stick_panel(ui):
     poses, poses_css = stick_scene(words["poses"])
     rehearsal = (
             f'<div class="stick-controls"><label for="stick-studio-role">{w("role")}</label><select class="ui-input" id="stick-studio-role" data-stick-control>{roles}</select>'
-            f'<label for="stick-studio-step">{w("step")}</label><select class="ui-input" id="stick-studio-step" data-stick-control>{steps}</select>'
-            f'<label for="stick-studio-light">{w("light")}</label><select class="ui-input" id="stick-studio-light" data-stick-control>{lights}</select></div>'
+            f'<label for="stick-studio-step">{w("step")}</label><select class="ui-input" id="stick-studio-step" data-stick-control>{steps}</select></div>'
             f'<section class="ui-card stick-rehearsal"><div><strong id="stick-studio-cue">{said["cue"]}</strong><p id="stick-studio-reply">{said["reply"]}</p>'
             f'<p>{w("position")}: <output id="stick-studio-position">{said["position"]}</output></p>'
             f'<p>{w("focus")}: <output id="stick-studio-focus-name">{said["focus-name"]}</output></p></div>'
@@ -260,6 +281,7 @@ def stick_panel(ui):
             f'<p id="stick-studio-status" role="status"></p><p><a href="{e(link)}">{w("original")}</a></p></div></section>')
     # 🗂️ the plan and the posture scenes are each a page wide: a tab shows one of them
     body = (f'<main class="ui-page" id="stick-studio-panel" data-step="{state["step"]}" data-selected="{e(state["selected"])}"><h1>{e(title)}</h1>'
+            f'<div class="stick-controls"><label for="stick-studio-light">{w("light")}</label><select class="ui-input" id="stick-studio-light" data-stick-control>{lights}</select></div>'
             + psw_page.tabs_html([(words["plan"], rehearsal), (words["poses"], poses)], id=TOOL)
             + f'<noscript>{w("noscript")}</noscript></main>')
     rooms = rich.room_bundles(python_sources(), ROOM)
