@@ -20651,7 +20651,7 @@ hints[7]{target,title,text}:
 ```toon
 app: model-studio
 layout:
-  page[2]: library,workspace
+  page[4]: library,workspace,board,interaction
   workspace[2]: preview,source
 sample:
   type: mesh3d
@@ -20806,7 +20806,7 @@ recipes[5]{name,foods,toss}:
   🍲 全部入り炒め,トマト 卵 玉ねぎ きのこ,0
 phrases[11]: 戻ってきて,模様替え,机と椅子を入れ替えて,黒電話,しまって,右に1,45度回して,2倍,x=1 y=0,等間隔に並べて,元に戻す
 design[3]{id,label,labels,model-gap,model-source}:
-  standard,標準（プレビュー・アイコン）,iconic,16px,1fr
+  standard,標準（プレビュー・アイコン）,iconic,16px,0.75fr
   editing,編集優先（文字・広めの間隔）,words,24px,1.5fr
   inspection,観察優先（広いプレビュー・操作カード）,words,16px,0.65fr
 words:
@@ -20913,7 +20913,11 @@ words:
   state_open: 非閉立体 / 反転 / 非多様体
   state_not_ready: 不可（退化面など）
   save_workspace: 💾 作業空間 TOON
-  ws_title: 作業空間（位置・回転・倍率・退避）
+  ws_title: 作業空間
+  editor_title: メッシュ編集
+  ws_actions_title: 物体の操作
+  ws_precision_title: 数値・文字で操作
+  interaction_title: 手・声・ARの操作
   ws_stage_label: 作業空間の床パッド（ドラッグで移動、外へ出すと退避）
   ws_rim_label: 外へドラッグで退避
   ws_stowed_label: 退避中の物体（クリックで呼び戻し）
@@ -20927,7 +20931,7 @@ words:
   ws_hold: 📌 今の状態を一時保持
   ws_restore: ↩️ 一時保持した状態に戻す
   ws_reset: 🔁 原点へ
-  ws_arrange: 並べ方
+  ws_arrange: 場面・配置
   ws_furnish: 🏠 模様替え（家具を並べる）
   ws_furnished: 🏠 家具を並べました。つかんで置き、はじくと壁か隣の家具まで滑ります。前の並びには ↩️ で戻れます。
   ws_here: 👆 次に触った所へ

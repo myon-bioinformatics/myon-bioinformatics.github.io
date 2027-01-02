@@ -13,6 +13,7 @@ import re
 import runpy
 import struct
 import subprocess
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 import zipfile
@@ -4455,13 +4456,21 @@ def test_model_studio_virtual_bell_held_touch_mouse_and_camera(molecule_chromium
         expect(status).to_contain_text("鈴を置きました")
         assert page.evaluate("bellTest.ready")==0 and page.evaluate("air.asked.length")==0
         bell=next(o for o in workspace_record(page)["objects"] if o.get("kind")=="bell");shape=bell["shape"]
-        cdp=context.new_cdp_session(page) if touch else None
+        cdp=context.new_cdp_session(page)
         def seen():
             view.scroll_into_view_if_needed()
             page.wait_for_timeout(150)
             return view.evaluate("""el=>{const s=el._fullLayout.scene._scene,c=s.glplot.cameraParams,b=s.container.getBoundingClientRect(),d=el.data.filter(d=>d.type==='mesh3d')[1],mean=a=>a.reduce((x,y)=>x+y,0)/a.length;let q=[mean(d.x),mean(d.y),mean(d.z)].map((v,i)=>v*s.dataScale[i]).concat(1);for(const m of [c.model,c.view,c.projection])q=[0,1,2,3].map(r=>m[r]*q[0]+m[4+r]*q[1]+m[8+r]*q[2]+m[12+r]*q[3]);return [b.x+(q[0]/q[3]+1)*b.width/2,b.y+(1-q[1]/q[3])*b.height/2,Math.min(b.width,b.height)]}""")
-        def act(kind,x=None,y=None):
-            if touch:
+        def act(kind,x=None,y=None,stamp=None):
+            if stamp is not None:
+                if touch:
+                    cdp.send("Input.dispatchTouchEvent",{"type":{"down":"touchStart","move":"touchMove","up":"touchEnd"}[kind],"touchPoints":[] if kind=="up" else [{"x":x,"y":y,"id":0}],"timestamp":stamp})
+                else:
+                    if kind=="down":
+                        cdp.send("Input.dispatchMouseEvent",{"type":"mouseMoved","x":x,"y":y,"button":"none","buttons":0,"timestamp":stamp-.001})
+                    cdp.send("Input.dispatchMouseEvent",{"type":{"down":"mousePressed","move":"mouseMoved","up":"mouseReleased"}[kind],
+                        "x":x,"y":y,"button":"none" if kind=="move" else "left","buttons":0 if kind=="up" else 1,"clickCount":1,"timestamp":stamp})
+            elif touch:
                 cdp.send("Input.dispatchTouchEvent",{"type":{"down":"touchStart","move":"touchMove","up":"touchEnd","cancel":"touchCancel"}[kind],"touchPoints":[] if kind in ("up","cancel") else [{"x":x,"y":y,"id":0}]})
             elif kind=="down":
                 page.mouse.move(x,y);page.mouse.down()
@@ -4471,10 +4480,20 @@ def test_model_studio_virtual_bell_held_touch_mouse_and_camera(molecule_chromium
                 page.evaluate("document.querySelector('#model-view').dispatchEvent(new PointerEvent('pointercancel',{bubbles:true}))");page.mouse.up()
         def shake():
             x,y,size=seen();bounds=view.bounding_box();a=.12*size*(-1 if x>bounds['x']+bounds['width']/2 else 1)
-            act("down",x,y)
-            for dx in (a/3,a*2/3,a,a*2/3,a/3,0):
-                act("move",x+dx,y);page.wait_for_timeout(24)
-            page.wait_for_timeout(180);act("up")
+            # Real trusted input with explicit sampling time: runner scheduling pauses are
+            # not hand-motion pauses. Keep the authored motion and detector thresholds fixed.
+            view.evaluate("""el=>{el._bellPointerTrace=[];if(!el._bellPointerObserve){el._bellPointerObserve=e=>{
+                if(e.isTrusted&&(e.type!=='pointermove'||e.buttons))el._bellPointerTrace.push([e.type,e.timeStamp,e.pointerType]);
+            };for(const type of ['pointerdown','pointermove','pointerup'])el.addEventListener(type,el._bellPointerObserve,true);}}""")
+            stamp=time.time()
+            act("down",x,y,stamp)
+            for n,dx in enumerate((a/3,a*2/3,a,a*2/3,a/3,0),1):
+                act("move",x+dx,y,stamp+n*.024);page.wait_for_timeout(24)
+            page.wait_for_timeout(180);act("up",x,y,stamp+.324)
+            trace=view.evaluate("el=>el._bellPointerTrace")
+            assert [row[0] for row in trace]==["pointerdown"]+["pointermove"]*6+["pointerup"],trace
+            assert all(row[2]==("touch" if touch else "mouse") for row in trace),trace
+            assert all(abs(row[1]-trace[0][1]-delta)<=1 for row,delta in zip(trace,(0,24,48,72,96,120,144,324),strict=True)),trace
         shake()
         assert page.evaluate("bellTest.tones.length")==0
         bell_sound.click();expect(bell_sound).to_have_attribute("aria-pressed","true")
@@ -4671,6 +4690,80 @@ ROOM_JS = """({viewer}) => {
         writeMesh(event.detail.input).then(event.detail.resolve, event.detail.reject);
     }, true);
 }"""
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with actual model view")
+@pytest.mark.parametrize("width,theme", [(width, theme) for width in (320, 390, 1280) for theme in ("github-like", "terminal")])
+def test_model_studio_primary_work_area_and_shared_panels(molecule_chromium, width, theme):
+    """The same live model and floor precede optional input, with no hidden or duplicated operation."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    height = 640 if width == 320 else 844 if width == 390 else 848
+    with molecule_chromium.new_context(viewport={"width": width, "height": height}, has_touch=width < 500) as context:
+        page = context.new_page()
+        errors, requests = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: requests.append(request.url))
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.goto(f"{origin}/tools/#model-studio")
+        root = page.locator("#model-design-panel")
+        view, floor, editor = (page.locator("#model-" + name) for name in ("view", "stage", "source"))
+        expect(page.locator("#model-status")).to_have_text("✅ 描画しました。", timeout=30000)
+        settings = page.locator('#tools-chrome [data-menu="settings"]')
+        settings.locator(":scope > summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        settings.locator(":scope > summary").click()
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        page.evaluate("window.scrollTo(0,0)")
+        expect(root).to_have_attribute("data-ui-design", "standard")
+        ids = ["view", "stage", "actions", "source", "board", "interaction-title", "voice", "air", "room"]
+        for name in ids:
+            expect(root.locator("#model-" + name)).to_have_count(1)
+        assert root.evaluate("""(el,ids)=>ids.every((key,i)=>!i ||
+          (el.querySelector('#model-'+ids[i-1]).compareDocumentPosition(el.querySelector('#model-'+key)) & Node.DOCUMENT_POSITION_FOLLOWING))""", ids)
+        plot, pad = view.bounding_box(), floor.bounding_box()
+        assert plot and pad and plot["height"] >= 240 and pad["width"] >= 240
+        assert 0 <= pad["y"] - (plot["y"] + plot["height"]) <= 112, (plot,pad)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        if width < 500:
+            # On a shorter 320x640 phone the common header need not shrink the
+            # usable 3D surface: explicit scroll must expose the whole model.
+            view.scroll_into_view_if_needed()
+            plot = view.bounding_box()
+            footer = page.locator(".ui-door-foot").bounding_box()
+            assert plot and footer and plot["y"] >= 0 and plot["y"] + plot["height"] <= footer["y"] + 2, (plot,footer)
+        else:
+            source_box = root.locator('[data-ui-design-region="source"]').bounding_box()
+            assert plot["width"] > source_box["width"] * 1.2
+        assert root.locator("#model-workspace-box.ui-panel").count() == 1
+        assert root.locator('[data-ui-design-region="source"].ui-panel').count() == 1
+        assert root.locator("#model-workspace-box .ui-model-ws-actions .ui-button:visible").evaluate_all(
+            "es=>es.every(el=>el.getBoundingClientRect().height>=44)")
+        expect(root.locator("#model-air small").first).to_contain_text("表示・保存・送信しません")
+        expect(root.locator("#model-air-press")).to_have_attribute("aria-pressed", "false")
+        assert not any("hand-landmarker" in url for url in requests)
+        # The shared workshop contents menu, not a second navigation widget.
+        spots = page.locator('#tools-chrome [data-menu="spots"]')
+        spots.locator(":scope > summary").click()
+        for heading in ("model-workspace-title", "model-editor-title", "model-board-title", "model-interaction-title"):
+            expect(spots.locator(f'a[data-head="{heading}"]')).to_have_count(1)
+        spots.locator('a[data-head="model-interaction-title"]').click()
+        page.wait_for_function("uiViews.current==='model-studio'")
+        assert root.locator("#model-interaction-title").evaluate("el=>el.getBoundingClientRect().top<innerHeight")
+        assert not any("hand-landmarker" in url for url in requests)
+        before = workspace_record(page)
+        page.evaluate("""() => {const view=document.querySelector('#model-view');
+          window.modelPrimaryNodes=[view,document.querySelector('#model-stage'),document.querySelector('#model-source')]}""")
+        page.locator("#model-furnish").click()
+        expect(page.locator("#model-status")).to_contain_text("家具を並べました")
+        assert len(workspace_record(page)["objects"]) == 8
+        _model_history(page, "undo")
+        assert workspace_record(page) == before
+        _model_history(page, "redo")
+        assert len(workspace_record(page)["objects"]) == 8
+        assert page.evaluate("""() => {const view=document.querySelector('#model-view');
+          return !!view.querySelector('canvas')&&[view,document.querySelector('#model-stage'),document.querySelector('#model-source')]
+            .every((node,i)=>node===window.modelPrimaryNodes[i])}""")
+        assert not errors, errors
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
@@ -4962,6 +5055,9 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
     origin = os.environ["STUDIO_ORIGIN"]
     with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=width == 390, is_mobile=width == 390) as context:
         page = context.new_page()
+        # This detector returns authored synthetic landmarks. Control their
+        # sampling time here; the following real detector test keeps wall time.
+        page.clock.install()
         errors, asked = [], []
         page.route("**/pyodide*", lambda route: route.abort())
         page.route("**/vendor/hand-landmarker/vision_bundle.mjs", lambda route: route.fulfill(content_type="text/javascript", body=FINDER_JS))
@@ -4982,10 +5078,17 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         assert page.evaluate("air.asked.length") == 1 and camera["audio"] is False and camera["video"]["facingMode"] == {"exact": "user"}
         assert all(url.startswith(origin) for url in page.evaluate("[...Object.values(finder.files), finder.options.baseOptions.modelAssetPath]"))
         expect(dot).to_be_hidden()
+        page.clock.pause_at(page.evaluate("Date.now()/1000") + .1)
+        controlled = True
+
+        def wait(ms):
+            if controlled:
+                page.clock.run_for(ms)
+            page.wait_for_timeout(ms)  # actual asynchronous Plotly paint, clock paused
 
         def solid():
             """Where the solid's middle is drawn, as a share of the view."""
-            page.wait_for_timeout(200)
+            wait(200)
             return view.evaluate("""el => { const s = el._fullLayout.scene._scene, c = s.glplot.cameraParams, d = el.data.find(d => d.type === "mesh3d"), mean = a => a.reduce((x, y) => x + y) / a.length;
                 let p = [mean(d.x), mean(d.y), mean(d.z)].map((n, a) => n * s.dataScale[a]).concat(1);
                 for (const m of [c.model, c.view, c.projection]) p = [0, 1, 2, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r] * p[3]);
@@ -4998,8 +5101,29 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
             place = lambda at, shut, side: dict(x=(at[0] - .5) * .7 + .5, y=(at[1] - .5) * .7 + .5, shut=shut, side=side)
             page.evaluate("hands => { palm = hands; }", [*([place(at, shut, "Left")] if at is not None else []), *([place(other, other_shut, "Right")] if other is not None else [])])
             count = page.evaluate("finder.times.length")
-            page.wait_for_function("count => finder.times.length >= count + 4", arg=count)
-            cam.snap()
+            def samples():
+                if controlled:
+                    page.clock.run_for(4 * 33)
+                    times = page.evaluate("n=>finder.times.slice(n)", count)
+                    assert len(times) == 4 and all(abs(t-s-33)<=1 for s,t in zip(times,times[1:])), times
+                else:
+                    page.wait_for_function("count => finder.times.length >= count + 4", arg=count)
+            samples()
+            # Screenshot capture can stall a software GPU for >300 ms.
+            # That is a genuine lost-hand interval, intentionally cancelled by
+            # the provider. Keep the same actual input samples and capture the
+            # open/released states instead of pausing a continuous held motion.
+            if not shut and not other_shut:
+                cam.snap()
+                count = page.evaluate("finder.times.length")
+                samples()
+
+        def gesture_evidence():
+            return page.evaluate("""() => {const ts=finder.times.slice(-120),gaps=ts.slice(1).map((t,i)=>Math.round(t-ts[i]));
+              return {maxGap:Math.max(...gaps),longGaps:gaps.filter(t=>t>100),gaps,
+                floorGhosts:document.querySelectorAll('#model-stage .ui-model-was').length,
+                plotGhosts:document.querySelector('#model-view').data.filter(d=>d.type==='mesh3d'&&d.opacity<1).length,
+                status:document.querySelector('#model-status').textContent};}""")
 
         def carry(start, end):
             hand(start)
@@ -5018,12 +5142,12 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         goal = [start[0] + .18, start[1] + .06]
         carry(start, goal)
         expect(dot).to_have_attribute("data-holding", "")
-        page.wait_for_timeout(200)
+        wait(200)
         was = view.evaluate(WAS_JS)
-        assert len(was) == 1 and page.locator("#model-stage .ui-model-was").count() == 1   # 👻
+        assert len(was) == 1 and page.locator("#model-stage .ui-model-was").count() == 1, gesture_evidence()   # 👻
         hand(goal)
         expect(status).to_have_text("✅ 移動しました（原形の座標はそのまま）。")
-        page.wait_for_timeout(200)
+        wait(200)
         assert view.evaluate(WAS_JS) == [] and page.locator("#model-stage .ui-model-was").count() == 0
         moved = pose()
         assert moved["pose"]["position"] != first["pose"]["position"] and moved["shape"] == first["shape"]
@@ -5044,9 +5168,9 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         expect(second).to_have_attribute("data-holding", "")
         for n in range(1, 7):
             hand(here, True, aside(-.3 - .05 * n), True)
-        page.wait_for_timeout(200)
+        wait(200)
         assert pose()["pose"] == moved["pose"]   # kept only when it is let go
-        assert len(view.evaluate(WAS_JS)) == 1
+        assert len(view.evaluate(WAS_JS)) == 1, gesture_evidence()
         hand(here, True, aside(-.6))
         hand(here, False, aside(-.6))
         expect(second).not_to_have_attribute("data-holding", "")
@@ -5055,7 +5179,7 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         page.evaluate("document.querySelector('#model-undo').click()")
         assert pose()["pose"] == moved["pose"]
         hand(here)
-        page.wait_for_timeout(600)   # down, and up again at another place
+        wait(600)   # down, and up again at another place
         hand(here, other=aside(-.3))
         hand(here, True, aside(-.3))
         hand(here, True, aside(-.3), True)
@@ -5076,19 +5200,37 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         hand(None, other=foreign)
         expect(dot).to_be_hidden()
         expect(second).to_be_visible()
-        page.wait_for_timeout(600)
+        wait(600)
         assert pose()["pose"] == moved["pose"] and pose()["shape"] == moved["shape"]
         assert math.dist(solid(), here) < .02
         assert view.evaluate(WAS_JS) == [] and page.locator("#model-stage .ui-model-was").count() == 0
         page.evaluate("palm = null")
-        page.wait_for_timeout(400)
+        wait(400)
 
         # 🫥 gone while it holds: after a moment the solid is where it was
         carry(here, [here[0] - .2, here[1]])
+        wait(200)
+        assert len(view.evaluate(WAS_JS)) == 1 and page.locator("#model-stage .ui-model-was").count() == 1, gesture_evidence()
         page.evaluate("palm = null")
+        wait(4 * 33)
         expect(dot).to_be_hidden()
-        page.wait_for_timeout(600)
+        wait(600)
         assert pose()["pose"] == moved["pose"] and math.dist(solid(), here) < .02
+
+        # A genuine sampling gap while the same hand remains closed must also
+        # cancel. The synthetic timeline advances once by >300 ms, deliberately
+        # unlike the normal four exact 33 ms samples above.
+        carry(here, [here[0] - .16, here[1]])
+        wait(200)
+        assert len(view.evaluate(WAS_JS)) == 1 and page.locator("#model-stage .ui-model-was").count() == 1, gesture_evidence()
+        last = page.evaluate("finder.times.at(-1)")
+        page.clock.fast_forward(301)
+        assert page.evaluate("finder.times.at(-1)") - last > 300
+        expect(dot).to_be_hidden()
+        wait(200)
+        assert pose()["pose"] == moved["pose"] and view.evaluate(WAS_JS) == []
+        assert page.locator("#model-stage .ui-model-was").count() == 0
+        hand(here)
         # 📤 let go outside the view: kept aside
         carry(here, [1.12, here[1]])
         expect(status).to_have_text("📤 ここで放すと退避します。")
@@ -5101,6 +5243,7 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         expect(press).to_have_text("✋ 手をかざして動かす")
         expect(dot).to_be_hidden()
         assert page.evaluate("air.tracks.every(track => track.readyState === 'ended')")
+        page.clock.resume(); controlled = False
         # 🎚️ the reader's own fit: a hand has further to go while it is looked at, and the camera on the back, which is no mirror, is another press
         page.evaluate("palm = null")
         press.click()
