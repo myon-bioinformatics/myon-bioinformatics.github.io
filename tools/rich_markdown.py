@@ -438,7 +438,9 @@ picker.addEventListener('change', () =>
 const python = async (progress, name, ...args) => {                       // 🐍 this tool's own module, in MAKIMONO's Pyodide room
   room ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.sources, module: 'makimono_pyodide'});   // 📦 the shared bundles, then this tool's own
   if (!room.ready) { progress('⏳ 🐍'); await (booting ??= room.boot().finally(() => { booting = null; })); }
-  return JSON.parse(await room.call('invoke_json', ['rich_markdown', name, JSON.stringify({args})]));
+  // Opening the explicitly chosen full site is bounded separately from ordinary editor calls.
+  const options = name === 'opened_site_archive' ? {timeoutMs: 180000} : undefined;
+  return JSON.parse(await room.call('invoke_json', ['rich_markdown', name, JSON.stringify({args})], undefined, options));
 };
 // ✍️ What is typed is shown in a frame that runs nothing (sandbox, no scripts): typed or opened HTML can only be looked at.
 // The frame wears the screen's own sheets and theme, and is as tall as what it shows.
@@ -734,6 +736,7 @@ input.addEventListener('change', async event => {          // 📂 all declared 
     const text = word ? null : new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer());
     const full = /\.toon$/i.test(file.name) && text?.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/, 1)[0] === 'schema: portfolio-site-archive/1';
     if (full) {
+      if (!cfg.site_archive_paths) throw new Error('派生表示ではサイト全原稿を取り込めません');
       const count = cfg.site_archive_paths.length;
       if (!window.confirm('サイト全原稿TOONです。主原稿だけを編集します。他の' + count + 'ファイルは元のTOONに残ります。続けますか？')) {
         report('現在の編集内容を保持しました。'); return;
@@ -3793,7 +3796,10 @@ def panel(ui):
     for body in (body for kind in ("blocks", "hypothesis", "ui-mock") for body in _toon_fences(catalogue(), kind)):
         render_fragment(f"```toon\n{body}```\n", build_time=build_time, drawn=drawn)
     fragment = fragments[SOURCE]
-    saves = SAVES
+    # The whole-site archive belongs to a real build, not isolated editor previews or derived grades.
+    active_archive = _SITE_ARCHIVE_ACTIVE.get()
+    archive_root = active_archive[0][0] if active_archive is not None else None
+    saves = SAVES if archive_root is not None else {key: label for key, label in SAVES.items() if key != "site-toon"}
     inputs = []
     for key, (name, formats) in INPUT_FORMATS.items():
         label = html.escape(f'{name}（{"/".join(formats)}）', quote=True)
@@ -3827,7 +3833,8 @@ def panel(ui):
     # 📗 the opened manuscript is the textarea's own text: the script puts it back among the presets, so it ships once.
     config = _psw_shared.script_json({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                              "sources": room_addresses(), "saves": list(saves),
-                             "site_toon_sha256": hashlib.sha256(site_toon_bytes()).hexdigest(), "site_archive_paths": site_archive_paths(),
+                             **({"site_toon_sha256": hashlib.sha256(site_toon_bytes(archive_root)).hexdigest(),
+                                 "site_archive_paths": site_archive_paths(archive_root)} if archive_root is not None else {}),
                              "languages": list(build_time), "manuscript_mib": MANUSCRIPT_MIB,
                              "paged_css": shared_css + PREVIEW_CSS + PAGED_CSS,
                              "presets": {path: text for path, text in (presets_map | edits).items()
@@ -3943,6 +3950,19 @@ def panel(ui):
 TOON_FENCE = re.compile(r"^```toon\n(.*?)^```[ \t]*$", re.M | re.S)
 
 
+@functools.cache
+def _markdown_scanner():
+    """The existing Markdown scanner, also in the stdlib-only Pages publication step."""
+    try:
+        import markdown as md
+    except ModuleNotFoundError as error:
+        if error.name != "markdown":
+            raise
+        from scripts.cli_support import cli_args
+        md = cli_args.load_vendored("portfolio_markdown_scanner", ROOT / "vendor/dragowing/vendor/markdown/markdown.py")
+    return md
+
+
 def _strict_scanned_closer(lines, block):
     """Reject an ambiguous scanner-reported closing line, rather than silently activating its contents."""
     if not block["closed"]:
@@ -3955,7 +3975,7 @@ def _strict_scanned_closer(lines, block):
 
 def heading_sections(text, level=2):
     """Preserve original sections, splitting only actual headings outside outer code fences."""
-    import markdown as md
+    md = _markdown_scanner()
 
     lines = text.splitlines(keepends=True)
     heading_lines = lines.copy()
@@ -3974,7 +3994,7 @@ def _outside_examples(text):
     Other supported fences (including live ~~~toon figures) keep their original Markdown for the actual renderer.
     This projection is only for the strict raw triple-TOON app/gather/table readers.
     """
-    import markdown as md
+    md = _markdown_scanner()
 
     lines = text.splitlines(keepends=True)
     for block in md.extract_code_blocks(text, line_numbers=True):
@@ -4237,7 +4257,7 @@ def _site_toon_same(a, b):
 
 def site_toon_document(text):
     """Compose the existing page/fence readers into native typed TOON, retaining lexical text only where needed."""
-    import markdown as md
+    md = _markdown_scanner()
 
     _site_toon_text_limit(text)
     cursor, pages = 0, []
@@ -4303,7 +4323,7 @@ def _site_archive_closer(mark, closing):
 
 
 def _site_toon_one_fence(text):
-    import markdown as md
+    md = _markdown_scanner()
 
     blocks = md.extract_code_blocks(text, line_numbers=True)
     if len(blocks) != 1 or blocks[0]["line"] != 1 or blocks[0]["end_line"] != len(text.splitlines()):
@@ -4313,7 +4333,7 @@ def _site_toon_one_fence(text):
 
 
 def _site_toon_part(part):
-    import markdown as md
+    md = _markdown_scanner()
 
     if type(part) is not dict or type(part.get("kind")) is not str:
         raise ValueError("invalid chunk")
@@ -4360,7 +4380,7 @@ def _site_toon_part(part):
 
 def site_toon_text(document):
     """Return a manuscript only after strict field, fence and existing page-boundary validation."""
-    import markdown as md
+    md = _markdown_scanner()
 
     if (type(document) is not dict or set(document) != {"schema", "pages", "tail"}
             or document["schema"] != SITE_TOON_SCHEMA or type(document["pages"]) is not list
@@ -4420,6 +4440,7 @@ _SITE_ARCHIVE_EXTRA = (
 )
 _SITE_ARCHIVE_NATIVE = ("docs/better-than-word-presets.toon", "scripts/london-dragon.toon")
 _SITE_ARCHIVE_ACTIVE = ContextVar("site_archive_active", default=None)
+_SITE_ARCHIVE_GRADE = ContextVar("site_archive_grade", default=None)
 
 
 def _site_archive_catalog_scope(root, manifest, *, require_files):
@@ -4559,8 +4580,33 @@ def _site_archive_build_pair(root, scope, signature):
 
 
 @contextmanager
+def site_archive_grade_projection(authored):
+    """The existing grade-test expansion is a derived view, never an authored public archive."""
+    if _SITE_ARCHIVE_ACTIVE.get() is not None:
+        raise ValueError("cannot derive a grade during a native archive build")
+    token = _SITE_ARCHIVE_GRADE.set(_site_toon_text_limit(authored))
+    try:
+        yield
+    finally:
+        _SITE_ARCHIVE_GRADE.reset(token)
+
+
+def site_archive_is_grade_projection():
+    return _SITE_ARCHIVE_GRADE.get() is not None
+
+
+def site_archive_guide_source(root=ROOT):
+    """Canonical guide input even while a temporary grade repeats it for display."""
+    authored = _SITE_ARCHIVE_GRADE.get()
+    return site_source(root) if authored is None else authored
+
+
+@contextmanager
 def site_archive_build_input(root=ROOT):
     """Immutable source snapshot, shared by nested stages and released on every exit."""
+    if site_archive_is_grade_projection():
+        yield False
+        return
     root = Path(root).resolve()
     active = _SITE_ARCHIVE_ACTIVE.get()
     if active is not None:
@@ -4597,6 +4643,8 @@ def site_source(root=ROOT):
 
 def site_toon_bytes(root=ROOT):
     """The published archive is the same native input used through the build readers."""
+    if site_archive_is_grade_projection():
+        raise ValueError("a derived grade projection is not an authored archive")
     root = Path(root).resolve()
     active = _SITE_ARCHIVE_ACTIVE.get()
     if active is not None and active[0][0] == root:

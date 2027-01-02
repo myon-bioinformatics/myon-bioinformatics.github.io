@@ -2461,7 +2461,7 @@ def chat_sources() -> dict[str, str]:
                'discovery.py': (ROOT / 'scripts/discovery.py').read_text(encoding='utf-8'),
                'ontolib/knowledgegraph.py': (ROOT / 'vendor/ontolib/knowledgegraph.py').read_text(encoding='utf-8'),
                'chat.md': chat.manuscript_page(_rich().site_source()),   # 💬 the commands' page, beside chat.py
-               'toon-guide.md': chat.toon_guide_text(_rich().site_source()),  # 📗 🗃️ derived from the manuscript the site is made of
+               'toon-guide.md': chat.toon_guide_text(_rich().site_archive_guide_source()),  # 📗 🗃️ derived from the manuscript the site is made of
                'toon-contracts.toon': toon.dump_toon(toon_contracts()),  # graph-derived provider facts
                'unitcalc.py': (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8'),  # shared unit room, no duplicate delivery
                **_rich().toon_sources()}   # 📜 Ironmate's parse_toon and the pinned codec the manuscript is read with
@@ -3607,7 +3607,8 @@ def _generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str
     result['tools/handwriting-text.mjs'] = load_module('handwriting_text', 'scripts/handwriting_text.py').module_source().encode('utf-8')
     guides = guide_documents(root)
     knowledge = knowledge_documents(root, guides)
-    result["docs/site.toon"] = _rich().site_toon_bytes(root)
+    if not _rich().site_archive_is_grade_projection():
+        result["docs/site.toon"] = _rich().site_toon_bytes(root)
     return {**result, **pages, **{path: data for path, data in guides.items() if path.endswith(".toon")}, **knowledge}
 
 
@@ -4316,7 +4317,7 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
             payload[name] = distinguish_duplicate_labels(japanese_tools_labels(data.decode('utf-8')), 'ja').encode('utf-8')
     if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
         raise ValueError('site assembly replaced shared assets or their receipt')
-    if generated.get('docs/site.toon') != _rich().site_toon_bytes(root):
+    if not _rich().site_archive_is_grade_projection() and generated.get('docs/site.toon') != _rich().site_toon_bytes(root):
         raise ValueError('site archive source changed during build')
     for name, data in payload.items():
         path = output / name
@@ -4681,7 +4682,10 @@ def stage_gradation(output: Path, level: str, root: Path = ROOT) -> None:
     with _stage_source_copy(root) as copy:
         rich, wired = _rich(), _front_module().wiring(_front_module().manuscript(root), root)
         tools = {rich.read(tool['source'], root) for tool in wired.values() if 'source' in tool}
-        pages = rich.site_split(rich.site_source(root))
+        authored = rich.site_source(root)
+        authored_file = copy.parent / 'authored-site.md'
+        authored_file.write_bytes(authored.encode('utf-8'))
+        pages = rich.site_split(authored)
         def graded_page(page):
             if page not in tools:
                 return page
@@ -4692,7 +4696,7 @@ def stage_gradation(output: Path, level: str, root: Path = ROOT) -> None:
             return graded
         (copy / rich.SITE).write_text(rich.site_join(graded_page(page) for page in pages), encoding='utf-8')
         try:
-            subprocess.run([sys.executable, str(copy / 'scripts/project_pages.py'), '--stage', str(Path(output).resolve())],
+            subprocess.run([sys.executable, str(copy / 'scripts/project_pages.py'), '--stage', str(Path(output).resolve()), '--derived-grade', str(authored_file)],
                            check=True, cwd=copy)
         finally:
             _preserve_level_work(copy, root, level)
@@ -4747,6 +4751,7 @@ def main(argv=None):
     parser.add_argument('--copy-source', type=Path, metavar='DIR', help='copy the static files served verbatim by Pages')
     parser.add_argument('--stage', type=Path, help='write the whole site (source tree plus generated assets) under this directory')
     parser.add_argument('--site-toon', type=Path, metavar='FILE', help='with --stage, build this structured TOON in an isolated source copy')
+    parser.add_argument('--derived-grade', type=Path, help=argparse.SUPPRESS)
     parser.add_argument('--gradation', choices=_rich().GRADATION, metavar='LEVEL',
                         help=f"📶 with --stage: every 🧰 page's manuscript cut to LEVEL ({' / '.join(_rich().GRADATION)})")
     parser.add_argument('--refresh-content', action='store_true',
@@ -4756,6 +4761,15 @@ def main(argv=None):
     parser.add_argument('--record', type=Path, metavar='DIR',
                         help="📼 what is recorded at deploy time, under DIR (guide demos, each card's record: 💬 media/chat/), and 🧰 the tools the cards build from other repositories' default branches (DIR/tools/<id>/)")
     args = parser.parse_args(argv)
+    if args.derived_grade:
+        if not args.stage or any((args.site_toon, args.gradation, args.output, args.copy_source, args.refresh_content, args.record_samples, args.record)):
+            parser.error('--derived-grade requires only --stage')
+        source = args.derived_grade.resolve()
+        if source != ROOT.parent / 'authored-site.md' or not source.is_file() or args.derived_grade.is_symlink():
+            parser.error('expected the isolated grade original')
+        with _rich().site_archive_grade_projection(source.read_bytes().decode('utf-8')):
+            stage(args.stage)
+        return
     if args.site_toon:
         if not args.stage or any((args.gradation, args.output, args.copy_source, args.refresh_content, args.record_samples, args.record)):
             parser.error('--site-toon requires only --stage')

@@ -1855,6 +1855,26 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
     assert not (SITE / "tools/model-studio/index.html").is_file()
 
 
+def test_model_studio_workspace_feedback_stays_by_the_view():
+    """Seasoning and zipper feedback must not move the live status to the editor during a hold."""
+    from scripts import model_studio as model
+    if not shutil.which("node"):
+        pytest.skip("node is not installed")
+    routing = model.SCRIPT[model.SCRIPT.index("const say ="):model.SCRIPT.index("let inRoom =")]
+    js = """const status={},editor={},view={},words={},home={querySelector:()=>editor};let inRoom=null,moved=0;
+      for(const target of [view,editor])target.after=node=>{moved++;view.nextElementSibling=editor.nextElementSibling=null;target.nextElementSibling=node};
+      view.nextElementSibling=status;""" + routing + """
+      const keys=["ws_moved","cook_oiled","cook_shake","cook_salted","cook_flame_1","cook_flame_2","cook_flame_3","cook_oil_done",
+        "cook_salt_none","cook_salt_full","cook_salt_where","zip_closed","zip_opened","zip_part","zip_shut"];
+      for(const key of [...keys,"ready"])words[key]=key;
+      const owning=keys.map(key=>{say(key);return view.nextElementSibling===status&&status.textContent===key});
+      const stayed=moved===0;say("ready");const edit=editor.nextElementSibling===status&&moved===1;
+      inRoom={};say("cook_salted");const room=editor.nextElementSibling===status&&moved===1&&status.textContent==="cook_salted";
+      console.log(JSON.stringify([owning,stayed,edit,room]));"""
+    result = subprocess.check_output(["node", "-e", js], text=True)
+    assert json.loads(result) == [[True] * 15, True, True, True]
+
+
 def test_model_studio_ar_controls_bridge_and_invoke_json():
     import base64
     import runpy
@@ -9838,3 +9858,45 @@ def test_native_site_toon_nested_literal_headings_never_activate_world_floor():
         rich.site_toon_document(front)
     valid = front.replace("~~~not-a-closer\n", "literal text\n")
     assert len(front_page._sections(valid)) == 2 and front_page._sections(valid)[1] == "## Real\nText\n"
+
+
+def test_toon_guide_ignores_other_projected_pages_but_rejects_duplicate_owner_sections():
+    from scripts.cli_support import rich_markdown as rich
+    source = rich.site_source(ROOT)
+    original = CHAT.toon_guide_text(source)
+    extra = "\n---\n\n# Another display\n\n### TOON の書き方（早見）\nFake projection\n\n### 📖 項目の一覧（部品ごと・全部）\nFake fields\n"
+    assert CHAT.toon_guide_text(source + extra) == original
+    marker = "### TOON の書き方（早見）\n"
+    assert marker in source
+    duplicate = source.replace(marker, marker + "Fake duplicate\n\n" + marker, 1)
+    with pytest.raises(ValueError, match="duplicate TOON guide section"):
+        CHAT.toon_guide_text(duplicate)
+
+
+def test_explicit_site_archive_worker_deadline_does_not_change_ordinary_editor_calls():
+    from scripts.cli_support import rich_markdown as rich
+    start = rich.SCRIPT.index("const python = async (progress, name, ...args)")
+    end = rich.SCRIPT.index("\n};", start) + 3
+    runner = """
+let calls = [], booting;
+const room = {ready: true, call: async (method, args, kwargs, options) => {
+  calls.push({method, name: args[1], options: options ?? null});
+  if (JSON.parse(args[2]).args[0] === 'invalid') throw new Error('invalid archive');
+  return JSON.stringify('ok');
+}};
+""" + rich.SCRIPT[start:end] + """
+(async () => {
+  const normal = await python(() => {}, 'preview', 'ordinary');
+  const archive = await python(() => {}, 'opened_site_archive', 'site.toon');
+  let rejected = false;
+  try { await python(() => {}, 'opened_site_archive', 'invalid'); }
+  catch (err) { rejected = err.message === 'invalid archive'; }
+  console.log(JSON.stringify({normal, archive, rejected, calls}));
+})();
+"""
+    observed = json.loads(subprocess.check_output(["node", "-e", runner], text=True))
+    assert observed == {"normal": "ok", "archive": "ok", "rejected": True, "calls": [
+        {"method": "invoke_json", "name": "preview", "options": None},
+        {"method": "invoke_json", "name": "opened_site_archive", "options": {"timeoutMs": 180000}},
+        {"method": "invoke_json", "name": "opened_site_archive", "options": {"timeoutMs": 180000}},
+    ]}

@@ -1382,6 +1382,10 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
             publish(tmp_path)
         (tmp_path / f'tools/vendor/{folder}.LICENSE.txt').write_text('', encoding='utf-8')
     assert PLAYER == 'tools/listen/audition.mjs' and publish(tmp_path) is True
+    # The Pages module pipeline deliberately runs publication with -S (no installed modules).
+    standalone = subprocess.run([sys.executable, '-S', str(ROOT / 'scripts/publish_composition.py'), str(tmp_path)],
+                                cwd=ROOT, capture_output=True, text=True)
+    assert standalone.returncode == 0, standalone.stderr
 
 
 def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path):

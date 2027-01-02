@@ -1152,15 +1152,22 @@ def grounding(question: str, index: dict | None = None, fetch=None, *, repos: in
 # The Worker receives only these two sections, not a second author-maintained schema or the full handbook.
 def toon_guide_text(manuscript: str) -> str:
     rich = _repository_markdown()
-    sections = [part for first in rich.heading_sections(manuscript, level=1)
-                for second in rich.heading_sections(first, level=2)
-                for part in rich.heading_sections(second, level=3)]
+    pages = rich.site_split(manuscript)
+    owners = {}
+    for title in ('# 📗 書き方の手引き', '# 🗃️ 例の工房'):
+        matches = [page for page in pages if page.partition('\n')[0] == title]
+        if len(matches) > 1:
+            raise ValueError('duplicate TOON guide owner: ' + title)
+        owners[title] = [part for first in matches for second in rich.heading_sections(first, level=2)
+                         for part in rich.heading_sections(second, level=3)]
+    required = any(part.partition('\n')[0] == '## 📝 文書生成工房' for part in owners['# 🗃️ 例の工房'])
     parts = []
-    for heading in ('### TOON の書き方（早見）', '### 📖 項目の一覧（部品ごと・全部）'):
-        matches = [part for part in sections if part.partition('\n')[0] == heading]
+    for title, heading in (('# 📗 書き方の手引き', '### TOON の書き方（早見）'),
+                           ('# 🗃️ 例の工房', '### 📖 項目の一覧（部品ごと・全部）')):
+        matches = [part for part in owners[title] if part.partition('\n')[0] == heading]
         if len(matches) > 1:
             raise ValueError('duplicate TOON guide section: ' + heading)
-        if not matches and any(part.partition('\n')[0] == '## 📝 文書生成工房' for part in sections):
+        if not matches and required:
             raise ValueError('missing TOON guide section: ' + heading)
         parts.append(matches[0].strip() if matches else heading)
     return '\n\n'.join(parts)
@@ -1168,7 +1175,7 @@ def toon_guide_text(manuscript: str) -> str:
 
 def _toon_guide() -> str:
     if _CHAT_SOURCE.parent.name == 'scripts':
-        return toon_guide_text(_manuscript_text())
+        return toon_guide_text(_repository_markdown().site_archive_guide_source())
     return _CHAT_SOURCE.with_name('toon-guide.md').read_text(encoding='utf-8')
 
 

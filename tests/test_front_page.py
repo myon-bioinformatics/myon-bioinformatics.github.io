@@ -3860,7 +3860,8 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     assert page.locator(f"{menu} [data-chrome-action]:visible").evaluate_all("rows => rows.map(row => row.textContent.trim())") == [
         "📝 Markdown", "📄 Word", "🌐 HTML（---で改ページ）", "📃 TXT（原稿）",
         "🧮 CSV（最初の表）", "🧾 JSON（最初のJSONコード）", "🧬 Base64（原稿）",
-        "📽 PowerPoint", "📊 Excel", "📄 PDF（印刷）"]
+        "📽 PowerPoint", "📊 Excel", "📄 PDF（印刷）", "📜 現在の原稿TOON",
+        "📜 公開版サイト全原稿TOON（編集中の内容を含まない）"]
     assert page.locator(f'{menu} [data-save="markdown"]').is_hidden()          # the header's own 📝 gives way to this view's
     cam.hold(500)
     def save_action(key):
@@ -5375,6 +5376,10 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
     progress("staging")
     pages.stage_gradation(directory, level)
     progress("stage ready")
+    # Expanded grade views are derived test projections, never authored site archives.
+    assert not (directory / "docs/site.toon").exists()
+    document = (directory / "tools/views/better-than-word.html").read_text(encoding="utf-8")
+    assert 'data-chrome-action="site-toon"' not in document
     receipt = directory / "media/tools/receipt.json"
     made = json.loads(receipt.read_text(encoding="utf-8"))["made"] if receipt.is_file() else []
     cards = {card["id"]: card for card in front.portal_tools()}
