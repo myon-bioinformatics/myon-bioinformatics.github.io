@@ -3780,7 +3780,7 @@ def room_paths():
     room = {**drawing_room, "makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
             **{f"pswlib/{name}": files("pswlib") / name for name in (
                 "element_appearance.py", "interactive_preview.py", "render_market.py",
-                "studio.py", "slide_deck.py", "shared.py", "assets.py", "assets/page-words.json")},   # 📽️ a scene typed in the room
+                "studio.py", "slide_deck.py", "shared.py", "assets.py", "assets/words.toon")},   # 📽️ a scene typed in the room
             # 🏷 Ironmate's modules PSWB calls (ironlib.*) are installed beside pswlib; this site's own pins below replace the ones it also holds
             **{f"ironlib/{name}": Path(str(files("pswlib"))).parent / "ironlib" / name for name in ("html_structure.py", "mathml.py", "math-notation.toon")},
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "rich_markdown.py": __file__,

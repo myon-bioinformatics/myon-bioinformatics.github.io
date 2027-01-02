@@ -88,12 +88,39 @@ def test_replays_match_onto_search_order_and_keep_dijkstra(view):
         trace = trace_of(section(page, f'pyramid-{algorithm}-replay'), algorithm)
         assert trace['result']['order'] == ['S', *plain(graph, 'S')]
         assert [e['node'] for e in trace['events'] if e['kind'] == 'visit'] == trace['result']['order']
-    # 🔺 the pyramid is what the workshop opens on; the six replays follow it as one row of labels, of which one is open at a time
-    order = [page.index(f'<details id="pyramid-{name}-replay" name="pyramid-replays"') for name in ("graph", "bfs", "dfs", "astar", "forest", "math")]
+    # 🔺 the pyramid is what the workshop opens on; the seven replays follow it as one row of labels, of which one is open at a time
+    order = [page.index(f'<details id="pyramid-{name}-replay" name="pyramid-replays"') for name in ("graph", "bfs", "dfs", "astar", "forest", "tasks", "math")]
     assert page.index('data-psw-canvas') < page.index('<div class="fold-tabs"><details id="pyramid-graph-replay"') and order == sorted(order)
-    assert page.count(' name="pyramid-replays"') == 6 and ".fold-tabs{display:flex;flex-wrap:wrap" in page
+    assert page.count(' name="pyramid-replays"') == 7 and ".fold-tabs{display:flex;flex-wrap:wrap" in page
     assert page.count('name="pyramid-math-replay-topic"') == 7 and page.count('name="pyramid-math-replay-topic" open>') == 1
     assert '&lt;span' not in page.split('class="fold-tabs">', 1)[1]      # 🌐 the words of both languages are elements, never shown as markup
+
+
+
+def test_task_replay_uses_actual_queryu_claims_and_prerequisite_receipts(view):
+    _, page = view
+    fragment = section(page, "pyramid-tasks-replay")
+    trace = json.loads(re.search(r'<script type="application/json" data-queryu-trace="tasks">(.*?)</script>', fragment, re.S)[1])
+    assert trace["schema"] == "queryu-task-replay/1"
+    events = trace["events"]
+    assert len(events) == len(cards_of(fragment)) == fragment.count("<table") == 17
+    assert trace["result"]["order"] == ["audit", "prepare", "preview", "review", "review", "publish"]
+    assert trace["result"]["counts"] == {"pending": 1, "leased": 0, "succeeded": 5, "failed": 0, "interrupted": 0, "cancelled": 1}
+    held = next(event for event in events if event["kind"] == "blocked")
+    assert next(row for row in held["state"] if row["id"] == "publish") == {
+        "id": "publish", "priority": 10, "state": "pending", "attempt": 0,
+        "dependencies": [{"prerequisite_id": "prepare", "state": "succeeded"}, {"prerequisite_id": "review", "state": "failed"}]}
+    assert events[-1]["kind"] == "blocked"
+    assert next(row for row in events[-1]["state"] if row["id"] == "followup") == {
+        "id": "followup", "priority": 3, "state": "pending", "attempt": 0,
+        "dependencies": [{"prerequisite_id": "optional", "state": "cancelled"}]}
+    assert "取得済みの作業を停止する機能ではありません" in fragment
+    assert [event["task_id"] for event in events if event["kind"] == "retry"] == ["review"]
+    assert [event["task_id"] for event in events if event["kind"] == "cancel"] == ["optional"]
+    assert all(set(row) == {"id", "priority", "state", "attempt", "dependencies"}
+               for event in events for row in event["state"])
+    assert "取得順：audit → prepare → preview → review → review → publish" in fragment
+    assert "data-onto-trace" not in fragment
 
 
 def test_algorithm_visualizer_canonical_route_is_registered(view):

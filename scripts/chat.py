@@ -235,8 +235,8 @@ def configure_url(index_url: str, base: str) -> str:
     return f'🔎 {len(files)} files' if isinstance(files, list) else WORDS['index_none']
 
 
-def _fetch(url: str) -> str:
-    """Text at ``url``; an HTTP error raises OSError. In the page a synchronous XMLHttpRequest (Pyodide), else urllib."""
+def _fetch(url: str, *, max_bytes: int | None = None) -> str:
+    """Read text via the existing browser XHR or urllib; an optional verified archive bound."""
     if 'pyodide' in sys.modules:
         from js import XMLHttpRequest
         request = XMLHttpRequest.new()
@@ -244,10 +244,17 @@ def _fetch(url: str) -> str:
         request.send(None)
         if request.status != 200:
             raise OSError(f'HTTP {request.status}: {url}')
-        return request.responseText
+        text = request.responseText
+        if max_bytes is not None and len(text.encode('utf-8')) > max_bytes:
+            raise ValueError('archive response exceeds recorded size')
+        # The browser's synchronous XHR may already have buffered its response.
+        return text
     import urllib.request
     with urllib.request.urlopen(url, timeout=30) as response:
-        return response.read().decode('utf-8')
+        raw = response.read() if max_bytes is None else response.read(max_bytes + 1)
+        if max_bytes is not None and len(raw) > max_bytes:
+            raise ValueError('archive response exceeds recorded size')
+        return raw.decode('utf-8')
 
 
 @contextlib.contextmanager
@@ -604,11 +611,147 @@ def kinds_of(repo: str, path: str) -> list[str]:
     return found or ['data']
 
 
+# A native Aoi archive may carry logical saved report members, not additional tracked files.
+EPS_ARCHIVE_PATH = "research/epsilon-generality/saved-summaries.toon"
+EPS_ARCHIVE_SCHEMA = "aoi-epsilon-summary-archive/1"
+EPS_HISTORY = "272decf3f7d5604fc837423653681343ad6d5343"
+_EPS_PREFIX = "research/epsilon-generality/"
+_EPS_FOLDERS = {"results", *(f"results-physical/{k}" for k in ("daily", "monthly")),
+                *(f"results-random/{k}" for k in ("daily", "monthly", "staple")),
+                *(f"results-region/{mode}/{k}" for mode in ("above", "below", "inside") for k in ("daily", "monthly", "staple")),
+                *(f"results-scale-band/{k}" for k in ("daily", "monthly", "staple"))}
+_EPS_PATHS = {_EPS_PREFIX + folder + "/eps_generality.json" for folder in _EPS_FOLDERS}
+
+
+def _sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def _eps_archive(raw):
+    if not isinstance(raw, bytes) or not raw or len(raw) > SHOW_MAX:
+        raise ValueError("epsilon archive size")
+    doc = toon.parse_toon(raw)
+    if (type(doc) is not dict or set(doc) != {"schema", "history_commit", "format", "records"}
+            or doc["schema"] != EPS_ARCHIVE_SCHEMA or doc["format"] != "json-indent-1-utf8-lf"
+            or doc["history_commit"] != EPS_HISTORY
+            or type(doc["records"]) is not list or len(doc["records"]) != len(_EPS_PATHS)):
+        raise ValueError("invalid epsilon archive schema")
+    members = []
+    for row in doc["records"]:
+        if (type(row) is not dict or set(row) != {"id", "path", "bytes", "projection", "markdown_sha256"}
+                or type(row["path"]) is not str or row["path"] not in _EPS_PATHS
+                or type(row["id"]) is not str or row["path"] != _EPS_PREFIX + row["id"] + "/eps_generality.json"
+                or type(row["bytes"]) is not int or not 0 < row["bytes"] <= SHOW_MAX
+                or type(row["projection"]) is not dict
+                or type(row["markdown_sha256"]) is not str or not re.fullmatch(r"[0-9a-f]{64}", row["markdown_sha256"])):
+            raise ValueError("invalid epsilon archive member")
+        digest = row["projection"].get("source_sha256")
+        if type(digest) is not str or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("invalid epsilon member digest")
+        members.append({"id": row["id"], "bytes": row["bytes"], "sha256": digest})
+    if [row["path"] for row in doc["records"]] != sorted(_EPS_PATHS):
+        raise ValueError("duplicate, missing or unordered epsilon archive member")
+    return doc, members
+
+
+def _eps_member_bytes(row):
+    projection = row["projection"]
+    value = toon.restore_typed_json(projection)
+    data = (json.dumps(value, ensure_ascii=False, indent=1, allow_nan=False) + "\n").encode("utf-8")
+    if len(data) != row["bytes"] or not toon.verify_projected_json(projection, data):
+        raise ValueError("epsilon member byte mismatch")
+    return data
+
+
+def eps_archive_receipt(raw, commit, expected_bytes):
+    """Build-time validation: exact pinned archive and all original JSON members."""
+    if type(commit) is not str or not re.fullmatch(r"[0-9a-f]{40}", commit) or type(expected_bytes) is not int:
+        raise ValueError("epsilon archive commit or size")
+    doc, members = _eps_archive(raw)
+    if len(raw) != expected_bytes:
+        raise ValueError("epsilon archive tree size mismatch")
+    for row in doc["records"]:
+        _eps_member_bytes(row)
+    return {"schema": "chat-epsilon-archive/1", "path": EPS_ARCHIVE_PATH, "source_commit": commit,
+            "history_commit": doc["history_commit"], "bytes": len(raw), "sha256": _sha256(raw), "members": members}
+
+
+def _eps_receipt(index):
+    """Only compact, scoped metadata participates in find; never read an archive here."""
+    rec = index.get("epsilon_archive")
+    fields = {"schema", "path", "source_commit", "history_commit", "bytes", "sha256", "members"}
+    if (index.get("owner", OWNER) != OWNER or type(rec) is not dict or set(rec) != fields
+            or rec["schema"] != "chat-epsilon-archive/1" or rec["path"] != EPS_ARCHIVE_PATH
+            or type(index.get("commits")) is not dict or rec["source_commit"] != index["commits"].get("Aoi")
+            or type(rec["source_commit"]) is not str or not re.fullmatch(r"[0-9a-f]{40}", rec["source_commit"])
+            or rec["history_commit"] != EPS_HISTORY
+            or type(rec["bytes"]) is not int or not 0 < rec["bytes"] <= SHOW_MAX
+            or type(rec["sha256"]) is not str or not re.fullmatch(r"[0-9a-f]{64}", rec["sha256"])
+            or type(rec["members"]) is not list or len(rec["members"]) != len(_EPS_PATHS)
+            or type(index.get("files")) is not list):
+        return None
+    archive_rows = [row for row in index["files"] if type(row) in (list, tuple) and len(row) >= 2
+                    and tuple(row[:2]) == ("Aoi", EPS_ARCHIVE_PATH)]
+    if (len(archive_rows) != 1 or len(archive_rows[0]) != 3 or type(archive_rows[0][2]) is not int
+            or archive_rows[0][2] != rec["bytes"]):
+        return None
+    for member in rec["members"]:
+        if (type(member) is not dict or set(member) != {"id", "bytes", "sha256"}
+                or type(member["id"]) is not str or member["id"] not in _EPS_FOLDERS
+                or type(member["bytes"]) is not int or not 0 < member["bytes"] <= SHOW_MAX
+                or type(member["sha256"]) is not str or not re.fullmatch(r"[0-9a-f]{64}", member["sha256"])):
+            return None
+    if [m["id"] for m in rec["members"]] != [p.removeprefix(_EPS_PREFIX).removesuffix("/eps_generality.json") for p in sorted(_EPS_PATHS)]:
+        return None
+    return rec
+
+
+def _eps_member(index, name, path):
+    prefix = EPS_ARCHIVE_PATH + "#"
+    member_id = path.removeprefix(prefix) if path.startswith(prefix) else None
+    receipt = _eps_receipt(index) if name == "Aoi" and member_id in _EPS_FOLDERS else None
+    return (receipt, next(m for m in receipt["members"] if m["id"] == member_id)) if receipt else (None, None)
+
+
+def _search_file_rows(index):
+    # The literal files list is still what the actual repository tree recorded.
+    files = index.get("files", [])
+    if type(files) is not list:
+        return []
+    rows = [tuple(row) for row in files]
+    receipt = _eps_receipt(index)
+    if receipt:
+        # The validated native member is the authority even during temporary
+        # producer overlap; literal tracked files remain factual in the index.
+        rows = [row for row in rows if not (row[0] == "Aoi" and row[1] in _EPS_PATHS)]
+        existing = {(name, path) for name, path, _ in rows}
+        rows += [("Aoi", EPS_ARCHIVE_PATH + "#" + m["id"], m["bytes"]) for m in receipt["members"]
+                 if ("Aoi", EPS_ARCHIVE_PATH + "#" + m["id"]) not in existing]
+    return rows
+
+
+def _read_eps_member(receipt, member, raw_text):
+    """Explicit /show only: exactly one pinned archive read, verified before selecting the member."""
+    if type(raw_text) is not str:
+        raise ValueError("epsilon archive text")
+    raw = raw_text.encode("utf-8")
+    if len(raw) != receipt["bytes"] or len(raw) > SHOW_MAX or _sha256(raw) != receipt["sha256"]:
+        raise ValueError("epsilon archive receipt mismatch")
+    doc, members = _eps_archive(raw)
+    if doc["history_commit"] != receipt["history_commit"] or members != receipt["members"]:
+        raise ValueError("epsilon archive member receipt mismatch")
+    row = next(row for row in doc["records"] if row["id"] == member["id"])
+    data = _eps_member_bytes(row)
+    if len(data) != member["bytes"] or _sha256(data) != member["sha256"]:
+        raise ValueError("epsilon member receipt mismatch")
+    return data.decode("utf-8")
+
+
 def find(index: dict, words=(), repo: str | None = None, kind: str | None = None) -> list[tuple[str, str, int]]:
     """Recorded files whose ``repo/path`` holds every word (case ignored), best first: file name hits, data, short paths."""
     words = [w.lower() for w in words if w]
     hits = []
-    for name, path, size in index.get('files', []):
+    for name, path, size in _search_file_rows(index):
         where = f'{name}/{path}'.lower()
         if repo and name.lower() != repo.lower():
             continue
@@ -631,6 +774,9 @@ def _generated_guide(index: dict, name: str, path: str):
 
 
 def _file_links(index: dict, name: str, path: str) -> dict[str, str]:
+    receipt, _ = _eps_member(index, name, path)
+    if receipt:
+        return cli_args.github_links(f"{OWNER}/Aoi", ref=receipt["source_commit"], path=EPS_ARCHIVE_PATH)
     if _generated_guide(index, name, path):
         url = GUIDE_ORIGIN + path
         # Read the same staged site's assets in the browser preview or in
@@ -653,13 +799,16 @@ def _index_note(index: dict, repo: str | None = None) -> str:
             return WORDS['index_outside']
     else:
         statuses = list(errors.values())
+    if (not repo or repo.lower() == "aoi") and (index.get("epsilon_archive_error") or
+            ("Aoi", EPS_ARCHIVE_PATH) in {(n, p) for n, p, _ in index.get("files", [])} and not _eps_receipt(index)):
+        statuses = [*statuses, "unavailable"]
     counts = [_say('index_count', label=WORDS[f'index_{status}'], n=statuses.count(status))
               for status in ('truncated_tree', 'unavailable') if status in statuses]
     return _say('index_partial', counts='・'.join(counts)) if counts else ''
 
 
 def find_reply(index: dict | None, words=(), repo=None, kind=None) -> str:
-    if not index or 'files' not in index:
+    if not isinstance(index, dict) or type(index.get('files')) is not list:
         return WORDS['find_no_index']
     hits = find(index, words, repo, kind)
     label = ' '.join([*words, *([f'📦 {repo}'] if repo else []), *([f'{KINDS[kind]} {kind}'] if kind else [])]) or WORDS['find_all']
@@ -670,7 +819,7 @@ def find_reply(index: dict | None, words=(), repo=None, kind=None) -> str:
         return '\n\n'.join(part for part in (_say('find_none', label=label), note,
                             _say('find_repos', repos=', '.join(near), first=near[0]) if near else '') if part)
     repos = sorted({name for name, _, _ in hits}, key=str.lower)
-    rows = [[f'📦 {name}', f'[{path}]({_file_links(index, name, path)["blob"]})', _size(size), ''.join(KINDS[k] for k in kinds_of(name, path))]
+    rows = [[f'📦 {name}', f'[{path}]({_file_links(index, name, path)["blob"]})', _size(size), ''.join(KINDS[k] for k in kinds_of(name, path)) + (' · TOON' if _eps_member(index, name, path)[0] else '')]
             for name, path, size in hits[:FIND_ROWS]]
     more = _say('find_top', rows=FIND_ROWS) if len(hits) > FIND_ROWS else ''
     return '\n\n'.join(part for part in (_say('find_hits', label=label, hits=len(hits), repos=len(repos), more=more), note,
@@ -720,14 +869,14 @@ def _records(records: list) -> str:
 
 
 def show_reply(index: dict | None, target: str, fetch=None) -> str:
-    if not index or 'files' not in index:
+    if not isinstance(index, dict) or type(index.get('files')) is not list:
         return WORDS['find_no_index']
     target = target.strip()
     if target.startswith(GUIDE_ORIGIN) and target[len(GUIDE_ORIGIN):] in GUIDE_PATHS:
         target = PORTFOLIO + '/' + target[len(GUIDE_ORIGIN):]
     target = re.sub(r'^https://github\.com/[^/]+/', '', target).replace('/blob/', '/', 1)
     name, _, path = target.partition('/')
-    rows = {(n.lower(), p): (n, p, s) for n, p, s in index['files']}
+    rows = {(n.lower(), p): (n, p, s) for n, p, s in _search_file_rows(index)}
     found = rows.get((name.lower(), path))
     if found is None and '/' in path:            # a pasted blob URL: REPO/COMMIT/PATH
         found = rows.get((name.lower(), path.split('/', 1)[1]))
@@ -740,8 +889,13 @@ def show_reply(index: dict | None, target: str, fetch=None) -> str:
     if size > SHOW_MAX:
         return _say('show_too_big', size=_size(size), most=_size(SHOW_MAX), link=links['blob'])
     commit = index["commits"].get(name, "HEAD")
+    receipt, member = _eps_member(index, name, path)
     try:
-        text = (fetch or _STATE['fetch'] or _fetch)(links['raw'])
+        reader = fetch or _STATE['fetch']
+        text = (reader(links['raw']) if reader else
+                _fetch(links['raw'], max_bytes=receipt['bytes']) if receipt else _fetch(links['raw']))
+        if receipt:
+            text = _read_eps_member(receipt, member, text)
         if _generated_guide(index, name, path):
             receipt = index['generated_guides'][path]
             commit = receipt['source_commit']
@@ -753,7 +907,7 @@ def show_reply(index: dict | None, target: str, fetch=None) -> str:
     except Exception as exc:
         return _say('show_unreadable', error=type(exc).__name__, link=links['blob'])
     return '\n\n'.join([f'### 👀 [{name}/{path}]({links["blob"]})',
-                        f'📦 {name} @ {commit[:7]} · {_size(size)} · ' + ''.join(KINDS[k] for k in kinds_of(name, path)),
+                        f'📦 {name} @ {commit[:7]} · {_size(size)} · ' + ''.join(KINDS[k] for k in kinds_of(name, path)) + (' · TOON' if member else ''),
                         summarize(path, text)])
 
 

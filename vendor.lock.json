@@ -220,6 +220,15 @@
     {
       "repository": "myon-bioinformatics/QueRyu",
       "ref": "main",
+      "commit": "7957a17dd3943354ebc1d0d02a171a2c7dd8e145",
+      "source": "queryulib/task_queue.py",
+      "destination": "vendor/queryulib/task_queue.py",
+      "blob_sha": "99ac0f4e8553d9585fee41278b44e14b5bfd540a",
+      "sha256": "a2a6e425a030af6075c1425baca0d925b6bce9c43172739245b8a3d000997d28"
+    },
+    {
+      "repository": "myon-bioinformatics/QueRyu",
+      "ref": "main",
       "commit": "c70598157818e9d6093b374af1d61bfe1fd21c78",
       "source": "LICENSE",
       "destination": "vendor/queryu-LICENSE",
@@ -319,11 +328,11 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "72445302eb552cbce564cd6302ce4a4015987ba0",
+      "commit": "23b8d8b157ee53343b98c03ebf93b868b124cc2d",
       "source": "ironlib/json_structure.py",
       "destination": "vendor/ironlib/json_structure.py",
-      "blob_sha": "b20c414967e304fd6004c2a9a27b3a70524c4194",
-      "sha256": "04e441860e29e0e69295a1fed4bd732c88ffdb02577768b614aa261af1f96a5c"
+      "blob_sha": "a8af8c8024246207301f9886e8862e6a32187ad9",
+      "sha256": "1fce44f2c73696911d6af92b4349f3177152f73734bc2330b629bb7b6f58ba1e"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",
