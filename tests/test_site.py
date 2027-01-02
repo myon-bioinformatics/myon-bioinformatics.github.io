@@ -6903,6 +6903,24 @@ def test_discovery_self_parent_is_reserved_for_actual_tool_routes():
     assert discovery.validate_catalog(data) == {row["id"]: row for row in baseline}
 
 
+def test_pdf_workshop_reuses_the_existing_discovery_form_without_duplicate_ids():
+    home, pdf = PAGES.discovery_form(), PAGES.discovery_form(pdf=True)
+    for markup in (home, pdf):
+        assert markup.count('data-portfolio-discovery') == 1
+        assert markup.count('data-discovery-results') == 1
+        assert markup.count('data-discovery-status') == 1
+        assert 'data-chrome-private' in markup and 'autocomplete="off"' in markup
+    assert set(re.findall(r' id="([^"]+)"', home)).isdisjoint(re.findall(r' id="([^"]+)"', pdf))
+    assert 'name="kind" value="form"' in pdf and 'value="Tool:pdf-studio"' in pdf
+    assert 'data-discovery-pdf' in pdf and 'data-discovery-pdf' not in home
+    assert '提出可否が確認済みの様式として配布しません' in pdf
+    staged = PAGES.view_markup(SITE, 'pdf-studio')
+    assert staged.count('id="pdf-reference-form"') == 1
+    assert 'id="portfolio-discovery-form"' not in staged
+    whole = PAGES.whole_screen(SITE)
+    assert whole.count('id="portfolio-discovery-form"') == whole.count('id="pdf-reference-form"') == 1
+
+
 def test_discovery_uses_actual_graph_routes_and_pinned_reference_metadata(monkeypatch, tmp_path):
     from scripts import discovery
 
@@ -6980,6 +6998,11 @@ def test_discovery_uses_actual_graph_routes_and_pinned_reference_metadata(monkey
     forms = search('NPO', kind='form', topic=group['id'])['rows']
     assert {row['reference_id'] for row in forms} == {'npo-permit', 'npo-budget'}
     assert all(row['reference_only'] and row['href'] == discovery.A0+'b'*40+'/'+discovery.PDF_REPORT for row in forms)
+    pdf_workshop = search('設立認証申請書', kind='form', topic='Tool:pdf-studio')
+    assert pdf_workshop['available'] and pdf_workshop['pdf_available']
+    assert pdf_workshop['rows'][0]['reference_id'] == 'npo-permit'
+    assert pdf_workshop['rows'][0]['match_scope'] == 'label'
+    assert all(row['kind'] == 'form' and row['reference_only'] for row in pdf_workshop['rows'])
     assert not search('🦄🛸🦄')['rows']
     reply = CHAT.respond('calculator')
     assert '単位付き算出工房' in reply and 'キーワード一致' in reply
@@ -7249,9 +7272,22 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
                        if request.url.startswith((CHAT.RUNTIME['model'], CHAT.RUNTIME['lite'])) else None)
             page = context.new_page()
             page.on('pageerror', lambda error: errors.append(str(error)))
-            # The same room handles the existing Tools home search before any model request.
-            page.goto(base + 'tools/#home')
+            # A direct/deferred PDF route can cold-start the same local Pyodide room,
+            # not a model or a second search engine.
+            page.goto(base + 'tools/#pdf-studio')
+            pdf_form = page.locator('#pdf-reference-form')
+            pdf_form.wait_for(timeout=180_000)
+            pdf_form.locator('[name=query]').fill('設立認証申請書')
+            pdf_form.locator('button[type=submit]').click()
+            pdf_result = pdf_form.locator('[data-discovery-results] li a', has_text='設立認証申請書')
+            pdf_result.wait_for(timeout=180_000)
+            assert '/Aoi/blob/' in pdf_result.get_attribute('href')
+            assert '提出可否未確認' in pdf_form.locator('[data-discovery-results]').inner_text()
+            assert not model_requests
+            # Existing Tools home uses precisely the same room, independently.
+            page.evaluate("location.hash = '#home'")
             form = page.locator('#portfolio-discovery-form')
+            form.wait_for()
             for width in (320, 1280):
                 page.set_viewport_size({'width': width, 'height': 800})
                 page.select_option('#discovery-kind', 'workshop')
@@ -7292,6 +7328,28 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
                 page.locator('#discovery-results li a', has_text=expected).wait_for(timeout=180_000)
                 assert topic.locator('option:checked').inner_text() == '都営住宅居住者関係'
             assert not model_requests
+            # The deferred PDF workshop has the same local search with its own scope and results.
+            home_query = page.locator('#discovery-query').input_value()
+            page.evaluate("location.hash = '#pdf-studio'")
+            pdf_form = page.locator('#pdf-reference-form')
+            pdf_form.wait_for(timeout=180_000)
+            for width in (320, 1280):
+                page.set_viewport_size({'width': width, 'height': 800})
+                pdf_form.locator('[name=query]').fill('長期不在')
+                pdf_form.locator('button[type=submit]').click()
+                result = pdf_form.locator('[data-discovery-results] li a', has_text='住宅長期不在届')
+                result.wait_for(timeout=180_000)
+                assert '/Aoi/blob/' in result.get_attribute('href')
+                assert '提出可否未確認' in pdf_form.locator('[data-discovery-results]').inner_text()
+                assert pdf_form.locator('[name=query]').bounding_box()['width'] <= width
+                assert pdf_form.locator('[name=kind]').input_value() == 'form'
+                assert pdf_form.locator('[name=topic] option').evaluate_all(
+                    "(options) => options.every(o => o.value === 'Tool:pdf-studio' || o.value.startsWith('PdfSource:'))")
+                assert not model_requests
+            page.evaluate("location.hash = '#home'")
+            page.locator('#portfolio-discovery-form').wait_for()
+            assert page.locator('#discovery-query').input_value() == home_query
+            assert page.locator('#discovery-topic option:checked').inner_text() == '都営住宅居住者関係'
             page.set_viewport_size({'width': 640, 'height': 800})
             page.goto(base + 'tools/#chat')                                   # 🧰 the one screen's chat panel
             page.wait_for_function('() => document.documentElement.dataset.chatReady === "true"', timeout=180_000)
