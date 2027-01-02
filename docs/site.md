@@ -8,10 +8,61 @@ The front page is three pages of this one manuscript, split by `---`: its displa
 
 ```toon
 view: modern
+not_found:
+  title: "404 · myon-bioinformatics"
+  heading: "🧭 404"
+  links[2]{label,service}:
+    🏠 Home,pages
+    🧰 Tools,tools
 layout[3]{id,title,title_ja,note,note_ja,source}:
   tools,🧰 Tools,🧰 ツール,"Swipe sideways: each console is a browser tool and opens its own screen.",左右にスワイプ。ゲーム機ひとつがブラウザの道具で、押すとその道具の画面が開きます。,""
   projects,🚀 Repositories,🚀 リポジトリ,"Swipe sideways: each console is a public repository and opens its Pages (or GitHub).",左右にスワイプ。ゲーム機ひとつが公開リポジトリで、押すと Pages（なければ GitHub）が開きます。,""
   profile,🧑‍💻 Profile,🧑‍💻 プロフィール,"","",""
+front_english[44]{ja,en}:
+  トップと 🧰 Tools の 🏠 の使い方です。,How to use the top page and 🏠 in 🧰 Tools.
+  操作,Control
+  できること,What it does
+  このページの節へ,Go to a section of this page
+  🏠 の一覧,The 🏠 list
+  🧰 Tools では、道具の名前を押すとその道具の画面へ,"In 🧰 Tools, press a tool name to open that tool"
+  下の一覧から、ほかの道具やページへ,Go to another tool or page from the list below
+  どのページからでも、道具やリポジトリのことを聞ける,Ask about tools or repositories from any page
+  どのページでも、下の 🐦 で自己紹介とリンク（GitHub・X など）が開く,"On any page, 🐦 at the bottom opens the introduction and links (GitHub, X and others)"
+  どのページでも、そのページの使い方とヒントがここに出る,"On any page, that page's manual and hints appear here"
+  ═ このページの中,═ On this page
+  ページの目次（見出し）が並び、押すとそこへ移ります。,Lists the page contents (its headings); press one to go there.
+  💬 チャット,💬 Chat
+  道具やリポジトリのことを聞けます。,Ask about tools or repositories.
+  🚪 ほかのページへ,🚪 Other pages
+  ここから、ほかの道具やページへ移れます。,Go to other tools or pages from here.
+  🐦 自己紹介,🐦 Introduction
+  作った人のメッセージと、GitHub・X などへのリンクが開きます。,"Opens a message from the author and links to GitHub, X and others."
+  スキップ,Skip
+  次へ,Next
+  最初,First
+  前へ,Previous
+  最後,Last
+  ステップ,Step
+  ステップ 1,Step 1
+  ステップ 2,Step 2
+  ステップ 3,Step 3
+  ステップ 4,Step 4
+  閉じる,Close
+  ❓ 使い方,❓ How to use
+  💡 ヒント,💡 Hints
+  画面デザイン,Screen design
+  標準（アイコン）,Standard (icons)
+  読書（文字ラベル）,Reading (text labels)
+  調査（根拠・判定カード）,Investigation (evidence and verdict cards)
+  🧰 機能・オプション,🧰 Functions & options
+  機能・オプション,Functions & options
+  機能,Function
+  オプション・例,Options & examples
+  入力欄へ,Put in the input
+  質問か、/help でコマンド一覧,"Ask a question, or type /help for commands"
+  🗂 圧縮 · 🔌 MCP,🗂 Compression · 🔌 MCP
+  🧬 オントロジー,🧬 Ontology
+  🧯 失敗 · 🤖 LLM,🧯 Failures · 🤖 LLM
 ```
 
 ## 🐦 About

@@ -636,52 +636,16 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
 # 🌐 #834: the English front page (/) still carried Japanese in its ❓ manual, 💡 hints and 💬 chat controls.
 # Each Japanese wording gets its English beside it (data-texts / data-labels, which PySaiyanWeBoo's language switch
 # follows); the English front page starts in English, and 🌐 日本語 brings the Japanese back.
-FRONT_ENGLISH = {
-    # ❓ manual
-    'トップと 🧰 Tools の 🏠 の使い方です。': 'How to use the top page and 🏠 in 🧰 Tools.',
-    '操作': 'Control',
-    'できること': 'What it does',
-    'このページの節へ': 'Go to a section of this page',
-    '🏠 の一覧': 'The 🏠 list',
-    '🧰 Tools では、道具の名前を押すとその道具の画面へ': 'In 🧰 Tools, press a tool name to open that tool',
-    '下の一覧から、ほかの道具やページへ': 'Go to another tool or page from the list below',
-    'どのページからでも、道具やリポジトリのことを聞ける': 'Ask about tools or repositories from any page',
-    'どのページでも、下の 🐦 で自己紹介とリンク（GitHub・X など）が開く': 'On any page, 🐦 at the bottom opens the introduction and links (GitHub, X and others)',
-    'どのページでも、そのページの使い方とヒントがここに出る': 'On any page, that page\'s manual and hints appear here',
-    # 💡 hints
-    '═ このページの中': '═ On this page',
-    'ページの目次（見出し）が並び、押すとそこへ移ります。': 'Lists the page contents (its headings); press one to go there.',
-    '💬 チャット': '💬 Chat',
-    '道具やリポジトリのことを聞けます。': 'Ask about tools or repositories.',
-    '🚪 ほかのページへ': '🚪 Other pages',
-    'ここから、ほかの道具やページへ移れます。': 'Go to other tools or pages from here.',
-    '🐦 自己紹介': '🐦 Introduction',
-    '作った人のメッセージと、GitHub・X などへのリンクが開きます。': 'Opens a message from the author and links to GitHub, X and others.',
-    'スキップ': 'Skip',
-    '次へ': 'Next',
-    '最初': 'First',
-    '前へ': 'Previous',
-    '最後': 'Last',
-    'ステップ': 'Step',
-    'ステップ 1': 'Step 1',
-    'ステップ 2': 'Step 2',
-    'ステップ 3': 'Step 3',
-    'ステップ 4': 'Step 4',
-    '閉じる': 'Close',
-    '❓ 使い方': '❓ How to use',
-    '💡 ヒント': '💡 Hints',
-    # 💬 chat controls
-    '画面デザイン': 'Screen design',
-    '標準（アイコン）': 'Standard (icons)',
-    '読書（文字ラベル）': 'Reading (text labels)',
-    '調査（根拠・判定カード）': 'Investigation (evidence and verdict cards)',
-    '🧰 機能・オプション': '🧰 Functions & options',
-    '機能・オプション': 'Functions & options',
-    '機能': 'Function',
-    'オプション・例': 'Options & examples',
-    '入力欄へ': 'Put in the input',
-    '質問か、/help でコマンド一覧': 'Ask a question, or type /help for commands',
-}
+def front_english(root: Path = ROOT) -> dict[str, str]:
+    """The front-only manual, hints and chat translations from the Page manuscript."""
+    rows = _front_module().manuscript(root).get('front_english')
+    if not isinstance(rows, list) or not rows or not all(
+        isinstance(row, dict) and set(row) == {'ja', 'en'}
+        and all(isinstance(value, str) and value.strip() for value in row.values()) for row in rows
+    ) or len({row['ja'] for row in rows}) != len(rows):
+        raise ValueError('front_english names distinct Japanese phrases and their English translations')
+    return {row['ja']: row['en'] for row in rows}
+
 
 FRONT_LANGUAGE_JS = """<script>
 (() => {
@@ -712,12 +676,13 @@ FRONT_LANGUAGE_JS = """<script>
 </script>"""
 
 
-def _front_texts(ja: str) -> str:
-    return html.escape(json.dumps({'en': FRONT_ENGLISH[ja], 'ja': ja}, ensure_ascii=False), quote=True)
-
-
-def english_front(page: str) -> str:
+def english_front(page: str, root: Path = ROOT) -> str:
     """🌐 The English front page says its ❓ manual, 💡 hints and 💬 chat controls in English first (#834)."""
+    translations = front_english(root)
+
+    def front_texts(ja: str) -> str:
+        return html.escape(json.dumps({'en': translations[ja], 'ja': ja}, ensure_ascii=False), quote=True)
+
     start = page.find('<button type="button" lang="ja" class="ui-button ui-sheet-open" data-ui-sheet-open="home-manual"')
     end = page.find('</dialog></div></div>', page.find('id="home-hint-4-steps"'))
     if start < 0 or end < 0:
@@ -727,9 +692,9 @@ def english_front(page: str) -> str:
 
     def text_node(match):
         ja = match.group(2)
-        if ja not in FRONT_ENGLISH:
+        if ja not in translations:
             return match.group(0)
-        return f'{match.group(1)}<span data-texts="{_front_texts(ja)}">{html.escape(FRONT_ENGLISH[ja], quote=False)}</span>{match.group(3)}'
+        return f'{match.group(1)}<span data-texts="{front_texts(ja)}">{html.escape(translations[ja], quote=False)}</span>{match.group(3)}'
 
     help_html = re.sub(r'(>)([^<>]+)(<)', text_node, help_html)
 
@@ -738,21 +703,21 @@ def english_front(page: str) -> str:
         found = {}
         for attr in ('aria-label', 'title'):
             hit = re.search(rf' {attr}="([^"]*)"', tag)
-            if hit and html.unescape(hit.group(1)) in FRONT_ENGLISH:
+            if hit and html.unescape(hit.group(1)) in translations:
                 found[attr] = html.unescape(hit.group(1))
         if not found or 'data-labels=' in tag or 'data-t=' in tag:
             return tag
         words = found.get('aria-label') or found.get('title')
         for attr, ja in found.items():
-            tag = tag.replace(f' {attr}="{html.escape(ja, quote=True)}"', f' {attr}="{html.escape(FRONT_ENGLISH[ja], quote=True)}"', 1)
-        labels = html.escape(json.dumps({'en': FRONT_ENGLISH[words], 'ja': words}, ensure_ascii=False), quote=True)
+            tag = tag.replace(f' {attr}="{html.escape(ja, quote=True)}"', f' {attr}="{html.escape(translations[ja], quote=True)}"', 1)
+        labels = html.escape(json.dumps({'en': translations[words], 'ja': words}, ensure_ascii=False), quote=True)
         return tag[:-1].rstrip() + f' data-labels="{labels}"' + (' />' if tag.endswith('/>') else '>')
 
     help_html = re.sub(r'<[a-z][^<>]*>', labelled, help_html)
     page = page[:start] + help_html + page[end:]
 
     def chat_text(ja: str, tag: str) -> str:
-        return f'<{tag} data-front-words="{_front_texts(ja)}">{html.escape(FRONT_ENGLISH[ja], quote=False)}</{tag}>'
+        return f'<{tag} data-front-words="{front_texts(ja)}">{html.escape(translations[ja], quote=False)}</{tag}>'
 
     swaps = [
         ('<label for="chat-design-choice">画面デザイン</label>',
@@ -765,7 +730,7 @@ def english_front(page: str) -> str:
          'data-chat-command-insert>' + chat_text('入力欄へ', 'span') + '</button>'),
     ]
     for ja in ('標準（アイコン）', '読書（文字ラベル）', '調査（根拠・判定カード）'):
-        swaps.append((f'>{ja}</option>', f' data-texts="{_front_texts(ja)}">{html.escape(FRONT_ENGLISH[ja], quote=False)}</option>'))
+        swaps.append((f'>{ja}</option>', f' data-texts="{front_texts(ja)}">{html.escape(translations[ja], quote=False)}</option>'))
     for old, new in swaps:
         if page.count(old) != 1:
             raise ValueError(f'the front chat has no single {old}')
@@ -776,10 +741,11 @@ def english_front(page: str) -> str:
     if not choice:
         raise ValueError('the front chat has no command choice')
     block = choice.group(0)
-    for ja, en in (('🗂 圧縮 · 🔌 MCP', '🗂 Compression · 🔌 MCP'), ('🧬 オントロジー', '🧬 Ontology'), ('🧯 失敗 · 🤖 LLM', '🧯 Failures · 🤖 LLM')):
+    for ja in ('🗂 圧縮 · 🔌 MCP', '🧬 オントロジー', '🧯 失敗 · 🤖 LLM'):
+        en = translations[ja]
         if ja not in block:
             raise ValueError(f'the front chat command choice has no {ja}')
-        texts = html.escape(json.dumps({'en': en, 'ja': ja}, ensure_ascii=False), quote=True)
+        texts = front_texts(ja)
         block = re.sub(r'(<option [^>]*>)' + re.escape(ja) + r'( · )',
                        lambda m: m.group(1) + f'<span data-texts="{texts}">{html.escape(en, quote=False)}</span>' + m.group(2), block)
     page = page.replace(choice.group(0), block, 1)
@@ -789,17 +755,19 @@ def english_front(page: str) -> str:
         raise ValueError('the front chat has no 機能・オプション summary')
     tag = summary.group(0)
     # the design binder needs this summary text-only, so the summary itself carries both wordings
-    new = tag.replace('>🧰 機能・オプション</summary>', '>🧰 Functions &amp; options</summary>')
-    new = new.replace('<summary ', '<summary data-front-words="' + _front_texts('🧰 機能・オプション') + '" ', 1)
-    new = new.replace('aria-label="🧰 機能・オプション"', 'aria-label="🧰 Functions &amp; options"')
-    new = new.replace('data-ui-design-iconic="🧰 機能・オプション"', 'data-ui-design-iconic="🧰 Functions &amp; options"')
-    new = new.replace('data-ui-design-words="機能・オプション"', 'data-ui-design-words="Functions &amp; options"')
+    iconic = html.escape(translations['🧰 機能・オプション'], quote=True)
+    label = html.escape(translations['機能・オプション'], quote=True)
+    new = tag.replace('>🧰 機能・オプション</summary>', f'>{iconic}</summary>')
+    new = new.replace('<summary ', '<summary data-front-words="' + front_texts('🧰 機能・オプション') + '" ', 1)
+    new = new.replace('aria-label="🧰 機能・オプション"', f'aria-label="{iconic}"')
+    new = new.replace('data-ui-design-iconic="🧰 機能・オプション"', f'data-ui-design-iconic="{iconic}"')
+    new = new.replace('data-ui-design-words="機能・オプション"', f'data-ui-design-words="{label}"')
     page = page.replace(tag, new, 1)
 
     old = 'placeholder="質問か、/help でコマンド一覧"'
     if page.count(old) != 1:
         raise ValueError('the front chat has no single placeholder')
-    page = page.replace(old, f'placeholder="{html.escape(FRONT_ENGLISH["質問か、/help でコマンド一覧"], quote=True)}" data-placeholder-texts="{_front_texts("質問か、/help でコマンド一覧")}"', 1)
+    page = page.replace(old, f'placeholder="{html.escape(translations["質問か、/help でコマンド一覧"], quote=True)}" data-placeholder-texts="{front_texts("質問か、/help でコマンド一覧")}"', 1)
 
     # 💬 the chat script stays the last thing before </body>, and the shared chrome the first thing in <body> (tests hold both),
     # so this one goes in <head> and waits for DOMContentLoaded
@@ -855,7 +823,7 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
         document = psw_page.add_part(document, part)
     page = add_site_chrome(document, 'index.html', chat_tool(), title='MYON', doors=doors,
                            oss=oss_doors('{documents}'))   # 📜 the rich Markdown's Shiki and Temml
-    page = english_front(chat_script(ui, page, 'index.html'))   # 🌐 #834: ❓ 💡 and the 💬 controls start in English
+    page = english_front(chat_script(ui, page, 'index.html'), root)   # 🌐 #834: ❓ 💡 and the 💬 controls start in English
     return {'index.html': stamp_page_size(page).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
 
 
@@ -4250,9 +4218,31 @@ def japanese_tools_labels(page: str) -> str:
     return _outside_script_and_style(page, lambda chunk: re.sub(r' (aria-label|title)="([^"]*)"', swap, chunk))
 
 
+def not_found_page(root: Path = ROOT) -> bytes:
+    """The not-found view's TOON copy, with links resolved from canonical public services."""
+    from pswlib import page as psw_page
+    data = _front_module().manuscript(root).get('not_found')
+    valid_text = lambda value: isinstance(value, str) and bool(value.strip())
+    if not isinstance(data, dict) or set(data) != {'title', 'heading', 'links'} or not all(valid_text(data[key]) for key in ('title', 'heading')):
+        raise ValueError('not_found requires title, heading and links')
+    links = data['links']
+    if not isinstance(links, list) or len(links) != 2 or not all(
+        isinstance(row, dict) and set(row) == {'label', 'service'} and valid_text(row['label'])
+        and row['service'] in ('pages', 'tools') for row in links
+    ) or {row['service'] for row in links} != {'pages', 'tools'}:
+        raise ValueError('not_found links name the pages and tools services once')
+    services = json.loads((root / 'services.json').read_text(encoding='utf-8'))['services']['portfolio']
+    site = services['pages']['url'].rstrip('/') + '/'
+    if urlsplit(site).scheme != 'https' or not urlsplit(site).netloc or services['tools']['url'] != site + 'tools/':
+        raise ValueError('not_found requires the canonical HTTPS pages and tools addresses')
+    buttons = ' '.join(f'<a class="ui-button" href="{html.escape(services[row["service"]]["url"])}">{html.escape(row["label"])}</a>' for row in links)
+    return psw_page.render_document(
+        title=data['title'], stylesheets=(site + 'tools/vendor/pswb/css/core.css',),
+        trusted_html=f'<main class="ui-page"><h1>{html.escape(data["heading"])}</h1><p>{buttons}</p></main>').encode('utf-8')
+
+
 def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     """Assemble the site from the assets and local panels already verified in this build."""
-    from pswlib import page as psw_page
     import pysaiyanweboo as ui
     from pswlib.doors import stamp_page_size
     samples = recorded_samples(output)
@@ -4280,10 +4270,7 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
              for name in sorted({*payload, SHELL_PAGE}) if posixpath.basename(name) == 'index.html']
     payload['robots.txt'] = f'User-agent: *\nAllow: /\nSitemap: {site}sitemap.xml\n'.encode()
     # 🧭 GitHub Pages serves /404.html for any missing address, at any depth: its links are whole addresses (#868)
-    payload['404.html'] = psw_page.render_document(
-        title='404 · myon-bioinformatics', stylesheets=(site + 'tools/vendor/pswb/css/core.css',),
-        trusted_html=f'<main class="ui-page"><h1>🧭 404</h1><p><a class="ui-button" href="{html.escape(site)}">🏠 Home</a> '
-                     f'<a class="ui-button" href="{html.escape(site)}tools/">🧰 Tools</a></p></main>').encode('utf-8')
+    payload['404.html'] = not_found_page(root)
     xml = _rich()._module('portfolio_xml_structure', ROOT / 'vendor/ironlib/xml_structure.py')   # 🌳 XML is Ironmate's to write
     element = lambda name, children, **attributes: {'kind': 'element', 'name': name, 'attributes': attributes, 'children': children}
     payload['sitemap.xml'] = b'<?xml version="1.0" encoding="UTF-8"?>\n' + xml.structure_to_xml({'schema': xml.SCHEMA, 'children': [

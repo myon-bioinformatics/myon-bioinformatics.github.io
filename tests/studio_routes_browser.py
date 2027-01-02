@@ -5047,12 +5047,23 @@ def test_model_studio_the_real_detector_follows_a_hand_and_calls_nobody(molecule
         press, dot = page.locator("#model-air-press"), page.locator(".ui-model-air-dot:not([hidden])")   # the mark of whichever hand the detector says it is
         press.click()
         expect(press).to_have_text("🔴 手を見ています（押すと止まる）", timeout=90000)
+        expect(dot).to_have_count(0, timeout=30000)   # a blank frame before the first fixture position
         places = []
         for x in (40, 240):   # the hand on the left of the picture, then on the right
             page.evaluate("x => air.show(filmed, x, 60, 360)", x)
-            page.wait_for_timeout(1500)
-            expect(dot).to_have_count(1, timeout=30000)
-            places.append(dot.bounding_box()["x"])
+            # The detector can hide or move either mark on every frame. Count
+            # and rectangle must come from the same DOM observation; on the
+            # second input, also reject the previous position and smoothing
+            # intermediates until the existing mirror assertion is satisfied.
+            sample = page.wait_for_function("""before => {
+                const marks = document.querySelectorAll(".ui-model-air-dot:not([hidden])");
+                if (marks.length !== 1) return false;
+                const rect = marks[0].getBoundingClientRect();
+                if (getComputedStyle(marks[0]).visibility !== "visible" ||
+                    !(rect.width > 0 && rect.height > 0) || !Number.isFinite(rect.x)) return false;
+                return (before === null || before - rect.x > 100) ? {x: rect.x} : false;
+            }""", arg=places[0] if places else None, timeout=30000)
+            places.append(sample.json_value()["x"])
         assert places[0] - places[1] > 100   # seen as in a mirror
         page.evaluate("air.shown = null")
         expect(dot).to_have_count(0, timeout=30000)

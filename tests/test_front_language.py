@@ -73,6 +73,28 @@ def test_front_chat_controls_start_in_english_and_keep_japanese():
     tools = PAGES  # /tools/ keeps its Japanese chat controls
 
 
+def test_front_translations_read_the_manuscript_once_for_every_label(tmp_path, monkeypatch):
+    import pytest
+    (tmp_path / 'docs').mkdir()
+    source = tmp_path / 'docs/site.md'
+    original = (ROOT / 'docs/site.md').read_text(encoding='utf-8')
+    source.write_text(original.replace('🧰 Functions & options', '🧰 Changed & options', 1)
+                      .replace('Functions & options', 'Changed & options', 1), encoding='utf-8')
+    read = PAGES['front_english']
+    translations = read(tmp_path)
+    assert translations['🧰 機能・オプション'] == '🧰 Changed & options'
+    assert translations['機能・オプション'] == 'Changed & options'
+    monkeypatch.setitem(PAGES['english_front'].__globals__, 'front_english', lambda root: translations)
+    page = _front()
+    assert '>🧰 Changed &amp; options</summary>' in page
+    assert 'aria-label="🧰 Changed &amp; options"' in page
+    assert 'data-ui-design-iconic="🧰 Changed &amp; options"' in page
+    assert 'data-ui-design-words="Changed &amp; options"' in page
+    source.write_text(original.replace('操作,Control', 'できること,Control', 1), encoding='utf-8')
+    with pytest.raises(ValueError, match='front_english'):
+        read(tmp_path)
+
+
 def test_front_filter_says_when_nothing_matches_and_offers_to_clear():
     """🈳 #834: 0 matches shows a localized message and a clear button."""
     page = _front()
