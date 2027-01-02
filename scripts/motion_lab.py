@@ -42,9 +42,25 @@ def examples(text):
 
 EXAMPLES = examples(_RM.read(MANUSCRIPT))
 EXAMPLE = EXAMPLES[0][1] if EXAMPLES else ""   # 📶 none when the page is cut
-from pswlib.element_appearance import TRACK_COLORS   # 🎨 PSWB's palette and element-appearance.js
-VIDEO_TRACK_COLORS = {"speech": TRACK_COLORS[0], "sfx": TRACK_COLORS[2], "gif": TRACK_COLORS[1]}
-VIDEO_TRACK_SIZES = {"speech": 36}   # 🗣️ the caption over a 720 × 1280 frame
+from pswlib.element_appearance import TRACK_COLORS, explicit_appearance   # 🎨 PSWB's canonical track palette and size rules
+
+
+def video_track_defaults(rows):
+    """Resolve the manuscript's three built-in track defaults through the shared appearance provider."""
+    if not isinstance(rows, list) or len(rows) != 3:
+        raise ValueError("motion trackDefaults must name speech, sfx, gif")
+    colors, sizes = {}, {}
+    for expected, row in zip(("speech", "sfx", "gif"), rows, strict=True):
+        if (not isinstance(row, dict) or set(row) != {"id", "palette", "size"} or row["id"] != expected
+                or type(row["palette"]) is not int or not 0 <= row["palette"] < len(TRACK_COLORS)):
+            raise ValueError("motion trackDefaults must name speech, sfx, gif with palette indices")
+        colors[expected] = TRACK_COLORS[row["palette"]]
+        if row["size"] is not None:
+            sizes[expected] = explicit_appearance({"size": row["size"]})["size"]
+    return colors, sizes
+
+
+VIDEO_TRACK_COLORS, VIDEO_TRACK_SIZES = video_track_defaults(_RM.app_data(_RM.read(MANUSCRIPT), "motion").get("trackDefaults"))
 
 PANEL = "tools/#motion"
 PLAYER = "tools/motion/studio.mjs"

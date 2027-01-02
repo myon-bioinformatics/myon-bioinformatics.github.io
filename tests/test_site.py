@@ -238,6 +238,44 @@ def test_front_page_has_the_tabs_rules_once_and_no_page_repeats_an_id():
 
 
 
+def test_rotation_result_and_metric_order_is_authored_without_changing_provider_records(monkeypatch):
+    import pysaiyanweboo as ui
+    from scripts.cli_support import rich_markdown as rich
+    from scripts.rotation_lab import comparison_metrics, read_record, rotation_panel, CYCLIC_ASSET
+
+    source = rich.read("docs/site.md#rotation-studio")
+    read = rich.read
+    _, words, _ = rich.app_words(source, "rotation-studio")
+    data = rich.app_data(source, "rotation-studio")
+    assert comparison_metrics(data["metrics"]) == (("kinetic_energy_j", "energy_axis"), ("energy_lost_j", "loss_axis"))
+    initial_record = read_record()
+
+    def render(text):
+        monkeypatch.setattr(rich, "read", lambda path, *a, **kw: text if path == "docs/site.md#rotation-studio" else read(path, *a, **kw))
+        return rotation_panel(ui)
+
+    initial = render(source)
+    edited = source.replace("results[2]: comparisons,cyclotomic", "results[2]: cyclotomic,comparisons").replace(
+        "  kinetic_energy_j,energy_axis\n  energy_lost_j,loss_axis",
+        "  energy_lost_j,loss_axis\n  kinetic_energy_j,energy_axis")
+    changed = render(edited)
+    a, b = initial["tools/#rotation-studio"], changed["tools/#rotation-studio"]
+    assert a.index('id="rotation-comparisons"') < a.index('id="rotation-cyclotomic"')
+    assert b.index('id="rotation-cyclotomic"') < b.index('id="rotation-comparisons"')
+    initial_charts, changed_charts = a.split('id="rotation-comparisons"', 1)[1], b.split('id="rotation-comparisons"', 1)[1]
+    assert initial_charts.index(words["energy_axis"]) < initial_charts.index(words["loss_axis"])
+    assert changed_charts.index(words["loss_axis"]) < changed_charts.index(words["energy_axis"])
+    assert initial[CYCLIC_ASSET] == changed[CYCLIC_ASSET]
+    assert read_record() == initial_record
+    for invalid in ([{"field": "kinetic_energy_j", "axis": "loss_axis"}, data["metrics"][1]],
+                    [data["metrics"][0], data["metrics"][0]], [data["metrics"][0]],
+                    [{"field": "unreviewed", "axis": "energy_axis"}, data["metrics"][1]]):
+        with pytest.raises(ValueError, match="each provider field"):
+            comparison_metrics(invalid)
+    with pytest.raises(ValueError, match="each region once"):
+        render(source.replace("results[2]: comparisons,cyclotomic", "results[2]: comparisons,comparisons"))
+
+
 def test_rotation_replay_uses_same_locked_aoi_records_and_draw():
     from scripts.rotation_lab import read_record
     record = read_record()
@@ -3007,6 +3045,42 @@ def test_guide_demo_stored_labels_are_non_empty_and_unique():
     assert len(labels) == len(set(labels)), labels
 
 
+def test_pixel_toy_regions_follow_the_authored_layout(monkeypatch):
+    from scripts.cli_support import rich_markdown as rich
+    from scripts.pixel_toy import pixel_toy_panel
+
+    source = rich.read("docs/site.md#pixel-toy")
+    read = rich.read
+    assert rich.app_layout(source, "pixel-toy", "shelf", "random", "fixed") == {
+        "shelf": ["random", "fixed"],
+        "random": ["heading", "new", "status", "target", "quiz", "noscript"],
+        "fixed": ["target", "quiz"],
+    }
+
+    def render(text):
+        monkeypatch.setattr(rich, "read", lambda path, *a, **kw: text if path == "docs/site.md#pixel-toy" else read(path, *a, **kw))
+        return pixel_toy_panel(None)
+
+    default = render(source)
+    edited = source.replace("shelf[2]: random,fixed", "shelf[2]: fixed,random").replace(
+        "random[6]: heading,new,status,target,quiz,noscript", "random[6]: heading,status,new,target,quiz,noscript").replace(
+        "fixed[2]: target,quiz", "fixed[2]: quiz,target")
+    changed = render(edited)
+    assert default.index('id="pixel-toy-random"') < default.index('id="pixel-toy-shape"')
+    assert changed.index('id="pixel-toy-shape"') < changed.index('id="pixel-toy-random"')
+    random = changed.split('id="pixel-toy-random"', 1)[1].split("</section>", 1)[0]
+    assert random.index('data-random-status') < random.index('data-random-new')
+    first = changed.split('id="pixel-toy-shape"', 1)[1].split('id="pixel-toy-palette"', 1)[0]
+    assert first.index('data-ui-quiz') < first.index('class="pixel-toy-target"')
+    for text in (source.replace("shelf[2]: random,fixed", "shelf[2]: fixed,fixed"),
+                 source.replace("random[6]: heading,new,status,target,quiz,noscript", "random[6]: heading,evil,status,target,quiz,noscript"),
+                 source.replace("fixed[2]: target,quiz", "fixed[1]: target")):
+        with pytest.raises(ValueError, match="each region once"):
+            render(text)
+    with pytest.raises(ValueError, match="layout must name"):
+        render(source.replace("fixed[2]: target,quiz", "extra[2]: target,quiz"))
+
+
 def test_virtual_toys_match_real_provider_pixels_and_keep_the_existing_views():
     """A new toy uses canonical SVG and quiz; the group changes only the shelf."""
     import copy
@@ -3074,34 +3148,130 @@ def test_stick_plan_lights_are_draws_generic_illumination():
     """💡 The select only names DRAW's figure_illumination arguments: the state, words and numbers stay as they were."""
     from scripts import stick_studio as studio
     from scripts.cli_support import rich_markdown as rich
-    words = rich.app_words(SITE_READ("docs/site.md#stick-studio"), "stick-studio")[1]
+    manuscript = SITE_READ("docs/site.md#stick-studio")
+    data = rich.app_data(manuscript, "stick-studio")
+    words = rich.app_words(manuscript, "stick-studio")[1]
+    presets, notes = studio.light_settings(data, words)
+    assert presets == {"off": None, "hue": {}, "palette": {"colors": ["#ffffff", "#4d7cff", "#ff9d2e", "#39e58c"]}, "cycle": {"cycle_s": 12}}
     plain = studio.initial_result()
     panel = shell_panel("stick-studio")
     assert [re.search(rf'<option value="{name}"( selected)?>', panel.split('id="stick-studio-light"', 1)[1]) is not None
-            for name in studio.LIGHTS] == [True] * 4
+            for name in presets] == [True] * 4
     sys.path.insert(0, str(ROOT / "vendor"))
     import stick_layout
     draw = rich._dragowing()
     for light, marks in (("hue", ('<filter id="glow-3-',)), ("palette", ('<filter id="glow-3-', "#ff9d2e")),
                          ("cycle", ("hue-rotate(360deg)", "prefers-reduced-motion:reduce"))):
-        lit = studio._drawn(stick_layout.project_experience(plain["state"]), draw, light)
+        lit = studio._drawn(stick_layout.project_experience(plain["state"]), draw, light, presets)
         assert lit["state"] == plain["state"] and lit["view"] == plain["view"] and lit["sound"] == plain["sound"]
         assert lit["svg"].count("<svg ") == 2 and 'fill="#0b1030"' in lit["svg"] and all(mark in lit["svg"] for mark in marks)
         assert {key: value for key, value in studio.shown(lit, words).items() if key != "scene"} == {
             key: value for key, value in studio.shown(plain, words).items() if key != "scene"}
-    assert studio._drawn(stick_layout.project_experience(plain["state"]), draw, "off")["svg"] == plain["svg"]
+    assert studio._drawn(stick_layout.project_experience(plain["state"]), draw, "off", presets)["svg"] == plain["svg"]
     # The select stands above both tabs, and the built posture scenes go through DRAW's illumination for any SVG.
     assert panel.index('id="stick-studio-light"') < panel.index('id="stick-scene"')
     scenes = re.findall(r"<svg\b.*?</svg>", studio.stick_scene("t")[0], re.S)
-    lit = studio.lit(scenes, "hue", draw)
-    assert len(lit) == len(scenes) == 5 and studio.lit(scenes, "off") == scenes
+    lit = studio.lit(scenes, "hue", draw, presets)
+    assert len(lit) == len(scenes) == 5 and studio.lit(scenes, "off", presets=presets) == scenes
     assert all('fill="#0b1030"' in svg and f'<filter id="scene-{at}-glow-3-' in svg and "currentColor" not in svg
                for at, svg in enumerate(lit))
     with pytest.raises(ValueError, match="light is one of"):
-        studio._drawn(stick_layout.project_experience(plain["state"]), draw, "neon")
+        studio._drawn(stick_layout.project_experience(plain["state"]), draw, "neon", presets)
     with pytest.raises(ValueError, match="light is one of"):
-        studio.lit([], "neon")
+        studio.lit([], "neon", presets=presets)
 
+
+def test_stick_native_light_period_changes_both_surfaces_and_example(monkeypatch):
+    import copy
+    import pysaiyanweboo as ui
+    from scripts import stick_studio as studio
+    from scripts.cli_support import rich_markdown as rich
+    manuscript = SITE_READ("docs/site.md#stick-studio")
+    words = rich.app_words(manuscript, "stick-studio")[1]
+    data = rich.app_data(manuscript, "stick-studio")
+    presets, notes = studio.light_settings(data, words)
+    plain = studio.initial_result()
+    sys.path.insert(0, str(ROOT / "vendor"))
+    import stick_layout
+    draw = rich._dragowing()
+    poses = re.findall(r"<svg\b.*?</svg>", studio.stick_scene("t")[0], re.S)
+    assert len(poses) == 5
+    for period in (12, 13):
+        # A real manuscript change drives picker, map, all posture scenes and gathered examples.
+        modified = manuscript.replace("cycle_s: 12", f"cycle_s: {period}", 1)
+        current, descriptions = studio.light_settings(rich.app_data(modified, "stick-studio"), words)
+        expected = f"{period}秒で色相が1周。動きを減らす設定では止まる"
+        assert descriptions["cycle"] == expected
+        lit_map = studio._drawn(stick_layout.project_experience(plain["state"]), draw, "cycle", current)
+        lit_poses = studio.lit(poses, "cycle", draw, current)
+        svg = re.findall(r"<svg\b.*?</svg>", lit_map["svg"], re.S) + lit_poses
+        assert len(svg) == 7 and all(f" {period}s linear infinite" in item and "prefers-reduced-motion:reduce" in item
+                                     and "animation:none!important" in item for item in svg)
+        assert all(lit_map[name] == plain[name] for name in ("state", "attention", "view", "sound"))
+        assert studio.shown(lit_map, words) | {"scene": plain["svg"]} == studio.shown(plain, words)
+        assert studio._drawn(stick_layout.project_experience(plain["state"]), draw, "off", current)["svg"] == plain["svg"]
+        assert studio.lit(poses, "off", presets=current) == poses
+        original_read = rich.read
+        with monkeypatch.context() as patch:
+            patch.setattr(rich, "read", lambda path, *a, **kw: modified if path == "docs/site.md#stick-studio" else original_read(path, *a, **kw))
+            gathered = rich.gathered_markdown("```toon\ngather:\n  examples: stick-lights\n```\n", [])
+            examples = rich._toon().parse_toon(gathered.split("\n", 1)[1].rsplit("```", 1)[0])["examples"]
+            rows = examples["groups"][0]["rows"]
+            assert [row["write"] for row in rows] == list(current)
+            assert rows[-1]["note"] == expected and rows[-1]["shows"] == words["light_cycle"]
+            panel = studio.stick_panel(ui)["tools/#stick-studio"]
+            config = json.loads(re.search(r'id="stick-studio-config">(.*?)</script>', panel, re.S)[1])
+            assert config["light_presets"] == current and config["light_notes"]["cycle"] == expected
+            assert 'aria-describedby="stick-studio-light-note"' in panel
+            assert '<option value="off" selected>' in panel
+    assert notes["palette"] == "白・青・橙・緑を、色が出た順に使う"
+    for change in ({"cycle_s": 0}, {"cycle_s": 601}, {"cycle_s": True}, {"cycle_s": None}):
+        invalid = copy.deepcopy(data)
+        invalid["light_presets"][-1].update(change)
+        with pytest.raises(ValueError, match="light_presets"):
+            studio.light_settings(invalid, words)
+    for colors in ([], [{"hex": "invalid", "label": "色"}]):
+        invalid = copy.deepcopy(data)
+        invalid["light_presets"][2]["colors"] = colors
+        with pytest.raises(ValueError, match="light_presets"):
+            studio.light_settings(invalid, words)
+    invalid = copy.deepcopy(data)
+    invalid["light_presets"][-1] = invalid["light_presets"][0]
+    with pytest.raises(ValueError, match="light_presets"):
+        studio.light_settings(invalid, words)
+
+
+def test_stick_movement_controls_are_authored_native_action_records():
+    from scripts import stick_studio as studio
+    from scripts.cli_support import rich_markdown as rich
+    manuscript = SITE_READ("docs/site.md#stick-studio")
+    data = rich.app_data(manuscript, "stick-studio")
+    words = rich.app_words(manuscript, "stick-studio")[1]
+    rows = data["movement_controls"]
+    expected = [
+        ("left", {"kind": "move", "dx_m": -.5, "dy_m": 0, "turn_deg": 0}),
+        ("right", {"kind": "move", "dx_m": .5, "dy_m": 0, "turn_deg": 0}),
+        ("forward", {"kind": "move", "dx_m": 0, "dy_m": .5, "turn_deg": 0}),
+        ("back", {"kind": "move", "dx_m": 0, "dy_m": -.5, "turn_deg": 0}),
+        ("turn_left", {"kind": "move", "dx_m": 0, "dy_m": 0, "turn_deg": 45}),
+        ("turn_right", {"kind": "move", "dx_m": 0, "dy_m": 0, "turn_deg": -45}),
+        ("focus", {"kind": "focus"}), ("reset", "reset"),
+    ]
+    def actions(panel):
+        found = re.findall(r'id="stick-studio-([a-z_]+)" data-stick-control data-stick-action="([^"]+)"', panel)
+        return [(key, raw if (raw := html.unescape(encoded)) == "reset" else json.loads(raw)) for key, encoded in found]
+    assert actions(shell_panel("stick-studio")) == expected
+    assert actions(studio.movement_buttons(data, words, True)) == expected
+    assert 'id="stick-studio-focus" data-stick-control data-stick-action="{&quot;kind&quot;:&quot;focus&quot;}" disabled' in studio.movement_buttons(data, words, False)
+    # Actual native source order and numeric values, not a second hardcoded button catalogue.
+    changed = [dict(rows[1], dx_m=.75), rows[0], *rows[2:]]
+    assert actions(studio.movement_buttons({"movement_controls": changed}, words, True)) == [
+        ("right", {"kind": "move", "dx_m": .75, "dy_m": 0, "turn_deg": 0}), expected[0], *expected[2:]]
+    for invalid in ([rows[0], rows[0], *rows[2:]], [dict(rows[0], dx_m=True), *rows[1:]],
+                    [dict(rows[0], dx_m=float("nan")), *rows[1:]], [*rows[:-1], dict(rows[-1], dx_m=1)],
+                    [dict(rows[0], kind="focus"), *rows[1:]]):
+        with pytest.raises(ValueError, match="movement_controls"):
+            studio.movement_buttons({"movement_controls": invalid}, words, True)
 
 def test_stick_experience_is_a_separate_hash_with_canonical_sources(tmp_path):
     from scripts.stick_studio import initial_result, python_sources
@@ -3382,6 +3552,45 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
     for tool in pages:
         assert f'`docs/site.md#{tool}`' in handbook, tool
 
+
+
+def test_map_opening_defaults_are_authored_native_coordinates(monkeypatch):
+    from scripts.cli_support import rich_markdown as rich
+    from scripts import map_tool, world
+    from pswlib import coordinates
+    text = SITE_READ("docs/site.md#maps")
+    data = rich.app_data(text, "maps")
+    defaults = map_tool.map_defaults(data)
+    assert defaults == {"point": "tokyo-station", "radius_m": 100,
+                        "route_start": "tokyo-station", "route_end": "tokyo-shimbashi", "route_radius_m": 350}
+    cities = world.example_data("cities")
+    point, route = map_tool.map_spec(), map_tool.route_spec(cities)
+    assert point["point"]["label"] == "東京駅" and point["radius"] == 100
+    assert route["point"] == point["point"] and route["end"]["label"] == "新橋駅" and route["radius"] == 350
+    # Real native settings change the existing provider config, not its privacy or calculation.
+    changed = dict(defaults, point="nagoya-station", route_start="nagoya-station", route_radius_m=1000, radius_m=25)
+    manuscript = text.replace("point: tokyo-station", "point: nagoya-station", 1).replace(
+        "route_start: tokyo-station", "route_start: nagoya-station", 1).replace(
+        "route_radius_m: 350", "route_radius_m: 1000", 1).replace("radius_m: 100", "radius_m: 25", 1)
+    assert map_tool.map_defaults(rich.app_data(manuscript, "maps")) == changed
+    monkeypatch.setattr(map_tool, "DEFAULTS", changed)
+    other = map_tool.map_spec()
+    assert other["point"]["label"] == "名古屋駅" and other["radius"] == 25
+    assert other["pins"] == point["pins"] and other["share"] == point["share"]
+    routed = map_tool.route_spec(cities)
+    assert routed["point"] == other["point"] and routed["radius"] == 1000
+    assert routed["end"] == route["end"] and routed["landmarks"] == route["landmarks"]
+    assert coordinates.coordinates_html(other) and coordinates.coordinate_route_html(routed)
+    custom = [{"id": "first", "label": "先", "lat": 1, "lon": 2},
+              {"id": "second", "label": "後", "lat": 3, "lon": 4}]
+    assert map_tool.map_spec(custom)["point"]["label"] == "先"
+    for invalid in (dict(defaults, radius_m=True), dict(defaults, route_radius_m=0),
+                    dict(defaults, radius_m=float("nan")), dict(defaults, point="")):
+        with pytest.raises(ValueError, match="maps defaults"):
+            map_tool.map_defaults({"defaults": invalid})
+    monkeypatch.setattr(map_tool, "DEFAULTS", dict(defaults, route_end="absent"))
+    with pytest.raises(ValueError, match="maps defaults"):
+        map_tool.route_spec(cities)
 
 def test_one_card_places_a_tool_everywhere(monkeypatch):
     """🧰 One card is all a tool needs: the function it names (``make``) makes its #panel and the files it brings, and the screen's

@@ -5700,6 +5700,10 @@ def example_gathered(where):
 
     if where == "simulation-models":
         return toon_fence("examples", {"tool": "simulation", "groups": _module("rich_markdown_lab", ROOT / "scripts/pocket_lab.py").example_models()})
+    if where == "stick-lights":
+        text = read(f"{SITE}#stick-studio")
+        return toon_fence("examples", _module("rich_markdown_stick_lights", ROOT / "scripts/stick_studio.py").light_examples(
+            app_data(text, "stick-studio"), app_words(text, "stick-studio")[1]))
     data = app_data(read(f"{SITE}#{where}"), where)
     if where == "unit-studio":
         rows = [{"write": row["expression"] + (f" -> {row['unit']}" if row.get("unit") else ""), "shows": row["shown"] or "❌ " + row["error"],

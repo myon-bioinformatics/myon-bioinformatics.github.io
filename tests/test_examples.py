@@ -78,13 +78,23 @@ def test_every_tool_has_a_section_in_the_shelf_s_order_and_its_examples_go_where
 
 
 def test_a_folded_row_of_examples_has_as_many_as_its_name_says() -> None:
-    """🔢 「…（37）」 is the number of examples in the fold (a ``gather`` counts as one), or of its cards (📄: the fields they are for)."""
+    """🔢 「…（37）」 is the number of examples in the fold (an example ``gather`` counts the examples it supplies; other gathers count as one), or of its cards (📄: the fields they are for)."""
     counted = 0
     for tool in rich_markdown.example_sections(rich_markdown.read("docs/site.md#examples")):
         section = example_section(tool)
         for colons, name, said, body in re.findall(r"^(:{3,})details ([^\n]*)（(\d+)組?）\n(.*?)^\1$", section, re.M | re.S):
+            fences = []
+            for _, _, fence in rich_markdown.FENCE.findall(body):
+                if fence.startswith("gather:"):
+                    value = toon(fence)["gather"]
+                    if isinstance(value, dict) and set(value) == {"examples"}:
+                        # Count the actual generated rows/cards, not the reference that gathers them.
+                        expanded = rich_markdown.example_gathered(value["examples"])
+                        fences.extend(item for _, _, item in rich_markdown.FENCE.findall(expanded))
+                        continue
+                fences.append(fence)
             sizes = [[len(group["rows"]) for group in rich_markdown.example_set(toon(fence)["examples"])["groups"]] if fence.startswith("examples:")
-                     else [1] for _, _, fence in rich_markdown.FENCE.findall(body)]
+                     else [1] for fence in fences]
             assert int(said) in (sum(map(sum, sizes)), sum(map(len, sizes))), f"{tool}: {name}"
             counted += 1
     assert counted > 60
@@ -1002,6 +1012,30 @@ def test_the_table_of_figures_that_become_frames_is_what_the_catalogue_s_figures
         if any(one["frames"] or one["mocks"] for one in drawn):
             pictured.add(name[1])
     assert table == pictured
+
+
+def test_motion_native_track_defaults_are_the_actual_shared_appearance_projection() -> None:
+    from pswlib.element_appearance import TRACK_COLORS
+
+    rows = rich_markdown.app_data(rich_markdown.read(motion_lab.MANUSCRIPT), "motion")["trackDefaults"]
+    colors, sizes = motion_lab.video_track_defaults(rows)
+    assert rows == [
+        {"id": "speech", "palette": 0, "size": 36},
+        {"id": "sfx", "palette": 2, "size": None},
+        {"id": "gif", "palette": 1, "size": None},
+    ]
+    assert colors == motion_lab.VIDEO_TRACK_COLORS == {"speech": TRACK_COLORS[0], "sfx": TRACK_COLORS[2], "gif": TRACK_COLORS[1]}
+    assert sizes == motion_lab.VIDEO_TRACK_SIZES == {"speech": 36}
+    module = motion_lab.studio_js()
+    assert f"const VIDEO_TRACK_COLORS = {json.dumps(colors)}, VIDEO_TRACK_SIZES = {json.dumps(sizes)};" in module
+    changed = [{**row, "palette": 3, "size": 48} if row["id"] == "speech" else row for row in rows]
+    assert motion_lab.video_track_defaults(changed) == ({**colors, "speech": TRACK_COLORS[3]}, {"speech": 48})
+    for invalid in (None, rows[:-1], rows[::-1], [rows[0], rows[0], rows[2]],
+                    [{**rows[0], "palette": True}, *rows[1:]], [{**rows[0], "palette": len(TRACK_COLORS)}, *rows[1:]],
+                    [{**rows[0], "size": False}, *rows[1:]], [{**rows[0], "size": 97}, *rows[1:]],
+                    [{**rows[0], "unknown": 1}, *rows[1:]]):
+        with pytest.raises(ValueError):
+            motion_lab.video_track_defaults(invalid)
 
 
 def test_the_video_block_s_examples_set_every_track_and_every_appearance_field() -> None:
