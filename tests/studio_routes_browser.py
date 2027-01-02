@@ -1363,6 +1363,11 @@ def test_workshop_draws_round_face_header_preference(staged_chromium, request, w
         expect(icon).to_be_visible()
         expect(face).to_be_hidden()
         expect(color).to_be_visible()
+        for key in ("expression", "eyes", "mouth", "cheeks"):
+            field = editor.locator(f"[data-face-edit={key}]")
+            expect(field.locator('option[value=""]')).to_have_text("(default)")
+            expect(field).to_have_value("")
+        expect(toon).to_have_value("blocks[1]{type}:\n  face\n")
         color.fill("#1565c0")
         expect(face).to_be_visible(timeout=180000)
         expect(face.locator('[fill="#1565c0"]')).to_have_count(1)
@@ -2108,6 +2113,10 @@ def test_the_restore_spell_code_carries_the_site_to_another_browser(engine, play
         assert seer.evaluate("document.documentElement.dataset.chatReady !== 'true'")
         unfold(seer)
         seer.evaluate("""([picture, turn, side, noise]) => {const canvas = document.createElement('canvas'), image = new Image(), ctx = canvas.getContext('2d');canvas.width = 1280;canvas.height = 720;
+          window.rawScanFrames = []; const getPixels = CanvasRenderingContext2D.prototype.getImageData;
+          CanvasRenderingContext2D.prototype.getImageData = function(...args) {const pixels = getPixels.apply(this, args), output = this.canvas;
+            if (output !== canvas && !output.isConnected && output.width === canvas.width && output.height === canvas.height)
+              queueMicrotask(() => rawScanFrames.push([output.width, output.height, output.isConnected])); return pixels};
           image.onload = () => setInterval(() => {ctx.setTransform(1, 0, 0, 1, 0, 0);ctx.fillStyle = '#b9b4a8';ctx.fillRect(0, 0, 1280, 720);ctx.translate(640, 360);ctx.rotate(turn);ctx.drawImage(image, -side / 2, -side / 2, side, side);
             ctx.setTransform(1, 0, 0, 1, 0, 0);for (let n = 0; n < 1500; n++) {ctx.fillStyle = `rgb(0 0 0 / ${Math.random() * noise})`;ctx.fillRect(Math.random() * 1280, Math.random() * 720, 3, 3)}}, 60);
           image.src = 'data:image/png;base64,' + picture;
@@ -2117,6 +2126,8 @@ def test_the_restore_spell_code_carries_the_site_to_another_browser(engine, play
         seer.locator(root + '[data-spell="camera"]').click()
         expect(seer.locator(root + "[data-spell-said]")).to_contain_text("→ 🔮", timeout=30000)
         assert seer.evaluate("stream.getTracks().every(track => track.readyState === 'ended')")
+        seer.wait_for_function("rawScanFrames.length > 0")
+        assert all(frame == [0, 0, False] for frame in seer.evaluate("rawScanFrames"))
         assert [url for url in sent if not url.startswith((origin + "/", "blob:", "data:"))] == []
         cast(seer)
         assert errors == []
@@ -4841,11 +4852,11 @@ ROOM_JS = """({viewer}) => {
     window.opened = [];
     document.addEventListener("click", event => {
         const link = event.target.closest?.('a[rel="ar"]');
-        if (!link || !viewer) return;
+        if (!link || !viewer || event.defaultPrevented) return;
         event.preventDefault();
         opened.push(fetch(link.href).then(async got => ({type: got.headers.get("content-type"), name: link.download, only: link.children.length === 1 && link.firstElementChild.tagName === "IMG" && link.childNodes.length === 1,
             bytes: Array.from(new Uint8Array(await got.arrayBuffer()))})));
-    }, true);
+    });
     document.addEventListener("ui-toon", event => {   // the exporter itself answers, outside the page: no Python room has to start here
         if (event.detail.op !== "mesh-export") return;
         event.preventDefault(); event.stopImmediatePropagation();
@@ -4900,7 +4911,7 @@ def test_model_studio_primary_work_area_and_shared_panels(molecule_chromium, wid
         assert root.locator('[data-ui-design-region="source"].ui-panel').count() == 1
         assert root.locator("#model-workspace-box .ui-model-ws-actions .ui-button:visible").evaluate_all(
             "es=>es.every(el=>el.getBoundingClientRect().height>=44)")
-        expect(root.locator("#model-air small").first).to_contain_text("表示・保存・送信しません")
+        expect(root.locator("#model-air small").first).to_contain_text("保存・送信しません")
         expect(root.locator("#model-air-press")).to_have_attribute("aria-pressed", "false")
         assert not any("hand-landmarker" in url for url in requests)
         # The shared workshop contents menu, not a second navigation widget.
@@ -4947,6 +4958,12 @@ def test_model_studio_places_the_floor_in_the_room(molecule_chromium, width, vie
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         expect(press).to_have_text("🕶️ 部屋に置く" if viewer else "💾 部屋に置くファイル（USDZ）")
         expect(link).to_be_hidden()
+        mask=page.locator("#model-room-mask")
+        if viewer:
+            expect(mask).to_have_attribute("aria-pressed", "true")
+            press.click();expect(status).to_contain_text("仮想表示")
+            assert not asked and page.evaluate("opened.length===0")
+        else:expect(mask).to_be_hidden()
 
         def tell(text):
             page.locator("#model-cmd").fill(text)
@@ -4956,12 +4973,17 @@ def test_model_studio_places_the_floor_in_the_room(molecule_chromium, width, vie
             """The package that left, and the box of each object in it, in metres."""
             if viewer:
                 before = page.evaluate("opened.length")
+                expect(mask).to_have_attribute("aria-pressed", "true")
+                mask.click();expect(mask).to_have_attribute("aria-pressed", "false")
                 press.click()
                 page.wait_for_function("count => opened.length > count", arg=before)
                 got = page.evaluate("opened.at(-1)")
                 assert (got["type"], got["name"], got["only"]) == ("model/vnd.usdz+zip", "workspace.usdz", True)
                 expect(status).to_contain_text("✅ できました。")
                 expect(link).to_be_visible()
+                expect(mask).to_have_attribute("aria-pressed", "true")
+                link.click();assert page.evaluate("opened.length") == before + 1
+                expect(status).to_contain_text("仮想表示")
                 raw = bytes(got["bytes"])
             else:
                 with page.expect_download() as saved:
@@ -5007,7 +5029,7 @@ AR_JS = """() => {
     };
     const table = [0, .7, -.8], flat = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...table, 1]), fingers = {};
     const at = matrix => ({transform: {matrix}}), near = .1, far = 1000, f = 1 / Math.tan(.5);
-    window.ar = {asked: [], cameras: 0, eye: look([0, 1.4, 0], table), table, session: null,
+    window.ar = {asked: [], cameras: 0, fail: false, delay: false, releaseRequest: null, eye: look([0, 1.4, 0], table), table, session: null,
         stand(from) { this.eye = look(from, table); },
         press(name, to) { const source = fingers[name] = {targetRayMode: "screen", handedness: "none", profiles: [], targetRaySpace: {matrix: null}}; this.point(name, to); this.tell("selectstart", source); },
         point(name, to) { fingers[name].targetRaySpace.matrix = look([...this.eye.slice(12, 15)], to); },
@@ -5018,13 +5040,15 @@ AR_JS = """() => {
         getPose: space => at(space.matrix), getHitTestResults: () => [{getPose: () => at(flat)}]};
     const begin = async (mode, options) => {
         ar.asked.push([mode, options.optionalFeatures, Object.keys(options).sort()]);
+        if(ar.fail)throw Error("synthetic AR refusal");
+        if(ar.delay)await new Promise(resolve=>ar.releaseRequest=resolve);
         const box = options.domOverlay.root;
         box.style.cssText = "position:fixed;inset:0;z-index:2147483647;pointer-events:none"; for (const part of box.children) part.style.pointerEvents = "auto";
         new MutationObserver(() => { for (const part of box.children) part.style.pointerEvents = "auto"; }).observe(box, {childList: true});
         return ar.session = Object.assign(new EventTarget(), {enabledFeatures: options.optionalFeatures, environmentBlendMode: "alpha-blend", visibilityState: "visible", renderState: {}, inputSources: [],
             updateRenderState(state) { Object.assign(this.renderState, state); }, requestReferenceSpace: async kind => ({kind}), requestHitTestSource: async () => ({}),
             requestAnimationFrame: run => requestAnimationFrame(time => run(time, frame)), cancelAnimationFrame: id => cancelAnimationFrame(id),
-            async end() { box.style.cssText = ""; document.querySelector("#ar-canvas")?.remove(); this.dispatchEvent(new Event("end")); }});
+            async end() { this.ended=true; box.style.cssText = ""; document.querySelector("#ar-canvas")?.remove(); this.dispatchEvent(new Event("end")); }});
     };
     Object.defineProperty(navigator, "xr", {configurable: true, value: {isSessionSupported: async mode => mode === "immersive-ar", requestSession: begin}});
     window.XRWebGLBinding = undefined;
@@ -5058,6 +5082,13 @@ def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
         expect(page.locator("#model-room-note")).to_contain_text("そのままつかんで動かします")
         shape = page.locator("#model-source").input_value()
         assert not modules
+        mask=page.locator("#model-room-mask")
+        expect(mask).to_have_attribute("aria-pressed", "true")
+        press.click();expect(status).to_contain_text("仮想表示")
+        assert page.evaluate("ar.asked.length===0 && ar.cameras===0") and not modules
+        mask.evaluate("e=>e.click()");expect(mask).to_have_attribute("aria-pressed", "true")
+        mask.click();expect(mask).to_have_attribute("aria-pressed", "false")
+        press.evaluate("e=>e.click()");assert page.evaluate("ar.asked.length===0")
         cam = gif_recorder.GifCamera(page)
 
         def pose(n=0):
@@ -5083,6 +5114,13 @@ def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
         assert len(modules) == 1
         assert page.evaluate("ar.asked") == [["immersive-ar", ["hit-test", "dom-overlay"], ["domOverlay", "optionalFeatures"]]]   # no camera-access, nothing else
         expect(over.locator("#model-status")).to_be_visible()
+        expect(over.locator("#model-room-mask")).to_have_accessible_name("マスクOFF（端末ARの周囲表示を許可）")
+        expect(over.locator("#model-room-mask")).to_have_text("マスクOFF")
+        assert page.evaluate("""() => {
+          const ids=["model-room-again","model-room-leave","model-room-mask"], items=ids.map(id=>document.getElementById(id));
+          const row=items[0].parentElement, r=row.getBoundingClientRect();
+          return items.every(item=>{const b=item.getBoundingClientRect();return item.parentElement===row && b.left>=r.left && b.right<=r.right && b.height>=44;});
+        }""")
         expect(over.locator("#model-voice")).to_be_attached()
         expect(over.locator("#model-undo")).to_be_visible()
         expect(over.locator("#model-redo")).to_be_visible()
@@ -5099,9 +5137,17 @@ def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
 
         def left_behind():
             """The picture where only the solid's first place is: its left part, seen from where the viewer stands."""
-            ahead, over_by = [-.12, -.64, -.68], math.hypot(.7, .8)   # from the eye at 1.4 m, which looks at the table
-            deep, up = (.64 * .7 + .68 * .8) / over_by, (-.64 * .8 + .68 * .7) / over_by
+            # Sample the upper-left visible part of the original pyramid, not
+            # the lower part obscured by the bottom room controls on a phone.
+            ahead, over_by = [-.12, -.54, -.68], math.hypot(.7, .8)   # from the eye at 1.4 m, which looks at the table
+            deep, up = (-ahead[1] * .7 - ahead[2] * .8) / over_by, (ahead[1] * .8 - ahead[2] * .7) / over_by
             x, y = width / 2 + ahead[0] / deep * 422 / math.tan(.5), 422 - up / deep * 422 / math.tan(.5)
+            # Test the actual visible Three.js projection, not a changing
+            # opaque DOM overlay message covering the known pixel.
+            assert page.evaluate("""([x,y]) => {
+              const over=document.querySelector("#model-room-over");
+              return [-4,0,4].every(dx=>[-4,0,4].every(dy=>!over.contains(document.elementFromPoint(x+dx,y+dy))));
+            }""", [x, y]), "the projected object sample is occluded by AR controls"
             return page.screenshot(clip=dict(x=x - 4, y=y - 4, width=8, height=8))
 
         slide("one", body, [.2, .76, -.78])
@@ -5185,10 +5231,33 @@ def test_model_studio_objects_are_held_in_the_room(molecule_chromium, width):
         assert page.locator("#model-view + #model-status, #model-voice, #model-workspace-box #model-actions").count() == 3   # all back in their places
         assert workspace_record(page) == kept and page.locator("#model-source").input_value() == shape
         page.wait_for_function("x => Math.abs(document.querySelector('#model-view').data[0].x[4] - x) < .01", arg=kept["objects"][0]["pose"]["position"][0])   # the page draws it where it was left
+        expect(mask).to_have_attribute("aria-pressed", "true")
+        mask.click()
         press.click()   # and once more: nothing was used up
         expect(status).to_contain_text("📍 端末をゆっくり動かし", timeout=30000)
-        over.locator("#model-room-leave").click()
+        mask.click()  # mask ON ends the OS session instead of pretending to obscure it
         expect(over).to_be_hidden()
+        expect(mask).to_have_attribute("aria-pressed", "true")
+        # A rejected OS request returns to the default virtual state.
+        page.evaluate("ar.fail=true")
+        mask.click();press.click()
+        expect(mask).to_have_attribute("aria-pressed", "true")
+        expect(over).to_be_hidden()
+        page.evaluate("ar.fail=false;ar.delay=true;window.beforeDelayed=ar.session")
+        mask.click();press.click()
+        page.wait_for_function("typeof ar.releaseRequest==='function'")
+        mask.click();expect(mask).to_have_attribute("aria-pressed", "true")
+        page.evaluate("ar.releaseRequest();ar.delay=false")
+        page.wait_for_function("ar.session!==beforeDelayed && ar.session?.ended===true")
+        expect(over).to_be_hidden()
+        # Route departure ends a currently authorized session and preserves the workspace.
+        mask.click();press.click();expect(over).to_be_visible(timeout=30000)
+        page.evaluate("location.hash='home'")
+        page.wait_for_function("ar.session?.ended===true && uiViews.current==='home'")
+        page.evaluate("location.hash='model-studio'")
+        page.wait_for_function("uiViews.current==='model-studio'")
+        expect(mask).to_have_attribute("aria-pressed", "true")
+        assert workspace_record(page)==kept
         assert page.evaluate("ar.cameras") == 0 and not errors, errors
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
@@ -5211,11 +5280,11 @@ AIR_JS = """() => {
 }"""
 # The detector's own shape, with the hands the test holds up (one is the left): their 21 points, mirrored as a camera that faces the person sees them.
 FINDER_JS = """export const HandLandmarker = {async createFromOptions(files, options) {
-    const here = window.finder = {files, options, times: [], closed: 0};
+    const here = window.finder = {files, options, times: [], closed: 0, detached: true};
     (window.finders ??= []).push(here);
     if(window.deferHandDetector)await new Promise(resolve=>window.finishHandDetector=resolve);
     return {close(){here.closed++;},detectForVideo(picture, at) {
-    here.times.push(at);
+    here.times.push(at); here.detached &&= picture.hidden && !picture.isConnected;
     const hands = [window.palm ?? []].flat();
     return {handedness: hands.map(({side = "Left"}) => [{categoryName: side, score: .97}]), landmarks: hands.map(({x, y, shut, sign}) => {
         const put = (dx, dy) => ({x: 1 - x + dx * .075, y: y + dy * .1, z: 0}), points = Array.from({length: 21}, () => put(0, .8));
@@ -5224,6 +5293,33 @@ FINDER_JS = """export const HandLandmarker = {async createFromOptions(files, opt
         return points;
     })};
 }}; }};"""
+def _assert_mask_default(page, prefix, *, live=False):
+    mask = page.locator(f"#{prefix}-air-mask")
+    expect(mask).to_have_attribute("aria-pressed", "true")
+    expect(mask).to_be_enabled() if live else expect(mask).to_be_disabled()
+    expect(page.locator(f"#{prefix}-air-preview")).to_be_hidden()
+    expect(page.locator(f"#{prefix}-air-preview video")).to_have_count(0)
+
+
+def _reveal_hand_preview(page, prefix):
+    _assert_mask_default(page, prefix, live=True)
+    mask = page.locator(f"#{prefix}-air-mask")
+    requests = page.evaluate("air.asked.length")
+    # Native click only. An untrusted script must not reveal a camera frame.
+    mask.evaluate("e=>e.click()")
+    _assert_mask_default(page, prefix, live=True)
+    mask.click()
+    expect(mask).to_have_attribute("aria-pressed", "false")
+    picture = page.locator(f"#{prefix}-air-preview video")
+    expect(picture).to_be_visible()
+    assert picture.evaluate("e=>e.srcObject.getVideoTracks()[0]===air.tracks.at(-1)")
+    page.evaluate("window.maskedCameraPreview=document.querySelector('[id$=air-preview] video')")
+    assert page.evaluate("air.asked.length") == requests
+    before=page.evaluate("finder.times.length")
+    page.wait_for_function("n=>finder.times.length>n",arg=before)
+    assert page.evaluate("finder.detached")
+
+
 # 👻 How many faint solids the 3D view draws, and where the middle of the faint one is.
 WAS_JS = "el => el.data.filter(d => d.type === 'mesh3d' && d.opacity < 1).map(d => [d.x, d.y, d.z].map(a => a.reduce((x, y) => x + y) / a.length))"
 
@@ -5250,7 +5346,7 @@ def test_model_studio_a_bare_hand_holds_and_throws(molecule_chromium, width):
         status, view, press, dot, out = (page.locator("#model-" + name) for name in ("status", "view", "air-press", "air-dot", "air-out"))
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         expect(press).to_have_text("✋ 手をかざして動かす")
-        expect(page.locator("#model-air > small")).to_contain_text("表示・保存・送信しません")
+        expect(page.locator("#model-air > small")).to_contain_text("保存・送信しません")
         assert not asked and page.evaluate("air.asked.length") == 0
         press.click()
         expect(press).to_have_text("🔴 手を見ています（押すと止まる）", timeout=30000)
@@ -5465,6 +5561,7 @@ def test_model_studio_explicit_camera_side_never_falls_back(molecule_chromium, w
         page.goto(f"{origin}/tools/#model-studio")
         expect(page.locator("#model-status")).to_have_text("✅ 描画しました。",timeout=30000)
         press,side,dot,out,view=(page.locator("#model-"+key) for key in ("air-press","air-side","air-dot","air-out","view"))
+        _assert_mask_default(page, "model")
         page.locator("#model-air-tune summary").click()
         side.select_option("environment")
         page.locator("#model-air-reach").evaluate("el=>{el.value=1;el.dispatchEvent(new Event('input',{bubbles:true}));}")
@@ -5497,7 +5594,10 @@ def test_model_studio_explicit_camera_side_never_falls_back(molecule_chromium, w
         expect(dot).to_be_visible(timeout=30000)
         page.wait_for_function("firstMark!==null")
         assert page.evaluate("firstMark")==pytest.approx(.475,abs=.006)
+        _reveal_hand_preview(page, "model")
         side.select_option("environment")
+        _assert_mask_default(page, "model")
+        assert page.evaluate("maskedCameraPreview.srcObject===null&&!maskedCameraPreview.isConnected")
         expect(press).to_have_attribute("aria-pressed","false")
         assert page.evaluate("air.tracks.every(t=>t.readyState==='ended')")
         page.evaluate("firstMark=null;palm=[{x:.50,y:.5,shut:false,side:'Left'}]")
@@ -5506,8 +5606,10 @@ def test_model_studio_explicit_camera_side_never_falls_back(molecule_chromium, w
         page.wait_for_function("firstMark!==null")
         assert page.evaluate("firstMark")==pytest.approx(.50,abs=.006)
         assert page.evaluate("air.asked.at(-1).video.facingMode")=={"exact":"environment"}
+        _reveal_hand_preview(page, "model")
         page.evaluate("location.hash='home'")
         page.wait_for_function("air.tracks.every(t=>t.readyState==='ended')&&finders.every(f=>f.closed===1)")
+        assert page.evaluate("maskedCameraPreview.srcObject===null&&!maskedCameraPreview.isConnected")
         assert not errors,errors
 
 
@@ -7465,6 +7567,7 @@ def test_molecule_camera_turns_view_without_changing_model(molecule_chromium, wi
         page.goto(f"{origin}/tools/#molecule")
         press, view = page.locator("#molecule-air-press"), page.locator("#molecule-view")
         expect(press).to_be_disabled()
+        _assert_mask_default(page, "molecule")
         assert not page.evaluate("air.asked.length") and not any("hand-landmarker" in url for url in requested)
         xyz = b"3\nSynthetic asymmetric molecule\nC 0 0 0\nN 1.25 0 0\nO 0 1.32 0\n"
         page.locator("#molecule-file").set_input_files({"name":"sample.xyz","mimeType":"chemical/x-xyz","buffer":xyz})
@@ -7494,6 +7597,10 @@ def test_molecule_camera_turns_view_without_changing_model(molecule_chromium, wi
         expect(page.locator("#molecule-air-out")).to_contain_text("つま")
         assert page.evaluate("finders.length===2 && finder.options.numHands===2 && air.asked.length===1")
         assert page.evaluate("document.querySelectorAll('video').length===0")
+        _reveal_hand_preview(page, "molecule")
+        page.locator("#molecule-air-mask").click()
+        _assert_mask_default(page, "molecule", live=True)
+        assert page.evaluate("maskedCameraPreview.srcObject===null&&!maskedCameraPreview.isConnected&&air.tracks.at(-1).readyState==='live'")
         assert all(url.startswith(origin) for url in page.evaluate("[...Object.values(finder.files),finder.options.baseOptions.modelAssetPath]"))
         def hands(*values):
             items=[dict(x=x,y=y,shut=shut,side=side) for x,y,shut,side in values]
@@ -7539,8 +7646,10 @@ def test_molecule_camera_turns_view_without_changing_model(molecule_chromium, wi
         assert snapshot()!=committed and model()==atoms
         press.click();expect(page.locator("#molecule-air-out")).to_contain_text("つま")
         assert all(url.startswith(origin) or url.startswith("data:") or url.startswith("blob:") for url in requested)
+        _reveal_hand_preview(page, "molecule")
         page.evaluate("location.hash='#home'")
         page.wait_for_function("finders[2].closed===1 && air.tracks.every(t=>t.readyState==='ended')")
+        assert page.evaluate("maskedCameraPreview.srcObject===null&&!maskedCameraPreview.isConnected")
         assert not errors,errors
 
 
