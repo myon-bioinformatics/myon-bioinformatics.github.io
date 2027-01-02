@@ -10992,6 +10992,16 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
         expect(studio).to_have_attribute("data-step","0")
         expect(pick("sound")).to_contain_text("56.9 dB")
         follows_page("観客の立場")
+        # 💡 One select lights the plan and every posture scene; "off" puts the built scenes back.
+        scenes = studio.locator("#stick-scene figure.dragowing-figure > svg")
+        night = studio.locator('#stick-scene figure.dragowing-figure > svg > rect[fill="#0b1030"]')
+        expect(night).to_have_count(0)
+        pick("light").select_option("hue")
+        expect(night).to_have_count(5, timeout=WARM_PYODIDE_TIMEOUT_MS)
+        expect(scenes).to_have_count(5)
+        pick("light").select_option("off")
+        expect(night).to_have_count(0, timeout=WARM_PYODIDE_TIMEOUT_MS)
+        expect(scenes).to_have_count(5)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors, errors
 
