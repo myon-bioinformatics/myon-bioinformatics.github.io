@@ -899,8 +899,8 @@ rotaryApply.addEventListener("click", () => {
   runOp({type: "rotate", rotation: [sel.pose.rotation[0], sel.pose.rotation[1], Number(raw)]});
 });
 // 🗺️ The floor pad is the same desk seen from straight above: a point of it is a ray downwards, for the same hand as the 3D view's (below).
-let padStood = null;   // 📏 how far down the page the pad was when it was taken: words above it that grow or shrink a line do not move what is held
-const padDown = () => stage.getBoundingClientRect().top + scrollY;
+let padStood = null;   // 📏 where on the screen the pad was when it was taken: words above it that grow or shrink a line do not move what is held
+const padDown = () => stage.getBoundingClientRect().top;   // on the screen, not on the page: most browsers scroll along with such a line, and then nothing has moved
 const padAt = ({x, y}) => {
   const {width, height} = stage.getBoundingClientRect();
   if (padStood !== null) y += padDown() - padStood;

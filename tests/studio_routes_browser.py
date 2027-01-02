@@ -4000,7 +4000,7 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
             cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}) if touch else page.mouse.up()
 
         pan = (.05, .1)
-        carry(place("トマト"), (-.1, -.1), (.02, 0), (.05, .08))
+        carry(place("トマト"), (-.1, -.1), (-.09, -.04), (-.02, .03), (.05, .08))   # past the pan's corner, where a refusal takes the place of the greeting above the pad
         expect(cooked).to_contain_text("🍅 トマト 生")
         # 🫗 over the pan it runs; let go there, the bottle stands where it stood
         before = pieces()
