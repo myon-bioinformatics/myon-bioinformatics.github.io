@@ -1655,7 +1655,7 @@ def test_the_restore_spell_of_both_pages_carries_all_this_site_keeps_and_nothing
     assert found["tools/index.html"] == spell and spell["scope"] == "myon-portfolio" and len(set(keys)) == len(keys)
     assert spell["private"] == ["📝 原稿・入力", "📋 コピー履歴"] and spell["keys"]["📋 コピー履歴"] == ["pswb-clip"]
     assert set(spell["keys"]["📝 原稿・入力"]) == {"pswb-drafts:myon-portable-" + name
-                                                for name in ("unit-expression", "markdown", "model", "model-desk", "motion-script")}          # what was copied travels only when ticked
+                                                for name in ("unit-expression", "markdown", "model", "model-desk", "model-dial", "motion-script")}          # what was copied travels only when ticked
     areas = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"', screen)
     adventures = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"[^>]*\sdata-rpg[\s>]', screen)
     pins = re.findall(r'data-pins="([^"]+)"', screen)
