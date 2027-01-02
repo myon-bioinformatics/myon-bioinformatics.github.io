@@ -479,14 +479,43 @@ async function exportMesh(fmt, button, doneKey) {
 }
 // 🕶️ The objects on the floor, as they stand, go to the AR viewer of iPhone and iPad as one file. That viewer is the system's: this page opens no camera and sees no
 // room. What is moved there stays there; the workspace is not changed. Where the browser itself has AR (enterRoom), the workspace is held there. Any other device keeps the file.
-const room = $("room"), roomSize = $("room-size"), roomLink = $("room-link"), quickLook = document.createElement("a").relList?.supports?.("ar") === true;
+const room = $("room"), roomSize = $("room-size"), roomLink = $("room-link"), roomMask = $("room-mask"), quickLook = document.createElement("a").relList?.supports?.("ar") === true;
+let roomMasked = true, roomEpoch = 0, roomSession = null, roomEnding = false;
+const roomActive = () => home.isConnected && !home.closest("[hidden]");
+function setRoomMask(on) {
+  roomMasked = on; if (on) roomEpoch++;
+  roomMask.setAttribute("aria-pressed", String(on)); roomMask.textContent = words[on ? "room_mask_on" : "room_mask_off"];
+}
+// An immersive session may show the real room before this page can render. The
+// virtual room is the masked mode; never promise a camera mask inside an OS viewer.
+function stopSystemRoom() {
+  setRoomMask(true);
+  const session = roomSession;
+  if (session && !roomEnding) {
+    roomEnding = true;
+    session.end().catch(() => { if (roomSession === session) { roomEnding = false; setRoomMask(false); if (roomActive()) say("room_mask_failed"); } });
+  }
+}
+roomMask.hidden = !quickLook; setRoomMask(true);
+roomMask.addEventListener("click", event => {
+  if (!event.isTrusted || roomEnding) return;
+  if (roomMasked) setRoomMask(false); else stopSystemRoom();
+});
+roomLink.addEventListener("click", event => {
+  if (roomMasked) { event.preventDefault(); say("room_mask_blocked"); return; }
+  // The URL still belongs to Quick Look until it has consumed it; only reset consent.
+  setRoomMask(true);
+});
 room.textContent = words[quickLook ? "room_place" : "room_save"];
 $("room-note").textContent = words[quickLook ? "room_note_place" : "room_note_save"];
 const leaveRoom = () => { roomLink.hidden = true; if (roomLink.href) URL.revokeObjectURL(roomLink.href); roomLink.removeAttribute("href"); };
-room.addEventListener("click", async () => {
+room.addEventListener("click", async event => {
   const shown = workspace?.objects.filter(obj => !obj.stowed) ?? [];
-  if (!shown.length) return say("ws_err_none_active");
+  if (!shown.length) { setRoomMask(true); return say("ws_err_none_active"); }
+  if ((quickLook || hasRoom) && (roomMasked || !event.isTrusted)) return say("room_mask_blocked");
+  if (roomSession || roomEnding) return;
   if (hasRoom) return enterRoom(shown);
+  const mine = roomEpoch;
   const light = hex => [1, 3, 5].map(at => (parseInt(hex.slice(at, at + 2), 16) / 255) ** 2.2);   // a surface's colour is linear there
   leaveRoom(); room.disabled = true; say("room_making");
   try {
@@ -495,24 +524,32 @@ room.addEventListener("click", async () => {
       format: "usdz", unit: unit.value, ground: true, name: "workspace", fit: Number(roomSize.value) || null});
     const raw = Uint8Array.from(atob(made.base64), ch => ch.charCodeAt(0));
     if (!quickLook) { downloadText(made.filename, raw, made.type); return say("room_saved"); }
+    if (roomMasked || mine !== roomEpoch || !roomActive()) return say("room_mask_blocked");
     roomLink.href = URL.createObjectURL(new Blob([raw], {type: made.type})); roomLink.download = made.filename; roomLink.hidden = false;
     say("room_ready"); roomLink.click();
-  } catch (error) { sayMeshError(error); }
+  } catch (error) { setRoomMask(true); sayMeshError(error); }
   finally { room.disabled = false; }
 });
 for (const from of [roomSize, unit]) from.addEventListener("change", leaveRoom);
 let hasRoom = false;
 if (!quickLook) navigator.xr?.isSessionSupported?.("immersive-ar").then(yes => {
   hasRoom = yes;
-  if (yes) { room.textContent = words.room_place; $("room-note").textContent = words.room_note_live; }
+  if (yes) { room.textContent = words.room_place; $("room-note").textContent = words.room_note_live; roomMask.hidden = false; }
 }, () => {});
+for (const name of ["ui-view-loading", "ui-chrome-view"]) document.addEventListener(name, event => {
+  if ((event.detail?.name && event.detail.name !== "model-studio") || !roomActive()) stopSystemRoom();
+});
+window.addEventListener("pagehide", stopSystemRoom);
 // 🕶️ The browser's own AR: the system shows the room and keeps its picture to itself; the page gets where the viewer is, surfaces and rays. A ray is a hand like any other:
 // it holds the same objects through the same hand, so undo, words, voice and what is kept are the page's own.
 async function enterRoom(shown) {
   const over = $("room-over"), again = $("room-again"), leave = $("room-leave"), fingers = new Set(), lent = [];
   room.disabled = true; say("room_making");
+  const mine = roomEpoch;
   let session, renderer, frame = null, spot = null, aim, eyes, drawnState, drawnSpace, ahead = null;
   const close = () => {
+    if (roomSession !== session) return;
+    roomSession = null; roomEnding = false; setRoomMask(true);
     if (!inRoom) return;
     boundHand.hand.cancel(); settle(); inRoom = null;
     refreshBellRing();
@@ -524,14 +561,15 @@ async function enterRoom(shown) {
   };
   try {
     session = await navigator.xr.requestSession("immersive-ar", {optionalFeatures: ["hit-test", "dom-overlay"], domOverlay: {root: over}});
+    roomSession = session; session.addEventListener("end", close);
+    if (roomMasked || mine !== roomEpoch || !roomActive()) { stopSystemRoom(); return; }
     inRoom = {look: null, right: () => [1, 0], refit: () => {}};
     refreshBellRing();
     refreshHistoryButtons();
-    session.addEventListener("end", close);
-    for (const node of [status, voiceBar, $("actions"), $("places"), $("flow"), kitchen, gym]) { const mark = document.createComment(""); node.before(mark); over.append(node); lent.push(() => mark.replaceWith(node)); }   // the page's own words, voice and buttons come along
+    for (const node of [status, voiceBar, $("actions"), $("places"), $("flow"), kitchen, gym, roomMask]) { const mark = document.createComment(""); node.before(mark); over.append(node); lent.push(() => mark.replaceWith(node)); }   // the page's own words, voice and buttons come along
     over.hidden = false;
     over.onbeforexrselect = event => { if (event.target !== over) event.preventDefault(); };   // a press on a button is not a hand in the room
-    leave.onclick = () => session.end();
+    leave.onclick = stopSystemRoom;
     again.onclick = () => { boundHand.hand.cancel(); fingers.clear(); frame = null; say("room_aim"); };
     const three = await import("./vendor/three.mjs");
     renderer = new three.WebGLRenderer({alpha: true, antialias: true});
@@ -604,9 +642,11 @@ async function enterRoom(shown) {
     });
     say("room_aim");
   } catch (error) {
-    const mine = inRoom || !session;
-    if (session) { await session.end().catch(() => {}); close(); }
-    if (mine) say("room_failed");
+    const failed = inRoom || !session;
+    if (session && roomSession === session) {
+      try { await session.end(); close(); } catch { roomEnding = false; setRoomMask(false); say("room_mask_failed"); return; }
+    } else setRoomMask(true);
+    if (failed) say("room_failed");
   } finally { room.disabled = false; }
 }
 saveGlb.addEventListener("click", event => {
@@ -1370,7 +1410,7 @@ markerUI("marker_idle");
 
 // ✋ A bare hand before the camera, off until pressed: thumb and index finger closed hold what is under the mark, like a finger on the glass, and the other hand is the second
 // finger: apart is larger, round is a turn. The detector is this site's own
-// copy and comes with the press; the picture is read on the device, and neither shown, kept nor sent.
+// copy and comes with the press; the picture is read on the device. The separate opt-in preview is masked on each start and nothing is kept or sent.
 const airBar = $("air"), airPress = $("air-press"), airOut = $("air-out"), airDots = [$("air-dot"), $("air-dot-2")];
 let airWanted = false, airEpoch=0, airController, airCamera;
 function showAir(state) {
@@ -1403,6 +1443,7 @@ function chosenAir(side,detector,mine){
  const camera=handCamera({   // selected side is mandatory; only the front faces the person like a mirror
   root: airBar, view: "model-studio", mirror:side==="user",strictFacing:true,
   active: () => mine===airEpoch&&airWanted&&side===airTune.side.value, tracker: airHands,
+  preview: {button: $("air-mask"), mount: $("air-preview")},
   detect: (picture, at) => detector.detectForVideo(picture, at),
   seen(p, n) {
     if(mine!==airEpoch||camera!==airCamera)return;
@@ -1677,7 +1718,7 @@ def model_panel(ui):
     ).format_map(values) + """<span id="model-air-dot" class="ui-model-air-dot" aria-hidden="true" hidden></span><span id="model-air-dot-2" class="ui-model-air-dot" aria-hidden="true" hidden></span>
 <div id="model-room-over" hidden><div class="ui-model-ws-actions"><button type="button" class="ui-button" id="model-room-again">{room_move}</button><button type="button" class="ui-button" id="model-room-leave">{room_leave}</button></div></div>""".format_map(values) + workspace_stage_html(words, data["phrases"], tools) + '</section>'
     interaction = '<h2 id="model-interaction-title">{interaction_title}</h2>'.format_map(values) + voice_bar_html(words) + """<div id="model-air" class="ui-panel ui-model-voice" role="group" aria-label="{air_start}">
-<button type="button" class="ui-button" id="model-air-press" aria-pressed="false"></button><output id="model-air-out" aria-live="polite"></output><small>{air_note}</small>
+<button type="button" class="ui-button" id="model-air-press" aria-pressed="false"></button><button type="button" class="ui-button" id="model-air-mask" aria-pressed="true" disabled>{air_mask}</button><output id="model-air-out" aria-live="polite"></output><small>{air_note}</small><div id="model-air-preview" role="group" aria-label="{air_preview}" hidden></div>
 <details id="model-air-tune"><summary>{air_tune}</summary>
 <label>{air_reach} <input type="range" id="model-air-reach" min="0.4" max="1" step="0.05" value="0.7" data-ui-draft="portfolio-hand-reach"></label>
 <label>{air_steady} <input type="range" id="model-air-steady" min="0" max="0.9" step="0.1" value="0.5" data-ui-draft="portfolio-hand-steady"></label>
@@ -1685,6 +1726,7 @@ def model_panel(ui):
 <small>{air_tune_note}</small></details></div>
 """.format_map(values) + """<div class="ui-panel ui-model-ar-bar">
 <button type="button" class="ui-button" id="model-room"></button>
+<button type="button" class="ui-button" id="model-room-mask" aria-pressed="true" hidden>{room_mask_on}</button>
 <label for="model-room-size">{room_size} <select id="model-room-size" class="ui-input"><option value="0.4" selected>{room_desk}</option><option value="0">{room_real}</option></select></label>
 <a id="model-room-link" class="ui-button" rel="ar" hidden><img src="{room_icon}" alt="{room_again}" width="40" height="40" decoding="async"></a>
 <small id="model-room-note"></small>
