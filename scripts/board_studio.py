@@ -327,7 +327,7 @@ def panel(words):
     board_panel = (f'<section id="model-board-match"><p>{e("board_note")}</p>'
             f'<div id="model-board-view">{shown(record)["svg"]}</div>'
             '<div class="board-controls">'+f'<button type="button" class="ui-button" data-board-control id="model-board-turn">{e("board_white")}</button>'
-            + button('cancel') + button('finish') + button('save') + button('open') + '<input type="file" data-board-control id="model-board-file" accept=".toon" hidden></div>'
+            + button('cancel') + button('finish') + button('save') + button('open') + f'<input type="file" data-board-control id="model-board-file" accept=".toon" aria-label="{e("board_open")}" hidden></div>'
             '<div class="board-controls">'+f'<label>{e("board_clock_minutes")} <input data-board-control id="model-board-clock-minutes" class="ui-input" type="number" min="1" max="60" step="1" value="5"></label>'
             + f'<button type="button" class="ui-button" id="model-board-clock-start" data-board-control>{e("board_clock_start")}</button>'+f'<span>{e("board_light")} <output aria-live="off" id="model-board-white-time">—</output></span>'
             +f'<span>{e("board_dark")} <output aria-live="off" id="model-board-black-time">—</output></span></div>'

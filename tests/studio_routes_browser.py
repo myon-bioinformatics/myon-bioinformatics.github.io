@@ -3064,6 +3064,11 @@ def test_model_studio_spatial_workspace_drag_stow_recall_and_rotary_dial(molecul
         expect(dial.locator("[data-rotary-value]")).to_have_value("4")
         page.locator("#model-rotary-apply").click()
         expect(page.locator("#model-yaw-out")).to_have_text("4°")
+        # Reload preserves the plain-solid rotary dial value alongside the workspace.
+        page.reload()
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        page.locator("#model-rotary-panel > summary").click()
+        expect(page.locator('#model-rotary-panel [data-dial="1234567890"] [data-rotary-value]')).to_have_value("4")
 
         # Save workspace as TOON (or JSON fallback) and confirm zero overflow / errors.
         save = page.locator('#tools-chrome [data-menu="save"]')
@@ -4624,6 +4629,7 @@ def test_model_studio_virtual_bell_rings_once_without_gesture(molecule_chromium,
         # Explicit enable alone cannot ring, including when no bell exists.
         sound.focus(); page.keyboard.press("Enter")
         expect(sound).to_have_attribute("aria-pressed", "true")
+        expect(out).to_have_text("音をオンにしました。🔔 バーチャル鈴を置くと鳴らせます。")
         expect(ring).to_be_disabled(); force_ring(); counts(0,1)
         sound.focus(); page.keyboard.press("Space")
         expect(sound).to_have_attribute("aria-pressed", "false")
@@ -4632,9 +4638,16 @@ def test_model_studio_virtual_bell_rings_once_without_gesture(molecule_chromium,
         expect(ring).to_be_disabled(); force_ring(); counts(0,1)
         sound.focus(); page.keyboard.press("Enter")
         expect(sound).to_have_attribute("aria-pressed", "true")
+        expect(out).to_have_text("音をオンにしました。")
         expect(ring).to_be_enabled()
         original = workspace_record(page)
-        page.keyboard.press("Tab"); expect(ring).to_be_focused()
+        page.locator("#model-stow").click()
+        expect(ring).to_be_disabled()
+        expect(out).to_have_text("音をオンにしました。🔔 バーチャル鈴を置くと鳴らせます。")
+        page.locator("#model-recall").click()
+        expect(ring).to_be_enabled()
+        expect(out).to_have_text("音をオンにしました。")
+        ring.focus(); expect(ring).to_be_focused()
         page.keyboard.press("Enter"); counts(3,2)
         expect(out).to_have_text("🔔 鳴りました。")
         page.keyboard.press("Space"); counts(6,2)
