@@ -4033,6 +4033,7 @@ def test_model_studio_pad_coordinates_webkit(playwright, width, tmp_path):
                 return stage.evaluate("""el => {
                   const r=el.getBoundingClientRect(), v=window.visualViewport;
                   return {left:r.left, top:r.top, width:r.width, height:r.height,
+                          statusHeight:document.querySelector('#model-status').getBoundingClientRect().height,
                           scroll:window.scrollY, docTop:r.top+window.scrollY,
                           viewportWidth:innerWidth, viewportHeight:innerHeight,
                           visualViewport:v ? {offsetTop:v.offsetTop, offsetLeft:v.offsetLeft,
@@ -4041,6 +4042,7 @@ def test_model_studio_pad_coordinates_webkit(playwright, width, tmp_path):
 
             def start_box():
                 stage.evaluate("el => el.scrollIntoView({block:'center', behavior:'instant'})")
+                page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
                 box = geometry()
                 assert box["width"] >= 180 and box["height"] >= 180, box
                 assert abs(box["viewportWidth"] - page.viewport_size["width"]) <= 1, box
@@ -4092,25 +4094,35 @@ def test_model_studio_pad_coordinates_webkit(playwright, width, tmp_path):
                 return now
 
             def reflow(box, padding, scroll):
-                # Change actual layout, including a fractional CSS pixel value,
-                # without changing the pad dimensions. Force an equivalent
-                # scroll compensation even on engines without overflow-anchor.
-                stage.evaluate("""(el, [padding, scroll]) => {
+                # Use the same notification region as the existing Chromium
+                # reflow regression. In the WebKit artifact padding on the
+                # stage wrapper did not reliably propagate into its document
+                # position. Require real layout movement before scrolling.
+                previous = geometry()
+                height = box["statusHeight"] + padding
+                doc_top = previous["docTop"] + height - previous["statusHeight"]
+                status.evaluate("""(el, height) => {
                   document.documentElement.style.overflowAnchor='none';
                   document.documentElement.style.scrollBehavior='auto';
-                  el.parentElement.style.paddingTop=padding+'px';
-                  el.getBoundingClientRect();
-                  window.scrollTo(0,scroll);
-                }""", [padding, scroll])
-                page.wait_for_function("s => Math.abs(window.scrollY-s)<=1", arg=scroll)
+                  el.style.minHeight=height+'px';
+                }""", height)
+                page.wait_for_function("""([height, top]) => {
+                  const status=document.querySelector('#model-status').getBoundingClientRect();
+                  const stage=document.querySelector('#model-stage').getBoundingClientRect();
+                  return Math.abs(status.height-height)<=.15 && Math.abs(stage.top+scrollY-top)<=.15;
+                }""", arg=[height, doc_top], timeout=5000)
+                page.evaluate("s => window.scrollTo(0,s)", scroll)
+                page.wait_for_function("s => Math.abs(window.scrollY-s)<=.15", arg=scroll, timeout=5000)
+                page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
                 got = geometry()
+                assert got["docTop"] == pytest.approx(doc_top, abs=.15), got
                 assert got["left"] == pytest.approx(box["left"], abs=.01), got
                 assert [got["width"], got["height"]] == pytest.approx([box["width"], box["height"]], abs=.01), got
                 return got
 
             def reset_layout():
-                stage.evaluate("""el => {
-                  el.parentElement.style.removeProperty('padding-top');
+                status.evaluate("""el => {
+                  el.style.removeProperty('min-height');
                   document.documentElement.style.removeProperty('overflow-anchor');
                   document.documentElement.style.removeProperty('scroll-behavior');
                 }""")
