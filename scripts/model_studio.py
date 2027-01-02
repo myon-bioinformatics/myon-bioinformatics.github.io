@@ -17,14 +17,17 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "docs/site.md#model-studio"
 CSS = """
 [data-model-workspace]{gap:var(--ui-model-gap)}
-@media(min-width:901px){[data-ui-design-scope=model-studio][data-ui-design=editing] [data-model-workspace]{grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-model-source))}}
+@media(min-width:901px){[data-ui-design-scope=model-studio] [data-model-workspace]{grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-model-source));align-items:start}}
 [data-model-workspace]>*{min-width:0}
-#model-view{width:100%;height:clamp(240px,48vh,480px);min-height:240px;min-width:0;overflow:hidden}
+#model-view{width:100%;height:clamp(240px,48vh,480px);min-height:240px;min-width:0;overflow:hidden;
+  border-radius:var(--ui-radius,8px);outline:1px solid var(--ui-border);outline-offset:-1px}
+@media(max-width:600px){#model-view{height:clamp(240px,36vh,360px)}}
+[data-model-workspace]>[data-ui-design-region=source]{margin:0}
+#model-interaction-title{margin-block:var(--ui-space) 0}
 #model-view[data-state]{display:grid;place-items:center;box-sizing:border-box;padding:16px;text-align:center;border:1px dashed var(--ui-border,#8888);border-radius:8px}
 #model-status{text-wrap:balance}
-#model-view+#model-status{margin:.5rem 0 0}
-/* Keep two lines of kitchen feedback above the held floor pad, as the kitchen output itself does. */
-#model-design-panel:has(#model-kitchen:not([hidden])) #model-view+#model-status{min-height:3.2em}
+/* Keep two lines of workspace feedback above the held floor pad. A refused move may wrap while the finger is still down. */
+#model-view+#model-status{margin:.5rem 0 0;min-height:3.2em}
 #model-format:empty{display:none}
 #model-view:not([data-state]){touch-action:none}
 #model-view[data-leaving]{opacity:.6}
@@ -38,7 +41,8 @@ CSS = """
 .ui-model-air-dot[data-pinch]{border-style:dotted}
 .ui-model-air-dot[data-pinch]::after{content:"🧂";position:absolute;inset:-4px;display:grid;place-items:center;font-size:16px}
 .ui-model-air-dot[hidden]{display:none}
-#model-source{width:100%;box-sizing:border-box;resize:vertical;font-family:var(--ui-font-mono)}
+#model-source{width:100%;box-sizing:border-box;field-sizing:fixed;resize:vertical;font-family:var(--ui-font-mono)}
+#model-editor-title{font-size:1.1rem;margin:0 0 .5rem}
 /* Observation desk: the existing input, toolbar and status form one card.
    Both live regions retain their native nodes and DOM order. */
 [data-ui-design-scope=model-studio][data-ui-design=inspection] [data-ui-design-region=source]{
@@ -940,9 +944,9 @@ rotaryApply.addEventListener("click", () => {
 // 🗺️ The floor pad is the same desk seen from straight above: a point of it is a ray downwards, for the same hand as the 3D view's (below).
 let padStood = null;   // 📏 where on the screen the pad was when it was taken: words above it that grow or shrink a line do not move what is held
 const padDown = () => stage.getBoundingClientRect().top;   // on the screen, not on the page: most browsers scroll along with such a line, and then nothing has moved
-const padAt = ({x, y}) => {
+const padAt = ({x, y}, heldTop = padStood) => {
   const {width, height} = stage.getBoundingClientRect();
-  if (padStood !== null) y += padDown() - padStood;
+  if (heldTop !== null) y += padDown() - heldTop;
   return [(x / width * 20 - 10) / zoom(), (10 - y / height * 20) / zoom()];
 };
 // The marker and the hand on the pad use the same forgiving floor hit test.
@@ -1225,7 +1229,8 @@ const boundHand = bindHand(view, Object.assign(holding({
 }));
 const padHand = holding({
   surface: stage,
-  look: () => ({x, y}, dx = 0, dy = 0) => ({from: [...padAt({x: x + dx, y: y + dy}), 1000], way: [0, 0, -1]}),
+  // Keep the held screen origin in its ray closure through release: taken(false) ends the pad gesture before the drop/throw ray is evaluated.
+  look: () => { const top = padDown(); return ({x, y}, dx = 0, dy = 0) => ({from: [...padAt({x: x + dx, y: y + dy}, top), 1000], way: [0, 0, -1]}); },
   near(point) { const at = padAt(point), id = !here && floorHit(...at); return id ? {id, at: [...at, 0]} : null; },
   out(point, position) { const half = floorHalf(workspace); return [...padAt(point), ...workspace.room ? [] : position.slice(0, 2)].some(n => Math.abs(n) > half); },
   mark: on => { stage.dataset.stowArmed = String(on); },
@@ -1633,24 +1638,25 @@ def model_panel(ui):
     preview = (
         '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}">'
         '<div id="model-view" data-state="pending" role="img" aria-label="{preview}">{ready}</div>'
-    ).format_map(values) + voice_bar_html(words) + """<div id="model-air" class="ui-model-voice" role="group" aria-label="{air_start}">
+    ).format_map(values) + """<span id="model-air-dot" class="ui-model-air-dot" aria-hidden="true" hidden></span><span id="model-air-dot-2" class="ui-model-air-dot" aria-hidden="true" hidden></span>
+<div id="model-room-over" hidden><div class="ui-model-ws-actions"><button type="button" class="ui-button" id="model-room-again">{room_move}</button><button type="button" class="ui-button" id="model-room-leave">{room_leave}</button></div></div>""".format_map(values) + workspace_stage_html(words, data["phrases"], tools) + '</section>'
+    interaction = '<h2 id="model-interaction-title">{interaction_title}</h2>'.format_map(values) + voice_bar_html(words) + """<div id="model-air" class="ui-panel ui-model-voice" role="group" aria-label="{air_start}">
 <button type="button" class="ui-button" id="model-air-press" aria-pressed="false"></button><output id="model-air-out" aria-live="polite"></output><small>{air_note}</small>
 <details id="model-air-tune"><summary>{air_tune}</summary>
 <label>{air_reach} <input type="range" id="model-air-reach" min="0.4" max="1" step="0.05" value="0.7" data-ui-draft="portfolio-hand-reach"></label>
 <label>{air_steady} <input type="range" id="model-air-steady" min="0" max="0.9" step="0.1" value="0.5" data-ui-draft="portfolio-hand-steady"></label>
 <label>{air_side} <select class="ui-input" id="model-air-side" data-ui-draft="portfolio-hand-side"><option value="user">{air_front}</option><option value="environment">{air_back}</option></select></label>
 <small>{air_tune_note}</small></details></div>
-<span id="model-air-dot" class="ui-model-air-dot" aria-hidden="true" hidden></span><span id="model-air-dot-2" class="ui-model-air-dot" aria-hidden="true" hidden></span>
-""".format_map(values) + """<div class="ui-model-ar-bar">
+""".format_map(values) + """<div class="ui-panel ui-model-ar-bar">
 <button type="button" class="ui-button" id="model-room"></button>
 <label for="model-room-size">{room_size} <select id="model-room-size" class="ui-input"><option value="0.4" selected>{room_desk}</option><option value="0">{room_real}</option></select></label>
 <a id="model-room-link" class="ui-button" rel="ar" hidden><img src="{room_icon}" alt="{room_again}" width="40" height="40" decoding="async"></a>
 <small id="model-room-note"></small>
-</div>
-<div id="model-room-over" hidden><div class="ui-model-ws-actions"><button type="button" class="ui-button" id="model-room-again">{room_move}</button><button type="button" class="ui-button" id="model-room-leave">{room_leave}</button></div></div>""".format_map(values) + workspace_stage_html(words, data["phrases"], tools) + '</section>'
-    editor = """<section data-ui-design-region="source" data-ui-design-live aria-label="{source}">
+</div>""".format_map(values)
+    editor = """<section class="ui-panel" data-ui-design-region="source" data-ui-design-live aria-labelledby="model-editor-title">
+<h2 id="model-editor-title">{editor_title}</h2>
 <label for="model-source">{source} <output id="model-format" class="ui-tag" for="model-source"></output>
-<textarea class="ui-input" id="model-source" data-ui-draft="myon-portable-model" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>
+<textarea class="ui-input" id="model-source" data-ui-draft="myon-portable-model" rows="10" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>
 <div class="ui-studio-row">
 <button type="button" class="ui-button" id="model-apply"{apply_attrs}>{apply}</button>
 <label class="ui-button">{open}<input type="file" id="model-file" accept=".json,.toon,application/json" data-chrome-io="{open}" hidden></label>
@@ -1674,7 +1680,8 @@ def model_panel(ui):
     board, board_script, board_rooms = board_studio.panel(words)
     body = ('<main class="ui-page" id="model-design-panel"' + design["root"] + '><h1>{title}</h1>').format_map(values) + rich.region_html(layout["page"], {
         "library": values["picker"] + design["chooser"], "workspace": workspace,
-    }) + board + '<noscript><p>{noscript}</p></noscript></main>'.format_map(values)
+        "board": board, "interaction": interaction,
+    }) + '<noscript><p>{noscript}</p></noscript></main>'.format_map(values)
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
         "./vendor/plotly.js", SCRIPT, data={"words": words, "samples": samples, "say": data["say"],
               "tools": tools, "bellTones": bell["partials"], "rooms": furnished_rooms(data), "recipes": data["recipes"]})

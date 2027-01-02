@@ -894,7 +894,105 @@ def test_the_workshops_figures_agree_with_their_exact_solutions_and_laws() -> No
         assert run.results["counted_hz"] == pytest.approx(names["fb"], abs=1.1), given
 
 
-def test_decay_chain_retains_precision_at_slider_boundaries_and_equal_rates() -> None:
+# Historical Aoi #798 actual post-merge evidence; no network dependency.
+# https://github.com/myon-bioinformatics/Aoi/actions/runs/53238423416
+# Both named canonical unittest jobs passed on the actual merged commit, not
+# merely the PR. Hashes of decoded job logs identify the recorded evidence
+# (the numerical unittest step does not emit JUnit). If any consumed module or
+# authored specification changes, run the original full matrix, never skip it.
+SERIAL_TRANSFER_UPSTREAM_RECEIPT = {
+    "matrix_cases": 146, "matrix_samples": 35186,
+    "aoi_test": "test_serial_transfer_provider_precision_matrix",
+    "aoi_commit": "91ba714ec0af8b3e93bde9758dbc335f80c0ddb0",
+    "test_blob": "b1e5bb80168b2910848f0610648e2b3f5baf99c6",
+    "test_sha256": "a86635b1a3886d74f7d6687cd73f72e63403a40452278dbf1694c8d359d29cf8",
+    "canonical_run": 53238423416, "canonical_attempt": 1,
+    "canonical_jobs": {
+        "3.12": {"id": 164867772388, "log_sha256": "175db4d5059b32bb0ecdc4311ef9c5e56ccb1c0710270c26bf16b8467b39a071"},
+        "3.15": {"id": 164867772646, "log_sha256": "48287afd2644f6cacd6a885b69f3f7742a63794deb08e1d11699b6da17dc8f24"},
+    },
+}
+_SERIAL_TRANSFER_SPEC_SHA = "2bfcf581da2406d594a2d6808aaac7c92253132e23e8064a083e4a74e8c00f41"
+_SERIAL_TRANSFER_PROVIDER_SHA = {
+    "fluidlib/three_box_sim.py": "cfe1ffa16d9f81520bbae4f8341799b556c7b4e87441c0889bbe9c5a57aa82cb",
+    "fluidlib/rk4.py": "0484a3b8d9d1b8440f936ce10c1ad9876188ea209323c5cc5e1733ec7845748d",
+    "fluidlib/observation_axis.py": "18367c6595e12b756aa0c246aa6f83e6b84e313913ef161a672438172de23d7b",
+    "fluidlib/simulation_inputs.py": "be51c93732423d64250fdfdb39df05539c0fb672a979c83242af8704e405c690",
+    "fluidlib/__init__.py": "7fdbe9de6a9706ba5aad6bf5d19664d1e7d62e90808d0fa85fbfceea12f10a1e",
+    "ssislib/math_primitives.py": "253a5eaa519f7881c9805b29dd6cef4b5794c3808ef4c152350b345c8bc9744e",
+    "ssislib/vacuum_validation.py": "a73f8471538f55ce219314da5f9da549027211a2ac9014867d8cf1ae4a81340a",
+    "ssislib/__init__.py": "b0305d1e8e0f522d586975e1f7bb9e53d26ac146518a14f31c06cb36c1195125",
+}
+
+
+def _decay_grid_source_identity(spec):
+    import hashlib
+    from fluidlib import three_box_sim
+    from ssislib import math_primitives
+    roots = {"fluidlib": Path(three_box_sim.__file__).resolve().parent,
+             "ssislib": Path(math_primitives.__file__).resolve().parent}
+    try:
+        providers = {path: hashlib.sha256((roots[path.split('/')[0]] / path.split('/')[1]).read_bytes()).hexdigest()
+                     for path in _SERIAL_TRANSFER_PROVIDER_SHA}
+    except OSError:
+        return False
+    manuscript = hashlib.sha256(json.dumps(spec, sort_keys=True, ensure_ascii=False,
+                                          separators=(',', ':')).encode()).hexdigest()
+    return providers == _SERIAL_TRANSFER_PROVIDER_SHA and manuscript == _SERIAL_TRANSFER_SPEC_SHA
+
+
+def _reviewed_decay_grid(spec):
+    receipt = SERIAL_TRANSFER_UPSTREAM_RECEIPT
+    if not isinstance(receipt, dict):
+        return False
+    jobs = receipt.get("canonical_jobs")
+    hex_id = lambda value, length: isinstance(value, str) and bool(re.fullmatch(rf"[0-9a-f]{{{length}}}", value))
+    positive_int = lambda value: type(value) is int and value > 0
+    return bool(receipt.get("matrix_cases") == 146 and receipt.get("matrix_samples") == 35186
+                and receipt.get("aoi_test") == "test_serial_transfer_provider_precision_matrix"
+                and hex_id(receipt.get("aoi_commit"), 40) and hex_id(receipt.get("test_blob"), 40)
+                and hex_id(receipt.get("test_sha256"), 64)
+                and isinstance(jobs, dict) and set(jobs) == {"3.12", "3.15"}
+                and all(isinstance(job, dict) and positive_int(job.get("id"))
+                        and hex_id(job.get("log_sha256"), 64) for job in jobs.values())
+                and jobs["3.12"]["id"] != jobs["3.15"]["id"]
+                and positive_int(receipt.get("canonical_run")) and positive_int(receipt.get("canonical_attempt"))
+                and _decay_grid_source_identity(spec))
+
+
+def test_decay_grid_delegation_requires_exact_reviewed_source(monkeypatch):
+    _, specs = _estimates()
+    spec = specs["decay-chain"]
+    monkeypatch.setitem(globals(), "SERIAL_TRANSFER_UPSTREAM_RECEIPT", None)
+    assert not _reviewed_decay_grid(spec)
+    # A purely synthetic receipt for branch validation; never a public CI claim.
+    receipt = {"matrix_cases":146,"matrix_samples":35186,"aoi_test":"test_serial_transfer_provider_precision_matrix",
+               "aoi_commit":"a"*40,"test_blob":"b"*40,"test_sha256":"c"*64,
+               "canonical_jobs":{"3.12":{"id":1,"log_sha256":"d"*64},"3.15":{"id":2,"log_sha256":"e"*64}},
+               "canonical_run":3,"canonical_attempt":1}
+    monkeypatch.setitem(globals(), "SERIAL_TRANSFER_UPSTREAM_RECEIPT", receipt)
+    assert _reviewed_decay_grid(spec) == _decay_grid_source_identity(spec)
+    assert not _reviewed_decay_grid({**spec, "args": {**spec["args"], "steps": 2400}})
+    monkeypatch.setitem(receipt, "matrix_samples", 35185)
+    assert not _reviewed_decay_grid(spec)
+    monkeypatch.setitem(receipt, "matrix_samples", 35186)
+    jobs = receipt["canonical_jobs"]
+    monkeypatch.setitem(receipt, "canonical_jobs", {"3.12":jobs["3.12"]})
+    assert not _reviewed_decay_grid(spec)
+    monkeypatch.setitem(receipt, "canonical_jobs", [1,2])
+    assert not _reviewed_decay_grid(spec)
+    monkeypatch.setitem(receipt, "canonical_jobs", jobs)
+    monkeypatch.setitem(receipt, "canonical_attempt", 0)
+    assert not _reviewed_decay_grid(spec)
+    monkeypatch.setitem(receipt, "canonical_attempt", 1)
+    monkeypatch.setitem(jobs["3.12"], "log_sha256", "unknown")
+    assert not _reviewed_decay_grid(spec)
+    monkeypatch.setitem(jobs["3.12"], "log_sha256", "d"*64)
+    monkeypatch.setitem(_SERIAL_TRANSFER_PROVIDER_SHA, "fluidlib/rk4.py", "0"*64)
+    assert not _reviewed_decay_grid(spec)
+
+
+def test_decay_chain_retains_precision_at_slider_boundaries_and_equal_rates(monkeypatch) -> None:
     """The actual pinned FFSS model agrees with the independent closed form at every displayed sample."""
     import math
     from itertools import product
@@ -906,6 +1004,33 @@ def test_decay_chain_retains_precision_at_slider_boundaries_and_equal_rates() ->
     cases = set(product((1, 2, 6, 48, 66, 100), (.5, 1, 3, 6, 47.5, 48), (12, 96, 180, 240)))
     cases.update((half, half, 240) for half in (1, 2, 6, 24, 48))
     cases.add((1, 3, 180))
+    assert len(cases) == 146
+    if _reviewed_decay_grid(spec):
+        # The producer's 146 x 241 numeric cases remain in Aoi. Still exercise
+        # every authored UI-condition -> exact FFSS parameter mapping here,
+        # without repeating an already independently verified integration.
+        from fluidlib import three_box_sim
+        class ReachedProvider(Exception):
+            pass
+        seen = []
+        def capture(**args):
+            seen.append(args)
+            raise ReachedProvider
+        with monkeypatch.context() as mapping:
+            mapping.setattr(three_box_sim, "simulate_three_box", capture)
+            for ta, tb, end in sorted(cases):
+                with pytest.raises(ReachedProvider):
+                    lab.worked(spec, {"T_A": ta, "T_B": tb, "t_end": end})
+                assert seen[-1] == {"duration":end,"a0":100,"k_ab":math.log(2)/ta,
+                                    "k_bc":math.log(2)/tb,"steps":9600,"sample_count":241}
+        assert len(seen) == 146
+        for invalid in (float("nan"), float("inf"), "not a number"):
+            with pytest.raises(ValueError):
+                lab.worked(spec, {"T_A": invalid})
+        # Actual consumer integration, with independent values at every
+        # sample, all distinct limits, equal and unequal cases, figure + CSV.
+        cases = {(1,.5,12), (1,3,180), (1,48,240), (100,.5,240), (100,48,12),
+                 (2,6,96), (6,6,240), (24,24,240), (48,48,240), (66,47.5,96)}
     for ta, tb, end in sorted(cases):
         names, run = lab.worked(spec, {"T_A": ta, "T_B": tb, "t_end": end})
         ka, kb = math.log(2) / ta, math.log(2) / tb
