@@ -554,7 +554,7 @@ def test_pages_studio_install_and_tests_share_one_locked_environment():
             call([*environment, "playwright", "install", "--with-deps", "chromium", "firefox", "webkit"]),
             call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=0", "--durations-min=0", "-n", "2",
                   "-k", "takes_the_clipboard and not chromium or (tone_composer or read_aloud or restore_spell_code or text_art_box_cells or molecule or model_studio or rich_markdown_live_esm or studio_toon_in_the_manuscript_preview_and_offline_html or reviewed_equations_across_three_workshops or unit_studio_handwriting_and_pc_candidates or workbench_japanese_handwriting or slide_tab_discards_unconfirmed_japanese or video_japanese_handwriting or video_common_voice_assets_restore_without_resynthesis or pdf_studio_application_assistance or procedure_guide_leads_from_words or line_chart_time or spectral_readouts or video_archify or video_artifact_tabs or workshop_draws or magsafe_deep_link or switching_tools or standard_sort_replay or table_artifact_tabs)"
-                        " and not (tone_composer_toon or tone_composer_restores_swapped or tone_composer_keeps_whole_draft) or magsafe_webkit"]),
+                        " and not (tone_composer_toon or tone_composer_restores_swapped or tone_composer_keeps_whole_draft) or magsafe_webkit or model_studio_pad_coordinates_webkit"]),
         ]
 
 
@@ -587,7 +587,7 @@ def test_pages_non_chromium_lanes_run_only_cross_browser_clipboard():
 
     environment = ["uv", "run", "--locked", "--only-group", "browser", "python", "-m"]
     base = "takes_the_clipboard or read_aloud or restore_spell_code or text_art_box_cells or standard_sort_replay or table_artifact_tabs"
-    for engine, selection in (("firefox", base), ("webkit", base + " or magsafe_webkit")):
+    for engine, selection in (("firefox", base), ("webkit", base + " or magsafe_webkit or model_studio_pad_coordinates_webkit")):
         with patch.dict(ci_checks.os.environ, {"STUDIO_BROWSERS": engine, "STUDIO_CHROMIUM_SHARD": "all"}), \
              patch.object(ci_checks, "_run") as run:
             assert ci_checks.cmd_pages_clipboard_install(None) == 0
