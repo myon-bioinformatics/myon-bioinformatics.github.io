@@ -46,6 +46,11 @@ WORKSPACE_CSS = """
 #model-room-over[hidden]{display:none}
 #model-room-over>*{background:var(--ui-bg,Canvas);color:var(--ui-fg,CanvasText);border-radius:var(--ui-radius,8px);padding:.5rem;margin:0}
 #model-room-over .ui-button{min-height:44px}
+/* 🕶️ One line for each row of buttons, swiped sideways: the room behind them stays in sight. */
+#model-room-over{gap:.25rem}
+#model-room-over .ui-model-ws-actions:not([hidden]){display:flex;flex-wrap:nowrap;align-items:center;overflow-x:auto;min-width:0;padding:.25rem .5rem}
+#model-room-over .ui-model-ws-actions>*{flex:0 0 auto}
+#model-room-over #model-next-how{display:none}
 .ui-model-grid{stroke:color-mix(in srgb,var(--ui-border,#888) 45%,transparent);stroke-width:.06}
 .ui-model-axis{stroke:color-mix(in srgb,var(--ui-muted,#888) 70%,transparent);stroke-width:.09}
 .ui-model-rim-label{font-size:.72px;fill:var(--ui-muted,#666);text-anchor:middle;pointer-events:none}

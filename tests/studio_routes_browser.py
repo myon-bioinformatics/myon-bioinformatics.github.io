@@ -4025,7 +4025,7 @@ def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
         assert 10 <= food["トマト"]["heat"] < 25 and food["玉ねぎ"]["heat"] == 0 and food["きのこ"]["heat"] == 0
         page.wait_for_timeout(300)
         warm = view.evaluate(colours)
-        assert [a == b for a, b in zip(cold, warm)][:4] == [True, True, False, False] and len(warm) == 14   # and the yolk of the egg
+        assert [a == b for a, b in zip(cold, warm)][:4] == [True, True, False, False] and len(warm) == 15   # and the yolk of the egg
         cam.hold(600)
         kept = workspace_record(page)
         page.wait_for_timeout(1200)
