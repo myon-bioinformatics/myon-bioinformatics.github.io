@@ -445,8 +445,9 @@ def test_pages_browser_modules_use_one_nagoyaction_pipeline():
     assert "ref: 956d394321b50442da450b825b9473aaa279f822" in job
     pages_yaml = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
     assert 'pipelines/pages-browser-modules.toml' in pages_yaml
-    for entry_path in ("api/**", "profile.json", "projects.json", "services.json"):
+    for entry_path in ("api/**", "docs/**", "services.json"):
         assert f'- "{entry_path}"' in pages_yaml, entry_path
+    assert '- "profile.json"' not in pages_yaml and '- "projects.json"' not in pages_yaml
     from scripts import ci_checks
     assert job.count("format('github-pages-{0}', github.run_attempt)") == 2
     assert "pages-artifact.outputs" not in job and "id: pages-artifact" not in job

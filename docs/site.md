@@ -81,7 +81,7 @@ about:
 
 ## 🧑‍💻 Profile
 
-Headline, about, links, skills, career and current focus for the Profile section. `profile.json` is generated from [front-profile-projects.toon](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/front-profile-projects.toon) (`scripts/project_pages.py --refresh-content`); its public URL and shape stay as they are. Skill levels follow [docs/skills.md](skills.md).
+Headline, about, links, skills, career and current focus for the Profile section. `profile.json` is generated from [front-profile-projects.toon](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/front-profile-projects.toon) during the Pages build; its public URL and shape stay as they are. Skill levels follow [docs/skills.md](skills.md).
 
 ```toon
 profile_source: docs/front-profile-projects.toon
@@ -91,7 +91,7 @@ profile_source: docs/front-profile-projects.toon
 
 ## 📦 Projects
 
-Curated descriptions, extra topics and the emoji on each 🚀 console's screen (`name`, `emoji`, `desc`, `topics` as an array in [front-profile-projects.toon](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/front-profile-projects.toon); a recorded GIF demo of the repository takes the screen when there is one). Membership and URLs come from the GitHub catalog (`api/repos.json`); `projects.json` is generated from that native source (`scripts/project_pages.py --refresh-content`). The optional `project_labels` table gives a console a short name (full names, descriptions and topics stay in Repository details, not on the shelf); canonical names and public JSON remain unchanged.
+Curated descriptions, extra topics and the emoji on each 🚀 console's screen (`name`, `emoji`, `desc`, `topics` as an array in [front-profile-projects.toon](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/front-profile-projects.toon); a recorded GIF demo of the repository takes the screen when there is one). Membership and URLs come from the GitHub catalog (`api/repos.json`); `projects.json` is generated from that native source during the Pages build. The optional `project_labels` table gives a console a short name (full names, descriptions and topics stay in Repository details, not on the shelf); canonical names and public JSON remain unchanged.
 
 ```toon
 projects_source: docs/front-profile-projects.toon
@@ -1503,7 +1503,7 @@ gather:
 - 道具のカードの説明は70字まで。
 - 図は動かさず、1枚で変化が分かる形にします（動く GIF は別に書き出します）。
 - GIF 工房の残像オプションはコマを増やさず、移動が大きいコマで先端を強調します。確かめるときは GIF 工房で画像を読み込み、残像をオンにして保存します。GIF の容量は絵柄で変わり、この手引きでは自動再生しません。
-- 公開している JSON（`profile.json`・`projects.json`）は `docs/site.md` のトップから作るので、JSON は直接直しません。
+- 公開している JSON（`profile.json`・`projects.json`）は `docs/front-profile-projects.toon` からビルド時に生成し、Git に写しを置きません。
 
 ## ❓ 使い方
 

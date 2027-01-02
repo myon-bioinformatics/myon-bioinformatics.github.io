@@ -7,7 +7,7 @@ This repository owns canonical public data that is shared across the myon-bioinf
 | Domain | Canonical source | Responsibility |
 | --- | --- | --- |
 | Front-page introduction (EN / JA) | [site.md](site.md) (EN, first section), [intro.ja.md](intro.ja.md) (JA) | Edit the two Markdown versions together. The README links here rather than keeping another copy. |
-| Person / skills / career | the 🧑‍💻 Profile in [front-profile-projects.toon](front-profile-projects.toon) → `profile.json` (generated) | Profile facts, career, and current focus. The front-page metadata and shared header use `headline`. Keep historical experience separate from current focus. Language bars follow [docs/skills.md](skills.md); Domain and Tools & Infra stay self-assessed. The parent repository's `sync_readme.py` reads `profile.json`, so its URL and shape stay |
+| Person / skills / career | the 🧑‍💻 Profile in [front-profile-projects.toon](front-profile-projects.toon) → `profile.json` (generated) | Profile facts, career, and current focus. The front-page metadata and shared header use `headline`. Keep historical experience separate from current focus. Language bars follow [docs/skills.md](skills.md); Domain and Tools & Infra stay self-assessed. The parent repository's `sync_readme.py` reads the same native TOON at one immutable commit; the generated public JSON URL and shape stay |
 | Repository facts | `api/repos.json` | Generated GitHub repository metadata, including `pages` (the GitHub Pages root, from `has_pages`); do not hand-edit |
 | Honesty observation | `api/honesty.json` | Generated GitHub observation for 🪞 セルフ正直工房: open issues, `bug` / `limitation`, stale issues and PRs, recent CI failures, tests folders, code-scanning counts; do not hand-edit |
 | Portfolio curation | the 📦 Projects in [front-profile-projects.toon](front-profile-projects.toon) → `projects.json` (generated) | Optional descriptions and extra topics for repository presentation (each repository's own Pages carry its guide, verification and GIF demo) |
@@ -23,7 +23,7 @@ This repository owns canonical public data that is shared across the myon-bioinf
 | --- | --- | --- |
 | 解説ノート | `docs/*.md`。📚 に出す登録は `docs/better-than-word-presets.toon` の1行 | `tests/test_science_docs.py` がカタログを回し、図が描ける・`<script>` がない・リンク先がある、を確かめる。ノート個別のテストや文面の個数の固定値は増やさない |
 | 🧰 道具のカードとページ | `docs/site.md` の 🧰 Tools の表と、カードと同じ題名のページ1枚 | 動く道具を足すときだけ `scripts/front_page.py` の `WIRING` に1行 |
-| 📦 プロジェクト・🧑‍💻 プロフィール | `docs/front-profile-projects.toon` の TOON | `scripts/project_pages.py --refresh-content` で `projects.json`・`profile.json` を書き直す。親リポジトリなどが読むので、URL と形は変えない |
+| 📦 プロジェクト・🧑‍💻 プロフィール | `docs/front-profile-projects.toon` の TOON | 公開ビルドで `projects.json`・`profile.json` を生成する。Git に写しを置かず、公開 URL と形は変えない。親は同じ正本を読む。見出し変更時は `--refresh-content` で manifest も更新する |
 | 🗺️ トップの並び | `docs/site.md` の 🗺️ Page | なし |
 | 🪐 ワールドと各ガイド | `docs/world-*.md` | 公開時にMarkdown・TOON両形式を生成する。個別の生成確認には `scripts/world_guide.py <出力先>`・`scripts/osaka_guide.py <出力先>` を使用する。生成したガイドはGitに入れない |
 | 💬 横断チャットの文言 | `docs/site.md` の 💬 横断チャット と 💬 横断チャットのコマンド | なし。Python に残るのは入力の読み方だけ |
@@ -59,7 +59,7 @@ The browser evidence GIF's date, browser, counts and digest belong to
 2. Consumers should read or generate from the canonical source instead of copying the same fact by hand.
 3. Generated outputs may be committed, but their generated regions must be clearly marked and reproducible.
 4. `api/repos.json` is generated from GitHub and is the source of truth for repository facts such as repository URL, description, language, topics, stars, and update time.
-5. Projects curation is written in the 📦 Projects section of `docs/site.md` (one TOON table); `projects.json` publishes it unchanged and is rewritten by `scripts/project_pages.py --refresh-content` (a test fails when the two differ). Only `name`, `emoji`, `desc`, and `topics` are accepted. `name` identifies the repository; URL is owned exclusively by `api/repos.json` and even a matching redundant URL in curation is rejected. Projects membership comes from the `api/repos.json` catalog, excluding archived repositories; curated repositories come first, in the table's order. Curated `desc` overrides the catalog description; curated topics are combined with catalog topics. Stale curation cannot add a repository absent from the public catalog. The existing daily repos API workflow updates membership without manual card registration. A pinned-repository GraphQL dump is not a source and must not overwrite this file.
+5. Projects curation is written in the native `docs/front-profile-projects.toon`, referenced by the 📦 Projects section of `docs/site.md`; the existing page build generates `projects.json` without a tracked copy (a test checks the staged public bytes against the source). Only `name`, `emoji`, `desc`, and `topics` are accepted. `name` identifies the repository; URL is owned exclusively by `api/repos.json` and even a matching redundant URL in curation is rejected. Projects membership comes from the `api/repos.json` catalog, excluding archived repositories; curated repositories come first, in the table's order. Curated `desc` overrides the catalog description; curated topics are combined with catalog topics. Stale curation cannot add a repository absent from the public catalog. The existing daily repos API workflow updates membership without manual card registration. A pinned-repository GraphQL dump is not a source and must not overwrite this file.
 6. `services.json` owns public endpoints. README files and demos should consume service entries rather than inventing new canonical URLs.
    A repository's Pages root is a repository fact (`api/repos.json` `pages`, refreshed daily), so the portfolio links every one from there;
    `services.json` keeps the endpoints that cannot be derived (sub-pages such as Ironmate's tools and slides, MCP stubs, static data).
@@ -113,12 +113,11 @@ A repository's own agent rules are its 🎯 section, written in the parent; no l
 ## Intended dependency direction
 
 ```text
-GitHub API ──> api/repos.json
-           └─> api/honesty.json
-                    │
-projects.json ──────┼──> Portfolio / profile README / MCP / other consumers
-profile.json ───────┤
-services.json ──────┘
+GitHub API ──> api/repos.json ─────────┐
+           └─> api/honesty.json ───────┤
+front-profile-projects.toon ────────────┼──> Portfolio / profile README
+  └─> generated projects.json / profile.json ──> MCP / other consumers
+services.json ─────────────────────────┘
 
 central templates / reusable workflows
                     └──> repository-local policy and CI callers

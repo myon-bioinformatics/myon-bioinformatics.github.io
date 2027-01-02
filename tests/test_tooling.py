@@ -996,7 +996,7 @@ for kwargs in ({'bin_index':30},{'bin_index':30,'labels':['salt-bridge-candidate
 def test_refresh_and_cli_output_are_reproducible(tmp_path):
     root = tmp_path / 'source'
     for relative in (
-        'pyproject.toml', 'uv.lock', 'vendor.lock.json', 'profile.json', 'services.json', 'projects.json',
+        'pyproject.toml', 'uv.lock', 'vendor.lock.json', 'services.json',
         'api/repos.json', 'api/honesty.json', 'api/procedures.json',
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py', 'scripts/search_tool.py', 'scripts/cli_support.py',   # 📦 the sibling-module loader (#622)
         'tools/rich_markdown.py', 'docs/better-than-word-presets.toon', 'docs/front-profile-projects.toon', 'docs/site.md', 'docs/intro.ja.md',
@@ -1063,7 +1063,10 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
     assert result.returncode == 0, result.stderr
     chat_sources = json.loads((output / assets.CHAT_SOURCES).read_text(encoding='utf-8'))
     assert chat_sources['mcp_inprocess.py'] == (root / 'tools/vendor/lab/mcp_inprocess.py').read_text(encoding='utf-8')
-    assert set(json.loads(result.stdout)) == {'profile.json', 'projects.json'}
+    assert json.loads(result.stdout) == []
+    for name, text in assets._front_module().public_json(root).items():
+        assert not (root / name).exists()
+        assert (output / name).read_bytes() == text.encode('utf-8')
     assert not (root / 'pswb-assets.lock.json').exists()
     assert json.loads((output / assets.ASSET_RECEIPT).read_text())['commit'] == assets.pinned_commit()
     assets.build(tmp_path / 'function-output', root)
@@ -1084,7 +1087,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
 def test_failed_refresh_preserves_previous_snapshot(tmp_path, monkeypatch, failure):
     root = tmp_path / 'source'
     root.mkdir()
-    for name in ('uv.lock', 'profile.json', 'projects.json'):
+    for name in ('uv.lock', 'manifest.webmanifest'):
         shutil.copy2(ROOT / name, root)
     before = {p.relative_to(root): p.read_bytes() for p in root.rglob('*') if p.is_file()}
     if failure == 'commit':
@@ -1102,23 +1105,22 @@ def test_content_refresh_never_renders_shared_assets(tmp_path, monkeypatch):
     shutil.copy2(ROOT / 'uv.lock', tmp_path)
     monkeypatch.setattr(assets._front_module(), 'public_json', lambda _: {'profile.json': '{}', 'projects.json': '[]'})
     monkeypatch.setattr(assets, 'render', lambda _: pytest.fail('unexpected shared asset generation'))
-    assert set(assets.refresh_content(tmp_path)) == {'profile.json', 'projects.json'}
-    assert (tmp_path / 'profile.json').read_text() == '{}'
-    assert (tmp_path / 'projects.json').read_text() == '[]'
-    assert {p.name for p in tmp_path.iterdir()} == {'uv.lock', 'profile.json', 'projects.json'}
+    assert assets.refresh_content(tmp_path) == ()
+    assert {p.name for p in tmp_path.iterdir()} == {'uv.lock'}
 
 
 def test_content_refresh_derives_manifest_description_from_profile(tmp_path, monkeypatch):
     shutil.copy2(ROOT / 'uv.lock', tmp_path)
     manifest = json.loads((ROOT / 'manifest.webmanifest').read_text(encoding='utf-8'))
-    assert manifest['description'] == json.loads((ROOT / 'profile.json').read_text())['headline']
+    assert manifest['description'] == assets._front_module().manuscript(ROOT)['profile']['headline']
     path = tmp_path / 'manifest.webmanifest'
     path.write_text(json.dumps(manifest), encoding='utf-8')
     profile = {'headline': '新しいプロフィール — new headline'}
     monkeypatch.setattr(assets._front_module(), 'public_json',
                         lambda _: {'profile.json': json.dumps(profile), 'projects.json': '[]'})
     monkeypatch.setattr(assets, 'render', lambda _: pytest.fail('unexpected shared asset generation'))
-    assert set(assets.refresh_content(tmp_path)) == {'profile.json', 'projects.json', 'manifest.webmanifest'}
+    assert set(assets.refresh_content(tmp_path)) == {'manifest.webmanifest'}
+    assert not (tmp_path / 'profile.json').exists() and not (tmp_path / 'projects.json').exists()
     out = json.loads(path.read_text(encoding='utf-8'))
     assert out == {**manifest, 'description': profile['headline']}
     assert '新しいプロフィール' in path.read_text(encoding='utf-8')

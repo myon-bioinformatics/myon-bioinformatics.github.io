@@ -92,8 +92,6 @@ PUBLIC_SOURCE_FILES = (
     'favicon.ico',
     'license',
     'manifest.webmanifest',
-    'profile.json',
-    'projects.json',
     'services.json',   # 🌐 the public endpoints every repository's AGENTS.md names as canonical (#869: it was a 404)
     'tools/vendor/lab/LICENSE',
     'tools/vendor/pswb/LICENSE',
@@ -3639,7 +3637,8 @@ def _generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str
     knowledge = knowledge_documents(root, guides)
     if not _rich().site_archive_is_grade_projection():
         result["docs/site.toon"] = _rich().site_toon_bytes(root)
-    return {**result, **pages, **guides, **knowledge}
+    front_data = {name: text.encode('utf-8') for name, text in _front_module().public_json(root).items()}
+    return {**result, **pages, **guides, **knowledge, **front_data}
 
 
 def validate_output(output: Path, root: Path = ROOT) -> None:
@@ -4699,8 +4698,8 @@ def stage_site_toon(output: Path, manuscript: Path, root: Path = ROOT) -> None:
             if not target.is_file() or target.resolve() != target:
                 raise ValueError('archive target is not an existing regular manuscript')
             target.write_bytes(text.encode('utf-8'))
-        # Refresh the existing public projections only inside the isolated source copy.
-        for path in ('profile.json', 'projects.json', 'manifest.webmanifest', 'README.md'):
+        # Refresh only the tracked manifest and README projections in the isolated source copy.
+        for path in ('manifest.webmanifest', 'README.md'):
             target = copy / path
             if not target.is_file() or target.resolve() != target:
                 raise ValueError('derived target is not an existing regular file')
@@ -4764,15 +4763,16 @@ def tools_readme() -> str:
 
 
 def refresh_content(root: Path = ROOT) -> tuple[str, ...]:
-    """Refresh only the checked-in public JSON, manifest description and README table from the manuscript."""
+    """Refresh the checked-in manifest description and README table from the manuscript."""
     verify_pin(installed_commit(), root)
-    files = _front_module().public_json(root)
+    public_data = _front_module().public_json(root)
+    files = {}
     manifest = root / 'manifest.webmanifest'
     if manifest.is_file():
         # The icon, scope and app identity stay in the manifest; the description
         # is the same profile headline as the front page's metadata.
         record = json.loads(manifest.read_text(encoding='utf-8'))
-        record['description'] = json.loads(files['profile.json'])['headline']
+        record['description'] = json.loads(public_data['profile.json'])['headline']
         files['manifest.webmanifest'] = json.dumps(record, ensure_ascii=False, indent=2) + '\n'
     readme = root / 'README.md'
     if readme.is_file():
@@ -4794,7 +4794,7 @@ def main(argv=None):
     parser.add_argument('--gradation', choices=_rich().GRADATION, metavar='LEVEL',
                         help=f"📶 with --stage: every 🧰 page's manuscript cut to LEVEL ({' / '.join(_rich().GRADATION)})")
     parser.add_argument('--refresh-content', action='store_true',
-                        help="rewrite profile.json / projects.json and the manifest description from docs/site.md, and the README's 🧰 table from the cards")
+                        help="rewrite the manifest description from the canonical front data and the README's 🧰 table from the cards")
     parser.add_argument('--record-samples', type=Path, metavar='DIR',
                         help="🎥 record a moving sample of every repository's Pages and of every 🧰 Tools card's page under DIR/media/pages/ (Chromium; best effort)")
     parser.add_argument('--record', type=Path, metavar='DIR',

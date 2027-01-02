@@ -329,7 +329,7 @@ BrowserTestKit が経路を解決・実行して証跡を検証し、PythDRagora
 
 ## 🔄 カードの手入れ
 
-掲載対象は `api/repos.json`（毎日の Update repos API）が決めます。説明文・追加トピックを足すときは [docs/site.md](docs/site.md) の 📦 Projects の TOON 表を、プロフィール（見出し・スキル・経歴・いまの関心）を直すときは同じ原稿の 🧑‍💻 Profile の TOON 表を直し、`uv run --locked python scripts/project_pages.py --refresh-content` で `projects.json`・`profile.json` を書き直します（形は [docs/ssot.md](docs/ssot.md)）。ピン留めリポジトリからカードを自動生成する処理はなく、`projects.json` を定期更新する workflow もありません。
+掲載対象は `api/repos.json`（毎日の Update repos API）が決めます。説明文・追加トピックとプロフィール（見出し・スキル・経歴・いまの関心）は [docs/front-profile-projects.toon](docs/front-profile-projects.toon) の Projects・Profile を直します。`projects.json`・`profile.json` は公開ビルドで生成し、Git に写しを置きません（形は [docs/ssot.md](docs/ssot.md)）。見出しを変更した場合は `uv run --locked python scripts/project_pages.py --refresh-content` で manifest の説明も更新します。ピン留めリポジトリからカードを自動生成する処理はなく、`projects.json` を定期更新する workflow もありません。
 
 ---
 
