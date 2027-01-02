@@ -676,21 +676,31 @@ saveStl.addEventListener("click", event => {
 });
 saveWs.addEventListener("click", async event => {
   event.preventDefault();
-  if (!workspace) return;
-  const payload = serializeWorkspace(workspace);
-  const text = await askToon("dump", payload).catch(() => null);
-  if (text === null) say("toon_unavailable");
-  downloadText(...text === null ? ["model-workspace.json", JSON.stringify(payload, null, 2) + "\n"] : ["model-workspace.toon", text, "text/plain"]);
+  if (!workspace || saveWs.disabled) return;
+  saveWs.disabled = true;
+  try {
+    const payload = serializeWorkspace(workspace);
+    const text = await askToon("dump", payload).catch(() => null);
+    if (text === null) say("toon_unavailable");
+    downloadText(...text === null ? ["model-workspace.json", JSON.stringify(payload, null, 2) + "\n", "application/json;charset=utf-8"] : ["model-workspace.toon", text, "text/plain;charset=utf-8"]);
+  } finally {
+    saveWs.disabled = false;
+  }
 });
 // 💾 The mesh is kept as a TOON original; if the room cannot start, the same mesh is kept as JSON instead.
 save.addEventListener("click", async event => {
   event.preventDefault();
   const data = saved;
-  if (!data) return;
-  const text = await askToon("dump", data).catch(() => null);
-  if (saved !== data) return;
-  if (text === null) say("toon_unavailable");
-  downloadText(...text === null ? ["mesh3d.json", JSON.stringify(data, null, 2) + "\n"] : ["mesh3d.toon", text, "text/plain"]);
+  if (!data || save.disabled) return;
+  save.disabled = true;
+  try {
+    const text = await askToon("dump", data).catch(() => null);
+    if (saved !== data) return;
+    if (text === null) say("toon_unavailable");
+    downloadText(...text === null ? ["mesh3d.json", JSON.stringify(data, null, 2) + "\n", "application/json;charset=utf-8"] : ["mesh3d.toon", text, "text/plain;charset=utf-8"]);
+  } finally {
+    save.disabled = false;
+  }
 });
 addObjBtn.addEventListener("click", () => runOp({type: "add_copy"}));
 // 🚪 The places: each keeps what was done there while another is shown. The button of the place that is shown furnishes it as the manuscript has it once more.
@@ -1397,7 +1407,7 @@ markerMake.addEventListener("click", async () => {
     const svg = mod.drawQR([[token, "Byte"]]);
     if (!svg || typeof mod.locateQR !== "function") throw Error("marker");
     markerLocate = mod.locateQR; markerToken = token;
-    downloadText("local-marker.svg", svg, "image/svg+xml");
+    downloadText("local-marker.svg", svg, "image/svg+xml;charset=utf-8");
     markerUI("marker_ready");
   } catch {
     if (mine === markerEpoch) finishMarker("marker_unavailable");
@@ -1575,6 +1585,7 @@ async function render(imported, resumeWorkspace = false) {
     } else if (loadedWorkspace) {
       syncSourceFromSelected();
       formatLabel.textContent = format(text).toUpperCase();
+      prepareSave(data);
     } else {
       if (imported !== undefined) { source.value = text; syncSample(); }
       formatLabel.textContent = format(text).toUpperCase();
@@ -1599,7 +1610,7 @@ async function render(imported, resumeWorkspace = false) {
     }
   } catch {
     if (revision === startedAt) {
-      say("editable");
+      say(failure === "webgl_unavailable" ? "webgl_unavailable" : "editable");
       // The failed current preview is not the old mesh; keep the validated source and export.
       try { plotly?.purge(view); } catch {}
       view.dataset.state = "unavailable"; view.textContent = words[failure]; view.setAttribute("aria-label", words[failure]);

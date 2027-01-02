@@ -121,12 +121,12 @@ EDITOR_HTML = """
     <button class="ui-button" type="button" id="video-play"{studio_play_attrs}>{studio_play}</button>
     <button class="ui-button" type="button" id="video-stop"{studio_stop_attrs}>{studio_stop}</button>
     <button class="ui-button" type="button" id="video-export" data-ui-operation="動画・GIF工房：書き出し" data-ui-operation-en="Video and GIF workshop: export" data-chrome-io="{export_io}" title="{export_tip}">{export}</button>
-    <button class="ui-button" type="button" id="video-export-mp4" data-chrome-io="{mp4_export}" hidden>{mp4_export}</button>
+    <button class="ui-button" type="button" id="video-export-mp4" data-ui-operation="動画・GIF工房：MP4書き出し" data-ui-operation-en="Video and GIF workshop: MP4 export" data-chrome-io="{mp4_export}" hidden>{mp4_export}</button>
     <button class="ui-button" type="button" id="video-save-plan" data-chrome-io="{save_plan_io}" title="{save_plan_tip}">{save_plan}</button>
     <label class="ui-button" title="{open_plan_io}">{open_plan}<input type="file" id="video-open-plan" accept=".toon,application/json,.json" hidden data-chrome-io="{open_plan_io}"></label>
     <label class="ui-button">{sfx_open}<input type="file" id="video-sfx-files" accept="audio/*" multiple hidden data-chrome-io="{sfx_io}"></label>
     <label class="ui-button">{gif_open}<input type="file" id="video-gif-files" accept="image/*,.gif" multiple hidden data-chrome-io="{gif_io}"></label>
-    <button type="button" class="ui-button" id="video-annotation-gif" data-chrome-io="{annotation_gif}" hidden>{annotation_gif}</button>
+    <button type="button" class="ui-button" id="video-annotation-gif" data-ui-operation="動画・GIF工房：注釈GIF書き出し" data-ui-operation-en="Video and GIF workshop: annotation GIF export" data-chrome-io="{annotation_gif}" hidden>{annotation_gif}</button>
   </div>
   <div class="ui-studio-row"><p class="ui-status" id="video-status" role="status">{ready}</p> <small class="ui-muted" id="video-export-note">{export_note}</small></div>
   <section id="video-archify" hidden>
@@ -569,7 +569,7 @@ const buildPlan = ({assets = false} = {}) => {
 };
 
 const keep = (name, blob) => downloadText(name, blob, blob.type);
-const exported = (name, blob) => { keep(name, blob); exportStatus("done"); say(words.saved.replace("{name}", name)); };
+const exported = (name, blob, control = activeExportControl) => { keep(name, blob); exportStatus("done", null, control); say(words.saved.replace("{name}", name)); };
 
 const activeClip = (clips, position_us) => clips.find(c => c.start_us <= position_us && position_us < c.start_us + c.duration_us) || null;
 const heldClip = (clips, position_us) => activeClip(clips, position_us) || (clips.length && position_us >= clips.at(-1).start_us ? clips.at(-1) : null);
@@ -700,13 +700,15 @@ const wrapText = (text, x, y, maxWidth, lineHeight) => {
 };
 
 // 🔔 Only reflect actual export steps; playback itself is not an export.
-const exportStatus = (status, progress = null) => {
-  const control = $("video-export");
-  if (control.dataset.uiOperationState === status && (control.dataset.uiOperationProgress ?? null) === progress) return;
-  control.dataset.uiOperationState = status;
-  if (progress === null) delete control.dataset.uiOperationProgress;
-  else control.dataset.uiOperationProgress = progress;
-  document.dispatchEvent(new CustomEvent("ui-operation", {detail:control}));
+let activeExportControl = $("video-export");
+const exportStatus = (status, progress = null, control = activeExportControl) => {
+  const target = control || $("video-export");
+  activeExportControl = target;
+  if (target.dataset.uiOperationState === status && (target.dataset.uiOperationProgress ?? null) === progress) return;
+  target.dataset.uiOperationState = status;
+  if (progress === null) delete target.dataset.uiOperationProgress;
+  else target.dataset.uiOperationProgress = progress;
+  document.dispatchEvent(new CustomEvent("ui-operation", {detail:target}));
 };
 const stopPlayback = (position_us = null) => {
   const pending=state.turn?.audioCtx;
@@ -717,7 +719,8 @@ const stopPlayback = (position_us = null) => {
   for (const source of capture?.sources || []) { source.onended=null;try { source.stop(); } catch {}try { source.disconnect(); } catch {} }
   if(capture?.sources)capture.sources.length=0;
   if (capture?.record) {
-    if ($("video-export").dataset.uiOperationState === "doing") exportStatus("cancelled");
+    const target = capture.exportControl || activeExportControl;
+    if (target.dataset.uiOperationState === "doing") exportStatus("cancelled", null, target);
     if (capture.recorder.state !== "inactive") capture.recorder.stop();
     capture.stream.getTracks().forEach(track => track.stop());
     capture.audioCtx?.close().catch(() => {});
@@ -786,6 +789,7 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
   let plan = voicedPlan(written);
   if (!plan.duration_us) return say(words.empty);
   const mp4 = record && format === "mp4";
+  const exportControl = mp4 ? $("video-export-mp4") : $("video-export");
   const audioOnly = record && !mp4 && soundOnly(plan);
   if (mp4 && !mp4Offered(plan)) return say(words.mp4_unavailable);
   renderTimeline(plan);
@@ -894,16 +898,20 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
     if(state.turn!==turn){
       stream.getTracks().forEach(track=>track.stop());try{await audioCtx?.close();}catch{}return;
     }
+    const fallbackMime = mp4 ? (narration.length ? nativeMp4AudioType : nativeMp4Type) : audioOnly ? "audio/webm" : "video/webm";
     recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
-    const done = new Promise(resolve => { recorder.onstop = () => resolve(new Blob(chunks, {type: recorder.mimeType || "video/webm"})); });
+    const done = new Promise((resolve, reject) => {
+      recorder.onstop = () => resolve(new Blob(chunks, {type: recorder.mimeType || fallbackMime}));
+      recorder.onerror = event => reject(event?.error || new Error("MediaRecorder error"));
+    });
     try { recorder.start(50); }
     catch (error) {
       stream.getTracks().forEach(track => track.stop());
       try { await audioCtx?.close(); } catch {}
       throw error;
     }
-    state.playing = {raf: 0, audios, sources, recorder, audioCtx, dest, done, record: true, plan, stream};
-    exportStatus("doing", "0%");
+    state.playing = {raf: 0, audios, sources, recorder, audioCtx, dest, done, record: true, plan, stream, exportControl};
+    exportStatus("doing", "0%", exportControl);
     updateMp4Option(plan);
     say(mp4 ? words.mp4_exporting : audioOnly ? words.audio_exporting : words.exporting);
   } else {
@@ -934,7 +942,7 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
       source.start(when);
     }
   };
-  try{await queueVoice(0,true);}catch(error){if(isActive()){if(record)exportStatus("failed");stopPlayback();say(words.cannot_play+(error?.message||error));}return;}
+  try{await queueVoice(0,true);}catch(error){if(isActive()){if(record)exportStatus("failed",null,exportControl);stopPlayback();say(words.cannot_play+(error?.message||error));}return;}
   // No narration: use the same visual timeline clock as before.
   const tick = async now => {
     if (state.playing !== active || active.busy) return;
@@ -943,7 +951,7 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
       const elapsed = Math.max(0, now - started);  // The first frame timestamp can precede the click timestamp.
       const position_us = secondsToMediaUs(elapsed / 1000);
       if(cursor<scheduled.length){await queueVoice(secondsToMediaUs(Math.max(0,audioCtx.currentTime-sounds)));if(!isActive())return;}
-      if (record) exportStatus("doing", Math.min(100, Math.floor(position_us / plan.duration_us * 100)) + "%");
+      if (record) exportStatus("doing", Math.min(100, Math.floor(position_us / plan.duration_us * 100)) + "%", exportControl);
       if (position_us >= plan.duration_us) {
         timeline?.position(plan.duration_us);
         if (!audioOnly) await paint(plan, Math.max(0, plan.duration_us - 1), {toCanvas: record});
@@ -960,13 +968,13 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
             if (state.playing !== active) return;
             // MediaRecorder can advertise support without yielding a file. Never rename WebM to MP4.
             if (!/^video\/mp4(?:;|$)/i.test(blob.type) || header.length < 12 ||
-                String.fromCharCode(...header.slice(4,8)) !== "ftyp") { exportStatus("failed"); say(words.mp4_unavailable); }
-            else exported("video-kobo.mp4", blob);
+                String.fromCharCode(...header.slice(4,8)) !== "ftyp") { exportStatus("failed", null, exportControl); say(words.mp4_unavailable); }
+            else exported("video-kobo.mp4", blob, exportControl);
           } else if (audioOnly) {
-            if (!blob.size || !blob.type.startsWith("audio/webm")) { exportStatus("failed"); say(words.no_webm); }
-            else exported("audio-kobo.webm", blob);
-          } else if (!blob.size || !blob.type.startsWith("video/webm")) { exportStatus("failed"); say(words.no_webm); }
-          else exported("video-kobo.webm", blob);
+            if (!blob.size || !blob.type.startsWith("audio/webm")) { exportStatus("failed", null, exportControl); say(words.no_webm); }
+            else exported("audio-kobo.webm", blob, exportControl);
+          } else if (!blob.size || !blob.type.startsWith("video/webm")) { exportStatus("failed", null, exportControl); say(words.no_webm); }
+          else exported("video-kobo.webm", blob, exportControl);
         } else say(words.ended);
         stopPlayback(plan.duration_us);
         updateMp4Option(buildPlan());
@@ -991,7 +999,7 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
       }
       if (state.playing === active) active.raf = requestAnimationFrame(tick);
     } catch (error) {
-      if (state.playing === active) { if (record) exportStatus("failed"); stopPlayback(); say(words.cannot_play + (error?.message || error)); }
+      if (state.playing === active) { if (record) exportStatus("failed", null, exportControl); stopPlayback(); say(words.cannot_play + (error?.message || error)); }
     } finally {
       active.busy = false;
     }
@@ -1352,27 +1360,29 @@ $("video-stop").onclick = () => {
 $("video-export-mp4").onclick = async () => {
   if (state.job || state.playing?.record) return;
   try { await playPlan({record:true,format:"mp4"}); }
-  catch { exportStatus("failed"); say(words.mp4_unavailable); refreshPreview(); }
+  catch { exportStatus("failed", null, $("video-export-mp4")); say(words.mp4_unavailable); refreshPreview(); }
 };
 $("video-export").onclick = async () => {
   if (state.job || state.playing?.record) return;
-  if (!state.source) return playPlan({record:true}).catch(error => { exportStatus("failed"); say(words.no_webm + " " + error.message); });
+  const control = $("video-export");
+  if (!state.source) return playPlan({record:true}).catch(error => { exportStatus("failed", null, control); say(words.no_webm + " " + error.message); });
   if (!state.story) return;
   const job = state.job = new AbortController();
   controls();
-  exportStatus("doing", "0%"); say(words.exporting);
+  exportStatus("doing", "0%", control); say(words.exporting);
   try {
     const {exportWebM} = await archify();
     const blob = await exportWebM(state.story, {signal:job.signal,
-      onProgress:fraction=>{ if (state.job !== job || job.signal.aborted) return; const percent = Math.round(100*fraction) + "%"; exportStatus("doing", percent); say(words.exporting + " " + percent); }});
+      onProgress:fraction=>{ if (state.job !== job || job.signal.aborted) return; const percent = Math.round(100*fraction) + "%"; exportStatus("doing", percent, control); say(words.exporting + " " + percent); }});
     job.signal.throwIfAborted();
-    exported("archify-story.webm", blob);
+    exported("archify-story.webm", blob, control);
   } catch (error) {
-    exportStatus(job.signal.aborted ? "cancelled" : "failed"); say(job.signal.aborted ? words.studio_stopped : words.no_webm + " " + error.message);
+    exportStatus(job.signal.aborted ? "cancelled" : "failed", null, control); say(job.signal.aborted ? words.studio_stopped : words.no_webm + " " + error.message);
   } finally { state.job = null; controls(); }
 };
 $("video-annotation-gif").onclick = async () => {
   if (state.job || state.source || state.playing?.record) return;
+  const control = $("video-annotation-gif");
   stopPlayback();
   const plan = voicedPlan(buildPlan({assets:true}));
   // The existing GIF maker still owns animated GIF input. Never silently flatten it here.
@@ -1385,8 +1395,8 @@ $("video-annotation-gif").onclick = async () => {
     return say(words.annotation_gif_limit);
   const job = state.job = new AbortController();
   controls();
-  $("video-annotation-gif").disabled = true;
-  exportStatus("doing", "0 / " + (cuts.length-1));
+  control.disabled = true;
+  exportStatus("doing", "0 / " + (cuts.length-1), control);
   try {
     const output = small.getContext("2d");
     const encoder = new globalThis.UiGif.Encoder({width:small.width,height:small.height});
@@ -1396,41 +1406,48 @@ $("video-annotation-gif").onclick = async () => {
       await paint(plan,cuts[i-1],{toCanvas:true});
       output.drawImage(canvas,0,0,small.width,small.height);
       encoder.add(output.getImageData(0,0,small.width,small.height),(cuts[i]-cuts[i-1])/1000);
-      exportStatus("doing", i + " / " + (cuts.length-1));
+      exportStatus("doing", i + " / " + (cuts.length-1), control);
       await new Promise(resolve => setTimeout(resolve,0));
     }
     job.signal.throwIfAborted();
     keep("motion-annotations.gif",new Blob([encoder.encode().bytes],{type:"image/gif"}));
-    exportStatus("done"); say(words.annotation_gif_done);
+    exportStatus("done", null, control); say(words.annotation_gif_done);
   } catch (error) {
-    exportStatus(job.signal.aborted ? "cancelled" : "failed"); say(job.signal.aborted ? words.studio_stopped : words.cannot_play + error.message);
+    exportStatus(job.signal.aborted ? "cancelled" : "failed", null, control); say(job.signal.aborted ? words.studio_stopped : words.cannot_play + error.message);
   } finally {
     state.job = null;
-    $("video-annotation-gif").disabled = false;
+    control.disabled = false;
     controls();
     refreshPreview();
   }
 };
 // 🧾 The plan is kept as a TOON original, written by Ironmate's dump_toon in the same room; JSON if the room cannot start.
 $("video-save-plan").onclick = async () => {
-  const plan = JSON.parse(JSON.stringify(buildPlan()));   // 🧾 an unset appearance leaves no key
-  // An empty lane still keeps an appearance someone set, but needs no preview track.
-  for (const [id, record] of look.own) {
-    if (keptAppearance(record) && !plan.tracks.some(track => track.id === id))
-      plan.tracks.push({id, label: trackLabel(id), appearance: keptAppearance(record), clips: []});
-  }
-  if(chosenVoice("speech")!==defaultSpeechVoice.id){
-    // An empty lane with its own appearance may already exist. Keep both properties on the same lane.
-    const lane=plan.tracks.find(row=>row.id==="speech");
-    if(lane)Object.assign(lane,ownVoice("speech"));
-    else plan.tracks.push({id:"speech",label:trackLabel("speech"),...ownVoice("speech"),clips:[]});
-  }
+  const btn = $("video-save-plan");
+  if (btn.disabled) return;
+  btn.disabled = true;
   try {
-    keep("video-plan.toon", new Blob([await inRoom(["ironlib.json_structure", "dump_toon"], plan)], {type: "text/plain"}));
-    say(words.saved_plan);
-  } catch {
-    keep("video-plan.json", new Blob([JSON.stringify(plan, null, 2)], {type: "application/json"}));
-    say(words.saved_plan_json);
+    const plan = JSON.parse(JSON.stringify(buildPlan()));   // 🧾 an unset appearance leaves no key
+    // An empty lane still keeps an appearance someone set, but needs no preview track.
+    for (const [id, record] of look.own) {
+      if (keptAppearance(record) && !plan.tracks.some(track => track.id === id))
+        plan.tracks.push({id, label: trackLabel(id), appearance: keptAppearance(record), clips: []});
+    }
+    if(chosenVoice("speech")!==defaultSpeechVoice.id){
+      // An empty lane with its own appearance may already exist. Keep both properties on the same lane.
+      const lane=plan.tracks.find(row=>row.id==="speech");
+      if(lane)Object.assign(lane,ownVoice("speech"));
+      else plan.tracks.push({id:"speech",label:trackLabel("speech"),...ownVoice("speech"),clips:[]});
+    }
+    try {
+      keep("video-plan.toon", new Blob([await inRoom(["ironlib.json_structure", "dump_toon"], plan)], {type: "text/plain;charset=utf-8"}));
+      say(words.saved_plan);
+    } catch {
+      keep("video-plan.json", new Blob([JSON.stringify(plan, null, 2)], {type: "application/json;charset=utf-8"}));
+      say(words.saved_plan_json);
+    }
+  } finally {
+    btn.disabled = false;
   }
 };
 const planInput=$("video-open-plan");
