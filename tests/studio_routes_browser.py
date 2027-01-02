@@ -1350,10 +1350,23 @@ def test_workshop_draws_compact_chrome_and_late_view_language(staged_chromium, r
                 requestAnimationFrame(()=>{const heading=root?.querySelector?.('h1')?.textContent;
                     if(heading)chosenLocaleFrames.push({name,heading,
                       close:root.querySelector('.ui-sheet-close')?.getAttribute('aria-label'),
-                      lang:document.querySelector('#tools-chrome [data-lang]')?.value});});});""")
+                      lang:document.querySelector('#tools-chrome [data-lang]')?.value,
+                      visible:root.getClientRects().length>0&&!root.hidden});});});""")
+        # Force the actual race: the first cold view must not paint before the shared locale is bound,
+        # even if the browser's existing chrome module response is slower than the joined view.
+        delay_chrome = False
+        delayed = False
+        def serve(route):
+            nonlocal delayed
+            url = route.request.url
+            if not url.startswith((origin + "/", "data:", "blob:")):
+                return route.abort()
+            if delay_chrome and url == origin + "/assets/site-chat-chrome.js":
+                delayed = True
+                page.wait_for_timeout(750)  # deliberate network fault injection, not an assertion wait
+            return route.continue_()
         # No camera, reader, or external asset is needed to verify the host chrome.
-        context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(
-            (origin + "/", "data:", "blob:")) else route.abort())
+        context.route("**/*", serve)
         page = context.new_page()
         assert page.goto(origin + "/").ok
         chrome = page.locator("#tools-chrome")
@@ -1397,11 +1410,18 @@ def test_workshop_draws_compact_chrome_and_late_view_language(staged_chromium, r
         settings.locator("[data-lang]").select_option("ar")
         summary.press("Enter")
         expect(settings).not_to_have_attribute("open", "")
+        expect(settings.locator("[data-lang]")).to_have_value("ar")
+        assert page.evaluate("JSON.parse(localStorage.getItem('ui-chrome:tools-chrome')).lang") == "ar"
+        delay_chrome = width == 320 and theme == "github-like"
         page.locator('a.ui-console[href="./tools/#model-studio"]').click()
         page.wait_for_function("window.uiViews?.current === 'model-studio'")
+        if delay_chrome:
+            assert delayed
         page.wait_for_function("chosenLocaleFrames.some(x=>x.name==='model-studio')")
         first = page.evaluate("chosenLocaleFrames.find(x=>x.name==='model-studio')")
-        assert "استوديو" in first["heading"] and first["close"] == "إغلاق" and first["lang"] == "ar", first
+        if delay_chrome:
+            page.wait_for_load_state("domcontentloaded")  # release the injected response before failure teardown; first is already captured
+        assert first["visible"] and "استوديو" in first["heading"] and first["close"] == "إغلاق" and first["lang"] == "ar", first
         assert_controls()
         draft = page.locator("#model-source")
         authored = "3D工房\n保存\n閉じる"

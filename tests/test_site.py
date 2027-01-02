@@ -94,8 +94,15 @@ def test_shared_site_controls_preserve_the_exact_inline_script():
     chat = lambda prefix: module_script(f"const config='#chat-config';import '{prefix}vendor/pswb/js/ui.js';")
     all_tags = ''.join(tag for _, _, tag, _, _ in shared)
     front = chrome + all_tags + chat('./tools/')
-    tools = chrome + all_tags + chat('./')
+    host = module_script('/* PSWB views: */')
+    tools = host + chrome + all_tags + chat('./')
     first, second, assets = PAGES.share_site_scripts(front, tools)
+    chrome_tag = f'<script type="module" src="../{PAGES.CHAT_CHROME_FILE}"></script>'
+    assert second.startswith(chrome_tag + host) and second.count(chrome_tag) == 1
+    assert first.startswith(f'<script type="module" src="./{PAGES.CHAT_CHROME_FILE}"></script>')
+    for altered in (tools.replace(host, ''), tools.replace(host, host + host)):
+        with pytest.raises(ValueError, match='one PSWB views module'):
+            PAGES.share_site_scripts(front, altered)
     for target, source, tag, _, match in shared:
         assert assets[target] == source.encode('utf-8')
         for rendered, original, prefix in ((first, front, './'), (second, tools, '../')):
@@ -4032,7 +4039,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     screen = PAGES.whole_screen(SITE)
     own = screen.rindex('<script type="module">', 0, screen.index('/* PSWB views:'))
     chrome = psw_page._js_once(chrome, screen[own:screen.index('</script>', own) + 9])   # 🧹 less what the screen's own script already runs (sheet.js, PSWB #566)
-    module = (re.compile(re.escape('<script type="module" src="') + r'(?:\./|\.\./)' + re.escape(PAGES.CHAT_CHROME_FILE + '"></script>') + '<(?:div|footer) ' + re.escape('class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
+    module = (f'<script type="module" src="../{PAGES.CHAT_CHROME_FILE}"></script>',
               f'</a></li></ul></div></footer><script type="module" src="../{PAGES.SITE_DOOR_FILE}"></script>' + f'<script type="module" src="../{PAGES.SITE_CONTROLS_FILE}"></script>' + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
     assert 'addEventListener("pageshow",fill)' in psw_sources.js_source('door.js')            # PySaiyanWeBoo's door.js alone
     cards = [html.escape(card['title']) for card in PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL]
@@ -4059,7 +4066,8 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         page = full = (SITE / name).read_text(encoding='utf-8')
         first = page.index('data-ui-view', page.index('<section id="home"') + 32)   # 🧰 the screen's own chrome, not what its panels hold
         own = page.rindex('<script type="module">', 0, page.index('/* PSWB views:'))   # the screen's own script (PSWB's sheets once ahead of views.js)
-        page = page[:page.rindex('<section id="', 0, first)] + page[own:]   # up to the screen's own script
+        assert page.count(module[0]) == 1 and page.index(module[0]) < own, name  # stored locale before the first view's bootstrap
+        page = page[:page.rindex('<section id="', 0, first)] + page[page.index(module[0]):]   # include the chrome just before the screen's script
         prefix = '../' * name.count('/')
         body = re.search(r'<body[^>]*>', page)
         assert '<div class="ui-board"' in page and page.count('class="ui-door-foot">') == 1, name   # 📟 🚪
@@ -4067,7 +4075,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         assert page[body.end():].startswith(f'<div class="ui-chrome ui-world-head" id="tools-chrome" data-ui-chrome lang="{lang}" data-words="'), name
         assert all(card['words'].keys() <= set(json.loads(html.unescape(re.search(r'data-words="([^"]*)"', page)[1]))) for card in PAGES._front_module().PORTAL if 'words' in card), name
         assert page.count('<div class="ui-chrome ') == 1 and '<span class="ui-board-clock" data-clock>--:--:--</span>' in page, name
-        assert len(module[0].findall(page)) == 1 and page.count(module[1]) == 1 and page.count('class="ui-door-foot">') == 1, name
+        assert page.count(module[0]) == 1 and page.count(module[1]) == 1 and page.count('class="ui-door-foot">') == 1, name
         foot = re.search(r'<p class="ui-door-extras"><button type="button" class="ui-door-card-open" popovertarget="ui-door-card-0" title="自己紹介" '
                          r'aria-label="自己紹介"(?: aria-description="[^"]*")?>🐦</button><span class="ui-door-size"[^>]*>📦 (\d+) KB</span></p>'
                          r'<div class="ui-door-card" id="ui-door-card-0" popover aria-label="自己紹介"(?: aria-description="[^"]*")?>(.*?)</div></(?:div|footer)>', page)

@@ -3896,20 +3896,34 @@ def share_site_scripts(front: str, tools: str) -> tuple[str, str, dict[str, byte
         (SITE_DOOR_FILE, module_script(door), 'one identical door script'),
     )
 
-    def replace(document: str, prefix: str) -> str:
-        # The staged pages retain each script's original position and exact bytes.
+    def replace(document: str, prefix: str, *, views: bool = False) -> str:
+        # Shared sources retain their exact bytes. The tools screen's chrome must initialize before
+        # its inline views module can mount and announce the first visible joined view.
         # A missing, changed or repeated module is a build error, not a silent fall-back.
         for target, tag, label in shared_tags:
             if document.count(tag) != 1:
                 raise ValueError(f'each page must carry {label}')
             document = document.replace(tag, f'<script type="module" src="{prefix}{target}"></script>', 1)
         chrome_match = _chrome_chat_script(document)
-        document = document[:chrome_match.start()] + f'<script type="module" src="{prefix}{CHAT_CHROME_FILE}"></script>' + document[chrome_match.end():]
+        chrome_tag = f'<script type="module" src="{prefix}{CHAT_CHROME_FILE}"></script>'
+        if views:
+            hosts = [m for m in _module_scripts(document) if '/* PSWB views:' in m.group(1)]
+            if len(hosts) != 1:
+                raise ValueError('the tools screen must carry one PSWB views module')
+            host = hosts[0]
+            if host.start() < chrome_match.start():
+                # Parser-inserted, non-async modules run in document order. The shared chrome
+                # binds its saved locale synchronously, before the host starts its first fetch.
+                document = document[:host.start()] + chrome_tag + document[host.start():chrome_match.start()] + document[chrome_match.end():]
+            else:
+                document = document[:chrome_match.start()] + chrome_tag + document[chrome_match.end():]
+        else:
+            document = document[:chrome_match.start()] + chrome_tag + document[chrome_match.end():]
         page_match = _page_chat_script(document)
         document = document[:page_match.start()] + f'<script type="module" src="{prefix}{CHAT_PAGE_FILE}"></script>' + document[page_match.end():]
         return document
 
-    return replace(front, './'), replace(tools, '../'), {
+    return replace(front, './'), replace(tools, '../', views=True), {
         CHAT_CHROME_FILE: chrome.encode('utf-8'),
         CHAT_PAGE_FILE: page.encode('utf-8'),
         SITE_CONTROLS_FILE: controls.encode('utf-8'),
