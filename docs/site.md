@@ -21408,7 +21408,7 @@ blocks[3]:
       🧾,計画・📂,計画を TOON で保存し、TOON・JSON を開く（画像や音声は選び直す）,""
   - type: notice
     title: 🎨 見た目
-    text: "トラックを選び、🎨 色・フォント・サイズを変えます。🌐 全体は全トラック共通です。原稿では video: の appearance に書けます。📝 🔊 🎞 🎨 ➕ の札は1つずつ開きます。⚙️ 画面デザインの「編集優先」は、トラックを広げて文字ラベルを出します。"
+    text: "トラックを選び、🎨 色・フォント・サイズを変えます。🌐 全体は全トラック共通です。原稿では video: の appearance に書けます。📝 🔊 🎞 🎨 ➕ は共通タブで切り替え、追加したトラックも個別のタブで編集します。タブの切替は再生内容を変えず、追加トラックの並べ替えは計画の順序に反映します。⚙️ 画面デザインの「編集優先」は、トラックを広げて文字ラベルを出します。"
 ```
 
 ### 🗺️ Archify の図を動画にする
@@ -21430,9 +21430,9 @@ blocks[1]:
 ```toon
 hints[5]{target,title,text}:
   "#motion-draw",🎨 コマにする,原稿の見出しと図が、読み上げ・映像・GIF に一度に入ります。
-  "[data-motion-gif]>summary",🎞 GIF,🎨 のあと開いて ▶ つくる を押すと、見出しを字幕にした GIF ができます。
-  "[data-video-sound]>summary",🔊 サウンド,1行ずつ、字幕と読み上げ音声が進みます。
-  "[data-video-visual]>summary",🎞 映像,追加した画像と GIF が、タイムラインのコマになります。
+  "#video-track-tabs [data-ui-artifact-tab=gif-maker]",🎞 GIF,🎨 のあと開いて ▶ つくる を押すと、見出しを字幕にした GIF ができます。
+  "#video-track-tabs [data-ui-artifact-tab=sound]",🔊 サウンド,1行ずつ、字幕と読み上げ音声が進みます。
+  "#video-track-tabs [data-ui-artifact-tab=visual]",🎞 映像,追加した画像と GIF が、タイムラインのコマになります。
   "#video-export",💾 WebM,動画ファイルが要るときに書き出します。確認だけなら ▶ で足ります。
 ```
 

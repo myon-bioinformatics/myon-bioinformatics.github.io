@@ -135,13 +135,17 @@ def scroll_strip(strip, step):
     assert same >= 2, f"the strip's scroll and cursor never settled at {last}"
 
 
-def motion_fold(page, inside):
-    """🗂️ 🎬 Press the button of the fold that holds ``inside`` (📝 🔊 🎞 🎨 ➕ GIF: one is open at a time)."""
-    fold = page.locator(f'details[name="motion-tracks"]:has({inside})')
-    if fold.get_attribute("open") is None:
-        fold.locator("> summary").click()
-    expect(page.locator('details[name="motion-tracks"][open]')).to_have_count(1)
-    expect(fold).to_have_attribute("open", "")
+def motion_tab(page, inside):
+    """Open the shared artifact tab that owns an existing motion editor control."""
+    panel = page.locator(inside).evaluate("el => el.closest('[data-video-page]').dataset.videoPage")
+    tab = page.locator(f'#video-track-tabs [data-ui-artifact-tab="{panel}"]')
+    expect(tab).to_be_visible()
+    if tab.get_attribute("aria-current") != "page":
+        tab.click()
+    expect(page.locator('#video-track-tabs [aria-current="page"]')).to_have_count(1)
+    expect(tab).to_have_attribute("aria-current", "page")
+    expect(page.locator('[data-video-editor] [data-video-page]:not([inert]):not([hidden])')).to_have_count(1)
+    expect(page.locator(f'[data-video-page="{panel}"]')).to_be_visible()
 
 
 def saved_plan(page, *, timeout=PYODIDE_BOOT_TIMEOUT_MS):
@@ -8525,7 +8529,7 @@ def test_video_archify_uses_local_viewer_and_restores_timeline(staged_chromium, 
         page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         speech = page.locator("#video-speech")
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         speech.fill("水位を比較する|1200")
         assert not modules
         diagram = {"schema_version": 1, "diagram_type": "tree", "meta": {"title": "FFSS"},
@@ -8959,7 +8963,7 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
 
     with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
         page, slot, color, font, size = open_studio(context)
-        motion_fold(page, "[data-video-appearance-host]")
+        motion_tab(page, "[data-video-appearance-host]")
         slot.select_option("speech")
         expect(size).to_have_value("40")   # 📝 the example manuscript's ``video:`` block sets it
         slot.select_option("")             # 🌐 all tracks: a font here is what every track without its own shows
@@ -8970,9 +8974,9 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         expect(font).to_have_attribute("placeholder", "Yu Gothic")
         expect(page.locator("#video-caption")).to_have_css("font-family", re.compile("Yu Gothic"))
         slot.select_option("speech")
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         page.locator("#video-speech").fill("見出しを読む|1200")
-        motion_fold(page, "[data-video-appearance-host]")
+        motion_tab(page, "[data-video-appearance-host]")
         color.fill("#ab1234")
         font.fill("Yu Mincho")
         size.fill("42")
@@ -9002,7 +9006,7 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         page.locator("#video-open-plan").set_input_files(
             {"name": "plan.toon", "mimeType": "text/plain", "buffer": saved})
         expect(page.locator("#video-speech")).to_have_value("見出しを読む|1200", timeout=60000)
-        motion_fold(page, "[data-video-appearance-host]")
+        motion_tab(page, "[data-video-appearance-host]")
         slot.select_option("speech")
         expect(color).to_have_value("#ab1234")
         expect(font).to_have_value("Yu Mincho")
@@ -9043,12 +9047,12 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         speech = page.locator("#video-speech")
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         speech.fill("既定の字幕|2000")
         expect(page.locator("[data-video-track]")).to_have_count(3)
         for ident, text in [("display-1", "表示一|1800"), ("display-2", "表示二|2200"),
                             ("narration-3", "読み上げ一|1800"), ("narration-4", "読み上げ二|2000")]:
-            motion_fold(page, "#video-add-display")      # 🗂️ a new track opens the fold it stands in, its field focused
+            motion_tab(page, "#video-add-display")      # 🗂️ a new track opens its own tab, its field focused
             page.locator("#video-add-display" if ident.startswith("display") else "#video-add-speech").click()
             expect(page.locator(f"[data-video-track='{ident}'] textarea")).to_be_focused()
             page.locator(f"[data-video-track='{ident}'] textarea").fill(text)
@@ -9073,7 +9077,7 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         assert all(duration > 0.2 for duration in page.evaluate("spoken"))
         page.locator("#video-stop").click()
         expect(page.locator("#video-overlays span")).to_have_text(["表示一", "表示二"])
-        motion_fold(page, "#video-extra-display")
+        motion_tab(page, "[data-video-track='display-1']")
         page.locator("[data-video-track='display-1']").get_by_role("button", name="トラックを削除", exact=True).click()
         expect(page.locator("#video-overlays span")).to_have_text(["表示二"])
         expect(page.locator("#video-add-display")).to_be_focused()
@@ -9081,10 +9085,121 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         expect(page.locator("[data-video-track='display-5']")).to_have_count(1)
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages with the common artifact rail")
+@pytest.mark.parametrize("width,theme", [(320,"modern"),(320,"github-like"),(1280,"modern"),(1280,"github-like")])
+def test_video_artifact_tabs_keep_track_edits_and_export(staged_chromium, width, theme):
+    """One track editor tab at a time; the existing silent timeline, plan, and GIF output still see every track."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width":width,"height":900}, accept_downloads=True) as context:
+        page = context.new_page()
+        errors, requests = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda req: requests.append(req.url))
+        assert page.goto(origin + "/tools/#motion").ok
+        page.wait_for_function("uiViews.current === 'motion'")
+        page.locator('[data-ui-theme-switch]').first.evaluate("(s,v)=>{s.value=v;s.dispatchEvent(new Event('change'))}", theme)
+        rail = page.locator("#video-track-tabs")
+        fixed = ["script","sound","visual","look","add","gif-maker"]
+        order = lambda: rail.locator("[data-ui-artifact-tab]").evaluate_all("tabs=>tabs.map(tab=>tab.dataset.uiArtifactTab)")
+        selected = lambda id: expect(rail.locator("[aria-current=page]")).to_have_attribute("data-ui-artifact-tab",id)
+        expect(page.locator("#video-stage")).to_be_visible()
+        selected("script")
+        assert order() == fixed
+        expect(page.locator("#gif-make")).to_be_hidden()
+        assert page.locator("[data-motion-gif]").evaluate("el=>el.inert")
+        assert page.locator("#gif-make").evaluate("el=>{el.focus();return document.activeElement!==el}")
+        # The old manual's direct links still expose their owning subpage.
+        page.evaluate("location.hash='video-speech'")
+        selected("sound")
+        page.locator("#video-speech").fill("")
+        page.locator("#video-track-add").click()
+        selected("add")
+        expect(page.locator("#video-add-display")).to_be_focused()
+        for ident, field, text in (("display-1","display","First|1500"),("display-2","display","Second|2100"),
+                                   ("annotation-3","annotation","Marker"),("narration-4","speech","")):
+            motion_tab(page,"#video-add-display")
+            page.locator("#video-add-"+field).click()
+            selected(ident)
+            entry=page.locator(f'[data-video-track="{ident}"] textarea')
+            expect(entry).to_be_focused()
+            entry.fill(text)
+            expect(page.locator('[data-video-editor] [data-video-page]:not([inert]):not([hidden])')).to_have_count(1)
+        expect(page.locator("#video-overlays span")).to_have_text(["First","Second"])
+        expect(page.locator("#video-annotations text")).to_contain_text("Marker")
+        motion_tab(page,"[data-video-appearance-host]")
+        appearance=page.locator("[data-video-appearance-host]")
+        appearance.locator("select").first.select_option("display-2")
+        appearance.locator("input[type=color]").fill("#ab1234")
+        expect(page.locator("#video-overlays span").nth(1)).to_have_css("color","rgb(171, 18, 52)")
+        first,second=(rail.locator(f'[data-ui-artifact-tab="{ident}"]') for ident in ("display-1","display-2"))
+        first.click()
+        first.press("ArrowRight")
+        selected("display-2")
+        expect(second).to_be_focused()
+        # A drag changes the existing extra-track Map order, never the fixed navigation or clock.
+        second.drag_to(first)
+        assert order()==fixed+["display-2","display-1","annotation-3","narration-4"]
+        expect(page.locator("#video-overlays span")).to_have_text(["Second","First"])
+        motion_tab(page,"[data-video-appearance-host]")
+        choices=page.locator('[data-video-appearance-host] select').first.locator('option').evaluate_all('rows=>rows.map(row=>row.value)')
+        assert choices==["","speech","sfx","gif","display-2","display-1","annotation-3","narration-4"], choices
+        expect(appearance.locator("select").first).to_have_value("display-2")
+        expect(appearance.locator("input[type=color]")).to_have_value("#ab1234")
+        page.locator('[data-ui-artifact-tab="annotation-3"]').click()
+        plan=saved_plan(page)
+        assert plan["duration_us"]==2100000 and not plan["speech"] and not plan["sfx"]
+        assert [row["id"] for row in plan["text_tracks"]]==["display-2","display-1","annotation-3","narration-4"]
+        assert [row["text"] for row in plan["text_tracks"]]==["Second|2100","First|1500","Marker",""]
+        assert next(row for row in plan["tracks"] if row["id"]=="display-2")["appearance"]=={"color":"#ab1234"}
+        page.locator('[data-video-track="annotation-3"] textarea').fill("Changed")
+        page.locator("#video-open-plan").set_input_files({"name":"tabs-plan.json","mimeType":"application/json","buffer":json.dumps(plan).encode()})
+        expect(page.locator("#video-status")).to_contain_text("計画の読み上げを復元しました")
+        selected("annotation-3")
+        expect(page.locator('[data-video-track="annotation-3"] textarea')).to_have_value("Marker")
+        assert order()==fixed+["display-2","display-1","annotation-3","narration-4"]
+        expect(page.locator("#video-overlays span")).to_have_text(["Second","First"])
+        expect(page.locator("#video-overlays span").first).to_have_css("color","rgb(171, 18, 52)")
+        # The global Save action remains available from the annotation editor without exposing the Add view.
+        menu=page.locator('#tools-chrome [data-menu="save"]')
+        if menu.get_attribute("open") is None:
+            menu.locator(":scope > summary").click()
+        with page.expect_download(timeout=30000) as gif:
+            menu.locator("[data-chrome-io-row] button").filter(has_text="注釈つきGIF").click()
+        raw=Path(gif.value.path()).read_bytes()
+        assert raw[:6] in (b"GIF87a",b"GIF89a") and struct.unpack_from("<HH",raw,6)==(360,640)
+        # The existing locally imported WAV path is still reachable after switching tabs. Tiny PCM silence needs no codec/model.
+        frames=b"\0"*40
+        wav=b"RIFF"+struct.pack("<I",36+len(frames))+b"WAVEfmt "+struct.pack("<IHHIIHH",16,1,1,8000,16000,2,16)+b"data"+struct.pack("<I",len(frames))+frames
+        opening=page.locator('#tools-chrome [data-menu="open"]')
+        if opening.get_attribute("open") is None:
+            opening.locator(":scope > summary").click()
+        opening.locator("[data-chrome-io-row] label").filter(has_text="効果音を追加").locator('input[type=file]').set_input_files(
+            {"name":"silence.wav","mimeType":"audio/wav","buffer":wav})
+        selected("sound")
+        clip=page.locator("#video-sfx-list li")
+        expect(clip).to_have_count(1)
+        expect(clip).to_contain_text("silence.wav")
+        clip.locator("input").fill("0.25")
+        motion_tab(page,"[data-video-track='narration-4']")
+        page.locator("[data-video-track='narration-4']").get_by_role("button",name="トラックを削除",exact=True).click()
+        selected("add")
+        expect(page.locator("#video-add-speech")).to_be_focused()
+        page.locator("#video-add-display").click()
+        selected("display-5")
+        assert order()==fixed+["display-2","display-1","annotation-3","display-5"]
+        motion_tab(page,"#video-speech")
+        expect(clip.locator("input")).to_have_value("0.25")
+        kept=saved_plan(page)
+        assert kept["sfx"]==[{"id":"sfx-0","label":"silence.wav","start_us":250000,"duration_us":40000}]
+        assert not any(re.search(r"/tools/vendor/(?:mame-tts|kome-tts|speech)/",url) for url in requests)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+        assert not errors,errors
+
+
 @pytest.mark.parametrize("width", [320, 1280])
 def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, request, width):
     """📏 #748: rows of 48px controls, a 48px colour swatch, one-line labels, a named 🌐 track choice, 🔇 the WebM note in
-    view, and the folds (🎞 the GIF maker among them) in one place beside the preview."""
+    view, and the tabs (🎞 the GIF maker among them) in one place beside the preview."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
         page = context.new_page()
@@ -9092,7 +9207,7 @@ def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, 
         page.wait_for_function("uiViews.current === 'motion'")
         expect(page.locator("#video-export-note")).to_be_visible()
         expect(page.locator("#video-export-note")).to_contain_text("WebM")
-        motion_fold(page, "[data-video-appearance-host]")
+        motion_tab(page, "[data-video-appearance-host]")
         row = page.locator("#video-lab .ui-studio-track-appearance").first
         expect(row).to_be_visible()
         slot = row.locator("select").first
@@ -9114,17 +9229,17 @@ def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, 
             assert page.locator("#video-stage").evaluate("e => getComputedStyle(e).backgroundColor") != "rgb(17, 17, 17)"
         maker, speech = page.locator("#gif-make"), page.locator("#video-speech")
         stage = page.locator("#video-stage").bounding_box()
-        for inside, control in (("#gif-make", maker), ("#video-speech", speech)):   # 🗂️ each fold opens in the same place, beside (or under) the preview
-            motion_fold(page, inside)
+        for inside, control in (("#gif-make", maker), ("#video-speech", speech)):   # 🗂️ each tab opens in the same place, beside (or under) the preview
+            motion_tab(page, inside)
             box = control.bounding_box()
             if width >= 800:
                 assert stage["x"] + stage["width"] <= box["x"], box
             else:
                 assert stage["y"] + stage["height"] <= box["y"], box
-        motion_fold(page, "#gif-make")
+        motion_tab(page, "#gif-make")
         assert not page.locator("[data-motion-gif] .ui-studio-row label").evaluate_all("""labels => labels.filter(label => label.offsetParent
           && label.getBoundingClientRect().height > 56).map(label => label.textContent.trim())"""), "a setting's label stays on one line"
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 
@@ -9135,18 +9250,20 @@ def test_video_annotations_stay_visual_and_export_to_gif(staged_chromium, reques
         page = context.new_page()
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         page.locator("#video-speech").fill("")
         for kind in ("text", "box", "arrow"):
-            motion_fold(page, "#video-add-annotation")   # 🗂️ a new track opens the fold it stands in, ready to type
+            motion_tab(page, "#video-add-annotation")   # 🗂️ a new track opens its own tab, ready to type
             page.locator("#video-add-annotation").click()
             row = page.locator("[data-video-track^='annotation-']").last
             row.locator("select").select_option(kind)
         text = page.locator("[data-video-track='annotation-1'] textarea")
+        motion_tab(page, "[data-video-track='annotation-1']")
         text.fill("注釈 🙂 <rect>")
         expect(page.locator("#video-annotations text")).to_contain_text("🙂")
         expect(page.locator("#video-annotations [data-layer='annotation-2'] rect")).to_have_count(1)
         expect(page.locator("#video-annotations [data-layer='annotation-3'] polygon")).to_have_count(1)
+        motion_tab(page, "[data-video-track='annotation-3']")
         page.locator("[data-video-track='annotation-3'] [data-annotation-field='at']").fill("1")
         expect(page.locator("#video-annotations polygon")).to_have_count(0)
         plan = saved_plan(page)
@@ -9190,7 +9307,7 @@ def test_video_mp4_uses_real_native_mime_or_keeps_webm(staged_chromium, request,
         page = context.new_page()
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         page.locator("#video-speech").fill("MP4|800")
         supported = page.evaluate("Boolean(globalThis.MediaRecorder?.isTypeSupported('video/mp4;codecs=avc1.42001f'))")
         control = page.locator("#video-export-mp4")
@@ -9256,7 +9373,7 @@ def test_motion_webm_uses_only_present_tracks(staged_chromium, request, width):
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         speech = page.locator("#video-speech")
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         speech.fill("")
         menu = page.locator('#tools-chrome [data-menu="save"]')
         label = page.locator("#video-export").get_attribute("data-chrome-io")
@@ -9336,7 +9453,7 @@ def test_motion_lines_wait_for_the_voice_above_with_a_gif(staged_chromium, reque
         page.wait_for_function("uiViews.current === 'motion'")
         page.locator("#motion-draw").click()
         expect(page.locator("#video-clips li")).to_have_count(3)
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         lines = ["今日は晴れ、風はおだやかです。", "動画の見本です|700", "終わり|1500"]
         page.locator("#video-speech").fill("\n".join(lines))
         for hold, ms in zip(page.locator("#video-clips input").all(), (1350, 700, 1500), strict=True):
@@ -11216,7 +11333,7 @@ def test_video_japanese_handwriting_only_updates_text_annotation(staged_chromium
         assert page.goto(origin + "/tools/#motion").ok
         page.wait_for_function("uiViews.current === 'motion'")
         for _ in range(2):
-            motion_fold(page, "#video-add-annotation")
+            motion_tab(page, "#video-add-annotation")
             page.locator("#video-add-annotation").click()
             row = page.locator("[data-video-track^='annotation-']").last
             row.locator("select").select_option("text")
@@ -11272,14 +11389,14 @@ def test_video_common_voice_assets_restore_without_resynthesis(staged_chromium, 
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         main = page.locator("[data-video-track='speech'] select[data-video-voice]")
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         expect(main.locator("option")).to_have_count(5)
         assert main.locator("option").evaluate_all("els=>els.map(el=>el.value)") == [
             "openjtalk:mei_normal", "mame:mio", "mame:yamato", "mame:heart", "mame:michael"]
         expect(main).to_have_value("openjtalk:mei_normal")
         main.select_option("mame:mio")
         page.locator("#video-speech").fill("Hello.|1000")
-        motion_fold(page, "#video-add-speech")
+        motion_tab(page, "#video-add-speech")
         page.locator("#video-add-speech").click()
         extra = page.locator("[data-video-track='narration-1']")
         extra.locator("select[data-video-voice]").select_option("mame:yamato")
@@ -11321,6 +11438,7 @@ def test_video_common_voice_assets_restore_without_resynthesis(staged_chromium, 
         assert page.evaluate("voiceCalls.packed") == 2
         assert page.evaluate("voiceCalls.restored") == 4
         page.locator("#video-stop").click()
+        motion_tab(page, "#video-speech")
         page.locator("#video-speech").fill("A new original sentence for stop.|1000")
         page.locator("#video-play").click()
         expect(page.locator("#video-status")).to_contain_text("音声にしています")
@@ -11331,6 +11449,7 @@ def test_video_common_voice_assets_restore_without_resynthesis(staged_chromium, 
         page.wait_for_function("uiViews.current==='motion'")
         expect(page.locator("#video-status")).to_contain_text("停止")
         assert page.evaluate("voiceCalls.rates.length") == 4
+        motion_tab(page, "#video-speech")
         page.locator("#video-speech").fill("Hello.|1000")
         menu = page.locator('#tools-chrome [data-menu="save"]')
         if menu.get_attribute("open") is None:
@@ -11400,7 +11519,7 @@ def test_video_common_voice_assets_restore_without_resynthesis_imported_wav(stag
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         page.locator('[data-ui-theme-switch]').first.evaluate("(s,v)=>{s.value=v;s.dispatchEvent(new Event('change'))}", theme)
-        motion_fold(page, "#video-speech")
+        motion_tab(page, "#video-speech")
         page.locator("#video-speech").fill("")
         audio = page.locator("#video-sfx-files")
         audio.set_input_files([{"name": name, "mimeType": "audio/wav", "buffer": original} for name in ("one.wav", "later.wav")])

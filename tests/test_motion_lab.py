@@ -194,12 +194,15 @@ class MotionLabTests(unittest.TestCase):
         self.assertLess(self.page.index('id="video-export"'), note)
         self.assertLess(note, self.page.index('class="ui-grid" data-video-workspace'))
         self.assertIn("WebM", self.page[note:self.page.index("</p>", note)])
-        # 📂 each note names the button of its own card
+        # Global IO belongs to the transport, not the currently selected editor tab.
+        transport = self.page.split('id="video-transport"',1)[1].split('</div>',1)[0]
         for track, button in (("sfx", "video-sfx-files"), ("gif", "video-gif-files")):
             card = self.page[self.page.index(f'data-video-track="{track}"'):]
             card = card[:card.index("</fieldset>")]
-            self.assertIn(f'id="{button}"', card)
-            self.assertIn(html.escape(self.lab.WORDS[f"{track}_open"], quote=True), card[:card.index(f'id="{button}"')])
+            self.assertNotIn(f'id="{button}"', card)
+            self.assertIn(f'id="{button}"', transport)
+            self.assertEqual(self.page.count(f'id="{button}"'),1)
+            self.assertIn(html.escape(self.lab.WORDS[f"{track}_open"], quote=True), transport[:transport.index(f'id="{button}"')])
         # External voice files use the existing timed clip input; the plan does not carry the assets.
         sfx = self.page.split('data-video-track="sfx"', 1)[1].split("</fieldset>", 1)[0]
         note_texts = json.loads(html.unescape(re.search(r"data-texts='([^']*)'", sfx)[1]))
@@ -207,7 +210,7 @@ class MotionLabTests(unittest.TestCase):
         self.assertIn("利用許諾", note_texts["ja"])
         self.assertIn("計画保存に含まれない", note_texts["ja"])
         self.assertIn("credits separately", note_texts["en"])
-        self.assertEqual(sfx.count('id="video-sfx-files"'), 1)
+        self.assertEqual(transport.count('id="video-sfx-files"'), 1)
         # 🎨 the appearance row's 🌐 option has its words (an empty first option read as a blank <select>), no math glyphs
         said = json.loads(html.unescape(re.search(r'data-words="([^"]*)"', self.page)[1]))
         self.assertTrue(said["studio_appearance_all"])
@@ -286,12 +289,17 @@ class MotionLabTests(unittest.TestCase):
         import re
 
         self.assertLess(self.page.index('id="motion-script"'), self.page.index('id="video-speech"'))
-        # 🗂️ beside the preview, one fold open at a time: 📝 (open), 🔊, 🎞, 🎨, ➕ and 🎞 the GIF maker, ⏱ as long as a clip
+        # One existing common artifact rail, with fixed reading order and independent dynamic track editors.
         tracks = self.page[self.page.index('<section data-video-tracks'):]
-        folds = re.findall(r'<details name="motion-tracks"([^>]*)><summary|<details name="motion-tracks"([^>]*)>\s*<summary', tracks)
-        self.assertEqual([(one or two).strip() for one, two in folds],
-                         ["open data-motion-script", "data-video-sound", "data-video-visual", "data-video-look", "", "data-motion-gif"])
-        self.assertIn(".fold-tabs>details::details-content", self.page)
+        panels = re.findall(r'<section data-video-page="([^"]+)"([^>]*)>', tracks)
+        self.assertEqual([name for name, _ in panels], ["script", "sound", "visual", "look", "add", "gif-maker"])
+        self.assertNotIn(" hidden", panels[0][1])
+        self.assertTrue(all(" hidden" in attrs for _, attrs in panels[1:-1]))
+        self.assertIn(" inert", panels[-1][1])
+        self.assertIn('id="video-track-tabs"', tracks)
+        self.assertIn('id="video-track-add"', tracks)
+        self.assertIn('bindArtifactTabs(videoRail', self.player)
+        self.assertNotIn('name="motion-tracks"', tracks)
         maker = tracks[tracks.index("data-motion-gif"):]
         self.assertIn('id="gif-make"', maker)
         self.assertIn('<option value="1000" selected>', maker)
