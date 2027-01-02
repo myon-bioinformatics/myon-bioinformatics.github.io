@@ -15,6 +15,7 @@ import re
 import unicodedata
 from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = "procedure-guide"
@@ -34,6 +35,43 @@ KINDS = {"money": "💰", "tax": "🧾", "relief": "🪶", "service": "🤝", "d
 _ATOM = re.compile(r"(\w+) (=|!=|<=|>=|<|>|in) (\S+)")
 _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv,
         ast.Lt: operator.lt, ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE: operator.ge, ast.Eq: operator.eq}
+
+
+def validate_https_url(url: object, *, label: str = "url") -> str:
+    """Allow only absolute ``https://`` URLs without whitespace, control chars, or userinfo."""
+    if not isinstance(url, str) or not url or not url.startswith("https://"):
+        raise ValueError(f"🧭 許可されない外部リンクURL ({label}): {url!r}")
+    if any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F or unicodedata.category(ch) == "Cc" for ch in url):
+        raise ValueError(f"🧭 許可されない外部リンクURL ({label}): {url!r}")
+    try:
+        parsed = urlsplit(url)
+        _ = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"🧭 許可されない外部リンクURL ({label}): {url!r}") from exc
+    if parsed.scheme != "https" or not parsed.netloc or not parsed.hostname or parsed.username is not None or parsed.password is not None:
+        raise ValueError(f"🧭 許可されない外部リンクURL ({label}): {url!r}")
+    return url
+
+
+def validate_program_urls(programs) -> list[str]:
+    """Validate every external URL inside ``programs`` (form, online, sources, and regional places)."""
+    checked: list[str] = []
+    for row in programs:
+        pid = row.get("id", "<unknown>")
+        checked.append(validate_https_url(row["form"]["url"], label=f"{pid}.form"))
+        if row.get("online"):
+            checked.append(validate_https_url(row["online"]["url"], label=f"{pid}.online"))
+        for idx, source in enumerate(row.get("sources", ())):
+            checked.append(validate_https_url(source["url"], label=f"{pid}.sources[{idx}]"))
+        for p_idx, place in enumerate(row.get("places", ())):
+            place_id = place.get("id", p_idx)
+            if place.get("form"):
+                checked.append(validate_https_url(place["form"]["url"], label=f"{pid}.places[{place_id}].form"))
+            if place.get("online"):
+                checked.append(validate_https_url(place["online"]["url"], label=f"{pid}.places[{place_id}].online"))
+            for s_idx, source in enumerate(place.get("sources", ())):
+                checked.append(validate_https_url(source["url"], label=f"{pid}.places[{place_id}].sources[{s_idx}]"))
+    return checked
 
 
 # ── 🧮 facts, conditions and estimates; a number may be a range (low, high) ──────────────────────────────────────────
@@ -117,6 +155,7 @@ class Guide:
         self.events = {row["id"]: row for row in data["events"]}
         self.facts = {row["id"]: {**row, "options": self._options(row)} for row in data["facts"]}
         self.says, self.programs = data["says"], {row["id"]: row for row in data["programs"]}
+        validate_program_urls(data["programs"])
         self.freshness_days = data.get("source_freshness_days")
         self.cuts = {name: self._cuts(row) for name, row in self.facts.items()}
         self.atoms = list(dict.fromkeys(atom for row in data["programs"] for need in row["needs"] for atom in self._atoms(need)))
@@ -406,7 +445,7 @@ def view(guide: Guide, state: dict, words: dict, *, preview: str | None = None, 
     words = FRESHNESS_WORD_FALLBACK | words
     today = today or jst_day()
     e = lambda value: html.escape(str(value), quote=True)
-    link = lambda row, mark: f'<a class="ui-button" target="_blank" rel="noopener noreferrer" href="{e(row["url"])}">{mark} {e(row["label"])} ↗</a>'
+    link = lambda row, mark: f'<a class="ui-button" target="_blank" rel="noopener noreferrer" href="{e(validate_https_url(row["url"], label="link"))}">{mark} {e(row["label"])} ↗</a>'
     act = lambda label, **action: f'<button type="button" class="ui-button" data-guide="{e(json.dumps(action, ensure_ascii=False))}">{e(label)}</button>'
 
     def card(row, sure):
@@ -423,7 +462,7 @@ def view(guide: Guide, state: dict, words: dict, *, preview: str | None = None, 
         if program.get("places"):
             there += f'<p class="guide-mark">{e(words["local_confirm"])}</p>'
         source_rows = [*program["sources"], *(place["sources"] if place else [])]
-        sources = "".join(f'<li><a target="_blank" rel="noopener noreferrer" href="{e(one["url"])}">{e(one["title"])}</a><br><small>'
+        sources = "".join(f'<li><a target="_blank" rel="noopener noreferrer" href="{e(validate_https_url(one["url"], label="source"))}">{e(one["title"])}</a><br><small>'
                           + f'{e(words["as_of"])}: {e(one["as_of"] or words["as_of_unknown"])}・{e(words["checked"])}: {e(one["seen"] if valid_receipt(one.get("seen"), today) else one["checked"])}'
                           + (f'・{e(words[one.get("observation", "unverified")])}' if one.get("observation", "unverified") != "same" else "")
                           + (f'・{e(words["matched"])}: {e(one["matched_on"])}' if valid_receipt(one.get("matched_on"), today) and not valid_receipt(one.get("seen"), today) else "")
@@ -732,6 +771,7 @@ def tables(root: Path = ROOT) -> dict:
             data.setdefault(name, []).extend(rows)
     if set(data) != {"events", "facts", "says", "programs"} or any(len({row["id"] for row in data[name]}) != len(data[name]) for name in ("events", "facts", "programs")):
         raise ValueError("🧭 docs/procedures.md は events・facts・says・programs を、id を重ねずに書く")
+    validate_program_urls(data["programs"])
     return data
 
 
@@ -756,6 +796,7 @@ def published(data: dict, observed: dict) -> dict:
         if row["id"] == "iryohi-kojo":
             row["amounts"] = []
             row["amount_owner"] = "application-assistance"
+    validate_program_urls(rows)
     count = len({address(one) for row in rows for one in source_rows_for(row, {})} | {address(one) for row in rows for place in row.get("places", ()) for one in place["sources"]})
     freshness = SOURCE_RECHECK_DAYS + max(0, (count - 1) // SOURCE_BATCH_LIMIT) + SOURCE_SCHEDULE_GRACE_DAYS
     return {**data, "source_freshness_days": freshness, "programs": [{**row, "held": any(one["changed"] for one in row["sources"])} for row in rows]}
