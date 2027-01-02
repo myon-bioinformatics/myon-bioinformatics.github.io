@@ -3948,7 +3948,7 @@ def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
         page.locator("#model-kitchen-set").click()
         expect(status).to_contain_text("本物の火や刃物は使いません")
         expect(cooked).to_have_text("🍳 フライパンは空です。")
-        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 11")   # nine things, and the pouch's track and slider
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 13")   # eleven things, and the pouch's track and slider
         page.wait_for_timeout(500)
         expect(fire).to_have_attribute("aria-pressed", "false")
 
@@ -3997,7 +3997,7 @@ def test_model_studio_food_is_cooked_in_the_pan(molecule_chromium, width):
         assert 10 <= food["トマト"]["heat"] < 25 and food["玉ねぎ"]["heat"] == 0 and food["きのこ"]["heat"] == 0
         page.wait_for_timeout(300)
         warm = view.evaluate(colours)
-        assert [a == b for a, b in zip(cold, warm)][:4] == [True, True, False, False] and len(warm) == 11
+        assert [a == b for a, b in zip(cold, warm)][:4] == [True, True, False, False] and len(warm) == 14   # and the yolk of the egg
         cam.hold(600)
         kept = workspace_record(page)
         page.wait_for_timeout(1200)
@@ -4046,7 +4046,7 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
         expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         cam, cdp = gif_recorder.GifCamera(page), context.new_cdp_session(page) if touch else None
         page.locator("#model-kitchen-set").click()
-        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 11")
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 13")
         page.wait_for_timeout(500)
         pieces = lambda: {row["label"].split(" ", 1)[1]: row for row in workspace_record(page)["objects"]}
         place = lambda name: pieces()[name]["pose"]["position"][:2]
@@ -4077,8 +4077,9 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
         # 🫗 over the pan it runs; let go there, the bottle stands where it stood
         before = pieces()
         carry(place("油さし"), (-.1, .3), (.02, .15), pan)
-        expect(page.locator("#model-view + #model-status")).to_have_text("🫗 油をひきました。焦げにくくなります。")
-        assert pieces()["フライパン"]["oil"] is True and pieces()["油さし"] == before["油さし"]
+        expect(page.locator("#model-view + #model-status")).to_contain_text("🫗 油を")   # the longer it is held there, the more
+        oiled = pieces()["フライパン"]["oil"]
+        assert oiled in (1, 2, 3) and pieces()["油さし"] == before["油さし"]
         expect(page.locator("#model-oil")).to_have_attribute("aria-pressed", "true")
         # 🧂 by the shaker: one hold, however many pinches, is one step
         steady()
@@ -4089,7 +4090,7 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
         page.wait_for_function("document.querySelector('#model-view').data.some(d => d.name === '🧂')")
         cam.hold(400)
         _model_history(page, "undo")
-        assert "salt" not in pieces()["トマト"] and pieces()["フライパン"]["oil"] is True
+        assert "salt" not in pieces()["トマト"] and pieces()["フライパン"]["oil"] == oiled
         page.locator("#model-salt").click()
         assert pieces()["トマト"]["salt"] == 1
         # 🎚️ the knob, the word and the button are one fire
@@ -4156,6 +4157,124 @@ def test_model_studio_the_food_is_seasoned_and_kept(molecule_chromium, width):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
         name = f"model-season-{width}"
+        gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_model_studio_fried_rice_from_the_oil_to_the_salt(molecule_chromium, width):
+    """🍚 One dish by hand: the bottle held longer gives more oil, the egg breaks into the bowl, the spoon going round beats it, the bowl empties into the pan, and the pan shaken by
+    its handle throws what is in it up; each hold is one step for ↩️ and what was used is back in its place. Then the same dish by 👉 and words alone. A reload has it all.
+    Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/model-studio) as model-fried-rice-<width>-<UTC>.gif."""
+    origin, touch = os.environ["STUDIO_ORIGIN"], width == 390
+    with molecule_chromium.new_context(viewport={"width": width, "height": 844}, has_touch=touch, is_mobile=touch) as context:
+        page = context.new_page()
+        errors = []
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#model-studio")
+        status, stage, cooked, ahead = (page.locator("#model-" + name) for name in ("status", "stage", "cook", "next"))
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        cam, cdp = gif_recorder.GifCamera(page), context.new_cdp_session(page) if touch else None
+        page.locator("#model-kitchen-set").click()
+        page.wait_for_function("document.querySelector('#model-view').data.filter(d => d.type === 'mesh3d').length === 13")
+        page.wait_for_timeout(500)
+        pieces = lambda: {row["label"].split(" ", 1)[1]: row for row in workspace_record(page)["objects"]}
+        place = lambda name: pieces()[name]["pose"]["position"][:2]
+        share = lambda x, y: ((x * 14 + 10) / 20, (10 - y * 14) / 20)   # half a metre to the wall
+        turn = lambda knob, level: page.locator("#model-" + knob).evaluate("(el, level) => { el.value = level; el.dispatchEvent(new Event('input', {bubbles: true})); }", level)
+
+        def carry(*spots, stay=150):
+            stage.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+            page.wait_for_timeout(200)
+            box = stage.bounding_box()
+            for n, (x, y) in enumerate((box["x"] + a * box["width"], box["y"] + b * box["height"]) for a, b in (share(*spot) for spot in spots)):
+                if touch:
+                    cdp.send("Input.dispatchTouchEvent", {"type": "touchMove" if n else "touchStart", "touchPoints": [{"x": x, "y": y, "id": 0}]})
+                else:
+                    page.mouse.move(x, y)
+                    if not n:
+                        page.mouse.down()
+                if n % 4 < 2:
+                    cam.snap()
+            page.wait_for_timeout(stay)
+            assert stage.bounding_box() == box   # what the lines above it say has not moved it under the hand
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}) if touch else page.mouse.up()
+
+        pan, before = (.05, .1), pieces()
+        expect(ahead).to_have_text("👉 🫗 油をひく")
+        carry(place("油さし"), (-.1, .3), (.02, .15), pan, stay=1300)
+        assert pieces()["フライパン"]["oil"] >= 2 and pieces()["油さし"] == before["油さし"]
+        _model_history(page, "undo")
+        assert "oil" not in pieces()["フライパン"]   # however long it ran, one step
+        turn("oil-level", "2")
+        expect(page.locator("#model-oil-level-out")).to_have_text("ほどよい")
+        # 🥚 into the bowl, and the spoon three times round
+        expect(ahead).to_have_text("👉 🥢 卵を割って溶く")
+        bowl = place("ボウル")
+        carry(place("卵"), (.1, -.1), (.25, .1), (.32, .25), (.34, .29))
+        expect(status).to_contain_text("🥚 卵を割りました。")
+        assert pieces()["卵"]["beat"] == .1 and pieces()["卵"]["shape"] == before["卵"]["shape"]
+        carry(place("木べら"), (.36, .1), *[(bowl[0] + .045 * math.cos(math.radians(a)), bowl[1] + .045 * math.sin(math.radians(a))) for a in range(0, 1261, 45)])
+        expect(status).not_to_contain_text("回してください")
+        assert pieces()["卵"]["beat"] == 1
+        _model_history(page, "undo")
+        assert pieces()["卵"]["beat"] == .1 and pieces()["木べら"] == before["木べら"]
+        page.locator("#model-beat").click()
+        assert pieces()["卵"]["beat"] == 1
+        # 🥣 tipped over the pan it is empty, and stands where it stood
+        page.locator("#model-fire").click()
+        turn("flame", "1")
+        carry(place("ボウル"), (.28, .25), (.15, .15), pan)
+        assert pieces()["ボウル"] == before["ボウル"] and math.dist(place("卵"), pan) < .1
+        expect(cooked).to_contain_text("🥚 卵")
+        expect(ahead).to_have_text("👉 🍚 ご飯を入れる")
+        carry(place("ご飯"), (.2, -.1), (.1, 0), (.07, .06))
+        expect(ahead).to_have_text("👉 🍳 あおる")
+        # 🍳 by the handle, to and fro
+        stood = pieces()
+        stage.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+        stage.evaluate(SHAKE_JS, [share(.05, .33), share(.04, .3), "touch" if touch else "mouse"])
+        shaken = pieces()
+        assert min(shaken[name]["toss"] for name in ("卵", "ご飯")) >= 3 and shaken["フライパン"] == stood["フライパン"] and "toss" not in shaken["トマト"]
+        cam.hold(300)
+        _model_history(page, "undo")
+        assert "toss" not in pieces()["ご飯"]
+        _model_history(page, "redo")
+        assert pieces()["ご飯"]["toss"] == shaken["ご飯"]["toss"]
+        high = page.evaluate("""async () => { const plot = document.querySelector("#model-view"), top = () => Math.max(...(plot.data.find(d => d.name === "🍚 ご飯")?.z ?? [0])); let most = 0;
+            document.querySelector("#model-toss").click();
+            for (const end = performance.now() + 2000; performance.now() < end;) { most = Math.max(most, top()); await new Promise(next => setTimeout(next, 10)); }
+            return [most, top()]; }""")
+        assert high[0] > high[1] + .02   # up, and down again
+        expect(ahead).to_have_text("👉 🧂 塩をふる")
+        page.locator("#model-cmd").fill("次")
+        page.locator("#model-cmd").press("Enter")
+        assert {pieces()[name].get("salt") for name in ("卵", "ご飯")} == {1}
+        turn("flame", "3")
+        expect(cooked).to_have_text("🍽️ 🍚 チャーハンのできあがり（ちょうどよい塩加減）", timeout=30000)
+        expect(page.locator("#model-fire")).to_have_attribute("aria-pressed", "false")
+        expect(ahead).to_be_disabled()
+        cam.hold(600)
+        kept = pieces()
+        page.reload()
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
+        assert pieces() == kept
+        # 👉 alone: no dragging at all
+        page.locator("#model-kitchen-set").click()
+        seen = []
+        for _ in range(12):
+            if ahead.is_disabled():
+                break
+            seen.append(ahead.inner_text())
+            ahead.click()
+        assert seen == ["👉 🫗 油をひく", "👉 🥢 卵を割って溶く", "👉 🔥 火をつける", "👉 🥚 卵を入れる", "👉 🍚 ご飯を入れる", *["👉 🍳 あおる"] * 3, "👉 🧂 塩をふる"]
+        turn("flame", "3")
+        expect(cooked).to_have_text("🍽️ 🍚 チャーハンのできあがり（ちょうどよい塩加減）", timeout=30000)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/model-studio")
+        name = f"model-fried-rice-{width}"
         gif_recorder.gif_targets(folder, [name], run_details=["timestamp"])[name].write_bytes(gif_recorder.encode_gif(cam.shots, width=600 if width > 600 else 390))
         assert not errors, errors
 

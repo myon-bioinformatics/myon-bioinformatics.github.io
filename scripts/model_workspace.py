@@ -53,6 +53,7 @@ WORKSPACE_CSS = """
 .ui-model-obj[data-selected="true"] polygon,.ui-model-obj[data-selected="true"] polyline{fill:color-mix(in srgb,var(--ui-accent,#3b82a0) 35%,transparent);stroke:var(--ui-accent,#3b82a0);stroke-width:.26}
 .ui-model-was{fill:none;stroke:var(--ui-muted,#475569);stroke-width:.14;stroke-dasharray:.5 .4;stroke-linejoin:round;pointer-events:none}
 .ui-model-trim{pointer-events:none}
+#model-next{flex:1 0 100%}
 .ui-model-obj text{font-size:.78px;fill:var(--ui-fg,currentColor);text-anchor:middle;dominant-baseline:central;pointer-events:none}
 .ui-model-stowed{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;padding:.4rem .5rem;border:1px dashed var(--ui-border,#888);border-radius:var(--ui-radius,8px);font-size:.85rem}
 .ui-model-stowed[hidden]{display:none}
@@ -93,10 +94,11 @@ const cloneShape = shape => ({
   k: shape.k.slice(),
 });
 
-const KINDS = ["pan", "food", "spoon", "bag", "bell", "salt", "oil", "pouch"];   // 🍳 what a thing is for; food changes by the seconds of fire it has had
-// What such a thing holds beside its shape, and what may stand there: the heat and 🧂 pinches of food, the 🔥 level and 🫗 oil of a pan, how far a 🤐 pouch is closed.
-const SALT_MOST = 9, wholeTo = (n, most) => Number.isInteger(n) && n >= 1 && n <= most;
-const HOLDS = {heat: ["food", n => Number.isFinite(n) && n >= 0 && n <= 60], salt: ["food", n => wholeTo(n, SALT_MOST)], flame: ["pan", n => wholeTo(n, 3)], oil: ["pan", on => on === true], zip: ["pouch", n => Number.isFinite(n) && n >= 0 && n <= 1]};
+const KINDS = ["pan", "food", "spoon", "bag", "bell", "salt", "oil", "pouch", "bowl"];   // 🍳 what a thing is for; food changes by the seconds of fire it has had
+// What such a thing holds beside its shape, and what may stand there: the heat, 🧂 pinches and 🍳 tosses of food, how far
+// a 🥚 is beaten (0: in its shell), the 🔥 level and the 🫗 oil (1 to 3) of a pan, how far a 🤐 pouch is closed.
+const SALT_MOST = 9, CRACKED = 0.1, wholeTo = (n, most) => Number.isInteger(n) && n >= 1 && n <= most;
+const HOLDS = {heat: ["food", n => Number.isFinite(n) && n >= 0 && n <= 60], salt: ["food", n => wholeTo(n, SALT_MOST)], toss: ["food", n => wholeTo(n, 9)], beat: ["food", n => Number.isFinite(n) && n >= 0 && n <= 1], flame: ["pan", n => wholeTo(n, 3)], oil: ["pan", n => n === true || wholeTo(n, 3)], zip: ["pouch", n => Number.isFinite(n) && n >= 0 && n <= 1]};
 const defaultPose = () => ({position: [0, 0, 0], rotation: [0, 0, 0], scale: 1});
 const clonePose = pose => ({
   position: [pose.position[0], pose.position[1], pose.position[2]],
@@ -104,7 +106,7 @@ const clonePose = pose => ({
   scale: pose.scale,
 });
 // ☎️ A virtual tool is an object that carries a dial or a capability of its own, never a sound or gesture session. 🎨 A piece of furniture has a colour of its own.
-const carried = obj => ({...obj.dial && obj.kind !== "bell" ? {dial: obj.dial, value: obj.value ?? ""} : {}, ...obj.paint ? {paint: obj.paint} : {}, ...KINDS.includes(obj.kind) ? {kind: obj.kind, ...obj.kind === "food" ? {heat: 0} : obj.kind === "pouch" ? {zip: 0} : {}, ...Object.fromEntries(Object.keys(HOLDS).filter(key => HOLDS[key][0] === obj.kind && obj[key] !== undefined).map(key => [key, obj[key]]))} : {}});
+const carried = obj => ({...obj.dial && obj.kind !== "bell" ? {dial: obj.dial, value: obj.value ?? ""} : {}, ...obj.paint ? {paint: obj.paint} : {}, ...KINDS.includes(obj.kind) ? {kind: obj.kind, ...obj.kind === "food" ? {heat: 0} : obj.kind === "pouch" ? {zip: 0} : {}, ...Object.fromEntries(Object.keys(HOLDS).filter(key => HOLDS[key][0] === obj.kind && obj[key] !== undefined).map(key => [key, obj[key] === true ? 2 : obj[key]]))} : {}});
 // 🏠 What belongs to the whole floor: walls ``half`` a side away from its middle, in ``unit``, and 🧩 whether what is put down settles on the squares.
 const floorOf = state => ({...state.room ? {room: {half: state.room.half, unit: state.room.unit}} : {}, ...state.grid ? {grid: true} : {}});
 const floorHalf = state => state.room?.half ?? WORKSPACE_FLOOR_HALF;
@@ -261,15 +263,15 @@ const findObj = (state, id) => state.objects.find(o => o.id === (id ?? state.sel
 const TOUCH = 0.001;   // closer than positions are rounded: touching, not in each other
 const overlap = (a, b) => a.every(([low, high], axis) => low < b[axis][1] - TOUCH && b[axis][0] < high - TOUCH);
 const standing = (state, but, kind) => {
-  // Food can pass into a pouch; unrelated furniture and tools cannot pass through its occupied space.
+  // Food can pass into a pouch or a bowl; unrelated furniture and tools cannot pass through its occupied space.
   const food = but !== undefined && findObj(state, but)?.kind === "food";
-  return state.objects.filter(o => !o.stowed && o.id !== but && !(food && o.kind === "pouch") && (!kind || o.kind !== kind)).map(o => boxOf(applyPoseToMesh(o.shape, o.pose)));
+  return state.objects.filter(o => !o.stowed && o.id !== but && !(food && (o.kind === "pouch" || o.kind === "bowl")) && (!kind || o.kind !== kind)).map(o => boxOf(applyPoseToMesh(o.shape, o.pose)));
 };
 
 /** Room poses stay inside their authored walls and do not interpenetrate.
  * The existing AABB/TOUCH convention is conservative, not a new mesh collision engine. */
 function validRoomLayout(state) {
-  const {half} = state.room, pan = panOf(state);
+  const {half} = state.room, pan = panOf(state), bowl = bowlOf(state), mixed = inBowl(state, bowl);
   const all = state.objects.map(obj => ({obj, box: boxOf(applyPoseToMesh(obj.shape, obj.pose))}));
   const active = all.filter(({obj}) => !obj.stowed);
   // Only the active pan and cooking items at that pan may touch. The same
@@ -280,6 +282,7 @@ function validRoomLayout(state) {
   const cookingContact = (a, b) => a.kind === "pouch" && b.kind === "food" || b.kind === "pouch" && a.kind === "food" || pan && (
     a.id === pan.id && atPan(b) || b.id === pan.id && atPan(a) ||
     atPan(a) && atPan(b) && (a.kind === "food" || b.kind === "food")) ||
+    [[a, b], [b, a]].some(([one, other]) => bowl && one.id === bowl.id && (other.kind === "food" || other.kind === "spoon") || mixed.includes(one) && (mixed.includes(other) || other.kind === "spoon")) ||
     a.kind === "food" && b.kind === "food" && pouches(state).some(pouch => { const kept = inPouch(state, pouch); return kept.includes(a) && kept.includes(b); });
   return all.every(({box}) => box.slice(0, 2).every(([lo, hi]) => lo >= -half - TOUCH && hi <= half + TOUCH) &&
     box[2][0] >= -TOUCH) && active.every(({obj, box}, i) => active.slice(i + 1).every(other =>
@@ -313,7 +316,18 @@ function panOf(state) {
   const pan = state.objects.find(o => o.kind === "pan" && !o.stowed);
   return pan && {id: pan.id, at: pan.pose.position.slice(0, 2), r: PAN_R * pan.pose.scale, floor: pan.pose.position[2] + PAN_FLOOR * pan.pose.scale};
 }
-const inPan = (state, pan = panOf(state)) => pan ? state.objects.filter(o => o.kind === "food" && !o.stowed && Math.hypot(o.pose.position[0] - pan.at[0], o.pose.position[1] - pan.at[1]) < pan.r) : [];
+const restsIn = (o, {at, r}) => Math.hypot(o.pose.position[0] - at[0], o.pose.position[1] - at[1]) < r;
+const inPan = (state, pan = panOf(state)) => { const mixed = pan ? inBowl(state) : []; return pan ? state.objects.filter(o => o.kind === "food" && !o.stowed && restsIn(o, pan) && !mixed.includes(o)) : []; };   // not what a bowl holds above it
+// 🥣 The bowl, the same way. What is in it goes with it; an egg that lands in it, or in the pan, is out of its shell.
+const BOWL = {r: 0.08, floor: 0.008};
+const vessel = bowl => bowl && {id: bowl.id, at: bowl.pose.position.slice(0, 2), r: BOWL.r * bowl.pose.scale, floor: bowl.pose.position[2] + BOWL.floor * bowl.pose.scale, stowed: bowl.stowed};
+const bowlOf = state => vessel(state.objects.find(o => o.kind === "bowl" && !o.stowed));
+const inBowl = (state, bowl = bowlOf(state)) => bowl ? state.objects.filter(o => o.kind === "food" && o.stowed === bowl.stowed && restsIn(o, bowl) && Math.abs(o.pose.position[2] - bowl.floor) < 0.006) : [];
+const crack = obj => { if (obj.beat !== undefined) obj.beat = Math.max(obj.beat, CRACKED); };
+function bowlSpot(state, obj, bowl) {
+  const n = inBowl(state, bowl).filter(o => o.id !== obj.id).length, out = n ? .4 * bowl.r : 0;
+  return [bowl.at[0] + out * Math.cos(n * 2.4), bowl.at[1] + out * Math.sin(n * 2.4), bowl.floor].map(v => roundNum(v));
+}
 /** The place in the pan nearest to where it comes from that is not taken; in a full pan, on top of the rest. */
 function panSpot(state, obj, pan) {
   const from = obj.pose.position, others = inPan(state, pan).filter(o => o.id !== obj.id), size = o => { const box = boxOf(applyPoseToMesh(o.shape, o.pose)); return Math.max(box[0][1] - box[0][0], box[1][1] - box[1][0]) / 2; };
@@ -322,10 +336,10 @@ function panSpot(state, obj, pan) {
   const free = spots.find(spot => others.every(o => Math.hypot(o.pose.position[0] - spot[0], o.pose.position[1] - spot[1]) >= size(o) + size(obj) - TOUCH));
   return [...(free ?? pan.at), pan.floor + (free ? 0 : 0.03)].map(n => roundNum(n));
 }
-/** 🔥 ``seconds`` more of fire for the food in the pan, half as strong on low and twice on high. Stirred food heats twice as fast and does not burn; oil slows the burning. */
+/** 🔥 ``seconds`` more of fire for the food in the pan, half as strong on low and twice on high. Stirred food heats twice as fast and does not burn; the more oil, the slower it burns. */
 function cookStep(state, seconds, stirred) {
   const pan = panOf(state), ids = new Set(inPan(state, pan).map(o => o.id)), {flame = 2, oil} = pan ? findObj(state, pan.id) : {}, by = seconds * 2 ** (flame - 2);
-  const warmed = was => stirred ? Math.max(was, Math.min(FIRE.burnt - 1, was + 2 * by)) : oil ? was + Math.min(by, Math.max(0, FIRE.done - was)) + Math.max(0, by - Math.max(0, FIRE.done - was)) / 2 : was + by;
+  const warmed = was => stirred ? Math.max(was, Math.min(FIRE.burnt - 1, was + 2 * by)) : oil ? was + Math.min(by, Math.max(0, FIRE.done - was)) + Math.max(0, by - Math.max(0, FIRE.done - was)) / (1 + oil / 2) : was + by;
   return !ids.size ? state : {...state, objects: state.objects.map(o => !ids.has(o.id) ? o : {...o, heat: roundNum(Math.min(60, warmed(o.heat ?? 0)))})};
 }
 /** 🥄 The food in the pan goes round with the spoon. */
@@ -343,10 +357,32 @@ const fireStage = heat => heat >= FIRE.burnt ? "burnt" : heat >= FIRE.done ? "do
 const mixPaint = (a, b, part) => "#" + [1, 3, 5].map(at => Math.round(parseInt(a.slice(at, at + 2), 16) * (1 - part) + parseInt(b.slice(at, at + 2), 16) * part).toString(16).padStart(2, "0")).join("");
 /** Its own colour, browner the longer it is on the fire, and dark once it is burnt. */
 const cookedPaint = obj => obj.kind !== "food" || !obj.heat ? obj.paint : obj.heat >= FIRE.burnt ? mixPaint("#8a5a2b", "#241a14", Math.min(1, (obj.heat - FIRE.burnt) / 10)) : mixPaint(obj.paint, "#8a5a2b", .6 * Math.min(1, obj.heat / FIRE.done));
-/** 🍽️ The first of ``recipes`` whose food, and no other, is in the pan and done. */
+const scatter = (n, [x, y], r) => [x + r * Math.sqrt((n * .618) % 1) * Math.cos(n * 2.4), y + r * Math.sqrt((n * .618) % 1) * Math.sin(n * 2.4)];
+const slab = ([x, y, z], [w, d, h]) => ({x: [-1, 1, 1, -1, -1, 1, 1, -1].map(n => x + n * w / 2), y: [-1, -1, 1, 1, -1, -1, 1, 1].map(n => y + n * d / 2), z: [0, 0, 0, 0, 1, 1, 1, 1].map(n => z + n * h),
+  i: [0, 0, 4, 4, 0, 0, 1, 1, 2, 2, 3, 3], j: [2, 3, 5, 6, 1, 5, 2, 6, 3, 7, 0, 4], k: [1, 2, 6, 7, 5, 4, 6, 5, 7, 6, 4, 7]});
+const joined = list => list.reduce((all, one) => { const at = all.x.length; for (const key of ["x", "y", "z"]) all[key].push(...one[key]); for (const key of ["i", "j", "k"]) all[key].push(...one[key].map(n => n + at)); return all; }, {type: "mesh3d", x: [], y: [], z: [], i: [], j: [], k: []});
+const coin = (r, h, z = 0) => { const turn = Array.from({length: 24}, (_, n) => n * Math.PI / 12), rim = turn.length, next = n => (n + 1) % rim;
+  return {type: "mesh3d", x: [0, 1].flatMap(() => [...turn.map(a => r * Math.cos(a)), 0]), y: [0, 1].flatMap(() => [...turn.map(a => r * Math.sin(a)), 0]), z: [0, 1].flatMap(up => Array(rim + 1).fill(z + up * h)),
+    i: turn.flatMap((_, n) => [rim, 2 * rim + 1, n, n]), j: turn.flatMap((_, n) => [next(n), rim + 1 + n, next(n), rim + 1 + next(n)]), k: turn.flatMap((_, n) => [n, rim + 1 + next(n), rim + 1 + next(n), rim + 1 + n])}; };
+/** 🥚 How a thing is seen: an egg out of its shell lies flat and grows yellow as it is beaten, and is in pieces once tossed. Its own shape is not changed. */
+const dressed = obj => !(obj.beat > 0) ? obj : {...obj, paint: mixPaint("#f6efd9", "#f2c230", obj.beat), shape: obj.toss ? joined(Array.from({length: 18}, (_, n) => slab([...scatter(n + 1, [0, 0], .065), .004 * (n % 3)], [.018, .014, .006]))) : coin(.05, .006)};
+const nameOf = obj => obj.label.replace(/ \d+$/, "").split(" ").at(-1);
+/** 🍽️ The first of ``recipes`` whose food, and no other, is in the pan and done, and has been tossed as often as it asks. */
 function dishOf(state, recipes) {
-  const food = inPan(state), names = food.map(o => o.label.replace(/ \d+$/, "").split(" ").at(-1));
-  return food.length && food.every(o => fireStage(o.heat ?? 0) === "done") ? recipes.find(({foods}) => { const want = foods.split(" "); return want.length === new Set(names).size && want.every(one => names.includes(one)); })?.name ?? null : null;
+  const food = inPan(state), names = food.map(nameOf);
+  return food.length && food.every(o => fireStage(o.heat ?? 0) === "done") ? recipes.find(({foods, toss = 0}) => { const want = foods.split(" "); return want.length === new Set(names).size && want.every(one => names.includes(one)) && food.every(o => (o.toss ?? 0) >= toss); })?.name ?? null : null;
+}
+/** 👉 What comes next on the way to the first of ``recipes`` that has a place for all that is in the pan, read off the things themselves: {step, id}, or null when there is none. */
+function nextStep(state, recipes, burning) {
+  const pan = panOf(state), food = inPan(state, pan), names = food.map(nameOf), recipe = pan && recipes.find(({foods}) => names.every(one => foods.split(" ").includes(one)));
+  if (!recipe || dishOf(state, recipes)) return null;
+  const missing = recipe.foods.split(" ").filter(one => !names.includes(one)).map(one => state.objects.find(o => o.kind === "food" && !o.stowed && nameOf(o) === one)).filter(Boolean), [first] = missing;
+  const egg = missing.find(o => o.beat < 1), few = Math.min(...food.map(o => o.toss ?? 0));
+  if (!findObj(state, pan.id).oil) return {step: "oil"};
+  if (egg && bowlOf(state)) return {step: "beat", id: egg.id};
+  if (!burning) return {step: "fire"};
+  if (first) return {step: "put", id: first.id};
+  return {step: few < (recipe.toss ?? 0) ? "toss" : food.some(o => !o.salt) ? "salt" : "wait"};
 }
 /** 🧂 How the food in the pan is salted, by the least and the most salted of it: none, good or much. */
 function tasteOf(state) {
@@ -377,35 +413,33 @@ function pouchSpot(state, obj, pouch) {
   const away = ([x, y], [a, b]) => Math.hypot(x - a, y - b), spots = [0, 1, 2, 3, 4].flatMap(a => [0, 1, 2].map(b => offSheet(pouch.pose, [left + .05 + a * (right - left - .1) / 4, low + .05 + b * (far - low - .13) / 2]))).sort((a, b) => away(a, from) - away(b, from));
   return [...spots.find(spot => others.every(o => away(o.pose.position, spot) >= size(o) + size(obj) - TOUCH)) ?? spots[0], pouch.pose.position[2]].map(n => roundNum(n));
 }
-/** What is in a pan or a pouch goes with it, however it was moved, turned or sized. */
+/** What is in a pan, a bowl or a pouch goes with it, however it was moved, turned or sized. */
 function bringContents(before, next, ids) {
   for (const id of new Set(ids)) {
     const was = findObj(before, id), now = findObj(next, id);
     if (!was || !now || was.stowed || JSON.stringify(was.pose) === JSON.stringify(now.pose)) continue;
-    for (const {id: part, pose} of was.kind === "pouch" ? inPouch(before, was) : was.kind === "pan" && was.id === panOf(before)?.id ? inPan(before) : []) if (!ids.includes(part)) {
+    for (const {id: part, pose} of was.kind === "pouch" ? inPouch(before, was) : was.kind === "bowl" ? inBowl(before, vessel(was)) : was.kind === "pan" && was.id === panOf(before)?.id ? inPan(before) : []) if (!ids.includes(part)) {
       const food = findObj(next, part), up = pose.position[2] - was.pose.position[2];
       food.pose = {position: [...offSheet(now.pose, ontoSheet(was.pose, pose.position)), now.pose.position[2] + up * now.pose.scale / was.pose.scale].map(n => roundNum(n)), rotation: [pose.rotation[0], pose.rotation[1], wrapDeg(pose.rotation[2] + now.pose.rotation[2] - was.pose.rotation[2])], scale: pose.scale};
     }
   }
 }
 
-/** ✨ What is to be seen on the things and is no thing of its own: the oil, the grains of salt, the zip and its slider, and the clear front of a closed pouch. In the floor's
+/** ✨ What is to be seen on the things and is no thing of its own: the oil, the yolk, the grains of salt, the zip and its slider, and the clear front of a closed pouch. In the floor's
  * own measures; ``flat`` ones are drawn on the pad as well. */
 function trimmings(state) {
-  const made = [], slab = ([x, y, z], [w, d, h]) => ({x: [-1, 1, 1, -1, -1, 1, 1, -1].map(n => x + n * w / 2), y: [-1, -1, 1, 1, -1, -1, 1, 1].map(n => y + n * d / 2), z: [0, 0, 0, 0, 1, 1, 1, 1].map(n => z + n * h),
-    i: [0, 0, 4, 4, 0, 0, 1, 1, 2, 2, 3, 3], j: [2, 3, 5, 6, 1, 5, 2, 6, 3, 7, 0, 4], k: [1, 2, 6, 7, 5, 4, 6, 5, 7, 6, 4, 7]});
-  const join = list => list.reduce((all, one) => { const at = all.x.length; for (const key of ["x", "y", "z"]) all[key].push(...one[key]); for (const key of ["i", "j", "k"]) all[key].push(...one[key].map(n => n + at)); return all; }, {type: "mesh3d", x: [], y: [], z: [], i: [], j: [], k: []});
+  const made = [], join = joined;
   const pan = panOf(state);
   if (pan && findObj(state, pan.id).oil) {
-    const round = Array.from({length: 24}, (_, n) => n * Math.PI / 12);
-    made.push({of: pan.id, name: "🫗", paint: "#e0a92e", opacity: .6, flat: true, shape: {type: "mesh3d", x: [pan.at[0], ...round.map(a => pan.at[0] + .9 * pan.r * Math.cos(a))], y: [pan.at[1], ...round.map(a => pan.at[1] + .9 * pan.r * Math.sin(a))], z: Array(25).fill(pan.floor + .001),
-      i: round.map(() => 0), j: round.map((_, n) => n + 1), k: round.map((_, n) => (n + 1) % 24 + 1)}});
+    const {oil} = findObj(state, pan.id);
+    made.push({of: pan.id, name: "🫗", paint: "#e0a92e", opacity: .3 + .15 * oil, flat: true, shape: applyPoseToMesh(coin((.4 + .17 * oil) * pan.r, .001), {...defaultPose(), position: [...pan.at, pan.floor]})});
   }
   for (const obj of state.objects) if (!obj.stowed) {
     if (obj.salt) {
-      const [[x0, x1], [y0, y1], [, top]] = boxOf(applyPoseToMesh(obj.shape, obj.pose)), mid = [(x0 + x1) / 2, (y0 + y1) / 2], wide = Math.min(x1 - x0, y1 - y0) * .4;
-      made.push({of: obj.id, name: "🧂", paint: "#ffffff", opacity: 1, shape: join(Array.from({length: 3 * obj.salt}, (_, n) => slab([mid[0] + wide * Math.sqrt((n * .618) % 1) * Math.cos(n * 2.4), mid[1] + wide * Math.sqrt((n * .618) % 1) * Math.sin(n * 2.4), top], [.004, .004, .004])))});
+      const [[x0, x1], [y0, y1], [, top]] = boxOf(applyPoseToMesh(dressed(obj).shape, obj.pose)), mid = [(x0 + x1) / 2, (y0 + y1) / 2], wide = Math.min(x1 - x0, y1 - y0) * .4;
+      made.push({of: obj.id, name: "🧂", paint: "#ffffff", opacity: 1, shape: join(Array.from({length: 3 * obj.salt}, (_, n) => slab([...scatter(n, mid, wide), top], [.004, .004, .004])))});
     }
+    if (obj.beat > 0 && obj.beat < 1 && !obj.toss) made.push({of: obj.id, name: "🟡", paint: cookedPaint({...obj, paint: "#f0a818"}), opacity: 1, flat: true, shape: applyPoseToMesh(coin(.018 * (1.1 - obj.beat), .008, .006), obj.pose)});
     if (obj.kind === "pouch") {
       const [[left, right], [low, far]] = boxOf(obj.shape), long = right - left - 2 * ZIP.edge, at = left + ZIP.edge + obj.zip * long, y = far - ZIP.edge, put = (name, paint, opacity, flat, ...part) => made.push({of: obj.id, name, paint, opacity, flat, shape: applyPoseToMesh(join([slab(...part)]), obj.pose)});
       put("🤐", "#94a3b8", 1, true, [(left + right) / 2, y, .001], [long, .004, .002]);
@@ -443,10 +477,10 @@ const GLIDE_S = 0.15;
 function slideTo(state, id, speed) {
   const obj = findObj(state, id), box = boxOf(applyPoseToMesh(obj.shape, obj.pose)), {half} = state.room;
   const go = [0, 1].map(a => clampNum(speed[a] * GLIDE_S, Math.min(0, -half - box[a][0]), Math.max(0, half - box[a][1])));
-  const pan = obj.kind === "food" && panOf(state);
-  if (pan) {   // what is thrown over the pan lands in it
-    const [x, y] = [0, 1].map(a => (box[a][0] + box[a][1]) / 2), long = go[0] ** 2 + go[1] ** 2, along = long && Math.min(1, Math.max(0, ((pan.at[0] - x) * go[0] + (pan.at[1] - y) * go[1]) / long));
-    if (Math.hypot(x + go[0] * along - pan.at[0], y + go[1] * along - pan.at[1]) < pan.r) return panSpot(state, obj, pan);
+  const pan = obj.kind === "food" && panOf(state), bowl = obj.beat === 0 && bowlOf(state);
+  for (const [into, spot] of [[bowl, bowlSpot], [pan, panSpot]]) if (into) {   // what is thrown over the pan lands in it, and an egg in the bowl
+    const [x, y] = [0, 1].map(a => (box[a][0] + box[a][1]) / 2), long = go[0] ** 2 + go[1] ** 2, along = long && Math.min(1, Math.max(0, ((into.at[0] - x) * go[0] + (into.at[1] - y) * go[1]) / long));
+    if (Math.hypot(x + go[0] * along - into.at[0], y + go[1] * along - into.at[1]) < into.r) return spot(state, obj, into);
   }
   let part = 1, wall = null;
   for (const other of standing(state, id, pan ? "pan" : undefined)) {
@@ -489,8 +523,9 @@ function applyWorkspaceOp(state, op, options) {
   if (check && !validRoomLayout(got.state)) return refuseRoom();
   const put = op.rest && findObj(got.state, op.id);
   if (put?.kind === "food") {   // 🍳 in the pan it stands on its bottom, beside it on the table again
-    const pan = panOf(got.state);
-    if (inPan(got.state, pan).includes(put)) put.pose.position = panSpot(got.state, put, pan); else if (put.pose.position[2] < .1) put.pose.position[2] = 0;
+    const pan = panOf(got.state), bowl = bowlOf(got.state);
+    if (bowl && restsIn(put, bowl)) { put.pose.position = bowlSpot(got.state, put, bowl); crack(put); }
+    else if (inPan(got.state, pan).includes(put)) { put.pose.position = panSpot(got.state, put, pan); crack(put); } else if (put.pose.position[2] < .1) put.pose.position[2] = 0;
     const pouch = pouches(got.state).find(one => !one.stowed && one.zip < 1 && inPouch(got.state, one).includes(put));
     if (pouch) put.pose.position = pouchSpot(got.state, put, pouch);
     if (room && !validRoomLayout(got.state)) return refuseRoom();
@@ -538,7 +573,7 @@ function operate(state, op, {recordHistory = true} = {}) {
   if (op.type === "furnish") {   // 🏠 a room with its furniture in place of what stood there; ↩️ brings that back
     if (!validRoom(op.room) || !Array.isArray(op.pieces) || !op.pieces.length || op.pieces.length > WORKSPACE_MAX_ROOM_OBJECTS) return {ok: false, state, errorKey: "room_space"};
     next.room = {half: op.room.half, unit: op.room.unit};
-    next.objects = op.pieces.map(({name, paint, mesh, x, y, turn, kind}, n) => ({id: `obj-${next.nextId + n}`, label: name, shape: cloneShape(mesh), pose: {position: [x, y, 0], rotation: [0, 0, turn], scale: 1}, stowed: false, ...carried({paint, kind})}));
+    next.objects = op.pieces.map(({name, paint, mesh, x, y, turn, kind, beat}, n) => ({id: `obj-${next.nextId + n}`, label: name, shape: cloneShape(mesh), pose: {position: [x, y, 0], rotation: [0, 0, turn], scale: 1}, stowed: false, ...carried({paint, kind, beat})}));
     next.nextId += op.pieces.length;
     next.selected = next.objects[0].id;
     return {ok: true, state: next, messageKey: "furnished", detail: {count: op.pieces.length}};
@@ -574,7 +609,7 @@ function operate(state, op, {recordHistory = true} = {}) {
     next.nextId += 1;
     const pose = clonePose(src.pose);
     pose.position[0] = clampNum(roundNum(pose.position[0] + 2.5), -WORKSPACE_POS_LIMIT, WORKSPACE_POS_LIMIT);
-    next.objects.push({id, label, shape: cloneShape(src.shape), pose, stowed: false, ...carried({dial: src.dial, paint: src.paint, kind: src.kind})});
+    next.objects.push({id, label, shape: cloneShape(src.shape), pose, stowed: false, ...carried({dial: src.dial, paint: src.paint, kind: src.kind, beat: src.beat === undefined ? undefined : 0})});
     if (next.room) { const made = next.objects.at(-1); made.pose = clonePose(src.pose); made.pose.position = freeSpot(next, made); }
     next.selected = id;
     return {ok: true, state: next, messageKey: "copied", detail: {id, label}};
@@ -630,7 +665,7 @@ function operate(state, op, {recordHistory = true} = {}) {
     obj.pose.scale = clampNum(roundNum(op.relative ? obj.pose.scale * op.scale : op.scale, 3), 0.1, 10);
     return {ok: true, state: next, messageKey: "scaled", detail: {id: obj.id, scale: obj.pose.scale}};
   }
-  if (["salt", "oil", "flame"].includes(op.type)) {   // 🍳 what is done to the pan and to what is in it
+  if (["salt", "oil", "flame", "toss"].includes(op.type)) {   // 🍳 what is done to the pan and to what is in it
     const pan = panOf(next), held = pan && findObj(next, pan.id);
     if (!held) return {ok: false, state, errorKey: "no_pan"};
     if (op.type === "flame") {
@@ -639,14 +674,45 @@ function operate(state, op, {recordHistory = true} = {}) {
       return {ok: true, state: next, messageKey: "flame_" + op.level, detail: {id: pan.id, level: op.level}};
     }
     if (op.type === "oil") {
-      if (held.oil) return {ok: false, state, errorKey: "oil_done"};
-      held.oil = true;
-      return {ok: true, state: next, messageKey: "oiled", detail: {id: pan.id}};
+      const was = held.oil ?? 0, to = op.to ?? was + (op.by ?? 1);
+      if (!Number.isInteger(to)) return {ok: false, state, errorKey: "bad_op"};
+      if (to > 3 || to <= 0 && !was) return {ok: false, state, errorKey: to > 3 ? "oil_full" : "oil_none"};
+      if (to > 0) held.oil = to; else delete held.oil;
+      return {ok: true, state: next, messageKey: "oil_" + Math.max(0, to), detail: {id: pan.id, oil: Math.max(0, to)}};
+    }
+    if (op.type === "toss") {   // 🍳 up and over: all of it, and it comes down in another place
+      const thrown = inPan(next, pan);
+      if (!thrown.length) return {ok: false, state, errorKey: "toss_none"};
+      for (const one of thrown) one.toss = Math.min(9, (one.toss ?? 0) + 1);
+      return {ok: true, state: swirl(next, 50), messageKey: "tossed", detail: {ids: thrown.map(o => o.id)}};
     }
     const food = inPan(next, pan).filter(o => (o.salt ?? 0) < SALT_MOST);
     if (!food.length) return {ok: false, state, errorKey: inPan(next, pan).length ? "salt_full" : "salt_none"};
     for (const one of food) one.salt = (one.salt ?? 0) + 1;
     return {ok: true, state: next, messageKey: "salted", detail: {ids: food.map(o => o.id)}};
+  }
+  if (op.type === "put") {   // 🥣 a named food into the pan, the bowl or the pouch; unnamed, all that is in the bowl into the pan
+    const bowl = bowlOf(next), pan = panOf(next), pouch = pouches(next).find(o => !o.stowed), named = op.id ? findObj(next, op.id) : null, into = op.into ?? "pan";
+    if (named && named.kind !== "food") return {ok: false, state, errorKey: "put_which"};
+    if (!{pan, bowl, pouch}[into]) return {ok: false, state, errorKey: "no_" + into};
+    const food = named ? [named] : inBowl(next, bowl), there = {pan: () => inPan(next, pan), bowl: () => inBowl(next, bowl), pouch: () => inPouch(next, pouch)}[into]();
+    if (!food.length) return {ok: false, state, errorKey: "put_which"};
+    if (food.every(o => there.includes(o))) return {ok: false, state, errorKey: "put_done"};
+    for (const one of food) {
+      one.stowed = false;
+      one.pose.position = into === "pan" ? panSpot(next, one, pan) : into === "bowl" ? bowlSpot(next, one, bowl) : pouchSpot(next, one, pouch);
+      if (into !== "pouch") crack(one);
+    }
+    return {ok: true, state: next, messageKey: into === "pan" ? "put_in" : into === "bowl" ? "cracked" : "moved", detail: {ids: food.map(o => o.id)}};
+  }
+  if (op.type === "beat") {   // 🥚 ``by`` a part, as the spoon goes round in the bowl; without it out of the shell and beaten to the end
+    const bowl = bowlOf(next), there = inBowl(next, bowl).filter(o => o.beat !== undefined), cooking = inPan(next);
+    if (!bowl) return {ok: false, state, errorKey: "no_bowl"};
+    const egg = there.find(o => o.beat < 1) ?? (op.by === undefined ? next.objects.find(o => o.beat < 1 && !o.stowed && !cooking.includes(o) && (!op.id || o.id === op.id)) : undefined);
+    if (!egg) return {ok: false, state, errorKey: there.length ? "beat_done" : "beat_none"};
+    if (!there.includes(egg)) egg.pose.position = bowlSpot(next, egg, bowl);
+    egg.beat = op.by === undefined ? 1 : roundNum(Math.min(1, Math.max(CRACKED, egg.beat) + op.by));
+    return Number.isFinite(egg.beat) ? {ok: true, state: next, messageKey: egg.beat === 1 ? "beaten" : "beating", detail: {id: egg.id, beat: egg.beat}} : {ok: false, state, errorKey: "bad_op"};
   }
   if (op.type === "zip") {   // 🤐 a named pouch, or the first one that is out
     const pouch = pouches(next).find(o => op.id ? o.id === op.id : !o.stowed);
@@ -658,7 +724,7 @@ function operate(state, op, {recordHistory = true} = {}) {
   if (op.type === "stow") {
     const obj = target();
     if (!obj || obj.stowed) return {ok: false, state, errorKey: "already_stowed"};
-    for (const one of obj.kind === "pouch" ? [...inPouch(next, obj), obj] : [obj]) one.stowed = true;   // 🤐 with what is in it
+    for (const one of [...obj.kind === "pouch" ? inPouch(next, obj) : obj.kind === "bowl" ? inBowl(next, vessel(obj)) : [], obj]) one.stowed = true;   // 🤐 with what is in it
     const active = next.objects.find(o => !o.stowed);
     if (active && next.selected === obj.id) next.selected = active.id;
     return {ok: true, state: next, messageKey: "stowed", detail: {id: obj.id, label: obj.label}};
@@ -674,7 +740,7 @@ function operate(state, op, {recordHistory = true} = {}) {
     if (!stowedList.length) return {ok: false, state, errorKey: "none_stowed"};
     const obj = op.id ? stowedList.find(o => o.id === op.id) : stowedList[stowedList.length - 1];
     if (!obj) return {ok: false, state, errorKey: "not_found"};
-    for (const one of obj.kind === "pouch" ? [...inPouch(next, obj), obj] : [obj]) one.stowed = false;
+    for (const one of [...obj.kind === "pouch" ? inPouch(next, obj) : obj.kind === "bowl" ? inBowl(next, vessel(obj)) : [], obj]) one.stowed = false;
     next.selected = obj.id;
     return {ok: true, state: next, messageKey: "recalled", detail: {id: obj.id, label: obj.label, count: 1}};
   }
@@ -736,10 +802,11 @@ const spokenNumbers = text => text.replace(/[〇一二三四五六七八九十�
   return String(sum + n);
 }).replace(/(\d)点(\d)/g, "$1.$2").replace(/[°˚]/g, "度").replace(/マイナス(?=\d)/g, "-");
 
-/** 💬 Everyday words into the same operations: ``say`` is the manuscript's table of words, read from the top; ``right`` is the axis and sign that points
+/** 💬 Everyday words into the same operations: ``say`` is the manuscript's table of words, read from the top (``=name`` gives other spellings of a name); ``right`` is the axis and sign that points
  * right on the screen. An object named in the text is the one meant, else the selected one. */
 function plainCommand(text, state, say, right) {
   let rest = spokenNumbers(text.toLowerCase().replace(/\s+/g, ""));
+  for (const {op, words} of say) if (op[0] === "=") for (const word of words.split(" ")) rest = rest.replaceAll(word, op.slice(1));   // another spelling of a name
   const labels = [...state.objects].map(obj => [normalizeCmdText(obj.label).toLowerCase().replace(/[^\p{L}\p{N}-]/gu, ""), obj]).sort((a, b) => b[0].length - a[0].length);
   const named = labels.find(([label]) => rest.includes(label));
   if (named) rest = rest.replaceAll(named[0], "");
@@ -747,11 +814,15 @@ function plainCommand(text, state, say, right) {
   const obj = named?.[1] ?? findObj(state), id = named?.[1].id, all = /全部|全て|すべて|みんな/.test(rest), numbers = (rest.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number), [n] = numbers;
   const spots = [...rest.matchAll(/([xyz])(?:=|:|は|を)?(-?\d+(?:\.\d+)?)/g)].map(m => ["xyz".indexOf(m[1]), +m[2]]), op = more => ({ok: true, op: {...more, ...id ? {id} : {}}});
   if (spots.length && !/度|軸/.test(rest)) return op({type: "move", relative: false, position: obj.pose.position.map((v, axis) => spots.findLast(([at]) => at === axis)?.[1] ?? v)});
-  const kind = say.find(row => row.words.split(" ").some(word => rest.includes(word)))?.op;
+  let kind = say.find(row => row.words.split(" ").some(word => rest.includes(normalizeCmdText(word))))?.op;
+  const food = [named, second].map(one => one?.[1]).find(one => one?.kind === "food"), other = [named, second].map(one => one?.[1]).find(one => one && one !== food);
+  if (kind === "stir" && food?.beat < 1 && !inPan(state).includes(food)) kind = "beat";   // 🥚 an egg is mixed in the bowl first
   if (kind === "undo" || kind === "redo" || kind === "hush") return {ok: true, op: {type: kind}};
   const off = /止め|消|オフ/.test(rest);
   if (kind === "flame" && !off) return {ok: true, op: {type: kind, level: /弱|とろ/.test(rest) ? 1 : /強/.test(rest) ? 3 : 2}};
-  if (kind === "salt" || kind === "oil") return {ok: true, op: {type: kind}};
+  if (kind === "oil") return {ok: true, op: {type: kind, ...off || /拭|ふき|なし|やめ/.test(rest) ? {to: 0} : /減ら|へら/.test(rest) ? {by: -1} : /多|たっぷり/.test(rest) ? {to: 3} : /少|ちょっと|薄/.test(rest) ? {to: 1} : /ふつう|普通|ほど/.test(rest) ? {to: 2} : {}}};
+  if (kind === "beat" || kind === "put") return {ok: true, op: {type: kind, ...food ? {id: food.id} : {}, ...kind === "put" && (other?.kind === "pouch" || other?.kind === "bowl" || /割/.test(rest)) ? {into: other?.kind === "pouch" ? "pouch" : "bowl"} : {}}};
+  if (["salt", "toss", "next"].includes(kind)) return {ok: true, op: {type: kind}};
   if (kind === "zip") return {ok: true, op: {type: kind, to: /開|あけ|ひら/.test(rest) ? 0 : 1, ...named?.[1].kind === "pouch" ? {id} : {}}};
   if (kind === "flame") return {ok: true, op: {type: "fire", on: false}};
   if (["furnish", "cook", "fire", "stir", "gym", "punch"].includes(kind)) return {ok: true, op: {type: kind, on: !off}};
@@ -896,7 +967,7 @@ function pickObject(state, rays) {
  * furniture takes part; the bag, the pan and what is cooked in it keep their own gestures. Shapes stay object-local and
  * the swap itself keeps each piece's direction, size and height, so only the two places change. */
 function dropSwapTarget(state, id, ray) {
-  const held = state?.room && findObj(state, id), play = kind => !["bag", "pan", "food", "spoon", "salt", "oil", "pouch"].includes(kind);
+  const held = state?.room && findObj(state, id), play = kind => !["bag", "pan", "food", "spoon", "salt", "oil", "pouch", "bowl"].includes(kind);
   if (!held || held.stowed || !play(held.kind) || !ray) return null;
   const got = pickObject({...state, objects: state.objects.filter(obj => obj.id !== id)}, [ray]);
   return got && play(findObj(state, got.id).kind) ? got.id : null;   // an excluded object still occludes pieces behind it
@@ -1045,15 +1116,10 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         label=words["dial_scale"],
         attrs='id="model-scale"',
     )
-    flame_dial = dial_html(
-        "model-flame",
-        minimum=0,
-        maximum=3,
-        step=1,
-        value=0,
-        label=words["cook_flame"],
-        attrs='id="model-flame"',
-    )
+    knobs = "".join(f'<label class="ui-model-dial-item" for="model-{key}">'
+                    + dial_html(f"model-{key}", minimum=0, maximum=3, step=1, value=0, label=words[word], attrs=f'id="model-{key}"')
+                    + f'<span>{esc[word]}</span><output id="model-{key}-out" class="ui-model-dial-val"></output></label>'
+                    for key, word in (("flame", "cook_flame"), ("oil-level", "cook_oil_level")))
     said = {key.removeprefix("rotary_dial_"): text for key, text in words.items() if key.startswith("rotary_dial_")}
     # ☎️ One dial for each set of symbols: the digits serve the phone and, for a plain solid, its angle.
     rotary = "".join(
@@ -1098,12 +1164,15 @@ def workspace_stage_html(words: dict[str, str], phrases: list[str], tools: list[
         f'<button type="button" class="ui-button" id="model-grid" aria-pressed="false">{esc["ws_grid"]}</button>'
         '</div>'
         f'<div class="ui-model-ws-actions" id="model-kitchen" role="group" aria-label="{esc["ws_cook"]}" hidden>'
+        '<button type="button" class="ui-button" id="model-next"></button><output id="model-next-how" aria-live="polite"></output>'
         f'<button type="button" class="ui-button" id="model-fire" aria-pressed="false">{esc["cook_fire"]}</button>'
         f'<button type="button" class="ui-button" id="model-stir">{esc["cook_stir"]}</button>'
+        f'<button type="button" class="ui-button" id="model-beat">{esc["cook_beat"]}</button>'
+        f'<button type="button" class="ui-button" id="model-toss">{esc["cook_toss"]}</button>'
         f'<button type="button" class="ui-button" id="model-oil" aria-pressed="false">{esc["cook_oil"]}</button>'
         f'<button type="button" class="ui-button" id="model-salt">{esc["cook_salt"]}</button>'
         f'<button type="button" class="ui-button" id="model-zip" aria-pressed="false">{esc["zip_close"]}</button>'
-        f'<label class="ui-model-dial-item" for="model-flame">{flame_dial}<span>{esc["cook_flame"]}</span><output id="model-flame-out" class="ui-model-dial-val"></output></label>'
+        f'{knobs}'
         '<output id="model-cook" aria-live="polite"></output></div>'
         f'<div class="ui-model-ws-actions" id="model-gym" role="group" aria-label="{esc["ws_gym"]}" hidden>'
         f'<button type="button" class="ui-button" id="model-punch">{esc["gym_punch"]}</button>'
