@@ -12389,3 +12389,105 @@ def test_rich_markdown_live_esm_site_toon_import_uses_existing_pyodide_editor(st
             {"name": saved["name"], "mimeType": "text/plain", "buffer": base64.b64decode(saved["base64"])})
         expect(page.locator("#rich-markdown-source")).to_have_value(source, timeout=PYODIDE_BOOT_TIMEOUT_MS)
         expect(page.frame_locator("#rich-markdown-live").locator("mfrac mn")).to_have_text("7", timeout=WARM_PYODIDE_TIMEOUT_MS)
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["terminal", "github-like"])
+def test_rich_markdown_live_esm_page_add_uses_native_editor_history(staged_chromium, width, theme):
+    """The completed-page rail appends a valid Markdown page, not another saved document."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}, accept_downloads=True) as context:
+        page = context.new_page()
+        # Delay only the outgoing real canonical append request to exercise stale ownership.
+        # The released result still comes from the existing Python room, not a fixture reply.
+        page.add_init_script("""window.deferPageAdd = false; window.releasePageAdd = null;
+          const post = Worker.prototype.postMessage;
+          Worker.prototype.postMessage = function(message, ...args) {
+            if(window.deferPageAdd && Array.isArray(message) && message[1]==='invoke_json' &&
+               message[2]?.[0]==='rich_markdown' && message[2]?.[1]==='append_document_page') {
+              window.releasePageAdd = () => {window.releasePageAdd=null;return post.call(this,message,...args);};
+              return;
+            }
+            return post.call(this,message,...args);
+          };""")
+        assert page.goto(origin + "/tools/#better-than-word").ok
+        page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
+        gear = page.locator('.ui-chrome [data-menu="settings"]')
+        gear.locator(":scope > summary").click()
+        gear.locator("[data-ui-theme-switch]").select_option(theme)
+        gear.locator(":scope > summary").click()
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        page.locator("#rich-markdown-workspace details > summary").first.click()
+        source = page.locator("#rich-markdown-source")
+        original = "# First\n\nText\n\n```text\n---\n```\n"
+        source.fill(original)
+        inspector = page.locator('[data-studio-inspector="rich-markdown-inspector"]')
+        inspector.locator("> summary").click()
+        layer = inspector.locator("#rich-markdown-layer")
+        layer.select_option("paged")
+        live = page.frame_locator("#rich-markdown-live")
+        preview = live.locator("section.markdown-page")
+        nav = page.locator("#rich-markdown-page-nav")
+        tabs = nav.locator("[data-ui-artifact-tab]")
+        add = nav.get_by_role("button", name="頁を追加")
+        expect(preview).to_have_count(1, timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        expect(add).to_be_enabled()
+        add.focus()
+        add.press("Enter")
+        expect(preview).to_have_count(2, timeout=WARM_PYODIDE_TIMEOUT_MS)
+        expect(tabs).to_have_count(2)
+        expect(tabs.last).to_have_attribute("aria-current", "page")
+        expect(preview.first.locator("pre code")).to_have_text("---")
+        expect(preview.last.locator("h1")).to_have_text("新しい頁")
+        changed = source.input_value()
+        assert changed.startswith(original) and changed.endswith("# 新しい頁\n")
+        source.focus()
+        source.press("Control+z")
+        expect(source).to_have_value(original)
+        expect(preview).to_have_count(1)
+        source.press("Control+Shift+z")
+        expect(source).to_have_value(changed)
+        expect(preview).to_have_count(2)
+        # The common saved Markdown is exactly the edited manuscript; reopening
+        # reconstructs native page IDs via the same renderer, not saved tab state.
+        save = page.locator('.ui-chrome [data-menu="save"]')
+        save.locator(":scope > summary").click()
+        with page.expect_download(timeout=60000) as downloaded:
+            save.locator('[data-chrome-action="markdown"]:visible').click()
+        payload = Path(downloaded.value.path()).read_bytes()
+        assert payload.decode("utf-8") == changed
+        source.fill("# Other\n")
+        expect(preview).to_have_count(1)
+        opening = page.locator('.ui-chrome [data-menu="open"]')
+        if opening.get_attribute("open") is None:
+            opening.locator(":scope > summary").click()
+        opening.locator('input[accept=".md,.markdown"]').set_input_files(
+            {"name": "pages.md", "mimeType": "text/plain", "buffer": payload})
+        expect(source).to_have_value(changed, timeout=WARM_PYODIDE_TIMEOUT_MS)
+        expect(preview).to_have_count(2)
+        expect(tabs).to_have_count(2)
+        # An unfinished fence can display as escaped prose, but a page separator
+        # added inside it would be incorrect; the authoritative parser rejects it.
+        unfinished = "# Unfinished\n\n```text\n---\n"
+        source.fill(unfinished)
+        expect(preview).to_have_count(1)
+        expect(add).to_be_enabled()
+        add.click()
+        expect(page.locator("#rich-markdown-status")).to_contain_text("原稿は変更していません")
+        expect(source).to_have_value(unfinished)
+        source.fill("# Stable\n")
+        expect(preview.first.locator("h1")).to_have_text("Stable")
+        page.evaluate("window.deferPageAdd=true")
+        add.click()
+        page.wait_for_function("window.releasePageAdd !== null")
+        expect(add).to_be_disabled()
+        source.fill("# Newer author edit\n")
+        page.evaluate("window.deferPageAdd=false; window.releasePageAdd()")
+        expect(preview.first.locator("h1")).to_have_text("Newer author edit")
+        expect(add).to_be_enabled()
+        expect(source).to_have_value("# Newer author edit\n")
+        expect(tabs).to_have_count(1)
+        layer.select_option("")
+        expect(nav).to_be_hidden()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
