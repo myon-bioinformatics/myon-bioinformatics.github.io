@@ -818,30 +818,11 @@ def figure_illumination(spec: dict, *, colors=(), night: str = "#0b1030", glow: 
     """
     if spec["layout"].get("meta", {}).get("gif"):
         return spec
-    colors = [_figure_color(color) for color in ([colors] if isinstance(colors, str) else list(colors))]
-    if len(colors) > 24:
-        raise ValueError("illumination colors are 1..24 #RRGGBB values")
-    night = _figure_color(night)
-    if type(glow) not in (int, float) or not 0 <= glow <= 12:
-        raise ValueError("illumination glow is 0..12 px")
-    if cycle_s is not None and (type(cycle_s) not in (int, float) or not 1 <= cycle_s <= 600):
-        raise ValueError("illumination cycle_s is 1..600 seconds or null")
-    ink = "#f4f7ff"
-    spec = _ink(deepcopy(spec), ink)
+    drawing = _colour_owner()
+    colors, night = drawing.check_illumination(colors, night, glow, cycle_s)
+    spec = _ink(deepcopy(spec), drawing.LIGHT_INK)
     found = re.compile(r"#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3}|rgba?\(([^)]*)\)")
-    seen = {}
-
-    def lit(color):
-        channels = static_svg()._rgb(color)
-        solid = "#" + "".join(f"{v:02x}" for v in channels)
-        if solid == ink:
-            return solid
-        if colors:
-            return colors[seen.setdefault(solid, len(seen)) % len(colors)]
-        hue, light, saturation = colorsys.rgb_to_hls(*(v / 255 for v in channels))
-        if saturation < .1:   # a grey has no hue to light: the pale ink's own tube
-            return ink
-        return "#" + "".join(f"{round(v * 255):02x}" for v in colorsys.hls_to_rgb(hue, min(max(light, .6), .75), 1))
+    lit = drawing.tube_light(colors)
 
     def change(value):
         if not isinstance(value, str) or not found.fullmatch(value.strip()):
@@ -866,7 +847,7 @@ def figure_illumination(spec: dict, *, colors=(), night: str = "#0b1030", glow: 
                 node[key] = change(value)
 
     layout = spec["layout"]
-    layout.setdefault("colorway", list(static_svg()._theme(layout)["colorway"]))   # a trace that named no colour
+    layout.setdefault("colorway", list(drawing._theme(layout)["colorway"]))   # a trace that named no colour
     walk(spec["data"])
     walk(layout)
     layout.update(paper_bgcolor=night, plot_bgcolor=night)
@@ -874,14 +855,15 @@ def figure_illumination(spec: dict, *, colors=(), night: str = "#0b1030", glow: 
     return spec
 
 
+@lru_cache(maxsize=1)
+def _colour_owner():
+    """🎨 static_svg once, for its colour helpers (WCAG contrast, illumination): one implementation, in that file."""
+    return static_svg()
+
+
 def _contrast(a, b):
     """WCAG 2 contrast ratio of two #RRGGBB colours (1..21)."""
-    def lum(c):
-        v = [int(c[k:k + 2], 16) / 255 for k in (1, 3, 5)]
-        v = [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in v]
-        return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]
-    hi, lo = sorted((lum(a), lum(b)), reverse=True)
-    return (hi + .05) / (lo + .05)
+    return _colour_owner()._contrast(a, b)
 
 
 def _legible(spec, trace, page, ink):

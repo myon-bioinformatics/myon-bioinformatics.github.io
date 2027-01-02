@@ -3015,7 +3015,7 @@ def test_stick_plan_lights_are_draws_generic_illumination():
     sys.path.insert(0, str(ROOT / "vendor"))
     import stick_layout
     draw = rich._dragowing()
-    for light, marks in (("hue", ('<filter id="glow-3"',)), ("palette", ('<filter id="glow-3"', "#ff9d2e")),
+    for light, marks in (("hue", ('<filter id="glow-3-',)), ("palette", ('<filter id="glow-3-', "#ff9d2e")),
                          ("cycle", ("hue-rotate(360deg)", "prefers-reduced-motion:reduce"))):
         lit = studio._drawn(stick_layout.project_experience(plain["state"]), draw, light)
         assert lit["state"] == plain["state"] and lit["view"] == plain["view"] and lit["sound"] == plain["sound"]
@@ -3023,8 +3023,17 @@ def test_stick_plan_lights_are_draws_generic_illumination():
         assert {key: value for key, value in studio.shown(lit, words).items() if key != "scene"} == {
             key: value for key, value in studio.shown(plain, words).items() if key != "scene"}
     assert studio._drawn(stick_layout.project_experience(plain["state"]), draw, "off")["svg"] == plain["svg"]
+    # The select stands above both tabs, and the built posture scenes go through DRAW's illumination for any SVG.
+    assert panel.index('id="stick-studio-light"') < panel.index('id="stick-scene"')
+    scenes = re.findall(r"<svg\b.*?</svg>", studio.stick_scene("t")[0], re.S)
+    lit = studio.lit(scenes, "hue", draw)
+    assert len(lit) == len(scenes) == 5 and studio.lit(scenes, "off") == scenes
+    assert all('fill="#0b1030"' in svg and f'<filter id="scene-{at}-glow-3-' in svg and "currentColor" not in svg
+               for at, svg in enumerate(lit))
     with pytest.raises(ValueError, match="light is one of"):
         studio._drawn(stick_layout.project_experience(plain["state"]), draw, "neon")
+    with pytest.raises(ValueError, match="light is one of"):
+        studio.lit([], "neon")
 
 
 def test_stick_experience_is_a_separate_hash_with_canonical_sources(tmp_path):
