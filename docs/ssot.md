@@ -7,10 +7,10 @@ This repository owns canonical public data that is shared across the myon-bioinf
 | Domain | Canonical source | Responsibility |
 | --- | --- | --- |
 | Front-page introduction (EN / JA) | [site.md](site.md) (EN, first section), [intro.ja.md](intro.ja.md) (JA) | Edit the two Markdown versions together. The README links here rather than keeping another copy. |
-| Person / skills / career | the 🧑‍💻 Profile TOON table in [site.md](site.md) → `profile.json` (generated) | Profile facts, career, and current focus. The front-page metadata and shared header use `headline`. Keep historical experience separate from current focus. Language bars follow [docs/skills.md](skills.md); Domain and Tools & Infra stay self-assessed. The parent repository's `sync_readme.py` reads `profile.json`, so its URL and shape stay |
+| Person / skills / career | the 🧑‍💻 Profile in [front-profile-projects.toon](front-profile-projects.toon) → `profile.json` (generated) | Profile facts, career, and current focus. The front-page metadata and shared header use `headline`. Keep historical experience separate from current focus. Language bars follow [docs/skills.md](skills.md); Domain and Tools & Infra stay self-assessed. The parent repository's `sync_readme.py` reads `profile.json`, so its URL and shape stay |
 | Repository facts | `api/repos.json` | Generated GitHub repository metadata, including `pages` (the GitHub Pages root, from `has_pages`); do not hand-edit |
 | Honesty observation | `api/honesty.json` | Generated GitHub observation for 🪞 セルフ正直工房: open issues, `bug` / `limitation`, stale issues and PRs, recent CI failures, tests folders, code-scanning counts; do not hand-edit |
-| Portfolio curation | the 📦 Projects TOON table in [site.md](site.md) → `projects.json` (generated) | Optional descriptions and extra topics for repository presentation (each repository's own Pages carry its guide, verification and GIF demo) |
+| Portfolio curation | the 📦 Projects in [front-profile-projects.toon](front-profile-projects.toon) → `projects.json` (generated) | Optional descriptions and extra topics for repository presentation (each repository's own Pages carry its guide, verification and GIF demo) |
 | Public service endpoints | `services.json` | Non-derivable public endpoints, including API/static data and tool routes |
 
 ## Portfolioの編集方針
@@ -23,9 +23,9 @@ This repository owns canonical public data that is shared across the myon-bioinf
 | --- | --- | --- |
 | 解説ノート | `docs/*.md`。📚 に出す登録は `docs/better-than-word-presets.toon` の1行 | `tests/test_science_docs.py` がカタログを回し、図が描ける・`<script>` がない・リンク先がある、を確かめる。ノート個別のテストや文面の個数の固定値は増やさない |
 | 🧰 道具のカードとページ | `docs/site.md` の 🧰 Tools の表と、カードと同じ題名のページ1枚 | 動く道具を足すときだけ `scripts/front_page.py` の `WIRING` に1行 |
-| 📦 プロジェクト・🧑‍💻 プロフィール | `docs/site.md` の TOON の表 | `scripts/project_pages.py --refresh-content` で `projects.json`・`profile.json` を書き直す。親リポジトリなどが読むので、URL と形は変えない |
+| 📦 プロジェクト・🧑‍💻 プロフィール | `docs/front-profile-projects.toon` の TOON | `scripts/project_pages.py --refresh-content` で `projects.json`・`profile.json` を書き直す。親リポジトリなどが読むので、URL と形は変えない |
 | 🗺️ トップの並び | `docs/site.md` の 🗺️ Page | なし |
-| 🪐 ワールドと各ガイド | `docs/world-*.md` | `scripts/world_guide.py <出力先>`・`scripts/osaka_guide.py <出力先>` が書く `.md` を `docs/` に入れる（`.toon` は公開のたびに作る。Git には入れない） |
+| 🪐 ワールドと各ガイド | `docs/world-*.md` | 公開時にMarkdown・TOON両形式を生成する。個別の生成確認には `scripts/world_guide.py <出力先>`・`scripts/osaka_guide.py <出力先>` を使用する。生成したガイドはGitに入れない |
 | 💬 横断チャットの文言 | `docs/site.md` の 💬 横断チャット と 💬 横断チャットのコマンド | なし。Python に残るのは入力の読み方だけ |
 
 手引きの MathML の例と 📂 で開いた `.mathml` は `mathml` フェンスのままにする。ダニエル電池のノートの図は、実行結果とテストが1文字ずつ照合するので JSON のままにする。

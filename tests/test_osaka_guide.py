@@ -30,7 +30,7 @@ def test_generated_files_match_the_game():
         "Guide", "Actor", "Task", "State", "Resource", "Goal", "Condition", "Claim", "Evidence"}
     assert sum(n.get("section") == "現場一覧" for n in nodes.values()) == 35
     assert parse_toon(project_pages.guide_documents()["docs/osaka-guide.toon"].decode()) == graph
-    assert (ROOT/"docs/osaka-guide.md").read_text(encoding="utf-8") == markdown(graph)
+    assert project_pages.guide_documents()["docs/osaka-guide.md"].decode("utf-8") == markdown(graph)
 
 
 @pytest.mark.parametrize("observed,expected", [({}, None), ({"clue": 2}, False), ({"clue": 3}, True)])
@@ -76,7 +76,7 @@ def test_all_world_guide_covers_every_registered_floor_and_route():
     from scripts.world import world_validate
     graph = build_worlds()
     assert parse_toon(project_pages.guide_documents()["docs/world-guide.toon"].decode()) == graph
-    assert (ROOT / "docs/world-guide.md").read_text(encoding="utf-8") == render(graph)
+    assert project_pages.guide_documents()["docs/world-guide.md"].decode("utf-8") == render(graph)
     scenes = {scene for scene, _ in SPACES.values()}
     expected = {f'{scene}/{f["id"]}' for scene in scenes
                 for f in world_validate(example_data(scene))["floors"]}
@@ -144,8 +144,9 @@ def test_city_guide_includes_each_games_quests_and_shop_prices():
 def test_generated_guides_are_indexed_and_validated_not_git_blobs(tmp_path, monkeypatch):
     documents = project_pages.guide_documents()
     assert set(documents) == {f"docs/{city}-guide.{ext}" for city in ("osaka", "world") for ext in ("md", "toon")}
-    for path in ("docs/osaka-guide.toon", "docs/world-guide.toon"):
-        assert not (ROOT / path).exists(), "TOON is generated, not double-stored"
+    for path in documents:
+        assert not (ROOT / path).exists(), "guide Markdown and TOON are generated, not double-stored"
+        assert path not in project_pages.PUBLIC_SOURCE_FILES
     root = tmp_path / "root"
     (root / "api").mkdir(parents=True)
     portfolio = "myon-bioinformatics.github.io"

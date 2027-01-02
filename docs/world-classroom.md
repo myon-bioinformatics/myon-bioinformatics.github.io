@@ -402,7 +402,7 @@ world's other choices (⭐ 🌐 🏷️), so a reload does not ask again; the bo
 ## Games on a map (`rpg`, `rescue`, `detective`)
 
 A world may carry games over the same map and the `🎒` bag. Who stands where, what they say and what everything costs is written once in the manuscripts;
-`docs/world-guide.md` and `docs/osaka-guide.md` list it all, generated from them.
+[World guide](https://myon-bioinformatics.github.io/docs/world-guide.md) and [Osaka guide](https://myon-bioinformatics.github.io/docs/osaka-guide.md) list it all; both Markdown and TOON are generated at publication from these source manuscripts.
 
 ### `rpg` (the village, Reverse London, 世界の尾張)
 

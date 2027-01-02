@@ -4510,7 +4510,7 @@ _SITE_ARCHIVE_EXTRA = (
     "docs/world-classroom.md", "docs/world-demo.md", "docs/world-school.md", "docs/world-overworld.md",
     "docs/world-cities.md", "docs/world-nagoya.md", "docs/world-lessons.md", "docs/world-text.md",
 )
-_SITE_ARCHIVE_NATIVE = ("docs/better-than-word-presets.toon", "scripts/london-dragon.toon")
+_SITE_ARCHIVE_NATIVE = ("docs/better-than-word-presets.toon", "docs/front-profile-projects.toon", "scripts/london-dragon.toon")
 _SITE_ARCHIVE_ACTIVE = ContextVar("site_archive_active", default=None)
 _SITE_ARCHIVE_GRADE = ContextVar("site_archive_grade", default=None)
 

@@ -81,86 +81,20 @@ about:
 
 ## 🧑‍💻 Profile
 
-Headline, about, links, skills, career and current focus for the Profile section. `profile.json` is written from this table (`scripts/project_pages.py --refresh-content`); the parent repository's `sync_readme.py` reads that file, so its URL and shape stay as they are. Skill levels follow [docs/skills.md](skills.md).
+Headline, about, links, skills, career and current focus for the Profile section. `profile.json` is generated from [front-profile-projects.toon](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/front-profile-projects.toon) (`scripts/project_pages.py --refresh-content`); its public URL and shape stay as they are. Skill levels follow [docs/skills.md](skills.md).
 
 ```toon
-profile:
-  name: myon-bioinformatics
-  headline: "Practical tools for security, backend development, and data analysis"
-  about: "Bioinformatics was my starting point. My background includes genomic data pipelines, network security tooling, and backend development."
-  motto: I build practical tools and templates you can run today.
-  links:
-    github: "https://github.com/myon-bioinformatics"
-    twitter: "https://x.com/myonitbusiness"
-    litlink: "https://lit.link/myon123"
-    linktree: "https://linktr.ee/myon123"
-    portfolio: "https://myon-bioinformatics.github.io/"
-  skills[3]:
-    - category: Languages
-      items[5]{name,level}:
-        Python,90
-        Node.js,70
-        Bash,70
-        TypeScript,45
-        Go,35
-    - category: Domain
-      items[4]{name,level}:
-        Bioinformatics,85
-        GUI / Desktop,80
-        Network Security,75
-        Backend / API,65
-    - category: Tools & Infra
-      items[7]{name,level}:
-        Linux / CLI,85
-        Git / GitHub,80
-        AWS,70
-        Azure,70
-        Wireshark / Scapy / Ghidra,70
-        Docker,60
-        Flutter / Dart,60
-  career[5]{year,title,desc}:
-    "2020",Started Bioinformatics,Began working with genomic data pipelines and sequence analysis tools.
-    "2021",Python GUI Tooling,"Built beginner-friendly GUI wrappers for network security tools (Nmap, Scapy)."
-    "2022",Security / Backend Focus,Shifted focus toward security tooling and backend service development.
-    "2023",Multi-language Engineering,Expanding into Go and TypeScript for backend APIs and developer tooling.
-    2026–,Single-file Tools & Verified Workflows,"Building standard-library Python tools shared across repositories, cross-browser verification in CI, LLM/MCP tool-call experiments, and question-driven baseball data analysis."
-  currentFocus[5]:
-    - "Single-file, standard-library Python tools shared across repositories (gh_identity, xprobe, yourself, cli_args, markdown)"
-    - Question-driven baseball data analysis (Aoi and its subprojects)
-    - Cross-browser verification with Playwright and CI evidence (BrowserTestKit)
-    - "Cross-runtime capability integration, summoning the tools you need (MAKIMONO), and document conversion (Ironmate)"
-    - DNA / protein sequence search and analysis (SciSeqInfSuites)
+profile_source: docs/front-profile-projects.toon
 ```
 
 ---
 
 ## 📦 Projects
 
-Curated descriptions, extra topics and the emoji on each 🚀 console's screen (`name`, `emoji`, `desc`, `topics` with spaces between them; a recorded GIF demo of the repository takes the screen when there is one). Membership and URLs come from the GitHub catalog (`api/repos.json`); `projects.json` is written from this table (`scripts/project_pages.py --refresh-content`). The optional `project_labels` table gives a console a short name (full names, descriptions and topics stay in Repository details, not on the shelf); canonical names and public JSON remain unchanged.
+Curated descriptions, extra topics and the emoji on each 🚀 console's screen (`name`, `emoji`, `desc`, `topics` as an array in [front-profile-projects.toon](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/front-profile-projects.toon); a recorded GIF demo of the repository takes the screen when there is one). Membership and URLs come from the GitHub catalog (`api/repos.json`); `projects.json` is generated from that native source (`scripts/project_pages.py --refresh-content`). The optional `project_labels` table gives a console a short name (full names, descriptions and topics stay in Repository details, not on the shelf); canonical names and public JSON remain unchanged.
 
 ```toon
-projects[21]{name,emoji,desc,topics}:
-  SciSeqInfSuites,🧬,"Standard-library Python CLI for DNA, RNA and protein sequences: finds patterns whose front and back are fixed while the spacer in between varies, and writes CSV/JSONL. Also reads FASTA/FASTQ/GenBank, aligns and compares sequences, builds phylogenies, gives RNA-fold and protein hints, handles FFT and WAV signals, and fetches from NCBI/PDB.",bioinformatics dna protein cli
-  Aoi,⚾,"Baseball (NPB) research framework that looks for better questions rather than answers: starting from unexplained long-term outcomes, it observes, measures and tests the limits of models, metrics and evaluation. Parent of the six research subprojects below (git subtree).",baseball research statistics
-  QueRyu,📥,"Reproducible, polite web fetching with conditional-GET caching and per-fetch provenance, writing JSONL observation datasets such as the NPB pages Aoi studies.",baseball data-acquisition reproducibility
-  BlueProbe,🔍,"Observes and extracts the HTML/CSS/DOM structure of saved pages before any interpretation (observe first, interpret later): accessible names, headings, references and structure differences, with optional NPB parsers.",baseball html data-extraction
-  SakAnalytics,📈,"Team-season metrics, remaining-game and clinch magic-number simulation, and synthetic-league experiments from NPB game records.",baseball simulation statistics
-  PythDRagoras,📐,"Treats explanations as propositions and tests them against counterexamples, with rule search and sensitivity analysis for NPB outcomes.",baseball hypothesis-testing rule-search
-  DRAgoWing,🐉,"Turns numbers, nodes, edges and research records into Plotly figure JSON, Plotly.js HTML reports, proposition tables and rich Markdown from one standard-library file, with optional static SVG drawn by its own static_svg renderer (no browser) and GIF output, and no Python plotting libraries.",baseball visualization plotly
-  NagoyAction,🏭,"Defines a research pipeline once in TOML and runs it with the same standard-library command locally and on GitHub Actions, with run receipts, Markdown link checks and publication gates.",pipeline github-actions reproducibility
-  gh_identity,🐙,"Single-file, standard-library Python interface for GitHub repositories, pull requests, issues and Actions, through the GitHub CLI or REST, with explicit identity, bounded output and dry-run guarded writes.",github cli single-file
-  xprobe,🧪,"Single-file, standard-library toolkit for text search, boundary-case probing and failure-oriented test support, including convention-driven discovery of files and production symbols.",testing cli single-file
-  yourself,🪪,"Single-file, standard-library tool that reports host, OS and runtime facts read-only, as concise copyable text for troubleshooting and AI context.",diagnostics cli single-file
-  cli_args,⌨️,"Single-file, standard-library toolkit for reusable CLI argument definitions, validation with typo hints, command construction, execution and JSON/text output.",cli validation single-file
-  markdown,📝,"Single-file, standard-library Markdown library: Markdown to HTML with opt-in rich notations (tables, colored spans, ruby, captions), HTML to Markdown, section extraction and conversions with TOON and TOML.",markdown library single-file
-  ascii_artist,🎨,"Single-file, standard-library toolkit for ASCII art, text diagrams and rich figures written in JSON or TOON, drawn as static HTML, Markdown, plain text or ANSI.",ascii-art diagram single-file
-  Err-o-RoadRunner,🧯,"Error-triggered triage for Python, Node, Go, TypeScript and CI failures: does nothing until something fails, then prints FOUND / NOT FOUND / HINT reports. Python standard library only.",debugging ci cli
-  nvd_nist_known_vulns,🛡️,"Single-file, standard-library client for the NVD CVE API 2.0: fetches known vulnerabilities for CPE 2.3 names and emits deterministic JSON Lines. CI-tested on Python 3.12–3.14.",security cve cli
-  BrowserTestKit,🌐,"Cross-browser testing reference kit: Playwright Node and Python lanes on Chromium, Firefox and WebKit (desktop and mobile), screenshot and GIF evidence, comparison of two builds, and copyable standard-library Python tools.",playwright cross-browser testing
-  PySaiyanWeBoo,🧩,"Shared CSS themes, UI components and small browser modules for the static pages of these projects, built by standard-library Python (build-free), including rich Markdown with TOON figures and layouts that switch without reloading.",css ui-components static-site
-  MAKIMONO,📜,"Cross-runtime capability integration. Summon the tools you need: reusable tools and data sources across browsers, Node.js, CPython and local services, by direct call, CLI, HTTP or MCP.",llm mcp open-webui
-  Ironmate,🛠️,"Python toolkit for documents and images: generates and edits PPTX, XLSX and DOCX, turns Markdown into PPTX, converts and checks HTML, XML, MathML and SVG, and powers the browser-based image and slide studio.",pptx markdown image
-  TalkCompress,🗜️,"Experiments in short expressions that keep their meaning for a given reader: which shared knowledge or rules make them understandable. Measures characters, UTF-8 bytes and LLM tokens across shared machine-to-machine rulebooks, human-readable shorthand and multilingual layers.",llm compression tokenizer multilingual
+projects_source: docs/front-profile-projects.toon
 project_labels[20]{name,label}:
   SciSeqInfSuites,SSIS
   PySaiyanWeBoo,PSWB

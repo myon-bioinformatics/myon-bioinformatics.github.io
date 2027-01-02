@@ -89,8 +89,6 @@ PUBLIC_SOURCE_FILES = (
     'docs/evidence/browser.json',
     'docs/evidence/chat.gif',
     'docs/evidence/home-screen.gif',
-    'docs/osaka-guide.md',
-    'docs/world-guide.md',
     'favicon.ico',
     'license',
     'manifest.webmanifest',
@@ -2721,10 +2719,12 @@ def guide_documents(root: Path = ROOT) -> dict[str, bytes]:
                                 ("world", world, world_guide.render)):
         stem = f"docs/{name}-guide"
         markdown = render(graph).encode("utf-8")
-        if (root / (stem + ".md")).read_bytes() != markdown:
-            raise ValueError(f"regenerate the tracked Markdown guide: {stem}.md")
+        native = toon.dump_toon(graph)
+        restored = toon.parse_toon(native)
+        if restored != graph or render(restored).encode("utf-8") != markdown:
+            raise ValueError(f"guide formats differ: {stem}")
         documents[stem + ".md"] = markdown
-        documents[stem + ".toon"] = toon.dump_toon(graph).encode("utf-8")
+        documents[stem + ".toon"] = native.encode("utf-8")
     return documents
 
 
@@ -2769,6 +2769,12 @@ def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = Non
     tool_ids = {tool['id'] for tool in _front_module().portal_tools()}
     features = {}
     site = rich._toon_tables(front)
+    # The graph uses the same authoritative profile/curation as the front page.
+    # Its existing table contract reads space-separated topics, not the native array.
+    authored = _front_module().manuscript(root)
+    site['profile'] = authored['profile']
+    site['projects'] = [{**row, 'topics': ' '.join(row['topics'])} if 'topics' in row else row
+                        for row in authored['projects']]
     shapes = site['graphs']
     repos = json.loads((root / 'api/repos.json').read_text(encoding='utf-8'))['repos']   # what changes every day (stars, dates) stays there
     read({**site, 'repos': [{key: repo.get(key) for key in ('name', 'url', 'description', 'language', 'topics')} for repo in repos]}, site['graph'])
@@ -3611,7 +3617,7 @@ def _generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str
     knowledge = knowledge_documents(root, guides)
     if not _rich().site_archive_is_grade_projection():
         result["docs/site.toon"] = _rich().site_toon_bytes(root)
-    return {**result, **pages, **{path: data for path, data in guides.items() if path.endswith(".toon")}, **knowledge}
+    return {**result, **pages, **guides, **knowledge}
 
 
 def validate_output(output: Path, root: Path = ROOT) -> None:
@@ -4672,23 +4678,13 @@ def stage_site_toon(output: Path, manuscript: Path, root: Path = ROOT) -> None:
                 raise ValueError('archive target is not an existing regular manuscript')
             target.write_bytes(text.encode('utf-8'))
         # Refresh the existing public projections only inside the isolated source copy.
-        for path in ('profile.json', 'projects.json', 'manifest.webmanifest', 'README.md',
-                     'docs/osaka-guide.md', 'docs/world-guide.md'):
+        for path in ('profile.json', 'projects.json', 'manifest.webmanifest', 'README.md'):
             target = copy / path
             if not target.is_file() or target.resolve() != target:
                 raise ValueError('derived target is not an existing regular file')
         subprocess.run([sys.executable, str(copy / 'scripts/project_pages.py'), '--refresh-content'],
                        check=True, cwd=copy)
-        # These tracked Markdown guides are derived from authored world manuscripts.
-        # Regenerate only inside the isolated snapshot, using the same existing guide CLIs.
-        with tempfile.TemporaryDirectory(prefix='portfolio-guides-') as derived:
-            for name in ('osaka', 'world'):
-                subprocess.run([sys.executable, str(copy / f'scripts/{name}_guide.py'), derived],
-                               check=True, cwd=copy)
-                target = copy / f'docs/{name}-guide.md'
-                if not target.is_file() or target.resolve() != target:
-                    raise ValueError('derived guide target is not an existing regular file')
-                target.write_bytes((Path(derived) / f'{name}-guide.md').read_bytes())
+        # Normal generation derives both public guide formats from these isolated authored worlds.
         subprocess.run([sys.executable, str(copy / 'scripts/project_pages.py'), '--stage', str(output.resolve())],
                        check=True, cwd=copy)
 

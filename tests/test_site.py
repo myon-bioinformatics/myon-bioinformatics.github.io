@@ -5453,6 +5453,68 @@ def test_public_json_is_written_from_the_manuscript():
     assert '🧑‍💻 Profile' not in intro and 'currentFocus[' not in intro
 
 
+
+def test_native_front_source_preserves_json_and_refuses_ambiguous_inputs(tmp_path):
+    front = _front()
+    codec = front._rich_markdown()._toon()
+    (tmp_path / "docs").mkdir()
+    main = tmp_path / front.MANUSCRIPT
+    source = tmp_path / front.FRONT_DATA
+    original_main = (ROOT / front.MANUSCRIPT).read_text(encoding="utf-8")
+    original_native = (ROOT / front.FRONT_DATA).read_text(encoding="utf-8")
+    main.write_text(original_main, encoding="utf-8")
+    source.write_text(original_native, encoding="utf-8")
+    assert front.public_json(tmp_path) == front.public_json(ROOT)
+    value = codec.parse_toon(original_native)
+    value["profile"]["headline"] = "変更 & quoted"
+    source.write_text(codec.dump_toon(value), encoding="utf-8")
+    assert json.loads(front.public_json(tmp_path)["profile.json"])["headline"] == "変更 & quoted"
+    assert front.public_json(tmp_path)["projects.json"] == front.public_json(ROOT)["projects.json"]
+    for mode in ("missing-key", "extra", "schema", "topic-not-array", "mixed", "one-reference", "escape", "missing-file"):
+        main.write_text(original_main, encoding="utf-8")
+        source.write_text(original_native, encoding="utf-8")
+        value = codec.parse_toon(original_native)
+        if mode == "missing-key":
+            value.pop("projects")
+        elif mode == "extra":
+            value["extra"] = 1
+        elif mode == "schema":
+            value["schema"] = "wrong/1"
+        elif mode == "topic-not-array":
+            value["projects"][0]["topics"] = "not array"
+        elif mode == "mixed":
+            main.write_text(original_main.replace("projects_source: " + front.FRONT_DATA, "projects: []", 1), encoding="utf-8")
+        elif mode == "one-reference":
+            main.write_text(original_main.replace("profile_source:", "unknown_source:", 1), encoding="utf-8")
+        elif mode == "escape":
+            main.write_text(original_main.replace("profile_source: " + front.FRONT_DATA, "profile_source: ../bad.toon", 1), encoding="utf-8")
+        else:
+            source.unlink()
+        if mode in ("missing-key", "extra", "schema", "topic-not-array"):
+            source.write_text(codec.dump_toon(value), encoding="utf-8")
+        with pytest.raises(ValueError):
+            front.manuscript(tmp_path)
+
+
+def test_native_front_curation_remains_in_graph_and_discovery():
+    front = _front()
+    native = front._rich_markdown()._toon().parse_toon((ROOT / front.FRONT_DATA).read_bytes())
+    graph = front._rich_markdown()._toon().parse_toon((SITE / "docs/knowledge-graph.toon").read_bytes())
+    catalog = json.loads((SITE / "docs/discovery.json").read_text(encoding="utf-8"))
+    nodes = {n["id"]: n for n in graph["nodes"]}
+    rows = {r["id"]: r for r in catalog["rows"]}
+    for project in native["projects"]:
+        ident = "Repository:" + project["name"]
+        if "desc" in project:
+            assert nodes[ident]["desc"] == project["desc"]
+            if ident in rows:
+                assert project["desc"] in rows[ident]["about"]
+        expected = ["Keyword:" + t for t in dict.fromkeys(project.get("topics", []))]
+        actual = [e["target"] for e in graph["edges"] if e["source"] == ident and e["relation"] == "about"]
+        assert actual[:len(expected)] == expected
+        if ident in rows:
+            assert [t["id"] for t in rows[ident]["topics"]][:len(expected)] == expected
+
 def _manuscript_variant(name: str) -> tuple[str, list | None]:
     """📝 One named variant of the manuscript, from bare to full, and the curation it must publish (None: it must be refused)."""
     import random
@@ -7648,6 +7710,7 @@ def _page_rows(tmp_path, view, layout) -> None:
     prose, fence, tail = rest.partition('```toon\n')
     _old, _, after = tail.partition('\n```\n')
     (tmp_path / 'docs').mkdir(parents=True, exist_ok=True)
+    (tmp_path / 'docs/front-profile-projects.toon').write_bytes((ROOT / 'docs/front-profile-projects.toon').read_bytes())
     (tmp_path / 'docs/site.md').write_text(f"{head}## 🗺️ Page\n{prose}{fence}{toon.dump_toon({'view': view, 'layout': layout})}```\n{after}",
                                             encoding='utf-8')
 
@@ -7678,10 +7741,11 @@ def test_documents_of_the_page_rows_become_sections_of_the_front_page(tmp_path):
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((ROOT / name).read_bytes())
-    intro_path = tmp_path / "docs/site.md"          # 📝 the headline is manuscript text now, not profile.json
-    headline = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))["headline"]
-    intro_path.write_text(intro_path.read_text(encoding="utf-8").replace(headline, 'Updated & \\"quoted\\" profile'),
-                          encoding="utf-8")          # 📝 the headline sits in a quoted TOON string, so its quotes are escaped
+    native_path = tmp_path / front.FRONT_DATA
+    codec = front._rich_markdown()._toon()
+    native = codec.parse_toon(native_path.read_text(encoding="utf-8"))
+    native["profile"]["headline"] = 'Updated & "quoted" profile'
+    native_path.write_text(codec.dump_toon(native), encoding="utf-8")
     reordered = front.document(tmp_path)
     assert '<meta name="description" content="Updated &amp; &quot;quoted&quot; profile">' in reordered
     offsets = [reordered.index(f'<section id="{row["id"]}"') for row in layout]
@@ -9903,6 +9967,10 @@ def test_native_site_toon_is_exact_actual_staged_input():
     assert "docs/site.toon" not in PAGES.PUBLIC_SOURCE_FILES
     archive = toon.parse_toon(asset)
     assert archive["schema"] == rich.SITE_ARCHIVE_SCHEMA
+    native_front = next(part for part in archive["companions"] if part["path"] == _front().FRONT_DATA)
+    assert native_front["format"] == "toon" and native_front["value"]["schema"] == _front().FRONT_SCHEMA
+    assert native_front["value"]["profile"] == _front().manuscript(ROOT)["profile"]
+    assert native_front["value"]["projects"] == _front().manuscript(ROOT)["projects"]
     document = archive["main"]
     assert len(document["pages"]) == len(rich.site_split(source))
     assert any(part["kind"] == "toon" and part["value"].get("app") == "unit-studio"
