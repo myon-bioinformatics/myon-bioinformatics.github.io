@@ -12666,7 +12666,8 @@ def expected_full_site_toon():
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
 @pytest.mark.parametrize("width", (320, 1280))
-def test_rich_markdown_live_esm_site_toon_download_is_explicit(staged_chromium, width, expected_full_site_toon):
+def test_rich_markdown_live_esm_site_toon_download_is_explicit(staged_chromium, width, expected_full_site_toon, tmp_path):
+    from time import monotonic
     from scripts.cli_support import rich_markdown as rich
 
     origin = os.environ["STUDIO_ORIGIN"]
@@ -12675,7 +12676,21 @@ def test_rich_markdown_live_esm_site_toon_download_is_explicit(staged_chromium, 
         requests = []
         page.on("request", lambda request: requests.append(request.url))
         page.add_init_script("""window.siteToonPreviewCalls=0;
-          window.siteToonOpenEvidence={proxyChanges:0,sourceChanges:0,sourceInputEvents:0,openRequests:0,openReplies:0,openErrors:0};
+          window.siteToonOpenEvidence={proxyChanges:0,sourceChanges:0,sourceInputEvents:0,openRequests:0,openReplies:0,openErrors:0,readStarts:0,readEnds:0,readErrors:0};
+          window.siteToonTransport=[];const ids=new WeakMap();let nextID=0;
+          for(const type of ['input','change'])document.addEventListener(type,event=>{
+            const input=event.target;if(input?.type!=='file')return;
+            if(!ids.has(input))ids.set(input,++nextID);
+            siteToonTransport.push({type,id:ids.get(input),proxy:!!input.closest('.ui-chrome'),
+              name:input.files?.[0]?.name||'',connected:input.isConnected});
+            if(siteToonTransport.length>32)siteToonTransport.shift();
+          },true);
+          const read=File.prototype.arrayBuffer;
+          File.prototype.arrayBuffer=function(){
+            const ordinary=this.name==='normal.md';if(ordinary)++siteToonOpenEvidence.readStarts;
+            return read.call(this).then(bytes=>{if(ordinary)++siteToonOpenEvidence.readEnds;return bytes},
+              error=>{if(ordinary)++siteToonOpenEvidence.readErrors;throw error});
+          };
           document.addEventListener('change',event=>{
             const input=event.target;
             if(input.matches?.('input[type=file]')&&input.files?.[0]?.name==='normal.md') {
@@ -12725,9 +12740,28 @@ def test_rich_markdown_live_esm_site_toon_download_is_explicit(staged_chromium, 
             if opening.get_attribute("open") is None:
                 opening.locator(":scope > summary").click()
             selector = 'input[accept=".md,.markdown"]' if markdown else 'input[accept^=".xml,"]'
-            expect(opening.locator(selector)).to_have_count(1)
-            opening.locator(selector).set_input_files(
-                {"name": name, "mimeType": "text/plain", "buffer": data})
+            file = tmp_path / name
+            file.write_bytes(data)
+            picker = opening.locator(selector)
+            expect(picker).to_have_count(1)
+            label = picker.locator("..")
+            expect(label).to_be_visible()
+            page.evaluate("siteToonTransport.length=0")
+            # Select a real file through the same visible native chooser as a
+            # person, rather than injecting File objects in the utility world.
+            with page.expect_file_chooser() as selected:
+                label.click()
+            chooser = selected.value
+            assert chooser.element.evaluate("e=>e.isConnected&&e===e.closest('[data-menu=open]').querySelector('input[accept='+CSS.escape(e.accept)+']')")
+            chooser.set_files(str(file))
+            deadline = monotonic() + WARM_PYODIDE_TIMEOUT_MS / 1000
+            try:
+                page.wait_for_function("""name=>[true,false].every(proxy=>['input','change'].every(type=>
+                  siteToonTransport.filter(e=>e.proxy===proxy&&e.type===type&&e.name===name&&e.connected).length===1))""",
+                                       arg=name, timeout=WARM_PYODIDE_TIMEOUT_MS)
+            except sync_api_timeout:
+                pytest.fail(f"Native file transport failed: {page.evaluate('siteToonTransport')}", pytrace=False)
+            return deadline
 
         # Full archives are not silently reduced to the main draft. Cancel before loading a Python room.
         page.once("dialog", lambda dialog: dialog.dismiss())
@@ -12761,18 +12795,22 @@ def test_rich_markdown_live_esm_site_toon_download_is_explicit(staged_chromium, 
             assert page.evaluate("uiViews.current") == "better-than-word"
             expect(page.locator("#rich-markdown-file-data")).to_have_count(1)
             expect(page.locator("#rich-markdown-file")).to_have_count(1)
-            open_document("normal.md", b"# Normal document\n", markdown=True)
+            deadline = open_document("normal.md", b"# Normal document\n", markdown=True)
             # Diagnose a lost native proxy event, pending conversion, or stale
             # source generation without printing the complete draft on timeout.
             try:
                 page.wait_for_function("document.querySelector('#rich-markdown-source')?.value === '# Normal document\\n'",
-                                       timeout=WARM_PYODIDE_TIMEOUT_MS)
+                                       timeout=max(1, int((deadline - monotonic()) * 1000)))
             except sync_api_timeout:
-                evidence = page.evaluate("""() => ({...window.siteToonOpenEvidence,previewCalls:siteToonPreviewCalls,
+                evidence = page.evaluate("""() => ({...window.siteToonOpenEvidence,transport:siteToonTransport,previewCalls:siteToonPreviewCalls,
                   status:document.querySelector('#rich-markdown-status')?.textContent?.slice(0,160),
                   sourceLength:document.querySelector('#rich-markdown-source')?.value?.length,
                   view:uiViews.current,frameHidden:document.querySelector('#rich-markdown-live')?.hidden})""")
                 pytest.fail(f"ordinary Markdown reopen was not applied: {evidence!r}", pytrace=False)
+            # The validated identity file must have been read exactly once and
+            # not sent through the opened_text conversion Worker.
+            assert page.evaluate("siteToonOpenEvidence.readStarts===1 && siteToonOpenEvidence.readEnds===1 && siteToonOpenEvidence.readErrors===0")
+            assert page.evaluate("siteToonOpenEvidence.openRequests===0")
             expect(page.frame_locator("#rich-markdown-live").locator("h1")).to_have_text(
                 "Normal document", timeout=WARM_PYODIDE_TIMEOUT_MS)
             expect(page.locator("#rich-markdown-live")).to_be_visible()
@@ -12898,14 +12936,29 @@ def test_rich_markdown_live_esm_page_add_uses_native_editor_history(staged_chrom
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
-def test_rich_markdown_live_esm_plain_reopen_does_not_wait_for_conversion(staged_chromium, expected_full_site_toon):
+def test_rich_markdown_live_esm_plain_reopen_does_not_wait_for_conversion(staged_chromium, expected_full_site_toon, tmp_path):
     """Identity-mapped local text installs without a conversion Worker, but keeps the import transaction."""
+    from time import monotonic
     origin = os.environ["STUDIO_ORIGIN"]
     with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
         page = context.new_page()
         page.add_init_script("""window.heldPlainConversion=null;window.releasePlainRead=null;
-          const send=Worker.prototype.postMessage;
+          window.plainImportEvents=[];const fileEvents=window.plainImportEvents;
+          const ids=new WeakMap();let nextID=0;
+          const record=(kind,fields)=>{fileEvents.push({kind,...fields});if(fileEvents.length>100)fileEvents.shift()};
+          for(const type of ['input','change'])document.addEventListener(type,event=>{
+            const input=event.target;if(input?.type!=='file')return;
+            if(!ids.has(input))ids.set(input,++nextID);
+            record('event',{type,id:ids.get(input),proxy:!!input.closest('.ui-chrome'),
+              name:input.files?.[0]?.name||'',connected:input.isConnected});
+          },true);
+          const send=Worker.prototype.postMessage, workers=new WeakSet();
           Worker.prototype.postMessage=function(message,...args) {
+            if(!workers.has(this)){workers.add(this);
+              this.addEventListener('message',e=>record('reply',{id:Array.isArray(e.data)?e.data[0]:null}));
+              this.addEventListener('error',()=>record('worker-error',{}));}
+            if(Array.isArray(message)&&message[1]==='invoke_json'&&message[2]?.[0]==='rich_markdown')
+              record('call',{id:message[0],method:message[2][1]});
             if(Array.isArray(message)&&message[1]==='invoke_json'&&message[2]?.[0]==='rich_markdown'&&message[2]?.[1]==='opened_text'&&
                 JSON.parse(message[2][2]).args[0]==='normal.md') {
               window.heldPlainConversion=()=>send.call(this,message,...args);return;
@@ -12914,12 +12967,14 @@ def test_rich_markdown_live_esm_plain_reopen_does_not_wait_for_conversion(staged
           };
           const read=File.prototype.arrayBuffer;
           File.prototype.arrayBuffer=function() {
+            const file=this;record('read-start',{name:file.name,size:file.size});
+            const readFile=()=>read.call(file).then(bytes=>{record('read-end',{name:file.name,size:bytes.byteLength});return bytes},error=>{record('read-error',{name:file.name});throw error});
             if(['race.md','route.md'].includes(this.name)) {
-              const file=this;return new Promise((resolve,reject)=>{
-                window.releasePlainRead=()=>{window.releasePlainRead=null;read.call(file).then(resolve,reject)};
+              return new Promise((resolve,reject)=>{
+                window.releasePlainRead=()=>{window.releasePlainRead=null;readFile().then(resolve,reject)};
               });
             }
-            return read.call(this);
+            return readFile();
           };""")
         assert page.goto(origin + "/tools/#better-than-word").ok
         page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
@@ -12931,7 +12986,40 @@ def test_rich_markdown_live_esm_plain_reopen_does_not_wait_for_conversion(staged
             opening = page.locator('.ui-chrome [data-menu="open"]')
             if opening.get_attribute("open") is None:
                 opening.locator(":scope > summary").click()
-            opening.locator(selector).set_input_files({"name":name,"mimeType":"text/plain","buffer":data})
+            # Click the actual visible native chooser label. A real local path
+            # exercises browser file selection rather than injected File objects.
+            path = tmp_path / name
+            path.write_bytes(data)
+            picker = opening.locator(selector)
+            expect(picker).to_have_count(1)
+            label = picker.locator("..")
+            expect(label).to_be_visible()
+            page.evaluate("window.plainImportEvents.length=0")
+            with page.expect_file_chooser() as selected:
+                label.click()
+            chooser = selected.value
+            assert chooser.element.evaluate("e=>e.isConnected&&e===e.closest('[data-menu=open]').querySelector('input[accept='+CSS.escape(e.accept)+']')")
+            chooser.set_files(str(path))
+            deadline = monotonic() + 5
+            try:
+                page.wait_for_function("""name=>{const events=window.plainImportEvents;
+                  return [true,false].every(proxy=>['input','change'].every(type=>
+                    events.filter(e=>e.kind==='event'&&e.proxy===proxy&&e.type===type&&e.name===name&&e.connected).length===1))}""", arg=name, timeout=5000)
+            except Exception:
+                pytest.fail(f"Native file transport failed: {page.evaluate('window.plainImportEvents')}", pytrace=False)
+            return deadline
+
+        def expect_imported(value, deadline):
+            # Keep the same 5 s source deadline; diagnostics contain only
+            # fixture names, event IDs, byte counts and status, never the draft.
+            try:
+                page.wait_for_function("value=>document.querySelector('#rich-markdown-source')?.value===value", arg=value, timeout=max(1, int((deadline - monotonic()) * 1000)))
+            except Exception:
+                pytest.fail("Native import did not apply: " + json.dumps(page.evaluate("""()=>({
+                  events:window.plainImportEvents,held:!!window.heldPlainConversion,
+                  route:location.hash,sourceLength:document.querySelector('#rich-markdown-source')?.value.length,
+                  status:document.querySelector('#rich-markdown-status')?.textContent.slice(0,160)
+                })"""), ensure_ascii=False), pytrace=False)
 
         opened("warm.md", b"# Warm document\n")
         expect(preview.locator("h1")).to_have_text("Warm document", timeout=PYODIDE_BOOT_TIMEOUT_MS)
@@ -12940,8 +13028,9 @@ def test_rich_markdown_live_esm_plain_reopen_does_not_wait_for_conversion(staged
         expect(status).to_contain_text("全原稿の自動プレビューは行いません", timeout=PYODIDE_BOOT_TIMEOUT_MS)
         expect(page.locator("#rich-markdown-live")).to_be_hidden()
         source.evaluate("e=>{e.value+='\\nDraft edit';e.dispatchEvent(new Event('input',{bubbles:true}))}")
-        opened("normal.md", b"# Normal document\n")
-        expect(source).to_have_value("# Normal document\n")
+        deadline = opened("normal.md", b"# Normal document\n")
+        expect_imported("# Normal document\n", deadline)
+        assert page.evaluate("window.plainImportEvents.filter(e=>e.kind==='read-end'&&e.name==='normal.md').length") == 1
         expect(preview.locator("h1")).to_have_text("Normal document", timeout=WARM_PYODIDE_TIMEOUT_MS)
         expect(page.locator("#rich-markdown-live")).to_be_visible()
         assert page.evaluate("window.heldPlainConversion") is None
