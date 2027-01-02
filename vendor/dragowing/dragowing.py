@@ -799,6 +799,81 @@ def _ink(spec, ink):
     return spec
 
 
+def figure_illumination(spec: dict, *, colors=(), night: str = "#0b1030", glow: float = 3, cycle_s=None) -> dict:
+    """💡 Any drawn figure as an illumination at night: a display-only copy, the data and geometry as built.
+
+    It reads no kind and no role, so a stick figure, a graph, a bar chart or a map take it alike:
+
+    - 🌃 the paper and the plot area are ``night`` (opaque, so the figure is its own page on any theme),
+    - 🔤 words, axes and the neutral strokes are one pale ink (``_ink``),
+    - 🎨 every other colour is changed by one rule. With no ``colors`` it keeps its hue and becomes that hue's tube light
+      (full saturation, lightness .6 to .75). With ``colors`` (#RRGGBB, 1..24) the figure's distinct colours, in the order
+      they first occur, take them in turn and start over: one mark's colour everywhere stays one colour. An alpha stays.
+    - ✨ ``glow`` (0..12 px) is how far each mark's own colour shines around it (0: none),
+    - 🔁 ``cycle_s`` (1..600 s, or None) turns every hue once around in that time, as a colour-changing display does; a
+      reader who asked for reduced motion gets the still figure.
+
+    static_svg draws the last two from ``layout.meta.illumination``; Plotly's own host shows the colours without them.
+    A GIF keeps its canvas, as for ``ink``.
+    """
+    if spec["layout"].get("meta", {}).get("gif"):
+        return spec
+    colors = [_figure_color(color) for color in ([colors] if isinstance(colors, str) else list(colors))]
+    if len(colors) > 24:
+        raise ValueError("illumination colors are 1..24 #RRGGBB values")
+    night = _figure_color(night)
+    if type(glow) not in (int, float) or not 0 <= glow <= 12:
+        raise ValueError("illumination glow is 0..12 px")
+    if cycle_s is not None and (type(cycle_s) not in (int, float) or not 1 <= cycle_s <= 600):
+        raise ValueError("illumination cycle_s is 1..600 seconds or null")
+    ink = "#f4f7ff"
+    spec = _ink(deepcopy(spec), ink)
+    found = re.compile(r"#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3}|rgba?\(([^)]*)\)")
+    seen = {}
+
+    def lit(color):
+        channels = static_svg()._rgb(color)
+        solid = "#" + "".join(f"{v:02x}" for v in channels)
+        if solid == ink:
+            return solid
+        if colors:
+            return colors[seen.setdefault(solid, len(seen)) % len(colors)]
+        hue, light, saturation = colorsys.rgb_to_hls(*(v / 255 for v in channels))
+        if saturation < .1:   # a grey has no hue to light: the pale ink's own tube
+            return ink
+        return "#" + "".join(f"{round(v * 255):02x}" for v in colorsys.hls_to_rgb(hue, min(max(light, .6), .75), 1))
+
+    def change(value):
+        if not isinstance(value, str) or not found.fullmatch(value.strip()):
+            return value
+        parts = found.fullmatch(value.strip())[1]
+        alpha = parts.split(",")[3].strip() if parts and parts.count(",") == 3 else None
+        if alpha is not None and float(alpha) == 0:
+            return value
+        return lit(value) if alpha is None else _rgba(lit(value), float(alpha))
+
+    def walk(node):
+        for key, value in (node.items() if isinstance(node, dict) else enumerate(node)):
+            if isinstance(value, (dict, list)):
+                if key in ("color", "colors", "fillcolor", "colorway") and isinstance(value, list):
+                    node[key] = [change(item) for item in value]
+                elif key == "colorscale" and isinstance(value, list):
+                    node[key] = [[stop, change(color)] for stop, color in value]
+                else:
+                    walk(value)
+            elif isinstance(key, str) and (key == "color" or key.endswith("color")) and key not in (
+                    "paper_bgcolor", "plot_bgcolor", "gridcolor", "zerolinecolor"):
+                node[key] = change(value)
+
+    layout = spec["layout"]
+    layout.setdefault("colorway", list(static_svg()._theme(layout)["colorway"]))   # a trace that named no colour
+    walk(spec["data"])
+    walk(layout)
+    layout.update(paper_bgcolor=night, plot_bgcolor=night)
+    layout["meta"] = {**(layout.get("meta") or {}), "illumination": {"glow": glow, "cycle_s": cycle_s}}
+    return spec
+
+
 def _contrast(a, b):
     """WCAG 2 contrast ratio of two #RRGGBB colours (1..21)."""
     def lum(c):
@@ -4501,6 +4576,10 @@ def _figure_spec(record: dict, spacing: str) -> dict:
 
     args = dict(record["args"])
     ink = args.pop("ink", None)   # 🖋️ any kind: one text colour for the whole figure (e.g. on a dark page)
+    light = args.pop("illumination", None)   # 💡 any kind: the figure as an illumination at night (true, or its options)
+    if light is not None and light is not True and not (
+            isinstance(light, dict) and set(light) <= {"colors", "night", "glow", "cycle_s"}):
+        raise ValueError("figure fence illumination is true or an object of colors, night, glow, cycle_s")
     selected = args.pop("spacing", spacing)
     if selected != "normal":
         static_svg().spacing_margin(selected)  # validates an authored override or the host default
@@ -4534,7 +4613,8 @@ def _figure_spec(record: dict, spacing: str) -> dict:
                     preserve_margin=("margin" in args or not regular),
                     require_plot_area=(kind in {"series", "multi-series"} and
                                        any(args.get(key) is not None for key in ("width", "height", "font_size"))))
-    return _ink(spec, ink)
+    spec = _ink(spec, ink)
+    return spec if light is None else figure_illumination(spec, **({} if light is True else light))
 
 
 def figure_markdown(kind: str, *, to: str = "json", **args) -> str:

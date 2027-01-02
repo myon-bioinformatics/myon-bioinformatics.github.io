@@ -3003,6 +3003,30 @@ def test_stick_scene_projects_the_locked_aoi_record():
     assert 'id="pixel-toy-random"' in toy and "stick-scene" not in toy and 'class="ui-preview"' not in toy
 
 
+def test_stick_plan_lights_are_draws_generic_illumination():
+    """💡 The select only names DRAW's figure_illumination arguments: the state, words and numbers stay as they were."""
+    from scripts import stick_studio as studio
+    from scripts.cli_support import rich_markdown as rich
+    words = rich.app_words(SITE_READ("docs/site.md#stick-studio"), "stick-studio")[1]
+    plain = studio.initial_result()
+    panel = shell_panel("stick-studio")
+    assert [re.search(rf'<option value="{name}"( selected)?>', panel.split('id="stick-studio-light"', 1)[1]) is not None
+            for name in studio.LIGHTS] == [True] * 4
+    sys.path.insert(0, str(ROOT / "vendor"))
+    import stick_layout
+    draw = rich._dragowing()
+    for light, marks in (("hue", ('<filter id="glow-3"',)), ("palette", ('<filter id="glow-3"', "#ff9d2e")),
+                         ("cycle", ("hue-rotate(360deg)", "prefers-reduced-motion:reduce"))):
+        lit = studio._drawn(stick_layout.project_experience(plain["state"]), draw, light)
+        assert lit["state"] == plain["state"] and lit["view"] == plain["view"] and lit["sound"] == plain["sound"]
+        assert lit["svg"].count("<svg ") == 2 and 'fill="#0b1030"' in lit["svg"] and all(mark in lit["svg"] for mark in marks)
+        assert {key: value for key, value in studio.shown(lit, words).items() if key != "scene"} == {
+            key: value for key, value in studio.shown(plain, words).items() if key != "scene"}
+    assert studio._drawn(stick_layout.project_experience(plain["state"]), draw, "off")["svg"] == plain["svg"]
+    with pytest.raises(ValueError, match="light is one of"):
+        studio._drawn(stick_layout.project_experience(plain["state"]), draw, "neon")
+
+
 def test_stick_experience_is_a_separate_hash_with_canonical_sources(tmp_path):
     from scripts.stick_studio import initial_result, python_sources
     initial = initial_result()

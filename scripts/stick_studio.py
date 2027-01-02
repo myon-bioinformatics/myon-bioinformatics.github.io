@@ -7,6 +7,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = "stick-studio"
 ROOM = "tools/stick-studio/python.json"
+# 💡 The plan's lights: DRAW's generic figure_illumination arguments by the select's value (off is the figure as built).
+LIGHTS = {"off": None, "hue": {}, "palette": {"colors": ["#ffffff", "#4d7cff", "#ff9d2e", "#39e58c"]}, "cycle": {"cycle_s": 12}}
 
 SCRIPT = r"""import {pythonRoom} from "./vendor/pswb/js/async-task.js";
 const root = document.getElementById("stick-studio-panel");
@@ -53,7 +55,7 @@ async function act(action, reset = false) {
     if (!currentRoom.ready) await currentRoom.boot();
     if (version !== generation) return;
     // 🌗 The same Python, words and DRAW figure as the first paint: it follows the page's light or dark by itself.
-    const got = JSON.parse(await currentRoom.call("invoke_json", ["stick_studio", "act", JSON.stringify({args: [reset ? cfg.initial : state, action, cfg.words]})]));
+    const got = JSON.parse(await currentRoom.call("invoke_json", ["stick_studio", "act", JSON.stringify({args: [reset ? cfg.initial : state, action, cfg.words, $("light").value]})]));
     if (version !== generation) return;
     draw(got);
     settledStatus = $("status").textContent = cfg.words.ready;
@@ -67,6 +69,7 @@ async function act(action, reset = false) {
 }
 $("role").addEventListener("change", () => act({kind:"select",id:$("role").value}));
 $("step").addEventListener("change", () => act({kind:"step",index:Number($("step").value)}));
+$("light").addEventListener("change", () => act(null));   // 💡 the same state, drawn again in the chosen light
 // 🗂️ A field filled from outside (例の工房の ▶) opens the tab it stands in.
 for (const [at, panel] of [...root.querySelectorAll(":scope>[data-ui-tabs]>.ui-tab-panel")].entries())
   panel.addEventListener("change", () => { root.querySelectorAll(":scope>[data-ui-tabs]>.ui-tab-row input")[at].checked = true; });
@@ -130,7 +133,9 @@ def python_sources():
             **{f"ssislib/{name}": (ROOT / "vendor/ssislib" / name).read_text(encoding="utf-8")
                for name in ("__init__.py", "vacuum_validation.py", "sound_intensity_reference.py")}}
 
-def _drawn(got, draw):
+def _drawn(got, draw, light="off"):
+    if light not in LIGHTS:
+        raise ValueError("light is one of " + ", ".join(repr(name) for name in LIGHTS))
     role = next(a["role"] for a in got["state"]["actors"] if a["id"] == got["state"]["selected"])
     label = f'{role} / {got["step"]["cue"]}'
     drawings = []
@@ -149,6 +154,8 @@ def _drawn(got, draw):
                                       "figure dimensions leave insufficient room for automatic axis labels") or w == 2048:
                     raise
         pan = ' data-stick-pan=""' if w != width else ""
+        if LIGHTS[light] is not None:   # 💡 display only: the same record and geometry, DRAW's night colours and glow
+            spec = draw.figure_illumination(spec, **LIGHTS[light])
         drawings.append(f'<div data-stick-drawing="{kind}"{pan}>{draw.figure_themed_svg(spec, label=label)}</div>')
     got["svg"] = "".join(drawings)
     return got
@@ -162,11 +169,11 @@ def initial_result(state=None):
         state = rich.locked_record("vendor/stick-experience.md")[0]["experience"]
     return _drawn(model.project_experience(state), rich._dragowing())
 
-def act(state, action, words):
+def act(state, action, words, light="off"):
     """🧍 One press, in the page's Python room: Aoi moves the state, DRAW draws it, and ``shown`` says it."""
     import dragowing
     import stick_layout
-    got = _drawn(stick_layout.project_experience(state if action is None else stick_layout.apply_experience(state, action)), dragowing)
+    got = _drawn(stick_layout.project_experience(state if action is None else stick_layout.apply_experience(state, action)), dragowing, light)
     return dict(state=got["state"], turns=got["attention"]["can_turn"], sound=got["sound"]["status"], shown=shown(got, words))
 
 def shown(got, words):
@@ -228,12 +235,14 @@ def stick_panel(ui):
         return dict(kind="move",dx_m=x,dy_m=y,turn_deg=t)
     roles = "".join(opt(a["id"],a["role"],state["selected"]) for a in state["actors"])
     steps = "".join(opt(i,f'{i+1}. {s["cue"]}',state["step"]) for i,s in enumerate(state["steps"]))
+    lights = "".join(opt(name, words["light_" + name], "off") for name in LIGHTS)
     said = shown(got, words)
     link = rich.locked_record("vendor/stick-experience.md")[2]
     poses, poses_css = stick_scene(words["poses"])
     rehearsal = (
             f'<div class="stick-controls"><label for="stick-studio-role">{w("role")}</label><select class="ui-input" id="stick-studio-role" data-stick-control>{roles}</select>'
-            f'<label for="stick-studio-step">{w("step")}</label><select class="ui-input" id="stick-studio-step" data-stick-control>{steps}</select></div>'
+            f'<label for="stick-studio-step">{w("step")}</label><select class="ui-input" id="stick-studio-step" data-stick-control>{steps}</select>'
+            f'<label for="stick-studio-light">{w("light")}</label><select class="ui-input" id="stick-studio-light" data-stick-control>{lights}</select></div>'
             f'<section class="ui-card stick-rehearsal"><div><strong id="stick-studio-cue">{said["cue"]}</strong><p id="stick-studio-reply">{said["reply"]}</p>'
             f'<p>{w("position")}: <output id="stick-studio-position">{said["position"]}</output></p>'
             f'<p>{w("focus")}: <output id="stick-studio-focus-name">{said["focus-name"]}</output></p></div>'
