@@ -4831,6 +4831,25 @@ def site_pages(notes):
             key = re.match(r"[^\n:\[{]*", body)[0]
             if key == "app":
                 return f"> 🧰 `{body.partition(chr(10))[0].strip()}`：ここで道具が動きます（サイトの画面）"
+            # The front's two unrenderable tables now declare one reviewed native
+            # original. Keep their existing readable names and identify the source,
+            # without copying the data or resolving arbitrary manuscript paths.
+            if key in {"profile_source", "projects_source"}:
+                native = "docs/front-profile-projects.toon"
+                try:
+                    pointer = _toon().parse_toon(body)
+                except (ValueError, TypeError, KeyError):
+                    pointer = None
+                # The projects section also retains its own short-name table in
+                # the main manuscript. Accept that exact companion, not arbitrary
+                # extra keys or a second source pointer.
+                labels = pointer.get("project_labels") if isinstance(pointer, dict) else None
+                valid_labels = (key == "projects_source" and isinstance(labels, list)
+                                and all(isinstance(row, dict) and set(row) == {"name", "label"}
+                                        and all(isinstance(row[field], str) and row[field] for field in ("name", "label"))
+                                        for row in labels))
+                if pointer == {key: native} or (valid_labels and pointer == {key: native, "project_labels": labels}):
+                    return f"> 📄 `{key.removesuffix('_source')}`：サイトが表や一覧に描くデータ（原本：`{native}`）"
             return f"> 📄 `{key}`：サイトが表や一覧に描くデータ（原稿にそのまま）"
         finally:
             if observed is not None:

@@ -59,6 +59,7 @@ def test_not_found_page_reads_the_same_manuscript_and_canonical_services(tmp_pat
     source = tmp_path / 'docs/site.md'
     changed = manuscript.replace('🏠 Home,pages', '"戻る <Home>",pages', 1)
     source.write_text(changed, encoding='utf-8')
+    (tmp_path / 'docs/front-profile-projects.toon').write_bytes((ROOT / 'docs/front-profile-projects.toon').read_bytes())
     (tmp_path / 'services.json').write_bytes((ROOT / 'services.json').read_bytes())
     output = project_pages.not_found_page(tmp_path)
     assert '戻る &lt;Home&gt;'.encode() in output
@@ -68,6 +69,24 @@ def test_not_found_page_reads_the_same_manuscript_and_canonical_services(tmp_pat
         source.write_text(changed.replace('"戻る <Home>",pages', '"戻る <Home>",' + bad, 1), encoding='utf-8')
         with pytest.raises(ValueError, match='not_found links'):
             project_pages.not_found_page(tmp_path)
+
+
+
+def test_site_pages_names_only_the_reviewed_native_front_pointer(monkeypatch):
+    rich = rich_markdown
+    front = ("# トップ\n\n"
+             "```toon\nprofile_source: docs/front-profile-projects.toon\n```\n\n"
+             "```toon\nprojects_source: docs/front-profile-projects.toon\nproject_labels[1]{name,label}:\n  Demo,Demo\n```\n\n"
+             "```toon\nprofile_source: docs/unreviewed.toon\n```\n\n"
+             "```toon\nprojects_source: docs/front-profile-projects.toon\nother: true\n```\n")
+    monkeypatch.setattr(rich, "_site_written", lambda: (front, []))
+    monkeypatch.setattr(rich, "read", lambda _: front)
+    text = rich.site_pages([])
+    for key in ("profile", "projects"):
+        marker = f"> 📄 `{key}`：サイトが表や一覧に描くデータ（原本：`docs/front-profile-projects.toon`）"
+        assert text.count(marker) == 1
+        assert f"> 📄 `{key}_source`：サイトが表や一覧に描くデータ（原稿にそのまま）" in text
+    assert "docs/unreviewed.toon" not in text
 
 
 def test_site_pages_reuses_only_identical_small_fence_classifications_within_one_request(monkeypatch):
@@ -2505,12 +2524,17 @@ def test_the_catalogue_s_tables_meet_in_the_graph_only_on_a_declared_key():
         node = nodes[f'Tool:{row["id"]}']
         assert (node["name"], node.get("text", ""), node.get("text_en", ""), node["key"]) == (row["title"], row["text"], row["text_en"], ["tools.id"])
         assert edges[node["id"], "madeFrom"] == [f"Repository:{name}" for name in row["from"].split()]
-    curated, short = {row["name"]: row for row in site["projects"]}, {row["name"]: row["label"] for row in site["project_labels"]}
+    # Independently read the authored canonical native rows, not the graph's
+    # projection or the temporary generated JSON mirrors.
+    assert site["profile_source"] == site["projects_source"] == "docs/front-profile-projects.toon"
+    native = toon.parse_toon((ROOT / site["projects_source"]).read_text(encoding="utf-8"))
+    assert native["schema"] == "portfolio-front/1"
+    curated, short = {row["name"]: row for row in native["projects"]}, {row["name"]: row["label"] for row in site["project_labels"]}
     assert {node["name"] for node in nodes.values() if node["type"] == "Repository"} == {repo["name"] for repo in repos} | set(curated) | set(short)
     for repo in repos:   # 📦 three tables, one repository, and the columns that made it one
         node, own = nodes[f'Repository:{repo["name"]}'], curated.get(repo["name"], {})
         assert (node.get("description"), node.get("desc"), node.get("label")) == (repo["description"] or None, own.get("desc"), short.get(repo["name"]))
-        assert set(edges[node["id"], "about"]) == {f"Keyword:{topic}" for topic in {*(repo["topics"] or ()), *own.get("topics", "").split()}}
+        assert set(edges[node["id"], "about"]) == {f"Keyword:{topic}" for topic in {*(repo["topics"] or ()), *own.get("topics", [])}}
         assert node["key"] == [*["projects.name"] * bool(own), *["project_labels.name"] * (repo["name"] in short), "repos.name"]
     described = {"Tool", "Repository", "Document"}   # nothing points at a tool, repository or note that no table describes
     # Required documents are scoped rows of the procedure, not links to a named site manuscript.

@@ -8899,7 +8899,9 @@ def test_site_pages_is_every_page_of_the_site_a_page_each():
     heads = re.findall(r'^(# [^\n]+)\n\n原稿：`([^`]+)`$', text, re.M)      # each page: its title, its manuscript
     assert len(pages) >= 10 and [path for _, path in heads] == ['docs/site.md', *pages]
     assert text.count('\n---\n') >= len(pages) and '# 🏠 トップ' in text and not rich.GATHER.search(rich._outside_examples(text))   # 📗 a gather shown as written stays
-    assert '> 🧰 `app: better-than-word`' in text and '> 📄 `profile`' in text
+    assert '> 🧰 `app: better-than-word`' in text
+    for key in ('profile', 'projects'):
+        assert f'> 📄 `{key}`：サイトが表や一覧に描くデータ（原本：`docs/front-profile-projects.toon`）' in text
     drawn = rich.render_fragment(text, heading_ids=True)                 # the room draws it the same (the isolated-room test)
     assert 'class="language-toon"' not in drawn and 'rich-fence-error' not in drawn
 
