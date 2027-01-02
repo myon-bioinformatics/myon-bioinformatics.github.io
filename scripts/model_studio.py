@@ -139,6 +139,7 @@ const keys = ["type", "x", "y", "z", "i", "j", "k"];
 """ + WORKSPACE_JS + r"""
 let saved, workspace, plotly, webgl, revision = 0, syncingDials = false, resetWorkspaceOnRender = false, drawn, held = null, loose = null, gliding = null, here = false, roomUnit = null;
 const [keptWorkspace, keepWorkspace] = keeper("pswb-drafts:myon-portable-model-desk");   // ♻️ the workspace as this browser last had it
+const [keptDial, keepDial] = keeper("pswb-drafts:myon-portable-model-dial");   // ☎️ plain-solid rotary dial value across reload
 const unit = $("unit"), ground = $("ground"), inspectBtn = $("inspect");
 const saveGlb = $("save-glb"), saveStl = $("save-stl"), saveWs = $("save-workspace"), metrics = $("metrics");
 const stage = $("stage"), stageObjects = $("stage-objects"), stowedTray = $("stowed");
@@ -258,12 +259,15 @@ function syncSourceFromSelected() {
 // ☎️ The selected tool's own dial, showing what the tool holds; a plain solid gets the digits, for its angle.
 let dialled;
 function showDial(sel) {
-  const symbols = sel.dial ?? dials[0].dataset.dial, changed = dialled !== sel.id;
+  const symbols = sel.dial ?? dials[0].dataset.dial, initial = dialled === undefined, changed = dialled !== sel.id;
   dialled = sel.id;
+  if (!sel.dial && changed && !initial) keepDial("");
+  const savedDial = !sel.dial && initial ? (keptDial() ?? "") : "";
   rotaryApply.hidden = Boolean(sel.dial);
   if (changed && sel.dial) rotaryPanel.open = true;
   for (const panel of dials) {
-    const field = panel.querySelector("[data-rotary-value]"), value = sel.dial ? sel.value : changed ? "" : field.value;
+    const field = panel.querySelector("[data-rotary-value]");
+    const value = sel.dial ? sel.value : (initial && /^\d+$/.test(savedDial) ? savedDial : (changed ? "" : field.value));
     panel.hidden = panel.dataset.dial !== symbols;
     if (!panel.hidden && field.value !== value) { field.value = value; field.dispatchEvent(new Event("input", {bubbles: true})); }
   }
@@ -997,8 +1001,13 @@ for (const button of ears) button.addEventListener("click", () => {
 showVoice(voice.state);
 // The shared dial turns, springs back and edits its field; whatever the field then holds becomes the tool's value, one step back each time.
 for (const kind of ["ui-rotary-dial", "input", "click", "pointerup"]) rotaryPanel.addEventListener(kind, event => {
-  const sel = selectedObj(), field = event.target.closest("[data-dial]")?.querySelector("[data-rotary-value]");
-  if (!field || !sel?.dial || field.value === sel.value) return;
+  const sel = selectedObj(), panel = event.target.closest("[data-dial]"), field = panel?.querySelector("[data-rotary-value]");
+  if (!field) return;
+  if (!sel?.dial) {
+    if (panel === dials[0]) keepDial(/^\d*$/.test(field.value) ? field.value : "");
+    return;
+  }
+  if (field.value === sel.value) return;
   if (!enters(sel.dial, field.value)) { field.value = sel.value; return; }
   runOp({type: "enter", id: sel.id, value: field.value});
 });
@@ -1108,9 +1117,15 @@ const settle = () => { land(); clearTimeout(settling); if (!loose) return; const
 const bellButton = $("bell-sound"), bellRing = $("bell-ring"), bellStatus = $("bell-status"), bellAudio = new Sfx(), bellMotion = shakeMotion();
 let bellArmed = false, bellEpoch = 0;
 const bellActive = () => home.isConnected && !home.closest("[hidden]") && !document.hidden;
-const bellReady = () => bellArmed && bellActive() && bellAudio.live && !inRoom && !held?.leaving &&
-  workspace?.objects.some(obj => obj.kind === "bell" && !obj.stowed);
-function refreshBellRing() { bellRing.disabled = !(bellReady() && !held && !gliding); }
+const hasActiveBell = () => Boolean(workspace?.objects.some(obj => obj.kind === "bell" && !obj.stowed));
+const bellReady = () => bellArmed && bellActive() && bellAudio.live && !inRoom && !held?.leaving && hasActiveBell();
+function refreshBellRing() {
+  bellRing.disabled = !(bellReady() && !held && !gliding);
+  if (bellArmed && bellAudio.live) {
+    if (hasActiveBell() && bellStatus.textContent === words.bell_need) bellStatus.textContent = words.bell_on;
+    else if (!hasActiveBell() && bellStatus.textContent === words.bell_on) bellStatus.textContent = words.bell_need;
+  }
+}
 function stopBell() {
   bellEpoch++; bellArmed = false; bellMotion.reset();
   bellButton.disabled = false; bellButton.setAttribute("aria-pressed","false");
@@ -1128,7 +1143,7 @@ bellButton.addEventListener("click", async () => {
   if (!bellActive()) return stopBell();
   bellButton.disabled = false; bellArmed = ready;
   bellButton.setAttribute("aria-pressed", String(ready));
-  bellStatus.textContent = words[ready ? "bell_on" : "bell_unavailable"];
+  bellStatus.textContent = words[!ready ? "bell_unavailable" : hasActiveBell() ? "bell_on" : "bell_need"];
   if (!ready) void bellAudio.dispose();
   refreshBellRing();
 });
@@ -1588,6 +1603,7 @@ picker.addEventListener("change", () => {   // 📚 the pull-down at the top: th
     return;
   }
   resetWorkspaceOnRender = true;
+  keepDial("");
   source.value = next;
   source.dispatchEvent(new Event("input", {bubbles:true}));
   render();
@@ -1737,7 +1753,7 @@ def model_panel(ui):
 <button type="button" class="ui-button" id="model-room"></button>
 <button type="button" class="ui-button" id="model-room-mask" aria-pressed="true" hidden>{room_mask_on}</button>
 <label for="model-room-size">{room_size} <select id="model-room-size" class="ui-input"><option value="0.4" selected>{room_desk}</option><option value="0">{room_real}</option></select></label>
-<a id="model-room-link" class="ui-button" rel="ar" hidden><img src="{room_icon}" alt="{room_again}" width="40" height="40" decoding="async"></a>
+<a id="model-room-link" class="ui-button" rel="ar" aria-label="{room_again}" hidden><img src="{room_icon}" alt="{room_again}" width="40" height="40" decoding="async"></a>
 <small id="model-room-note"></small>
 </div>""".format_map(values)
     editor = """<section class="ui-panel" data-ui-design-region="source" data-ui-design-live aria-labelledby="model-editor-title">

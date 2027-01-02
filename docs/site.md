@@ -21245,6 +21245,7 @@ words:
   bell_ring: 🔔 鈴を一度鳴らす
   bell_off: 音はオフです。
   bell_on: 音をオンにしました。
+  bell_need: 音をオンにしました。🔔 バーチャル鈴を置くと鳴らせます。
   bell_rung: 🔔 鳴りました。
   bell_unavailable: 音声出力を開始できませんでした。
   bell_added: 🔔 鈴を置きました。音をオンにして、持って振るか一度鳴らすボタンを押します。

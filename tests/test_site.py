@@ -1655,7 +1655,7 @@ def test_the_restore_spell_of_both_pages_carries_all_this_site_keeps_and_nothing
     assert found["tools/index.html"] == spell and spell["scope"] == "myon-portfolio" and len(set(keys)) == len(keys)
     assert spell["private"] == ["📝 原稿・入力", "📋 コピー履歴"] and spell["keys"]["📋 コピー履歴"] == ["pswb-clip"]
     assert set(spell["keys"]["📝 原稿・入力"]) == {"pswb-drafts:myon-portable-" + name
-                                                for name in ("unit-expression", "markdown", "model", "model-desk", "motion-script")}          # what was copied travels only when ticked
+                                                for name in ("unit-expression", "markdown", "model", "model-desk", "model-dial", "motion-script")}          # what was copied travels only when ticked
     areas = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"', screen)
     adventures = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"[^>]*\sdata-rpg[\s>]', screen)
     pins = re.findall(r'data-pins="([^"]+)"', screen)
@@ -1957,6 +1957,24 @@ def workspace_answers(script, value=None):
     run = subprocess.run(["node", "-e", head + script], input=json.dumps(value), text=True, capture_output=True)
     assert run.returncode == 0, run.stderr
     return json.loads(run.stdout)
+
+
+def test_model_studio_audit_1145_a11y_bell_and_dial_persistence():
+    import pysaiyanweboo as ui
+    from scripts import model_studio as model
+
+    page = model.model_panel(ui)["tools/#model-studio"]
+    board_input = re.search(r'<input[^>]*id="model-board-file"[^>]*>', page)
+    assert board_input and 'aria-label="' in board_input.group(0)
+    room_link = re.search(r'<a([^>]*id="model-room-link"[^>]*)>(.*?)</a>', page, re.S)
+    assert room_link and 'aria-label="' in room_link.group(1)
+    assert len(re.findall(r'<img\b', room_link.group(2))) == 1
+    assert '<' not in re.sub(r'<img\b[^>]*>', '', room_link.group(2)).strip()
+
+    _, words, _ = PAGES._rich().app_words(SITE_READ(model.SOURCE), "model-studio")
+    assert "バーチャル鈴を置くと鳴らせます" in words["bell_need"]
+    assert 'keeper("pswb-drafts:myon-portable-model-dial")' in model.SCRIPT
+    assert "words.bell_need" in model.SCRIPT
 
 
 def test_model_studio_domain_history_steps_and_ram_snapshot():

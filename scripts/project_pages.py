@@ -307,7 +307,7 @@ def spell_keys() -> dict[str, tuple[str, ...]]:
                      'dragowing-heatmap/2:*'),
             '🎞️ スライド': ('ironmate-slides-deck', 'pswb-drafts:workbench-design'),
             '📝 原稿・入力': ('pswb-drafts:myon-portable-unit-expression', 'pswb-drafts:myon-portable-markdown',
-                             'pswb-drafts:myon-portable-model', 'pswb-drafts:myon-portable-model-desk', 'pswb-drafts:myon-portable-motion-script'),
+                             'pswb-drafts:myon-portable-model', 'pswb-drafts:myon-portable-model-desk', 'pswb-drafts:myon-portable-model-dial', 'pswb-drafts:myon-portable-motion-script'),
             '📋 コピー履歴': ('pswb-clip',)}
 
 
