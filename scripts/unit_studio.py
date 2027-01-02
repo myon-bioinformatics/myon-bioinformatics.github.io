@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = "tools/python/unit.json"   # 🐍 fetched when the room starts (the first ▶)
+EXACT_SOURCES = "tools/unit-studio/python.json"   # optional own-room bundle, not a shared bundle
 
 # 🐍 MAKIMONO's room (PySaiyanWeBoo's async-task.js) calls unitcalc.answer(text, steps, unit); the page keeps no arithmetic.
 #    🔒 The value stays inside unitcalc; the 🔁 prefix pull-downs only ask for the same value in another unit.
@@ -394,7 +395,7 @@ def exact_form_html(cases, words):
             f'<label>{esc(words["exact_example"])} <select class="ui-input" data-exact-example>{options}</select></label>'
             f'<label for="unit-exact-source">{esc(words["exact_source"])}</label>'
             f'<textarea id="unit-exact-source" data-exact-source class="ui-input" rows="10" maxlength="8192" '
-            f'translate="no" spellcheck="false" autocomplete="off">{esc(cases[0]["text"])}</textarea>'
+            f'translate="no" spellcheck="false" autocomplete="off" placeholder="{esc(words["exact_placeholder"])}">{esc(cases[0]["text"])}</textarea>'
             f'<button type="submit" class="ui-button">{esc(words["run"])}</button>'
             f'<p role="status" aria-live="polite"></p><p id="unit-exact-result-label">{esc(words["exact_result"])}</p>'
             f'<pre id="unit-exact-result" aria-labelledby="unit-exact-result-label" data-exact-result translate="no"></pre></form>')
@@ -538,7 +539,7 @@ def unit_panel(ui) -> dict[str, str]:
             f'<div class="unit-studio-scroll"><table class="unit-studio-table"><thead>{head}</thead><tbody>{rows}</tbody></table></div></details></div>'
             f'<noscript><p>{said["noscript"]}</p></noscript></main>')
     rooms = rich.room_bundles(python_sources(), SOURCES)
-    exact_rooms = rich.room_bundles(exact_python_sources(), "tools/python/unit-exact.json")   # 📦 the room module is the bundle other rooms load too
+    exact_rooms = rich.room_bundles(exact_python_sources(), EXACT_SOURCES)   # 📦 the room module is the bundle other rooms load too
     config = _psw_shared.script_json({"pyodide": rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": ["./" + path.removeprefix("tools/") for path in rooms],   # 🧰 from tools/
                          "formulas": {key: source for key, (source, _) in formulas.items()},

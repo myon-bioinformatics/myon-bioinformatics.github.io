@@ -9983,11 +9983,20 @@ def test_python_rooms_load_what_they_share_from_one_bundle_each():
     """📦 A module several rooms run ships once: each room lists the shared bundles it holds whole, then its own (MAKIMONO's
     pythonRoom writes them in order), so nothing of 50 KB or more ships twice in the site's bundles. Bytes a room
     holds under two paths (each provider's own pin) ship once too: the second is ``{same: file}``."""
+    from scripts import board_studio, unit_studio
     rich = _front()._rich_markdown()
     bundles = {path.relative_to(SITE).as_posix(): json.loads(path.read_text(encoding='utf-8'))
-               for path in sorted((SITE / 'tools').glob('*/*.json')) if path.name in ('python.json', 'sources.json') or path.parent.name == 'python'}
+               for path in sorted((SITE / 'tools').glob('*/*.json'))
+               if path.name in ('python.json', 'sources.json') or path.parent.name == 'python'
+               or path.relative_to(SITE).as_posix() == board_studio.RIG_ROOM}
     assert {name for name in bundles if name.startswith('tools/python/')} == {f'tools/python/{name}.json' for name in rich.SHARED_ROOMS}
     assert {'tools/chat/sources.json', 'tools/molecule/python.json', rich.ROOM} <= set(bundles)
+    assert bundles[board_studio.RIG_ROOM] == {'pythdragoras_joint_kinematics_3d.py': board_studio.rig_provider_source()}
+    assert 'pythdragoras_joint_kinematics_3d.py' not in bundles[board_studio.ROOM]
+    assert bundles[unit_studio.EXACT_SOURCES] == {
+        'pythdragoras.py': (ROOT / 'vendor/pythdragoras.py').read_text(encoding='utf-8'),
+        'unit_studio.py': (ROOT / 'scripts/unit_studio.py').read_text(encoding='utf-8')}
+    assert 'pythdragoras.py' not in bundles[unit_studio.SOURCES]
     assert bundles[PAGES.SAVE_SOURCES] == {'aoi_mesh3d.py': (ROOT / 'vendor/aoi_mesh3d.py').read_text(encoding='utf-8'),
                                            'aoi_pdf_text_coverage.py': (ROOT / 'vendor/aoi_pdf_text_coverage.py').read_text(encoding='utf-8'),
                                            'application_assistance.py': (ROOT / 'vendor/aoi_application_assistance.py').read_text(encoding='utf-8')}

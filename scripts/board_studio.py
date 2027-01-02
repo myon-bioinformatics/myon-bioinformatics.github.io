@@ -15,6 +15,7 @@ BACK = ('rook','knight','bishop','queen','king','bishop','knight','rook')
 TEMPLATES = tuple((kind, ((0, 0),)) for kind in KINDS)
 ROOM = 'tools/model-board/python.json'
 RIG_ROOM = 'tools/model-board/rig.json'
+RIG_PROVIDER = 'vendor/pythdragoras_joint_kinematics_3d.py'
 
 
 def initial_record():
@@ -108,16 +109,17 @@ def card_game(record, operation, card_id=None, mode=None, color=None):
 
 def rig_provider_source():
     """One existing canonical fixed provider; include it only in the optional rig room."""
-    return (Path(__file__).resolve().parents[1] / "vendor/pythdragoras_joint_kinematics_3d.py").read_text(encoding="utf-8")
+    return (Path(__file__).resolve().parents[1] / RIG_PROVIDER).read_text(encoding="utf-8")
 
 
 def rig_figure(source):
     if __package__ == "scripts":
-        from scripts.cli_support import toon as codec
-        from vendor.pythdragoras_joint_kinematics_3d import euler_to_rotation_matrix, forward_kinematics_skeleton
+        from scripts.cli_support import cli_args, toon as codec
+        provider = cli_args.load_vendored("portfolio_pythdragoras_joint_kinematics_3d",
+                                         Path(__file__).resolve().parents[1] / RIG_PROVIDER)
     else:
         from ironlib import json_structure as codec
-        from pythdragoras_joint_kinematics_3d import euler_to_rotation_matrix, forward_kinematics_skeleton
+        import pythdragoras_joint_kinematics_3d as provider
     if type(source) is not str or len(source.encode('utf-8')) > 256 * 1024:
         raise ValueError('expected bounded TOON text')
     data = codec.parse_toon(source)
@@ -137,8 +139,8 @@ def rig_figure(source):
     if len(set(names)) != len(names):
         raise ValueError('duplicate joint name')
     parents = [r['parent'] for r in joints]
-    poses = forward_kinematics_skeleton(parents, [r['offset'] for r in joints],
-        [euler_to_rotation_matrix(r['angles_rad'],r['euler_order']) for r in joints],
+    poses = provider.forward_kinematics_skeleton(parents, [r['offset'] for r in joints],
+        [provider.euler_to_rotation_matrix(r['angles_rad'],r['euler_order']) for r in joints],
         root_translation=data['root_translation'])
     positions=[p.position for p in poses]
     # Host visualization only, no recalculation. Plotly breaks each bone at null.
@@ -451,7 +453,7 @@ def rig_panel_html(words, rig_samples):
                         for key in ("undo","undo-2","redo","redo-2","hold","restore"))
     return (f'<section id="model-rig"><h3>{e("rig_title")}</h3><p>{e("rig_note")}</p>'
                  f'<label>{e("rig_sample")} <select class="ui-input" id="model-rig-sample"><option value="" hidden></option><option value="dog" selected>{e("rig_dog")}</option><option value="eagle">{e("rig_eagle")}</option></select></label>'
-                 f'<label>{e("rig_source")}<textarea class="ui-input" id="model-rig-source" rows="10" spellcheck="false" autocomplete="off">{html.escape(rig_samples["dog"])}</textarea></label>'
+                 f'<label>{e("rig_source")}<textarea class="ui-input" id="model-rig-source" rows="10" spellcheck="false" autocomplete="off" placeholder="{e("rig_placeholder")}">{html.escape(rig_samples["dog"])}</textarea></label>'
                  '<div class="board-controls">'+rig_button("apply","rig_apply")+rig_button("save","rig_save")+rig_button("open","rig_open")
                  +f'<input type="file" id="model-rig-file" accept=".toon" aria-label="{e("rig_open")}" hidden></div>'
                  +'<div class="board-controls" data-ui-rig-history>'+histories+'</div>'

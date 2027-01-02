@@ -14611,18 +14611,18 @@ def test_unit_studio_exact_arithmetic_native_toon(staged_chromium, request, widt
         page.locator("#unit-studio-expr").fill("1 kg")
         page.locator("#unit-studio-run").click()
         expect(page.locator("#unit-studio-shown")).to_contain_text("= 1", timeout=120_000)
-        assert not any("unit-exact.json" in url for url in requested)
+        assert not any("unit-studio/python.json" in url for url in requested)
         page.locator("#unit-studio-formulas > summary").click()
         page.locator('label[for="ui-tabs-unit-formulas-1"]').click()
         form = page.locator("[data-unit-exact]")
         expect(form).to_be_visible()
-        assert not any("unit-exact.json" in url for url in requested)
+        assert not any("unit-studio/python.json" in url for url in requested)
         out = form.locator("[data-exact-result]")
         submit = form.locator("button[type=submit]")
         if width == 320:
             held = []
-            page.route("**/python/unit-exact.json", lambda route: held.append(route))
-            with page.expect_request("**/python/unit-exact.json", timeout=120_000):
+            page.route("**/unit-studio/python.json", lambda route: held.append(route))
+            with page.expect_request("**/unit-studio/python.json", timeout=120_000):
                 submit.click()
             page.locator('label[for="ui-tabs-unit-formulas-0"]').click()
             expect(form).not_to_be_visible()
@@ -14630,7 +14630,7 @@ def test_unit_studio_exact_arithmetic_native_toon(staged_chromium, request, widt
             expect(form.locator("[role=status]")).to_contain_text("停止しました")
             expect(submit).to_be_enabled()
             expect(out).to_have_text("")
-            page.unroute("**/python/unit-exact.json")
+            page.unroute("**/unit-studio/python.json")
             for route in held:
                 try:
                     route.continue_()
@@ -14638,7 +14638,7 @@ def test_unit_studio_exact_arithmetic_native_toon(staged_chromium, request, widt
                     pass  # Worker already closed; its late reply must not be displayed.
         submit.click()
         expect(out).to_contain_text("rank: 2", timeout=120_000)
-        assert any("unit-exact.json" in url for url in requested)
+        assert any("unit-studio/python.json" in url for url in requested)
         samples = form.locator("[data-exact-example]")
         for value, shown in (("1", "rank: 1"), ("2", "absolute: 1/9"), ("3", "valuation_text: +infinity")):
             samples.select_option(value)

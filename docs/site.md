@@ -132,8 +132,8 @@ tools[25]{id,in,title,text,text_en,from}:
   pdf-studio,"",📄 申請・PDF工房,日常語から行政手続を探す。概算・必要書類・公式様式から記入・印刷へ。,"Find procedures from everyday words; estimates, official forms and sample PDF editing.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi PythDRagoras
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; export to PNG, SVG, or PPTX.",PySaiyanWeBoo Ironmate
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap.",DRAgoWing Ironmate PySaiyanWeBoo
-  unit-studio,"",📐 単位付き算出工房,単位つきの式をそのまま計算し、単位の合わない式は止める。,"A calculator that keeps units and stops expressions whose units do not match.",Aoi SciSeqInfSuites FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
-  model-studio,"",🧊 3D工房,頂点と三角形の面で立体を作り、回転・拡大して確かめる。TOON・JSON を開き、TOON で保存。,"Build a solid from vertices and triangles, rotate and zoom it; open TOON or JSON, save as TOON.",MAKIMONO PySaiyanWeBoo
+  unit-studio,"",📐 単位付き算出工房,単位つきの式をそのまま計算し、単位の合わない式は止める。,"A calculator that keeps units and stops expressions whose units do not match.",Aoi SciSeqInfSuites FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo PythDRagoras
+  model-studio,"",🧊 3D工房,頂点と三角形の面で立体を作り、回転・拡大して確かめる。TOON・JSON を開き、TOON で保存。,"Build a solid from vertices and triangles, rotate and zoom it; open TOON or JSON, save as TOON.",MAKIMONO PySaiyanWeBoo PythDRagoras
   maps,"",📍 地図・座標生成工房,2地点の直線距離と方角を、北が上の見取図で確かめる。近くの駅も目印に出る。,"See the straight-line distance and bearing between two places on a north-up sketch, with nearby stations.",PySaiyanWeBoo
   worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.,PySaiyanWeBoo OnTautoLogy
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・🔌 MCP を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, error hints and MCP with Python and LLMs.",markdown ascii_artist cli_args xprobe TalkCompress MAKIMONO Err-o-RoadRunner PySaiyanWeBoo
@@ -20538,6 +20538,7 @@ words:
   exact_help: "p進付値と絶対値、有理数体 Q または有限体 Fₚ の行列階数を求めます。整数・分数は文字列（\"1\"、\"9/25\"）で、p は素数、Q のとき prime: null。行列は16×16まで。値は丸めず、外部に送信しません。"
   exact_example: 見本
   exact_source: 入力 TOON
+  exact_placeholder: 例：有理数や素数を指定する TOON
   exact_result: 結果 TOON
   exact_invalid: ⚠️ 入力・素数・分母・行列の形を確かめてください。
   exact_cancelled: 計算を停止しました。
@@ -20685,7 +20686,7 @@ graph:
 | 電卓の表示有効桁 | 6・10・15 桁から選ぶ。変わるのは見せる桁数だけで、根・対数・三角関数の近似の精度ではない |
 | 📚 ライブラリ | 見本を選ぶと、式を欄に入れて計算する |
 | 🧮 定数と変数を分けて計算 | 入力変数の数値だけを変えて計算する。定数・単位・成り立つ条件・値の範囲も並んでいる |
-| 厳密な数論・行列 | TOONで有理数・素数・行列を指定する。PythDRagorasの厳密計算を使い、単位電卓の表示桁数とは分離する |
+| 厳密な数論・行列 | TOONで有理数・素数・行列を指定する。厳密な有理数・有限体の計算を使い、単位電卓の表示桁数とは分離する |
 | ▶ の横の 🐺 | 式をコピーして Wolfram\|Alpha を開く。式が渡るのは、開いた先に自分で貼り付けたときだけ |
 | キーの下の 🐺 | 測定値や物質の性質など、この電卓に無いものを聞く例。押すと Wolfram\|Alpha の結果が新しい画面で開く |
 | 上の 🔘 の 🪜 途中式 | 近似が入ったところの途中式を足す |
@@ -20967,6 +20968,7 @@ words:
   rig_dog: 仮想の犬型分岐
   rig_eagle: 仮想の鳥型分岐
   rig_source: 骨格 TOON
+  rig_placeholder: 親番号・局所回転角をTOONで入力
   rig_apply: ▶️ プレビュー更新
   rig_open: 📂 骨格 TOON
   rig_save: 💾 骨格 TOON
