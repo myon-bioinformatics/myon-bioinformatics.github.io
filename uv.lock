@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
@@ -32,7 +32,7 @@ wheels = [
 [[package]]
 name = "ascii-artist-dev"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#a53797a511aad6710472b418c54a6587f1a5c0b4" }
+source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#58b7f72cf42da503381fcbb99b364fc2710ca7cd" }
 
 [[package]]
 name = "browserbase"
@@ -400,6 +400,7 @@ source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#ff
 name = "myon-bioinformatics-github-io-tests"
 version = "0.0.0"
 source = { virtual = "." }
+default-groups = ["test"]
 
 [package.dev-dependencies]
 browser = [
@@ -868,7 +869,7 @@ crypto = [
 [[package]]
 name = "pysaiyanweboo"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#faf72b2f2b8bf893637bc21de2fe5989d9f4b1ff" }
+source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#7512d6f5d3c66d824dab4a143e9a40e3e6ae113f" }
 
 [[package]]
 name = "pytest"

@@ -4955,7 +4955,7 @@ tree:
 
 よく見る画面の絵と、その押せる動く版（👆）は、別の文書 [🖼️ UIモックの画面集](#better-than-word?edit=ui-mock-screens) にまとめています。会話の中にカードを出して ✕ で片づける画面も、そこにあります。
 
-:::samples 見本（14）
+:::samples 見本（15）
 ```toon
 ui-mock:
   title: 検索画面の案
@@ -5473,6 +5473,42 @@ ui-mock:
         予約
         蔵書
         設定
+```
+---
+式・曲線・合計表の工房図です。`formula` は記号の定義、`chart` は半値線つきの曲線、`table` の `foot` は合計行、`tones` はますの色です。数値は架空の見本です。
+
+```toon
+ui-mock:
+  title: 工房の図（式と曲線と合計表）
+  chrome: window
+  theme: light
+  window_title: 📈 工房の図
+  parts[3]:
+    - kind: formula
+      text: y = a x^2 + b x + c
+      items[3]{label,value}:
+        a,曲がり具合
+        b,傾き
+        c,切片
+    - kind: chart
+      text: 値の推移（半値線つき）
+      x_label: x
+      y_label: y
+      threshold:
+        value: 0.5
+        label: 半値
+      series[1]:
+        - label: 見本
+          note: "0.50"
+          points[10]: -1,0.2,-0.5,0.5,0,1,0.5,0.5,1,0.2
+    - kind: table
+      rows[3]:
+        - [3]: 対象,前,後
+        - [3]: 甲,✓→✓,✓→✓
+        - [3]: 乙,×→✓,✓→✓
+      foot[3]: 合計,1/2→2/2,2/2
+      tones[1]{cell,tone}:
+        r3c2,success
 ```
 :::
 
@@ -10560,6 +10596,7 @@ blocks[1]{type,src,alt,width,height}:
 | `bars` | `progress` | — |
 | `columns` | `gallery`（`look: wide`） | 中に本物の部品が入る |
 | `stepper`・`breadcrumb`・`rating`・`divider`・`progress`・`stats`・`table`・`text`・`image` | 同じ名前 | `stepper` は `current`（1から）より前に ✓ |
+| `chart`・`formula`・`code`・`flow`・`box` | 同じ名前 | 工房図の部品。ページでは静的な図と端末の文字になる |
 | `chrome` の `window`・`phone`・`browser` | `screen` | 枠の中に本物の部品が入る |
 | `chrome` の `dialog` | `dialog` | ボタンで開き、✕・Esc・外側で閉じる |
 | `statusbar`・`appbar`・`fab` | 絵のまま | ページには共通ヘッダーがある |
@@ -11337,7 +11374,12 @@ slides[2]:
 | `toast` | `text` | `tone`、`icon` |
 | `field` | `label` | `text`、`note`、`invalid` |
 | `rows` | `items`（1〜8。1件は `text`、省ける `icon`・`note`） | |
-| `table` | `rows`（2〜8行。1行は同じ数の 2〜5 個、1行目が見出し） | |
+| `table` | `rows`（2〜8行。1行は同じ数の 2〜5 個、1行目が見出し） | `foot`（合計行。表と同じ幅、罫の下）、`tones`（1〜24個。`cell`・`tone`。ますの文字か位置 `r2c3`） |
+| `chart` | `series`（1〜6件。`label`・`points`（x,yの並び、2〜32点）） | `text`、`x_label`・`y_label`、`look`（`scatter`）、`threshold`・`cursor`・`band`・`diagonal`、`marks`（1〜8個。`x`・`y`・`text`）、系列ごとの `tone`・`note` |
+| `formula` | `text`（Unicodeの式） | `items`（1〜8件。`label`・`value` で記号の定義）、`note` |
+| `code` | `lines`（1〜8行、各72文字まで） | `text`（言語やファイル名）、`tone` |
+| `flow` | `items`（2〜6件。各件の文字、省ける `note`・`tone`・`mark`（✓・×）） | `text`（見出し） |
+| `box` | `items`（1〜4件。`label`・`width`・`height`、縮尺どおり） | `text`（見出し）、項目ごとの `note`・`tone`（0は空の破線） |
 | `stats` | `items`（1〜4。1件は `label`・`value`） | |
 | `nav` | `items`（2〜5。1件は `label` または `icon`、両方も可） | `selected` |
 | `accordion` | `items`（1〜5。1件は `text`、省ける `open`） | |
@@ -11517,6 +11559,13 @@ panel:
 | `media-timeline` | `tracks`・`duration_us` | `label`、`position_us` |
 | `tool-screen` | `pattern` と、その型の項目 | `id` |
 | `params` | `controls` | `id`、`title`、`fields`、`choices`、`buttons`、`metrics`、`note`、`note_id` |
+| `chart` | `series`（1件は `label`・`points`） | `title`、`x_label`、`y_label`、`cursor_x`、`threshold_y`、`diagonal`、`markers` |
+| `formula` | `expression` | `title`、`symbols`、`note` |
+| `flow` | `nodes`・`edges` | `title` |
+| `compare` | | `title`、`panels`、`headers`、`rows` |
+| `code` | `text` か `lines` | `title`、`language`、`tone`、`note` |
+| `box` | `items`（1件は `label`・`width`・`height`） | `title`、`text`、`note` |
+| `dashboard` | `stats`（1件は `label`・`value`） | `title`、`note` |
 :::
 
 :::details 📋 クイズの書き方
