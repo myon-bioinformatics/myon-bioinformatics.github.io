@@ -394,6 +394,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                                  'python/room.json', 'python/look.json', 'python/cache.json', 'python/unit.json', 'python/song.json', 'python/onto.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': rich.room_addresses(),
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
+                      'identity_suffixes': sorted(suffix for suffix, kind in rich.TEXT_FORMATS.items() if kind == 'markdown'),
                       'site_toon_sha256': hashlib.sha256((SITE / 'docs/site.toon').read_bytes()).hexdigest(),
                       'site_archive_paths': [list(row) for row in rich.site_archive_paths()],
                       # 📗 the opened manuscript ships once, as the textarea's text (checked above); the script puts it back
@@ -10048,3 +10049,16 @@ def test_rich_markdown_append_document_page_is_a_lossless_native_separator():
     for source in ("", "   ", "# First\n\n```text\n---\n", "# First\n\n~~~~text\n"):
         with pytest.raises(ValueError):
             rich.append_document_page(source)
+
+
+def test_rich_markdown_plain_open_identity_uses_canonical_format_contract():
+    from scripts.cli_support import rich_markdown as rich
+    suffixes = sorted(suffix for suffix, kind in rich.TEXT_FORMATS.items() if kind == "markdown")
+    assert suffixes == [".markdown", ".md", ".txt"]
+    for suffix in suffixes:
+        for source in ("", "# Page\r\n本文\r\n", "\ufeff# BOM", "  # Literal\n"):
+            assert rich.opened_text("note" + suffix.upper(), source) == source
+    with pytest.raises(ValueError, match="未対応"):
+        rich.opened_text(".md", "# Hidden name")
+    with pytest.raises(ValueError, match="16 MiB"):
+        rich.opened_text("big.md", "x" * (16 * 2**20 + 1))
